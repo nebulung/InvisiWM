@@ -37,6 +37,13 @@ struct view_impl {
 	void (*set_maximized)(struct view *view, bool horizontal, bool vertical);
 	void (*set_fullscreen)(struct view *view, bool fullscreen);
 	void (*close)(struct view *view);
+	/* Whether the window is a dialog: one with a parent, shown or not. */
+	bool (*is_dialog)(struct view *view);
+	/* Its parent, if that is mapped; otherwise NULL. */
+	struct view *(*get_parent)(struct view *view);
+	/* Decide again whether it gets TrinityWM's frame, as after its rule's
+	 * Decor changes. */
+	void (*update_decoration)(struct view *view);
 };
 
 struct view {

@@ -288,9 +288,8 @@ _Static_assert((int)RULE_VARIANTS == (int)THEME_VARIANTS &&
 	(int)RULE_VARIANT_DIALOG == (int)THEME_VARIANT_DIALOG,
 	"rule variants must follow enum theme_variant");
 static void frame_set_dialog(struct view *view) {
-	struct xdg_view *xv = wl_container_of(view, xv, view);
 	struct frame *f = view->frame;
-	bool dialog = xv->xdg_toplevel->parent != NULL;
+	bool dialog = view->impl->is_dialog(view);
 	if (f->view != view) {
 		return;
 	}
@@ -305,11 +304,10 @@ static void frame_set_dialog(struct view *view) {
 
 /* Rewrite the shown title by the Title rules, after the app changes it. */
 static void update_shown_title(struct view *view) {
-	struct xdg_view *xv = wl_container_of(view, xv, view);
 	free(view->shown_title);
 	view->shown_title = rules_title(&view->server->settings.rules,
 		view->impl->get_app_id(view), view->impl->get_title(view),
-		xv->xdg_toplevel->parent != NULL);
+		view->impl->is_dialog(view));
 }
 
 static void show_tab(struct view *view) {
@@ -407,19 +405,7 @@ static void focus_view(struct view *view) {
 
 /* The mapped window whose dialog view is, or NULL. */
 static struct view *view_parent(struct view *view) {
-	struct xdg_view *xv = wl_container_of(view, xv, view);
-	struct wlr_xdg_toplevel *parent = xv->xdg_toplevel->parent;
-	struct view *v;
-	if (parent == NULL) {
-		return NULL;
-	}
-	wl_list_for_each(v, &view->server->views, link) {
-		struct xdg_view *pv = wl_container_of(v, pv, view);
-		if (v->mapped && pv->xdg_toplevel == parent) {
-			return v;
-		}
-	}
-	return NULL;
+	return view->impl->get_parent(view);
 }
 
 /* Whether view is a dialog of anc, or a dialog of one of its dialogs. */
@@ -1053,13 +1039,6 @@ static void move_to_frame(struct view *view, struct frame *to,
 
 /* ---- Per-app rules -------------------------------------------------------- */
 
-static void xdg_view_update_decoration(struct xdg_view *xv);
-
-/* A dialog: a window with a parent. */
-static bool xdg_parent(struct view *view) {
-	struct xdg_view *xv = wl_container_of(view, xv, view);
-	return xv->xdg_toplevel->parent != NULL;
-}
 
 static int rule_length(const struct rule_length *len, int span) {
 	return len->percent ? span * len->value / 100 : len->value;
@@ -1192,15 +1171,7 @@ static struct wlr_output *find_monitor(struct trinitywm_server *server,
  * one in General): on its parent's screen, else the one PlaceOn picks. */
 static void place_new_view(struct view *view, const struct rule_props *rp) {
 	struct trinitywm_server *server = view->server;
-	struct xdg_view *xv = wl_container_of(view, xv, view);
-	struct view *parent = NULL, *v;
-	wl_list_for_each(v, &server->views, link) {
-		struct xdg_view *pv = wl_container_of(v, pv, view);
-		if (v->mapped && xv->xdg_toplevel->parent == pv->xdg_toplevel) {
-			parent = v;
-			break;
-		}
-	}
+	struct view *parent = view_parent(view);
 
 	struct wlr_box area;
 	struct view *focused = focused_view(server);
@@ -1309,8 +1280,7 @@ static void apply_window_rules(struct view *view, const struct rule_props *p) {
 	}
 	if (p->decor >= 0 && p->decor != view->rule_decor) {
 		view->rule_decor = p->decor;
-		struct xdg_view *xv = wl_container_of(view, xv, view);
-		xdg_view_update_decoration(xv);
+		view->impl->update_decoration(view);
 	}
 }
 
@@ -3683,6 +3653,34 @@ static void xdg_view_close(struct view *view) {
 	wlr_xdg_toplevel_send_close(xv->xdg_toplevel);
 }
 
+static bool xdg_view_is_dialog(struct view *view) {
+	struct xdg_view *xv = wl_container_of(view, xv, view);
+	return xv->xdg_toplevel->parent != NULL;
+}
+
+static struct view *xdg_view_get_parent(struct view *view) {
+	struct xdg_view *xv = wl_container_of(view, xv, view);
+	struct wlr_xdg_toplevel *parent = xv->xdg_toplevel->parent;
+	struct view *v;
+	if (parent == NULL) {
+		return NULL;
+	}
+	wl_list_for_each(v, &view->server->views, link) {
+		struct xdg_view *pv = wl_container_of(v, pv, view);
+		if (v->mapped && pv->xdg_toplevel == parent) {
+			return v;
+		}
+	}
+	return NULL;
+}
+
+static void xdg_view_update_decoration(struct xdg_view *xv);
+
+static void xdg_view_redecorate(struct view *view) {
+	struct xdg_view *xv = wl_container_of(view, xv, view);
+	xdg_view_update_decoration(xv);
+}
+
 static const struct view_impl xdg_view_impl = {
 	.surface = xdg_view_surface,
 	.get_geometry = xdg_view_get_geometry,
@@ -3695,6 +3693,9 @@ static const struct view_impl xdg_view_impl = {
 	.set_maximized = xdg_view_set_maximized,
 	.set_fullscreen = xdg_view_set_fullscreen,
 	.close = xdg_view_close,
+	.is_dialog = xdg_view_is_dialog,
+	.get_parent = xdg_view_get_parent,
+	.update_decoration = xdg_view_redecorate,
 };
 
 /*
@@ -4388,7 +4389,7 @@ static int reconfigure(struct trinitywm_server *server) {
 		struct rule_props rp;
 		rules_match(&server->settings.rules, view->impl->get_app_id(view),
 			view->impl->get_title(view), RULE_ON_RELOAD,
-			xdg_parent(view), &rp);
+			view->impl->is_dialog(view), &rp);
 		apply_rules(view, &rp);
 		if (rp.iconified == 1) {
 			view_iconify(view);
