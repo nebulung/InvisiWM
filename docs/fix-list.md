@@ -159,8 +159,13 @@ comment in `xdg_toplevel_request_maximize()`.
 
 ## F. Then
 
-1. The TTY smoke test. The steps and checks are in `docs/tty-test.md`, agreed
-   with the user on 2026-12-25. The user runs it at the laptop.
+1. The TTY smoke test. **Done 2026-12-26**: the user ran all three rounds of
+   `docs/tty-test.md` (`tests/tty/run.sh`) at the laptop and every check
+   passed: start and quit, switching to Cinnamon and back, no stuck keys,
+   switching during a drag and with a frozen app, two layouts with Alt+Shift,
+   Caps Lock kept over a reload, and the same look as nested. foot warns that
+   TrinityWM lacks cursor-shape, text-input and fractional-scale; these are
+   missing features, not bugs.
 2. Milestone 6. Suggested, for the user to decide: move the Alt-Tab popup up
    from milestone 7.
 

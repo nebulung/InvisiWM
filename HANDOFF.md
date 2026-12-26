@@ -19,10 +19,10 @@ file is newer.
 
 ## What's next, in order
 
-1. **Fix list F:** the TTY test. The steps are agreed and are in
-   `docs/tty-test.md`. The user runs it, then copies anything that failed into
-   the fix list.
-2. **Milestone 6:** workspaces, multiple monitors, layer-shell and
+The fix list is finished: the TTY test passed on 2026-12-26.
+
+
+1. **Milestone 6:** workspaces, multiple monitors, layer-shell and
    foreign-toplevel. Then S (running as a login session, with XWayland), 7
    (menus and the Alt-Tab popup) and 8 (theme loaders). See
    `docs/feature-plan.md`. Whether the Alt-Tab popup moves up from 7 to 6 is
