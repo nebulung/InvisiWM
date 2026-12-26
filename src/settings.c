@@ -613,7 +613,7 @@ static const char *const general_keys[] = {
 	"ChainTimeout", "ChainPopupDelay", "DoubleClickTime", "DragThreshold",
 	"Placement", "PlaceOn", "EdgeAttract", "EdgeResist", "WindowAttract",
 	"WindowResist", "FocusNew", "FocusNewChild", "FocusDelay",
-	"RaiseAfterClose", "CyclePopup",
+	"RaiseAfterClose", "CyclePopup", "MonitorHook",
 };
 
 static const char *const workspace_keys[] = {
@@ -787,6 +787,10 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 
 	load_string(&l, conf, "Theme", &s->theme);
 	load_string(&l, conf, "Terminal", &s->terminal);
+	const struct conf_entry *hook = general(conf, "MonitorHook");
+	if (hook && hook->value[0]) {
+		s->monitor_hook = xstrdup(hook->value);
+	}
 	load_number(&l, conf, "ChainTimeout", 60000, true, &s->chain_timeout);
 	if (s->chain_timeout < 0) {
 		s->chain_timeout = 0;
@@ -919,6 +923,7 @@ void settings_finish(struct settings *s) {
 	free(s->buttons);
 	free(s->theme);
 	free(s->terminal);
+	free(s->monitor_hook);
 	for (int i = 0; i < SETTINGS_MAX_WORKSPACES; i++) {
 		free(s->workspace_names[i]);
 	}

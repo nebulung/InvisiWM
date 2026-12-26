@@ -33,8 +33,11 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    ToggleShowDesktop are in too, and layer-shell (`src/layer.c`: four
    layers, exclusive zones capped at half the monitor, the usable area in
    `output_usable()`, keyboard focus for exclusive and on-demand surfaces,
-   popups, `trinitywm-ctl layers`). Next: the active-monitor rule, monitor
-   hooks, foreign-toplevel, then theme step 5 (shadows). Then S (running
+   popups, `trinitywm-ctl layers`), and foreign-toplevel (`src/foreign.c`:
+   a handle per shown tab, synced on idle through `foreign_sync()`), the
+   active-monitor rule (`active_output_box()`) and `General MonitorHook`.
+   Next: theme step 5 (shadows).
+   Then S (running
    as a login session, with XWayland), 7 (menus, search and command
    dialogs) and 8 (theme loaders). See `docs/feature-plan.md`.
 

@@ -409,6 +409,8 @@ static void process_cursor_resize(struct trinitywm_server *server, uint32_t time
  * size; one dragged back to the screen's edges is maximised again. */
 static void end_grab(struct trinitywm_server *server) {
 	struct view *view = server->grabbed_view;
+	/* It may be on another monitor now. */
+	foreign_sync(server);
 	if (server->cursor_mode == TINYWL_CURSOR_RESIZE && view &&
 			server->grab_max) {
 		struct frame *f = view->frame;

@@ -371,6 +371,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	cycle_end(server);
 	/* A new window ends ToggleShowDesktop. */
 	show_desktop_end(server);
+	foreign_sync(server);
 
 	update_shown_title(view);
 	struct rule_props rp;
@@ -487,6 +488,8 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 	bool was_focused = focused_view(server) == view;
 	wl_list_remove(&view->link);
 	wl_list_init(&view->link);
+	foreign_view_gone(view);
+	foreign_sync(server);
 	view->marked = false;
 	struct frame *f = view->frame;
 	if (frame_count_views(f) > 1) {
@@ -522,6 +525,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	/* Called when the xdg_toplevel is destroyed. */
 	struct xdg_view *xv = wl_container_of(listener, xv, destroy);
 
+	foreign_view_gone(&xv->view);
 	wl_list_remove(&xv->map.link);
 	wl_list_remove(&xv->unmap.link);
 	wl_list_remove(&xv->commit.link);

@@ -64,6 +64,7 @@ void update_shown_title(struct view *view) {
 	view->shown_title = rules_title(&view->server->settings.rules,
 		view->impl->get_app_id(view), view->impl->get_title(view),
 		view->impl->is_dialog(view));
+	foreign_sync(view->server);
 }
 
 static void show_tab(struct view *view) {
@@ -163,6 +164,7 @@ void focus_view(struct view *view) {
 			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 	}
 	restack_fullscreen(server);
+	foreign_sync(server);
 }
 
 /* The mapped window whose dialog view is, or NULL. */
@@ -302,6 +304,7 @@ void unfocus_all(struct trinitywm_server *server) {
 		frame_set_focused(view->frame, false);
 	}
 	wlr_seat_keyboard_notify_clear_focus(server->seat);
+	foreign_sync(server);
 	restack_fullscreen(server);
 }
 
@@ -440,6 +443,7 @@ static void save_geometry(struct view *view) {
 /* Place the window as its state says: fullscreen over its output,
  * maximised ways across it, and its saved box the other ways. */
 void apply_geometry(struct view *view) {
+	foreign_sync(view->server);
 	struct frame *f = view->frame;
 	struct wlr_box area = output_area(view);
 	if (area.width <= 0 || area.height <= 0) {
@@ -470,6 +474,7 @@ void view_set_layer(struct view *view, enum frame_layer layer) {
 }
 
 void view_maximize(struct view *view, unsigned ways) {
+	foreign_sync(view->server);
 	view = view->frame->view; /* the frame's state, through its shown tab */
 	struct frame *f = view->frame;
 	if (ways == f->maximized) {
@@ -487,6 +492,7 @@ void view_maximize(struct view *view, unsigned ways) {
 }
 
 void view_set_fullscreen(struct view *view, bool fullscreen) {
+	foreign_sync(view->server);
 	view = view->frame->view;
 	struct frame *f = view->frame;
 	if (fullscreen == f->fullscreen) {
@@ -541,6 +547,7 @@ void focus_fallback(struct trinitywm_server *server) {
 /* Hide the window and give focus to the next one. Focusing it again
  * brings it back. */
 void view_iconify(struct view *view) {
+	foreign_sync(view->server);
 	view = view->frame->view;
 	struct trinitywm_server *server = view->server;
 	struct frame *f = view->frame;
@@ -910,9 +917,23 @@ struct wlr_box output_box(struct trinitywm_server *server,
 	return area;
 }
 
-/* The monitor popups show on: the one with the pointer, else the first.
- * (The multi-monitor work will refine this.) */
+/* The active monitor, for popups and new panels: the one with the window
+ * being moved, else the focused window's, else the pointer's, else the
+ * first. */
 struct wlr_box active_output_box(struct trinitywm_server *server) {
+	struct view *view = server->grabbed_view;
+	if (!view || server->cursor_mode == TINYWL_CURSOR_PASSTHROUGH) {
+		view = focused_view(server);
+		if (view && !frame_on_screen(server, view->frame)) {
+			view = NULL;
+		}
+	}
+	if (view) {
+		struct wlr_box area = output_full(view);
+		if (area.width > 0 && area.height > 0) {
+			return area;
+		}
+	}
 	struct wlr_output *output = wlr_output_layout_output_at(
 		server->output_layout, server->cursor->x, server->cursor->y);
 	if (!output && !wl_list_empty(&server->outputs)) {

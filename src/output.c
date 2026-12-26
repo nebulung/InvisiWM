@@ -108,16 +108,46 @@ void views_refit(struct trinitywm_server *server) {
 	}
 }
 
+/* Run MonitorHook in the background, with the monitors in
+ * TRINITYWM_MONITORS: "NAME WxH+X+Y" for each, a line each. */
+int monitor_hook_run(void *data) {
+	struct trinitywm_server *server = data;
+	const char *hook = server->settings.monitor_hook;
+	if (!hook) {
+		return 0;
+	}
+	char list[2048] = "";
+	size_t n = 0;
+	struct trinitywm_output *o;
+	wl_list_for_each_reverse(o, &server->outputs, link) {
+		struct wlr_box b = output_box(server, o->wlr_output);
+		int k = snprintf(list + n, sizeof(list) - n, "%s%s %dx%d+%d+%d",
+			n ? "\n" : "", o->wlr_output->name, b.width, b.height, b.x, b.y);
+		if (k < 0 || (size_t)k >= sizeof(list) - n) {
+			break;
+		}
+		n += (size_t)k;
+	}
+	setenv("TRINITYWM_MONITORS", list, 1);
+	spawn(hook);
+	unsetenv("TRINITYWM_MONITORS");
+	return 0;
+}
+
 void layout_change(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, layout_change);
 	layers_arrange(server);
 	views_refit(server);
+	if (server->monitor_hook_timer) {
+		wl_event_source_timer_update(server->monitor_hook_timer, 200);
+	}
 }
 
 static void output_destroy(struct wl_listener *listener, void *data) {
 	struct trinitywm_output *output = wl_container_of(listener, output, destroy);
 	layers_output_gone(output->server, output->wlr_output);
+	foreign_output_gone(output->server, output->wlr_output);
 
 	wl_list_remove(&output->frame.link);
 	wl_list_remove(&output->request_state.link);

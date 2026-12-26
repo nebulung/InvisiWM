@@ -94,6 +94,7 @@ struct settings {
 	struct rules rules;
 	char *theme;
 	char *terminal;
+	char *monitor_hook; /* run when the monitors change, or NULL */
 	uint32_t mod; /* what "Mod" stood for */
 	struct key_binding *keys;
 	size_t nkeys;

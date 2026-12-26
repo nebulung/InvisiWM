@@ -675,6 +675,44 @@ def layer_keyboard(wm):
     check(layers(wm)[0][4] == "-", "on demand: no keyboard until clicked")
 
 
+@test('Workspaces { Count = "2" }')
+def taskbar(wm):
+    bar = wm.client("bar")
+    bar.send("taskbar")
+    wm.open("one")
+    wm.open("two")
+    wait_for("the taskbar to see two focused", lambda:
+        bar.lines()[-1:] and "toplevel two [activated]" in bar.lines())
+    bar.send("tlact one")
+    wm.expect_focus("one", "a taskbar's activate")
+    bar.send("tlmin one")
+    wm.expect("one", "iconified", "a taskbar's minimise")
+    wait_for("the taskbar to see it", lambda:
+        "toplevel one [minimized]" in bar.lines())
+    bar.send("tlact one")
+    wm.expect("one", "", "activate brings it back")
+    bar.send("tlmax one")
+    wm.filled("one")
+    wm.action("SendToDesktop 2")
+    bar.send("tlact one")
+    wm.expect_focus("one", "activate on another workspace goes there")
+    check(wm.ctl("workspaces").splitlines()[2].split("\t")[1] == "shown",
+        "on workspace 2")
+    bar.send("tlclose two")
+    wait_for("two to close", lambda: "two" not in wm.windows())
+    wait_for("the taskbar to see it go", lambda:
+        "toplevel two closed" in bar.lines())
+
+
+@test('General { MonitorHook = '
+    '"echo \\"\\$TRINITYWM_MONITORS\\" > \\$HOME/hook.out" }')
+def monitor_hook(wm):
+    path = os.path.join(wm.dir, "hook.out")
+    wait_for("MonitorHook to run at the start", lambda:
+        os.path.exists(path) and open(path).read() == "HEADLESS-1 %dx%d+0+0\n"
+        % SCREEN)
+
+
 # ---- Running them -----------------------------------------------------------
 
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")

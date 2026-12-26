@@ -88,6 +88,11 @@ Milestone six, in progress:
   screens. A panel's exclusive zone is kept free: maximised and new
   windows stay out of it, and moved windows snap to it first, then to the
   screen's edge. A focused fullscreen window covers the panels.
+- Taskbars and docks see every window (wlr-foreign-toplevel), and can
+  focus, iconify, maximise, make fullscreen or close one.
+- Popups and new panels go on the active monitor: the one with the window
+  being moved, else the focused window's, else the pointer's.
+- `MonitorHook` runs a command when monitors come, go or change.
 
 ## Dependencies
 

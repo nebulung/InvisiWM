@@ -19,6 +19,7 @@ bool frame_on_screen(struct trinitywm_server *server, const struct frame *f) {
 }
 
 void frame_update_shown(struct trinitywm_server *server, struct frame *f) {
+	foreign_sync(server);
 	bool shown = frame_on_screen(server, f) && f->view && f->view->mapped;
 	if (!shown) {
 		forget_buttons(server, f);

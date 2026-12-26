@@ -97,6 +97,10 @@ struct trinitywm_server {
 	struct wl_list layer_surfaces;
 	struct layer_surface *focused_layer; /* it has the keyboard */
 
+	/* Taskbars: wlr-foreign-toplevel-management. */
+	struct wlr_foreign_toplevel_manager_v1 *foreign_mgr;
+	struct wl_event_source *foreign_idle;
+
 	/* Decorations: xdg-decoration, and KDE's older protocol that some GTK3
 	 * and Qt apps use instead. */
 	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_mgr;
@@ -177,6 +181,8 @@ struct trinitywm_server {
 	 * windows NextWindow steps through while its modifiers are held. */
 	struct popup *workspace_popup;
 	struct wl_event_source *workspace_popup_timer;
+	/* MonitorHook runs a moment after the monitors stop changing. */
+	struct wl_event_source *monitor_hook_timer;
 	struct popup *cycle_popup;
 	uint32_t used_keys[16];
 	size_t nused_keys;
@@ -360,6 +366,14 @@ void show_desktop_end(struct trinitywm_server *server);
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
 void views_refit(struct trinitywm_server *server);
+int monitor_hook_run(void *data);
+
+/* foreign.c */
+void foreign_init(struct trinitywm_server *server);
+void foreign_sync(struct trinitywm_server *server);
+void foreign_view_gone(struct view *view);
+void foreign_output_gone(struct trinitywm_server *server,
+	struct wlr_output *output);
 
 /* layer.c */
 void server_new_layer_surface(struct wl_listener *listener, void *data);

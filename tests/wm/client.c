@@ -16,8 +16,9 @@
 #include "keyboard-shortcuts-inhibit-client-protocol.h"
 #include "primary-selection-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
+#include "wlr-foreign-toplevel-client-protocol.h"
 static struct wl_display *dpy; static struct wl_compositor *comp; static struct wl_shm *shm;
-static struct xdg_wm_base *wm; static struct wl_seat *seat; static struct zxdg_decoration_manager_v1 *deco; static struct zwp_primary_selection_device_manager_v1 *psm; static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *inhib; static struct zwlr_layer_shell_v1 *lsh;
+static struct xdg_wm_base *wm; static struct wl_seat *seat; static struct zxdg_decoration_manager_v1 *deco; static struct zwp_primary_selection_device_manager_v1 *psm; static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *inhib; static struct zwlr_layer_shell_v1 *lsh; static struct wl_registry *reg; static uint32_t ftm_name;
 struct win { struct wl_surface *s; struct xdg_surface *x; struct xdg_toplevel *t; struct xdg_popup *p; int w,h; bool want; const char *name; };
 static struct win top={.w=300,.h=200,.name="top"}, pop={.w=200,.h=150,.name="popup"};
 #define LOG(...) (printf(__VA_ARGS__), fflush(stdout))
@@ -67,16 +68,32 @@ static void caps(void*d,struct wl_seat*s,uint32_t c){static bool P,K; if((c&1)&&
 static void sn(void*d,struct wl_seat*s,const char*n){} static const struct wl_seat_listener sl={caps,sn};
 static void glob(void*d,struct wl_registry*r,uint32_t n,const char*i,uint32_t v){
 #define B(I,ptr,ver) if(!strcmp(i,I.name)) ptr=wl_registry_bind(r,n,&I,v<ver?v:ver)
- B(wl_compositor_interface,comp,4); B(wl_shm_interface,shm,1); B(wl_seat_interface,seat,5); B(xdg_wm_base_interface,wm,3); B(zwp_primary_selection_device_manager_v1_interface,psm,1); B(wl_data_device_manager_interface,ddm,3); B(zxdg_decoration_manager_v1_interface,deco,1); B(zwp_keyboard_shortcuts_inhibit_manager_v1_interface,inhib,1); B(zwlr_layer_shell_v1_interface,lsh,4);} 
+ B(wl_compositor_interface,comp,4); B(wl_shm_interface,shm,1); B(wl_seat_interface,seat,5); B(xdg_wm_base_interface,wm,3); B(zwp_primary_selection_device_manager_v1_interface,psm,1); B(wl_data_device_manager_interface,ddm,3); B(zxdg_decoration_manager_v1_interface,deco,1); B(zwp_keyboard_shortcuts_inhibit_manager_v1_interface,inhib,1); B(zwlr_layer_shell_v1_interface,lsh,4); if(!strcmp(i,zwlr_foreign_toplevel_manager_v1_interface.name))ftm_name=n;} 
 /* A panel: layer-shell, along the top. */
 static struct wl_surface *ps; static struct zwlr_layer_surface_v1 *pl_;
 static void lconf(void*d,struct zwlr_layer_surface_v1*l,uint32_t ser,uint32_t w,uint32_t h){zwlr_layer_surface_v1_ack_configure(l,ser);LOG("panel configure %ux%u\n",w,h);wl_surface_attach(ps,buf(w?w:100,h?h:30,0xff222222),0,0);wl_surface_damage(ps,0,0,9999,9999);wl_surface_commit(ps);}
 static void lclosed(void*d,struct zwlr_layer_surface_v1*l){LOG("panel closed\n");}
 static const struct zwlr_layer_surface_v1_listener lsl={lconf,lclosed};
 static void panel(int zone,int kbd){ps=wl_compositor_create_surface(comp);pl_=zwlr_layer_shell_v1_get_layer_surface(lsh,ps,0,ZWLR_LAYER_SHELL_V1_LAYER_TOP,"panel");zwlr_layer_surface_v1_add_listener(pl_,&lsl,0);zwlr_layer_surface_v1_set_size(pl_,0,30);zwlr_layer_surface_v1_set_anchor(pl_,1|4|8);zwlr_layer_surface_v1_set_exclusive_zone(pl_,zone);zwlr_layer_surface_v1_set_keyboard_interactivity(pl_,kbd);wl_surface_commit(ps);}
+/* A taskbar: wlr-foreign-toplevel, bound on "taskbar". */
+static struct zwlr_foreign_toplevel_manager_v1 *ftm;
+struct tl { struct zwlr_foreign_toplevel_handle_v1 *h; char title[64], st[64]; struct tl *next; }; static struct tl *tls;
+static void tl_title(void*d,struct zwlr_foreign_toplevel_handle_v1*h,const char*t){struct tl*x=d;snprintf(x->title,sizeof(x->title),"%s",t);}
+static void tl_app(void*d,struct zwlr_foreign_toplevel_handle_v1*h,const char*a){}
+static void tl_oe(void*d,struct zwlr_foreign_toplevel_handle_v1*h,struct wl_output*o){} static void tl_ol(void*d,struct zwlr_foreign_toplevel_handle_v1*h,struct wl_output*o){}
+static const char *const tl_names[]={"maximized","minimized","activated","fullscreen"};
+static void tl_state(void*d,struct zwlr_foreign_toplevel_handle_v1*h,struct wl_array*a){struct tl*x=d;uint32_t*v;x->st[0]=0;wl_array_for_each(v,a)if(*v<4)sprintf(x->st+strlen(x->st),"%s%s",x->st[0]?",":"",tl_names[*v]);}
+static void tl_done(void*d,struct zwlr_foreign_toplevel_handle_v1*h){struct tl*x=d;LOG("toplevel %s [%s]\n",x->title,x->st);}
+static void tl_closed(void*d,struct zwlr_foreign_toplevel_handle_v1*h){struct tl*x=d;LOG("toplevel %s closed\n",x->title);x->title[0]=0;}
+static void tl_parent(void*d,struct zwlr_foreign_toplevel_handle_v1*h,struct zwlr_foreign_toplevel_handle_v1*p){}
+static const struct zwlr_foreign_toplevel_handle_v1_listener tll={tl_title,tl_app,tl_oe,tl_ol,tl_state,tl_done,tl_closed,tl_parent};
+static void ftm_top(void*d,struct zwlr_foreign_toplevel_manager_v1*m,struct zwlr_foreign_toplevel_handle_v1*h){struct tl*x=calloc(1,sizeof(*x));x->h=h;x->next=tls;tls=x;zwlr_foreign_toplevel_handle_v1_add_listener(h,&tll,x);}
+static void ftm_fin(void*d,struct zwlr_foreign_toplevel_manager_v1*m){}
+static const struct zwlr_foreign_toplevel_manager_v1_listener ftml={ftm_top,ftm_fin};
+static struct zwlr_foreign_toplevel_handle_v1 *tl_find(const char*t){for(struct tl*x=tls;x;x=x->next)if(!strcmp(x->title,t))return x->h;LOG("no toplevel %s\n",t);return 0;}
 static void gone(void*d,struct wl_registry*r,uint32_t n){} static const struct wl_registry_listener rl={glob,gone};
 static struct xdg_positioner*positioner(int x,int y){struct xdg_positioner*q=xdg_wm_base_create_positioner(wm);xdg_positioner_set_size(q,200,150);xdg_positioner_set_anchor_rect(q,x,y,1,1);xdg_positioner_set_anchor(q,XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT);xdg_positioner_set_gravity(q,XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);xdg_positioner_set_constraint_adjustment(q,1|2|4|8);return q;}
-static void cmd(char*l){int a=0,b=0;char c[32]="";sscanf(l,"%31s %d %d",c,&a,&b);
+static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d",c,&a,&b);sscanf(l,"%*s %63s",w);
  if(!strcmp(c,"map")){top.want=1;xdg_toplevel_set_title(top.t,me);xdg_toplevel_set_app_id(top.t,me);/* unmapping forgets them */wl_surface_attach(top.s,0,0,0);wl_surface_commit(top.s);} 
  else if(!strcmp(c,"draw")){top.want=1;wl_surface_attach(top.s,buf(top.w,top.h,0xff3366aa),0,0);wl_surface_damage(top.s,0,0,9999,9999);wl_surface_commit(top.s);}
  else if(!strcmp(c,"unmap")){top.want=0;wl_surface_attach(top.s,0,0,0);wl_surface_commit(top.s);} 
@@ -92,9 +109,11 @@ static void cmd(char*l){int a=0,b=0;char c[32]="";sscanf(l,"%31s %d %d",c,&a,&b)
  else if(!strcmp(c,"select")||!strcmp(c,"badselect")){if(!psm)LOG("no primary selection\n");else{struct zwp_primary_selection_source_v1*q=zwp_primary_selection_device_manager_v1_create_source(psm);zwp_primary_selection_source_v1_add_listener(q,&psl,0);zwp_primary_selection_source_v1_offer(q,"text/plain");zwp_primary_selection_device_v1_set_selection(psd,q,c[0]=='b'?1:press_serial);}}
  else if(!strcmp(c,"panel"))panel(a,b); else if(!strcmp(c,"unpanel")){zwlr_layer_surface_v1_destroy(pl_);wl_surface_destroy(ps);}
  else if(!strcmp(c,"lpopup")){pop.want=1;pop.s=wl_compositor_create_surface(comp);pop.x=xdg_wm_base_get_xdg_surface(wm,pop.s);xdg_surface_add_listener(pop.x,&xl,&pop);pop.p=xdg_surface_get_popup(pop.x,NULL,positioner(a,b));xdg_popup_add_listener(pop.p,&pl,0);zwlr_layer_surface_v1_get_popup(pl_,pop.p);wl_surface_commit(pop.s);}
+ else if(!strcmp(c,"taskbar")){ftm=wl_registry_bind(reg,ftm_name,&zwlr_foreign_toplevel_manager_v1_interface,3);zwlr_foreign_toplevel_manager_v1_add_listener(ftm,&ftml,0);}
+ else if(!strncmp(c,"tl",2)){struct zwlr_foreign_toplevel_handle_v1*h=tl_find(w);if(h){if(!strcmp(c,"tlact"))zwlr_foreign_toplevel_handle_v1_activate(h,seat);else if(!strcmp(c,"tlmin"))zwlr_foreign_toplevel_handle_v1_set_minimized(h);else if(!strcmp(c,"tlmax"))zwlr_foreign_toplevel_handle_v1_set_maximized(h);else if(!strcmp(c,"tlclose"))zwlr_foreign_toplevel_handle_v1_close(h);}}
  else if(!strcmp(c,"sync")){wl_display_roundtrip(dpy);LOG("synced\n");return;}
  else if(!strcmp(c,"quit"))exit(0); LOG("did %s\n",c);} 
-int main(int argc,char**argv){dpy=wl_display_connect(0);if(!dpy)return 3;struct wl_registry*r=wl_display_get_registry(dpy);wl_registry_add_listener(r,&rl,0);wl_display_roundtrip(dpy);
+int main(int argc,char**argv){dpy=wl_display_connect(0);if(!dpy)return 3;struct wl_registry*r=reg=wl_display_get_registry(dpy);wl_registry_add_listener(r,&rl,0);wl_display_roundtrip(dpy);
  xdg_wm_base_add_listener(wm,&wl,0);if(seat)wl_seat_add_listener(seat,&sl,0);if(argc>1)me=argv[1];if(ddm&&seat){dd=wl_data_device_manager_get_data_device(ddm,seat);wl_data_device_add_listener(dd,&ddl,0);}if(psm&&seat){psd=zwp_primary_selection_device_manager_v1_get_device(psm,seat);zwp_primary_selection_device_v1_add_listener(psd,&pdl,0);}signal(SIGCHLD,SIG_IGN);
  top.s=wl_compositor_create_surface(comp);top.x=xdg_wm_base_get_xdg_surface(wm,top.s);xdg_surface_add_listener(top.x,&xl,&top);top.t=xdg_surface_get_toplevel(top.x);xdg_toplevel_add_listener(top.t,&tl,0);
  xdg_toplevel_set_title(top.t,argc>1?argv[1]:"tc");xdg_toplevel_set_app_id(top.t,argc>1?argv[1]:"tc");

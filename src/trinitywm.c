@@ -468,6 +468,7 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&server.views);
 	wl_list_init(&server.frames);
 	server.workspace_count = server.settings.workspaces;
+	foreign_init(&server);
 	wl_list_init(&server.layer_surfaces);
 	server.layer_shell = wlr_layer_shell_v1_create(server.wl_display, 4);
 	server.new_layer_surface.notify = server_new_layer_surface;
@@ -607,6 +608,12 @@ int main(int argc, char *argv[]) {
 		chain_popup_timeout, &server);
 	server.workspace_popup_timer = wl_event_loop_add_timer(loop,
 		workspace_popup_timeout, &server);
+	/* MonitorHook runs once at the start too, for the first monitors. */
+	server.monitor_hook_timer = wl_event_loop_add_timer(loop,
+		monitor_hook_run, &server);
+	if (server.monitor_hook_timer) {
+		wl_event_source_timer_update(server.monitor_hook_timer, 200);
+	}
 	wl_display_run(server.wl_display);
 	reset_chains(&server, -1);
 	if (server.repeat_timer) {
@@ -623,6 +630,9 @@ int main(int argc, char *argv[]) {
 	}
 	if (server.workspace_popup_timer) {
 		wl_event_source_remove(server.workspace_popup_timer);
+	}
+	if (server.monitor_hook_timer) {
+		wl_event_source_remove(server.monitor_hook_timer);
 	}
 	for (size_t i = 0; i < sizeof(signals) / sizeof(signals[0]); i++) {
 		if (signals[i]) {

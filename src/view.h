@@ -15,6 +15,7 @@ struct view;
 struct frame;
 struct wlr_surface;
 struct wlr_scene_tree;
+struct foreign_toplevel;
 
 struct view_impl {
 	/* The surface that gets keyboard focus. */
@@ -68,6 +69,7 @@ struct view {
 	float opacity_focused, opacity_unfocused; /* a rule's Opacity, 0-1 */
 	char *shown_title;                 /* its title as a Title rule
 	                                    * rewrote it, or NULL */
+	struct foreign_toplevel *foreign;  /* its taskbar handle, while shown */
 };
 
 /* The title to show for a window. */
