@@ -59,7 +59,8 @@ Milestone two:
 - Reload with the Reconfigure action, `kill -HUP`, or
   `trinitywm-ctl reload`. A file with a mistake changes nothing.
 - `trinitywm-ctl` runs actions, lists windows and reloads:
-  `trinitywm-ctl action "Close"`, `trinitywm-ctl windows`.
+  `trinitywm-ctl action "Close"`, `trinitywm-ctl windows`,
+  `trinitywm-ctl popups`.
 
 Milestone three, in progress:
 - Keys written the Openbox way (`W-S-a`), as `Mod+Shift+A`, or PekWM's
@@ -80,6 +81,8 @@ Milestone six, in progress:
   number, next or previous, by direction in the grid, or back to the last.
   Send a window to one, or take it along. Sticky windows show on all of
   them. Rules can open a window on a workspace, or sticky.
+- A popup with the workspace's name and grid on each switch, and a list of
+  the windows while Alt-Tab is held. Both are drawn by the theme.
 
 ## Dependencies
 

@@ -189,9 +189,26 @@ static void set_builtin_layout(struct theme *t) {
 	t->resize.corner = 16;
 	t->popup.padding = (struct theme_box){10, 6, 10, 6};
 	t->popup.text = (struct theme_colour){0.93, 0.93, 0.93, 1};
-	t->popup.background = (struct theme_colour){0.12, 0.12, 0.12, 0.92};
-	t->popup.border_colour = (struct theme_colour){0.5, 0.5, 0.5, 1};
-	t->popup.border_width = 1;
+	t->popup.look.background = (struct theme_colour){0.12, 0.12, 0.12, 0.92};
+	t->popup.look.border_colour = (struct theme_colour){0.5, 0.5, 0.5, 1};
+	t->popup.look.border_width = 1;
+	t->popup.spacing = 6;
+	t->popup.item_padding = (struct theme_box){6, 3, 6, 3};
+	t->popup.item.text = t->popup.text;
+	t->popup.selected.look.background =
+		(struct theme_colour){0.29, 0.42, 0.62, 1};
+	t->popup.selected.text = (struct theme_colour){1, 1, 1, 1};
+	t->popup.cell_width = 24;
+	t->popup.cell_height = 16;
+	t->popup.cell_gap = 4;
+	t->popup.cell.background = (struct theme_colour){0.25, 0.25, 0.25, 1};
+	t->popup.cell.border_colour = (struct theme_colour){0.5, 0.5, 0.5, 1};
+	t->popup.cell.border_width = 1;
+	t->popup.current_cell.background =
+		(struct theme_colour){0.29, 0.42, 0.62, 1};
+	t->popup.current_cell.border_colour =
+		(struct theme_colour){0.85, 0.85, 0.85, 1};
+	t->popup.current_cell.border_width = 1;
 }
 
 static void clear_picture(struct theme_picture *p) {
@@ -258,8 +275,12 @@ void theme_destroy(struct theme *t) {
 	clear_picture(&t->frame);
 	clear_picture(&t->titlebar.picture);
 	clear_buttons(t);
-	if (t->popup.picture) {
-		cairo_surface_destroy(t->popup.picture);
+	struct theme_look *looks[] = {&t->popup.look, &t->popup.item.look,
+		&t->popup.selected.look, &t->popup.cell, &t->popup.current_cell};
+	for (size_t i = 0; i < sizeof(looks) / sizeof(looks[0]); i++) {
+		if (looks[i]->picture) {
+			cairo_surface_destroy(looks[i]->picture);
+		}
 	}
 	free(t->name);
 	free(t->title.font);
@@ -465,8 +486,28 @@ static void fit_slice(struct loader *ld, const char *section,
 	}
 }
 
+static void get_fill(struct loader *ld, const char *section,
+	enum theme_fill out[4]);
+
+/* A box's look from section: Picture (with Fill and Slice), or Background,
+ * BorderColour and BorderWidth. Keys not there keep what look has. */
+static void get_look(struct loader *ld, const char *section,
+		struct theme_look *look) {
+	get_colour(ld, section, "Background", &look->background);
+	get_colour(ld, section, "BorderColor", &look->border_colour);
+	get_colour(ld, section, "BorderColour", &look->border_colour);
+	get_ints(ld, section, "BorderWidth", &look->border_width, 1, 0);
+	look->picture = get_image(ld, section, "Picture");
+	if (look->picture) {
+		get_fill(ld, section, look->fill);
+		get_box(ld, section, "Slice", &look->slice);
+		fit_slice(ld, section, &look->slice, look->picture,
+			ld->theme->image_scale);
+	}
+}
+
 /* Each known section and its keys; anything else gets a warning. */
-static const char *const known_keys[][12] = {
+static const char *const known_keys[][13] = {
 	{"Theme", "Name", "Format"},
 	{"Frame", "Focused", "Unfocused", "ImageScale", "Border", "Slice",
 		"MinimumSize", "ClickThrough", "Fill", "Attention"},
@@ -476,6 +517,14 @@ static const char *const known_keys[][12] = {
 		"Unfocused", "Attention"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
+	{"Popup.Item", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Popup.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Popup.Cell", "Picture", "Slice", "Fill", "Size", "Gap",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Popup.CurrentCell", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 };
 
@@ -550,7 +599,7 @@ static void check_entry(struct loader *ld, const struct conf_entry *e,
 			continue;
 		}
 		known_section = true;
-		for (int k = 1; k < 12 && known_keys[s][k]; k++) {
+		for (int k = 1; k < 13 && known_keys[s][k]; k++) {
 			known = known || strcasecmp(e->key, known_keys[s][k]) == 0;
 		}
 	}
@@ -934,17 +983,22 @@ static struct theme *load_theme(struct loader *ld_) {
 	/* After the frame, which sets ImageScale and may reset the layout. */
 	get_box(&ld, "Popup", "Padding", &t->popup.padding);
 	get_colour(&ld, "Popup", "Text", &t->popup.text);
-	get_colour(&ld, "Popup", "Background", &t->popup.background);
-	get_colour(&ld, "Popup", "BorderColor", &t->popup.border_colour);
-	get_colour(&ld, "Popup", "BorderColour", &t->popup.border_colour);
-	get_ints(&ld, "Popup", "BorderWidth", &t->popup.border_width, 1, 0);
-	t->popup.picture = get_image(&ld, "Popup", "Picture");
-	if (t->popup.picture) {
-		get_fill(&ld, "Popup", t->popup.fill);
-		get_box(&ld, "Popup", "Slice", &t->popup.slice);
-		fit_slice(&ld, "Popup", &t->popup.slice, t->popup.picture,
-			t->image_scale);
+	get_ints(&ld, "Popup", "Spacing", &t->popup.spacing, 1, 0);
+	get_look(&ld, "Popup", &t->popup.look);
+	t->popup.item.text = t->popup.text;
+	get_box(&ld, "Popup.Item", "Padding", &t->popup.item_padding);
+	get_colour(&ld, "Popup.Item", "Text", &t->popup.item.text);
+	get_look(&ld, "Popup.Item", &t->popup.item.look);
+	get_colour(&ld, "Popup.Selected", "Text", &t->popup.selected.text);
+	get_look(&ld, "Popup.Selected", &t->popup.selected.look);
+	int size[2];
+	if (get_ints(&ld, "Popup.Cell", "Size", size, 2, 1)) {
+		t->popup.cell_width = size[0];
+		t->popup.cell_height = size[1];
 	}
+	get_ints(&ld, "Popup.Cell", "Gap", &t->popup.cell_gap, 1, 0);
+	get_look(&ld, "Popup.Cell", &t->popup.cell);
+	get_look(&ld, "Popup.CurrentCell", &t->popup.current_cell);
 	widen_resize_zones(t);
 	return t;
 }

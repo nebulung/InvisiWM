@@ -559,6 +559,30 @@ def workspaces(wm):
     wm.expect("two", "", "a reload with one workspace")
 
 
+@test('Workspaces { Count = "3" Names = "Web" PopupTime = "400" }')
+def workspace_popup(wm):
+    check(wm.ctl("popups") == "ok\n", "no popup at the start")
+    wm.action("GoToDesktop 2")
+    check(wm.ctl("popups").splitlines()[1:] ==
+        ["workspace\ttitle\tWorkspace 2", "workspace\tcells\t3\t2"],
+        "the popup after GoToDesktop 2")
+    wm.action("GoToDesktop 1")
+    check("workspace\ttitle\tWeb" in wm.ctl("popups"), "the popup follows")
+    wait_for("the workspace popup to go",
+        lambda: wm.ctl("popups") == "ok\n")
+    # From trinitywm-ctl no modifier is held, so the cycle ends at once
+    # and its list never shows.
+    wm.open("one")
+    wm.open("two")
+    wm.action("NextWindow")
+    wm.expect_focus("one", "NextWindow")
+    check("cycle" not in wm.ctl("popups"), "no list without a modifier")
+    wm.write_config('Workspaces { PopupTime = "0" }')
+    wm.ctl("reload")
+    wm.action("GoToDesktop 2")
+    check(wm.ctl("popups") == "ok\n", "PopupTime 0: no popup")
+
+
 # ---- Running them -----------------------------------------------------------
 
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")

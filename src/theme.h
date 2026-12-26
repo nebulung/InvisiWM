@@ -82,6 +82,22 @@ struct theme_picture {
 	enum theme_fill fill[4];  /* left top right bottom strips */
 };
 
+/* A box: nine-slice from a picture if it has one, else filled with
+ * Background inside a BorderWidth frame of BorderColour. */
+struct theme_look {
+	cairo_surface_t *picture;   /* may be NULL */
+	struct theme_box slice;
+	enum theme_fill fill[4];
+	struct theme_colour background, border_colour;
+	int border_width;
+};
+
+/* A row in a popup's list: its box and its text colour. */
+struct theme_item {
+	struct theme_look look;
+	struct theme_colour text;
+};
+
 struct theme_button {
 	bool shown;
 	bool from_right;  /* x is measured from the frame's right edge */
@@ -134,16 +150,20 @@ struct theme {
 		int corner;
 	} resize;
 
-	/* Small boxes of text, such as the keys typed in a key chain. With a
-	 * picture it is drawn nine-slice; without, as a plain box. */
+	/* Popups: the keys typed in a key chain, the workspace popup and the
+	 * NextWindow list. The box holds an optional title line, an optional
+	 * list of rows and an optional grid of workspace cells, Spacing
+	 * apart. */
 	struct {
-		cairo_surface_t *picture;   /* may be NULL */
-		struct theme_box slice;
-		enum theme_fill fill[4];
-		struct theme_box padding;   /* room around the text */
+		struct theme_look look;
+		struct theme_box padding;   /* room around what is inside */
 		char *font;
-		struct theme_colour text, background, border_colour;
-		int border_width;
+		struct theme_colour text;
+		int spacing;
+		struct theme_box item_padding;  /* room around each row's text */
+		struct theme_item item, selected;
+		int cell_width, cell_height, cell_gap;
+		struct theme_look cell, current_cell;
 	} popup;
 };
 

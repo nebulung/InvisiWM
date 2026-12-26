@@ -127,6 +127,8 @@ struct settings {
 	char *workspace_names[SETTINGS_MAX_WORKSPACES];
 	bool workspace_wrap;
 	int workspace_last_delay; /* ms */
+	int workspace_popup_time; /* ms the popup shows on a switch; 0: never */
+	bool cycle_popup;         /* list the windows while NextWindow cycles */
 };
 
 /* Fill s from conf, which may be empty. nested picks NestedModifier over

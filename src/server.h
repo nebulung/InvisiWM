@@ -161,6 +161,11 @@ struct trinitywm_server {
 	struct wl_event_source *chain_popup_timer;
 	struct popup *chain_popup;
 	bool chain_popup_shown;
+	/* The workspace's name and grid for a moment after a switch, and the
+	 * windows NextWindow steps through while its modifiers are held. */
+	struct popup *workspace_popup;
+	struct wl_event_source *workspace_popup_timer;
+	struct popup *cycle_popup;
 	uint32_t used_keys[16];
 	size_t nused_keys;
 
@@ -249,6 +254,7 @@ void focus_fallback(struct trinitywm_server *server);
 void view_iconify(struct view *view);
 void cycle_end(struct trinitywm_server *server);
 struct view *cycle_step(struct trinitywm_server *server, int step);
+void cycle_popup_update(struct trinitywm_server *server);
 struct frame *new_frame(struct trinitywm_server *server,
 		enum frame_layer layer, struct view *view, const struct theme *theme);
 void destroy_frame(struct trinitywm_server *server, struct frame *f);
@@ -260,6 +266,7 @@ struct place_box frame_place_box(struct view *view);
 struct place_box *other_frames(struct view *view, size_t *count);
 struct wlr_box output_box(struct trinitywm_server *server,
 		struct wlr_output *output);
+struct wlr_box active_output_box(struct trinitywm_server *server);
 void place_new_view(struct view *view, const struct rule_props *rp);
 void apply_window_rules(struct view *view, const struct rule_props *p);
 bool apply_rules(struct view *view, const struct rule_props *p);
@@ -328,6 +335,7 @@ void workspace_switch(struct trinitywm_server *server, int ws, bool refocus);
 void view_send_to_workspace(struct view *view, int ws, bool follow);
 void view_set_sticky(struct view *view, bool sticky);
 void workspaces_configure(struct trinitywm_server *server);
+int workspace_popup_timeout(void *data);
 
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);

@@ -321,9 +321,9 @@ Each milestone is a set of small commits that build and run nested.
 | 3 | Keys (chains, chroot, popup); mouse contexts × events; context fallback; If/ForEach | — |
 | 4 | Frame/client split, tabs, grouping; shade, maximise, iconify, sticky, above | Step 3: buttons and states |
 | 5 | Per-app rules; placement list + Smart; snapping; keyboard move/resize; layers; focus policy; urgency | Step 4: variants |
-| 6 | Workspaces, multi-monitor, layer-shell, foreign-toplevel | Step 5: shadows |
+| 6 | Workspaces, multi-monitor, layer-shell, foreign-toplevel, Alt-Tab popup | Step 5: shadows |
 | S | Session: login entry, XWayland, lock, idle, screencopy and portals, clipboard, output management (§14). After this it can replace the desktop. | — |
-| 7 | Menus (incl. dynamic), Alt-Tab popup, search and command dialogs | Texture parts |
+| 7 | Menus (incl. dynamic), search and command dialogs | Texture parts |
 | 8 | Theme loaders: PekWM, then Openbox, then Emerald | — |
 
 ## 18. Decisions needed from you

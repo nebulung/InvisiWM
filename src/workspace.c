@@ -37,14 +37,47 @@ const char *workspace_name(struct trinitywm_server *server, int ws,
 	return buf;
 }
 
+/* The grid's width: rows are filled first. */
+static int grid_cols(struct trinitywm_server *server) {
+	int n = server->workspace_count;
+	int rows = server->settings.workspace_rows;
+	rows = rows < 1 ? 1 : rows > n ? n : rows;
+	return (n + rows - 1) / rows;
+}
+
+/* The workspace's name over a grid of every workspace, for PopupTime ms. */
+static void workspace_popup_show(struct trinitywm_server *server) {
+	int ms = server->settings.workspace_popup_time;
+	if (ms <= 0 || !server->workspace_popup) {
+		return;
+	}
+	char buf[32];
+	struct popup_content c = {
+		.title = workspace_name(server, server->workspace, buf, sizeof(buf)),
+		.selected = -1,
+		.cells = server->workspace_count,
+		.cols = grid_cols(server),
+		.current = server->workspace,
+	};
+	popup_show_centred(server->workspace_popup, server->theme, &c,
+		frame_scale(server), active_output_box(server));
+	if (server->workspace_popup_timer) {
+		wl_event_source_timer_update(server->workspace_popup_timer, ms);
+	}
+}
+
+int workspace_popup_timeout(void *data) {
+	struct trinitywm_server *server = data;
+	popup_hide(server->workspace_popup);
+	return 0;
+}
+
 /* Step from ws along a row or a column of the grid. Rows are filled
  * first, so the last row may be short. */
 static int grid_step(struct trinitywm_server *server, int ws, int dx,
 		int dy) {
 	int n = server->workspace_count;
-	int rows = server->settings.workspace_rows;
-	rows = rows < 1 ? 1 : rows > n ? n : rows;
-	int cols = (n + rows - 1) / rows;
+	int cols = grid_cols(server);
 	int row = ws / cols, col = ws % cols;
 	bool wrap = server->settings.workspace_wrap;
 	if (dx) {
@@ -126,6 +159,7 @@ void workspace_switch(struct trinitywm_server *server, int ws, bool refocus) {
 	}
 	/* Other windows are under the pointer now. */
 	pointer_refresh_later(server);
+	workspace_popup_show(server);
 	wlr_log(WLR_DEBUG, "workspace %d of %d", ws + 1,
 		server->workspace_count);
 }

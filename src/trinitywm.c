@@ -285,9 +285,26 @@ static void handle_ctl(void *data, const char *request,
 				one_line(workspace_name(server, i, buf, sizeof(buf)), name,
 					sizeof(name)));
 		}
+	} else if (verb_len == 6 && strncmp(request, "popups", 6) == 0) {
+		ctl_printf(reply, "ok\n");
+		const struct { const char *name; struct popup *popup; } popups[] = {
+			{"chain", server->chain_popup},
+			{"workspace", server->workspace_popup},
+			{"cycle", server->cycle_popup},
+		};
+		for (size_t i = 0; i < sizeof(popups) / sizeof(popups[0]); i++) {
+			const char *text = popup_text(popups[i].popup);
+			while (text && *text) {
+				const char *end = strchr(text, '\n');
+				size_t len = end ? (size_t)(end - text) : strlen(text);
+				ctl_printf(reply, "%s\t%.*s\n", popups[i].name, (int)len,
+					text);
+				text += len + (end != NULL);
+			}
+		}
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
-		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\nreload\n"
-			"help\n");
+		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\npopups\n"
+			"reload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",
 			(int)verb_len, request);
@@ -424,6 +441,8 @@ int main(int argc, char *argv[]) {
 	}
 	server.overlay_tree = wlr_scene_tree_create(&server.scene->tree);
 	server.chain_popup = popup_create(server.overlay_tree);
+	server.workspace_popup = popup_create(server.overlay_tree);
+	server.cycle_popup = popup_create(server.overlay_tree);
 	server.drag_tree = wlr_scene_tree_create(&server.scene->tree);
 
 	/* Set up xdg-shell version 3. The xdg-shell is a Wayland protocol which is
@@ -565,6 +584,8 @@ int main(int argc, char *argv[]) {
 	server.repeat_timer = wl_event_loop_add_timer(loop, repeat_key, &server);
 	server.chain_popup_timer = wl_event_loop_add_timer(loop,
 		chain_popup_timeout, &server);
+	server.workspace_popup_timer = wl_event_loop_add_timer(loop,
+		workspace_popup_timeout, &server);
 	wl_display_run(server.wl_display);
 	reset_chains(&server, -1);
 	if (server.repeat_timer) {
@@ -578,6 +599,9 @@ int main(int argc, char *argv[]) {
 	}
 	if (server.chain_popup_timer) {
 		wl_event_source_remove(server.chain_popup_timer);
+	}
+	if (server.workspace_popup_timer) {
+		wl_event_source_remove(server.workspace_popup_timer);
 	}
 	for (size_t i = 0; i < sizeof(signals) / sizeof(signals[0]); i++) {
 		if (signals[i]) {
@@ -595,6 +619,8 @@ int main(int argc, char *argv[]) {
 	 * server. */
 	wl_display_destroy_clients(server.wl_display);
 	popup_destroy(server.chain_popup);
+	popup_destroy(server.workspace_popup);
+	popup_destroy(server.cycle_popup);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);

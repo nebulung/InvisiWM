@@ -616,6 +616,7 @@ void cycle_end(struct trinitywm_server *server) {
 		return;
 	}
 	server->cycle.active = false;
+	popup_hide(server->cycle_popup);
 	struct view *reached = focused_view(server);
 	for (int i = wl_list_length(&server->views) - 1; i >= 0; i--) {
 		struct view *view = cycle_view(server, i);
@@ -628,6 +629,59 @@ void cycle_end(struct trinitywm_server *server) {
 		wl_list_remove(&reached->link);
 		wl_list_insert(&server->views, &reached->link);
 	}
+}
+
+/* Whether NextWindow can reach view: a frame counts once, as its shown
+ * tab, and only on the workspace shown. */
+static bool cycle_reaches(struct trinitywm_server *server, struct view *view) {
+	return view && view->mapped && view == view->frame->view &&
+		frame_here(server, view->frame);
+}
+
+/* List the windows NextWindow steps through, in its order, picking out the
+ * focused one. Shown only while the modifiers are held. Iconified windows
+ * are in brackets, as in Openbox. */
+void cycle_popup_update(struct trinitywm_server *server) {
+	if (!server->cycle.active || !server->cycle.mods ||
+			!server->settings.cycle_popup) {
+		popup_hide(server->cycle_popup);
+		return;
+	}
+	int n = wl_list_length(&server->views);
+	const char **rows = calloc(n ? n : 1, sizeof(*rows));
+	char **owned = calloc(n ? n : 1, sizeof(*owned));
+	struct view *focused = focused_view(server);
+	int count = 0, selected = -1;
+	for (int i = 0; i < n; i++) {
+		struct view *view = cycle_view(server, i);
+		if (!cycle_reaches(server, view)) {
+			continue;
+		}
+		if (focused && focused->frame == view->frame) {
+			selected = count;
+		}
+		const char *title = view_title(view);
+		if (view->frame->iconified) {
+			size_t len = strlen(title) + 3;
+			owned[count] = malloc(len);
+			snprintf(owned[count], len, "(%s)", title);
+			title = owned[count];
+		}
+		rows[count++] = title;
+	}
+	if (count == 0) {
+		popup_hide(server->cycle_popup);
+	} else {
+		struct popup_content c = { .rows = rows, .nrows = count,
+			.selected = selected, .current = -1 };
+		popup_show_centred(server->cycle_popup, server->theme, &c,
+			frame_scale(server), active_output_box(server));
+	}
+	for (int i = 0; i < count; i++) {
+		free(owned[i]);
+	}
+	free(owned);
+	free(rows);
 }
 
 /* Go to the next window in the focus order (step 1), or the previous one
@@ -643,8 +697,7 @@ struct view *cycle_step(struct trinitywm_server *server, int step) {
 	for (int i = 0; i < n && !to; i++) {
 		at = (at + step + n) % n;
 		struct view *view = cycle_view(server, at);
-		if (view && view == view->frame->view &&
-				frame_here(server, view->frame)) {
+		if (cycle_reaches(server, view)) {
 			to = view;
 		}
 	}
@@ -663,6 +716,8 @@ struct view *cycle_step(struct trinitywm_server *server, int step) {
 	if (!server->cycle.mods) {
 		/* No modifier to wait for, as from trinitywm-ctl or a chain. */
 		cycle_end(server);
+	} else {
+		cycle_popup_update(server);
 	}
 	return to;
 }
@@ -842,6 +897,19 @@ struct wlr_box output_box(struct trinitywm_server *server,
 		wlr_output_layout_get_box(server->output_layout, output, &area);
 	}
 	return area;
+}
+
+/* The monitor popups show on: the one with the pointer, else the first.
+ * (The multi-monitor work will refine this.) */
+struct wlr_box active_output_box(struct trinitywm_server *server) {
+	struct wlr_output *output = wlr_output_layout_output_at(
+		server->output_layout, server->cursor->x, server->cursor->y);
+	if (!output && !wl_list_empty(&server->outputs)) {
+		struct trinitywm_output *o =
+			wl_container_of(server->outputs.prev, o, link);
+		output = o->wlr_output;
+	}
+	return output_box(server, output);
 }
 
 /* The output a rule's Monitor names: a number from 1, in the order the

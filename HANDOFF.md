@@ -25,11 +25,14 @@ The fix list is finished: the TTY test passed on 2026-12-26.
 1. **Milestone 6:** workspaces, multiple monitors, layer-shell and
    foreign-toplevel. Done so far: the workspace core (`src/workspace.c`:
    grid, names, go, send, take, last, sticky, rules, `trinitywm-ctl
-   workspaces`). Next: the workspace popup (skinnable), Add/RemoveDesktop
-   and ToggleShowDesktop, then layer-shell and the usable area. Then S (running as a login session, with XWayland), 7
-   (menus and the Alt-Tab popup) and 8 (theme loaders). See
-   `docs/feature-plan.md`. Whether the Alt-Tab popup moves up from 7 to 6 is
-   for the user to decide.
+   workspaces`), and the popups: one shared renderer in `src/popup.c`
+   (title, rows, cell grid; theme sections Popup, Popup.Item,
+   Popup.Selected, Popup.Cell, Popup.CurrentCell) used by the workspace
+   popup and the Alt-Tab list (moved up from 7 by the user on 2026-12-26),
+   seen through `trinitywm-ctl popups`. Next: Add/RemoveDesktop and
+   ToggleShowDesktop, then layer-shell and the usable area. Then S (running
+   as a login session, with XWayland), 7 (menus, search and command
+   dialogs) and 8 (theme loaders). See `docs/feature-plan.md`.
 
 ## Build, test and run nested
 
@@ -63,7 +66,7 @@ manager scripts and AddressSanitizer.
 | `src/action.c` | Action lists for keys, mouse, rules and `trinitywm-ctl` |
 | `src/rules.c` | Per-app rules |
 | `src/place.c`, `src/snap.c` | Placing new windows, and snapping |
-| `src/popup.c` | The key chain popup |
+| `src/popup.c` | Themed popups: key chain, workspace, Alt-Tab list |
 | `src/ctl.c` | The `trinitywm-ctl` control socket |
 
 ## Other files

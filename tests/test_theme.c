@@ -229,21 +229,34 @@ static void test_popup(void) {
 		"    Background = \"#00ff0080\"  BorderColor = \"#0000ff\"\n"
 		"    BorderWidth = \"3\"  Padding = \"1 2 3 4\"\n"
 		"    Picture = \"frame-focused.png\"  Slice = \"10 10 10 10\"\n"
-		"    Fill = \"Tile\"  Wobble = \"1\"\n"
+		"    Fill = \"Tile\"  Wobble = \"1\"  Spacing = \"9\"\n"
+		"    Item { Padding = \"5 5 5 5\" }\n"
+		"    Selected { Text = \"#00ff00\"  Picture = \"frame-focused.png\" }\n"
+		"    Cell { Size = \"30 20\"  Gap = \"-1\"  Background = \"#ffffff\" }\n"
+		"    CurrentCell { BorderWidth = \"2\" }\n"
 		"}\n");
 	struct theme *t = load(tmp);
-	CHECK(warnings == 2); /* no Frame picture, and Wobble */
+	CHECK(warnings == 3); /* no Frame picture, Wobble, and Gap */
 	CHECK(strcmp(t->popup.font, "Serif 12") == 0);
 	CHECK(t->popup.text.r == 1 && t->popup.text.g == 0);
-	CHECK(t->popup.background.g == 1 && t->popup.background.a < 0.6);
-	CHECK(t->popup.border_colour.b == 1 && t->popup.border_width == 3);
+	CHECK(t->popup.look.background.g == 1 && t->popup.look.background.a < 0.6);
+	CHECK(t->popup.look.border_colour.b == 1 &&
+		t->popup.look.border_width == 3);
 	CHECK(t->popup.padding.left == 1 && t->popup.padding.bottom == 4);
-	CHECK(t->popup.picture && t->popup.slice.left == 10);
-	CHECK(t->popup.fill[0] == THEME_FILL_TILE);
+	CHECK(t->popup.look.picture && t->popup.look.slice.left == 10);
+	CHECK(t->popup.look.fill[0] == THEME_FILL_TILE);
+	CHECK(t->popup.spacing == 9 && t->popup.item_padding.top == 5);
+	/* Rows' text follows the popup's unless the theme says otherwise. */
+	CHECK(t->popup.item.text.r == 1 && t->popup.selected.text.g == 1);
+	CHECK(t->popup.selected.look.picture && !t->popup.item.look.picture);
+	CHECK(t->popup.cell_width == 30 && t->popup.cell_height == 20);
+	CHECK(t->popup.cell_gap == 4 && t->popup.cell.background.b == 1);
+	CHECK(t->popup.current_cell.border_width == 2);
 	theme_destroy(t);
 
 	t = theme_builtin();
-	CHECK(t->popup.font && !t->popup.picture && t->popup.border_width == 1);
+	CHECK(t->popup.font && !t->popup.look.picture &&
+		t->popup.look.border_width == 1 && t->popup.cell_width > 0);
 	theme_destroy(t);
 }
 

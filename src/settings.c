@@ -613,11 +613,11 @@ static const char *const general_keys[] = {
 	"ChainTimeout", "ChainPopupDelay", "DoubleClickTime", "DragThreshold",
 	"Placement", "PlaceOn", "EdgeAttract", "EdgeResist", "WindowAttract",
 	"WindowResist", "FocusNew", "FocusNewChild", "FocusDelay",
-	"RaiseAfterClose",
+	"RaiseAfterClose", "CyclePopup",
 };
 
 static const char *const workspace_keys[] = {
-	"Count", "Rows", "Names", "Wrap", "LastDelay",
+	"Count", "Rows", "Names", "Wrap", "LastDelay", "PopupTime",
 };
 
 static const char *const keyboard_keys[] = {
@@ -695,6 +695,8 @@ static void load_workspaces(struct loader *l, const struct conf *conf) {
 	}
 	parse_number(l, find_entry(conf, "Workspaces", "LastDelay"),
 		"LastDelay", 0, 60000, false, &s->workspace_last_delay);
+	parse_number(l, find_entry(conf, "Workspaces", "PopupTime"),
+		"PopupTime", 0, 60000, false, &s->workspace_popup_time);
 	e = find_entry(conf, "Workspaces", "Names");
 	for (int i = 0; e && i < SETTINGS_MAX_WORKSPACES; i++) {
 		free(s->workspace_names[i]);
@@ -778,6 +780,8 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		.workspace_rows = 1,
 		.workspace_wrap = true,
 		.workspace_last_delay = 750,
+		.workspace_popup_time = 1000,
+		.cycle_popup = true,
 	};
 	struct loader l = { s, name, warn, data };
 
@@ -798,6 +802,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	load_number(&l, conf, "WindowResist", 500, false, &s->snap.window_resist);
 	load_bool(&l, conf, "FocusNew", &s->focus_new);
 	load_bool(&l, conf, "FocusNewChild", &s->focus_new_child);
+	load_bool(&l, conf, "CyclePopup", &s->cycle_popup);
 	load_number(&l, conf, "FocusDelay", 10000, false, &s->focus_delay);
 	const struct conf_entry *pe = general(conf, "RaiseAfterClose");
 	if (pe) {
