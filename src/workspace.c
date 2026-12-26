@@ -15,7 +15,7 @@ bool frame_here(struct trinitywm_server *server, const struct frame *f) {
 }
 
 bool frame_on_screen(struct trinitywm_server *server, const struct frame *f) {
-	return !f->iconified && frame_here(server, f);
+	return !f->iconified && !server->showing_desktop && frame_here(server, f);
 }
 
 void frame_update_shown(struct trinitywm_server *server, struct frame *f) {
@@ -127,6 +127,7 @@ void workspace_switch(struct trinitywm_server *server, int ws, bool refocus) {
 		return;
 	}
 	cycle_end(server);
+	server->showing_desktop = false;
 	/* A window being dragged comes along; other grabs end. */
 	struct view *grabbed = server->grabbed_view;
 	if (grabbed && server->cursor_mode == TINYWL_CURSOR_MOVE &&
@@ -232,4 +233,100 @@ void workspaces_configure(struct trinitywm_server *server) {
 		frame_update_shown(server, f);
 	}
 	pointer_refresh_later(server);
+}
+
+static void update_all_shown(struct trinitywm_server *server) {
+	struct frame *f;
+	wl_list_for_each(f, &server->frames, link) {
+		frame_update_shown(server, f);
+	}
+	pointer_refresh_later(server);
+}
+
+/* After the windows moved between workspaces: drop focus from a window
+ * that is no longer here, and give it to one that is. */
+static void refocus_here(struct trinitywm_server *server) {
+	update_all_shown(server);
+	struct view *focused = focused_view(server);
+	if (focused && !frame_on_screen(server, focused->frame)) {
+		unfocus_all(server);
+		focused = NULL;
+	}
+	if (!focused) {
+		focus_fallback(server);
+	}
+}
+
+/* A new, empty workspace: at the end, or where the one shown is, which
+ * moves it and those after it one along. Until the next reload. */
+void workspace_add(struct trinitywm_server *server, bool current) {
+	int n = server->workspace_count;
+	if (n >= SETTINGS_MAX_WORKSPACES) {
+		wlr_log(WLR_INFO, "AddDesktop: there are %d workspaces already", n);
+		return;
+	}
+	cycle_end(server);
+	int at = current ? server->workspace : n;
+	struct frame *f;
+	wl_list_for_each(f, &server->frames, link) {
+		if (f->workspace >= at) {
+			f->workspace++;
+		}
+	}
+	if (server->last_workspace >= at) {
+		server->last_workspace++;
+	}
+	server->workspace_count = n + 1;
+	refocus_here(server);
+	workspace_popup_show(server);
+}
+
+/* Take a workspace away, the last or the one shown. Its windows go to
+ * the one before it, or after it for the first. Until the next reload. */
+void workspace_remove(struct trinitywm_server *server, bool current) {
+	int n = server->workspace_count;
+	if (n <= 1) {
+		return;
+	}
+	cycle_end(server);
+	int at = current ? server->workspace : n - 1;
+	struct frame *f;
+	wl_list_for_each(f, &server->frames, link) {
+		if (f->workspace > at || (f->workspace == at && at > 0)) {
+			f->workspace--;
+		}
+	}
+	int *ws[] = { &server->workspace, &server->last_workspace };
+	for (int i = 0; i < 2; i++) {
+		if (*ws[i] > at || (*ws[i] == at && at > 0)) {
+			(*ws[i])--;
+		}
+	}
+	server->workspace_count = n - 1;
+	refocus_here(server);
+	workspace_popup_show(server);
+}
+
+/* Hide every window to show the desktop. Focusing a window, a new
+ * window, or going to another workspace ends it. */
+void show_desktop(struct trinitywm_server *server, bool on) {
+	if (server->showing_desktop == on) {
+		return;
+	}
+	cycle_end(server);
+	server->showing_desktop = on;
+	if (on) {
+		update_all_shown(server);
+		unfocus_all(server);
+	} else {
+		refocus_here(server);
+	}
+}
+
+/* For focus_view: the window comes back with the rest. */
+void show_desktop_end(struct trinitywm_server *server) {
+	if (server->showing_desktop) {
+		server->showing_desktop = false;
+		update_all_shown(server);
+	}
 }

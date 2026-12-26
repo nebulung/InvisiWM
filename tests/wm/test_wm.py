@@ -583,6 +583,46 @@ def workspace_popup(wm):
     check(wm.ctl("popups") == "ok\n", "PopupTime 0: no popup")
 
 
+@test('Workspaces { Count = "2" PopupTime = "0" }')
+def add_remove_desktop(wm):
+    def names():
+        return [l.split("\t")[1] for l in
+            wm.ctl("workspaces").splitlines()[1:]]
+    wm.open("one")
+    wm.action("AddDesktop")
+    check(names() == ["shown", "-", "-"], "AddDesktop: a third, at the end")
+    wm.action("AddDesktop current")
+    check(names() == ["shown", "-", "-", "-"], "AddDesktop current")
+    wm.expect("one", "workspace=2", "AddDesktop current moves it along")
+    check(wm.focused() == [], "AddDesktop current: nothing here to focus")
+    wm.action("RemoveDesktop current")
+    wm.expect("one", "", "RemoveDesktop current")
+    wm.expect_focus("one", "RemoveDesktop current")
+    wm.action("SendToDesktop 3")
+    wm.action("RemoveDesktop")
+    wm.expect("one", "workspace=2", "RemoveDesktop: its windows go back one")
+    for _ in range(3):
+        wm.action("RemoveDesktop")
+    check(names() == ["shown"], "never fewer than one")
+    wm.expect("one", "", "on the last one left")
+    wm.ctl("action", "AddDesktop middle", fails=True)
+
+
+@test()
+def show_desktop(wm):
+    wm.open("one")
+    wm.open("two")
+    wm.action("ToggleShowDesktop")
+    check(wm.focused() == [], "ToggleShowDesktop hides and unfocuses")
+    wm.action("ToggleShowDesktop")
+    wm.expect_focus("two", "ToggleShowDesktop again")
+    wm.action("ToggleShowDesktop")
+    wm.open("three")
+    wm.expect_focus("three", "a new window ends it")
+    wm.action("ForEach title=one { Focus }")
+    wm.expect_focus("one", "and the others are back")
+
+
 # ---- Running them -----------------------------------------------------------
 
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")

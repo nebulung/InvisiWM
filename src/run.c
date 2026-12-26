@@ -274,6 +274,15 @@ static bool run_list(struct trinitywm_server *server,
 		case ACTION_GOTODESKTOP:
 			workspace_switch(server, workspace_target(server, a->value), true);
 			break;
+		case ACTION_ADDDESKTOP:
+			workspace_add(server, a->value);
+			break;
+		case ACTION_REMOVEDESKTOP:
+			workspace_remove(server, a->value);
+			break;
+		case ACTION_TOGGLESHOWDESKTOP:
+			show_desktop(server, !server->showing_desktop);
+			break;
 		case ACTION_SENDTODESKTOP:
 		case ACTION_TAKETODESKTOP:
 			if (view) {

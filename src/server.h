@@ -204,6 +204,7 @@ struct trinitywm_server {
 	int workspace_count;
 	int last_workspace;    /* where "last" leads */
 	uint32_t workspace_since; /* when the one shown was shown, in ms */
+	bool showing_desktop;  /* ToggleShowDesktop: every window hidden */
 
 	struct wlr_output_layout *output_layout;
 	struct wl_listener layout_change;
@@ -336,6 +337,10 @@ void view_send_to_workspace(struct view *view, int ws, bool follow);
 void view_set_sticky(struct view *view, bool sticky);
 void workspaces_configure(struct trinitywm_server *server);
 int workspace_popup_timeout(void *data);
+void workspace_add(struct trinitywm_server *server, bool current);
+void workspace_remove(struct trinitywm_server *server, bool current);
+void show_desktop(struct trinitywm_server *server, bool on);
+void show_desktop_end(struct trinitywm_server *server);
 
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);

@@ -369,6 +369,8 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	struct view *view = &xv->view;
 	struct trinitywm_server *server = view->server;
 	cycle_end(server);
+	/* A new window ends ToggleShowDesktop. */
+	show_desktop_end(server);
 
 	update_shown_title(view);
 	struct rule_props rp;

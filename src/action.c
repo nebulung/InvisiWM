@@ -17,6 +17,7 @@ enum arg_kind {
 	ARG_NUMBER,  /* optional whole number, 1 if left out */
 	ARG_LAYER,   /* required: top, normal or bottom */
 	ARG_WORKSPACE, /* required: a number from 1, or next, left, last ... */
+	ARG_WHERE,   /* optional: last (the default) or current */
 };
 
 /* Workspace words: Openbox's, and the compass names it also takes. */
@@ -95,6 +96,9 @@ static const struct {
 	{"GoToDesktop", ACTION_GOTODESKTOP, ARG_WORKSPACE, IN_ALL},
 	{"SendToDesktop", ACTION_SENDTODESKTOP, ARG_WORKSPACE, IN_ALL},
 	{"TakeToDesktop", ACTION_TAKETODESKTOP, ARG_WORKSPACE, IN_ALL},
+	{"AddDesktop",  ACTION_ADDDESKTOP,  ARG_WHERE,   IN_ALL},
+	{"RemoveDesktop", ACTION_REMOVEDESKTOP, ARG_WHERE, IN_ALL},
+	{"ToggleShowDesktop", ACTION_TOGGLESHOWDESKTOP, ARG_NONE, IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names TrinityWM used before. */
@@ -107,14 +111,15 @@ static const struct {
 	{"GoToWorkspace", "GoToDesktop"},
 	{"SendToWorkspace", "SendToDesktop"},
 	{"TakeToWorkspace", "TakeToDesktop"},
+	{"AddWorkspace", "AddDesktop"},
+	{"RemoveWorkspace", "RemoveDesktop"},
 };
 
 /* In the feature plan but not built yet. */
 static const char *const planned[] = {
 	/* Openbox */
 	"ShowMenu", "DirectionalCycleWindows",
-	"DirectionalTargetWindow", "AddDesktop",
-	"RemoveDesktop", "ToggleShowDesktop", "Debug",
+	"DirectionalTargetWindow", "Debug",
 	"Kill", "Decorate",
 	"Undecorate", "ToggleDecorations", "MoveResizeTo", "MoveToCenter", "MoveRelative", "ResizeRelative",
 	"MoveToEdge", "GrowToEdge", "GrowToFill", "ShrinkToEdge",
@@ -387,6 +392,19 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			return fail(p, "%s takes a workspace number from 1, or next, "
 				"previous, left, right, up, down or last, not \"%.*s\"",
 				actions[i].name, (int)(end - arg), arg);
+		}
+		if (actions[i].arg == ARG_WHERE) {
+			char word[16];
+			snprintf(word, sizeof(word), "%.*s", (int)(end - arg), arg);
+			int value = arg == end || strcasecmp(word, "last") == 0 ? 0 :
+				strcasecmp(word, "current") == 0 ? 1 : -1;
+			if (value < 0 || end - arg >= (long)sizeof(word)) {
+				return fail(p, "%s takes last or current, not \"%.*s\"",
+					actions[i].name, (int)(end - arg), arg);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.value = value });
+			return true;
 		}
 		if (actions[i].arg == ARG_NUMBER) {
 			char num[16], *stop;
@@ -741,6 +759,8 @@ static void put_list(struct out *o, const struct action_list *list) {
 					break;
 				}
 			}
+		} else if (kind == ARG_WHERE && a->value) {
+			put(o, " current");
 		} else if (kind == ARG_LAYER) {
 			put(o, " %s", a->value == 0 ? "bottom" :
 				a->value == 2 ? "top" : "normal");

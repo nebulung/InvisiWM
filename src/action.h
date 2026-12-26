@@ -81,6 +81,9 @@ enum action_type {
 	ACTION_GOTODESKTOP,        /* value: a workspace, ACTION_WS_* or from 1 */
 	ACTION_SENDTODESKTOP,      /* the window there; you stay */
 	ACTION_TAKETODESKTOP,      /* the window there, and you go with it */
+	ACTION_ADDDESKTOP,         /* value: 1 where the one shown is, 0 last */
+	ACTION_REMOVEDESKTOP,      /* value: 1 the one shown, 0 the last */
+	ACTION_TOGGLESHOWDESKTOP,
 };
 
 /* Workspaces named by where they are, rather than by number. */

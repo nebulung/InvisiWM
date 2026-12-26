@@ -29,8 +29,8 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    (title, rows, cell grid; theme sections Popup, Popup.Item,
    Popup.Selected, Popup.Cell, Popup.CurrentCell) used by the workspace
    popup and the Alt-Tab list (moved up from 7 by the user on 2026-12-26),
-   seen through `trinitywm-ctl popups`. Next: Add/RemoveDesktop and
-   ToggleShowDesktop, then layer-shell and the usable area. Then S (running
+   seen through `trinitywm-ctl popups`. AddDesktop, RemoveDesktop and
+   ToggleShowDesktop are in too. Next: layer-shell and the usable area. Then S (running
    as a login session, with XWayland), 7 (menus, search and command
    dialogs) and 8 (theme loaders). See `docs/feature-plan.md`.
 

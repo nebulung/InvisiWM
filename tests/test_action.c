@@ -97,6 +97,13 @@ static void test_if(void) {
 	RT("gotoworkspace Prev", K, "GoToDesktop previous");
 	RT("SendToDesktop east", K, "SendToDesktop right");
 	RT("TakeToDesktop last", K, "TakeToDesktop last");
+	RT("AddDesktop", K, "AddDesktop");
+	RT("adddesktop Last", K, "AddDesktop");
+	RT("AddWorkspace current", K, "AddDesktop current");
+	RT("RemoveDesktop current", K, "RemoveDesktop current");
+	RT("RemoveDesktop 2", K, "ERR: RemoveDesktop takes last or current, "
+		"not \"2\"");
+	RT("ToggleShowDesktop", K, "ToggleShowDesktop");
 	RT("GoToDesktop", K, "ERR: GoToDesktop takes a workspace number from 1, "
 		"or next, previous, left, right, up, down or last, not \"\"");
 	RT("GoToDesktop 0", K, "ERR: GoToDesktop takes a workspace number from "

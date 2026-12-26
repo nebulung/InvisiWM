@@ -112,6 +112,7 @@ void focus_view(struct view *view) {
 	}
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *surface = view->impl->surface(view);
+	show_desktop_end(server);
 	if (!frame_here(server, view->frame)) {
 		workspace_switch(server, view->frame->workspace, false);
 	}
