@@ -83,6 +83,11 @@ Milestone six, in progress:
   them. Rules can open a window on a workspace, or sticky.
 - A popup with the workspace's name and grid on each switch, and a list of
   the windows while Alt-Tab is held. Both are drawn by the theme.
+- Add or remove a workspace while running, and show the desktop.
+- Layer-shell, for panels, docks, wallpapers, notifications and lock
+  screens. A panel's exclusive zone is kept free: maximised and new
+  windows stay out of it, and moved windows snap to it first, then to the
+  screen's edge. A focused fullscreen window covers the panels.
 
 ## Dependencies
 
@@ -156,6 +161,8 @@ Its pictures are drawn by the `make-art.py` in its folder.
 
 The compositor started from tinywl (wlroots 0.17.1), whose MIT notice is
 kept at the top of `src/trinitywm.c` and of the files split from it.
+The protocol files in `protocols/` come from wlroots 0.17.1 and keep
+their own notices.
 
 Credits and inspiration: PekWM, Emerald, and Openbox. TrinityWM is not
 affiliated with the Trinity Desktop Environment.

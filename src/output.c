@@ -72,7 +72,7 @@ static bool on_a_screen(struct wlr_output_layout *layout, struct place_box b) {
 /* After a monitor goes away, moves or changes size, bring back windows left
  * off every screen, or with their titlebar off it, and refit maximised and
  * fullscreen ones. Iconified windows too, so they come back in reach. */
-static void rescue_views(struct trinitywm_server *server) {
+void views_refit(struct trinitywm_server *server) {
 	struct wlr_output_layout *layout = server->output_layout;
 	if (wl_list_empty(&layout->outputs)) {
 		return;
@@ -111,11 +111,13 @@ static void rescue_views(struct trinitywm_server *server) {
 void layout_change(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, layout_change);
-	rescue_views(server);
+	layers_arrange(server);
+	views_refit(server);
 }
 
 static void output_destroy(struct wl_listener *listener, void *data) {
 	struct trinitywm_output *output = wl_container_of(listener, output, destroy);
+	layers_output_gone(output->server, output->wlr_output);
 
 	wl_list_remove(&output->frame.link);
 	wl_list_remove(&output->request_state.link);

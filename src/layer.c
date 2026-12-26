@@ -1,0 +1,370 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* Layer-shell: panels, docks, wallpapers, notifications and lock screens,
+ * drawn by other programs in four layers around the windows. A panel's
+ * exclusive zone takes its edge of the monitor out of the usable area,
+ * which maximised windows and placement keep to. */
+#include "server.h"
+
+struct layer_surface {
+	struct wl_list link; /* server->layer_surfaces */
+	struct trinitywm_server *server;
+	struct wlr_layer_surface_v1 *wlr;
+	struct wlr_scene_layer_surface_v1 *scene;
+	/* Its popups, such as a panel's menus: above the windows whatever
+	 * layer it is in, kept where the surface is. */
+	struct wlr_scene_tree *popups;
+	enum zwlr_layer_shell_v1_layer layer;
+	struct wl_listener map, unmap, commit, destroy, new_popup;
+};
+
+static struct trinitywm_output *find_output(struct trinitywm_server *server,
+		struct wlr_output *wlr_output) {
+	struct trinitywm_output *o;
+	wl_list_for_each(o, &server->outputs, link) {
+		if (o->wlr_output == wlr_output) {
+			return o;
+		}
+	}
+	return NULL;
+}
+
+/* Lay out one monitor's surfaces: those with an exclusive zone first, from
+ * the top layer down, each taking its edge, then the rest in what is left.
+ * A zone that would leave less than half the monitor is ignored. */
+static bool arrange_output(struct trinitywm_server *server,
+		struct trinitywm_output *o) {
+	struct wlr_box full = output_box(server, o->wlr_output);
+	struct wlr_box usable = full;
+	if (full.width <= 0 || full.height <= 0) {
+		return false;
+	}
+	for (int pass = 0; pass < 2; pass++) {
+		for (int layer = ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY; layer >= 0;
+				layer--) {
+			struct layer_surface *ls;
+			wl_list_for_each(ls, &server->layer_surfaces, link) {
+				struct wlr_layer_surface_v1 *w = ls->wlr;
+				if (w->output != o->wlr_output || !w->initialized ||
+						(int)w->current.layer != layer ||
+						(w->current.exclusive_zone > 0) != (pass == 0)) {
+					continue;
+				}
+				/* Only a shown surface's zone counts. */
+				struct wlr_box before = usable, scratch = usable;
+				struct wlr_box *u = w->surface->mapped ? &usable : &scratch;
+				wlr_scene_layer_surface_v1_configure(ls->scene, &full, u);
+				if (usable.width < full.width / 2 ||
+						usable.height < full.height / 2) {
+					usable = before;
+				}
+				wlr_scene_node_set_position(&ls->popups->node,
+					ls->scene->tree->node.x, ls->scene->tree->node.y);
+			}
+		}
+	}
+	if (wlr_box_equal(&usable, &o->usable)) {
+		return false;
+	}
+	o->usable = usable;
+	return true;
+}
+
+void layers_arrange(struct trinitywm_server *server) {
+	bool changed = false;
+	struct trinitywm_output *o;
+	wl_list_for_each(o, &server->outputs, link) {
+		changed |= arrange_output(server, o);
+	}
+	if (changed) {
+		/* Maximised windows fit the new usable area. */
+		views_refit(server);
+	}
+}
+
+struct wlr_box output_usable(struct trinitywm_server *server,
+		struct wlr_output *wlr_output) {
+	struct trinitywm_output *o = find_output(server, wlr_output);
+	struct wlr_box full = output_box(server, wlr_output);
+	if (!o || o->usable.width <= 0 || o->usable.height <= 0 ||
+			!wlr_box_intersection(&(struct wlr_box){0}, &full,
+				&o->usable)) {
+		return full;
+	}
+	return o->usable;
+}
+
+/* ---- Keyboard ------------------------------------------------------------ */
+
+static void keyboard_enter(struct trinitywm_server *server,
+		struct wlr_surface *surface) {
+	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
+	if (keyboard) {
+		wlr_seat_keyboard_notify_enter(server->seat, surface,
+			keyboard->keycodes, keyboard->num_keycodes,
+			&keyboard->modifiers);
+	} else {
+		wlr_seat_keyboard_notify_enter(server->seat, surface, NULL, 0, NULL);
+	}
+}
+
+static void layer_focus(struct layer_surface *ls) {
+	struct trinitywm_server *server = ls->server;
+	server->focused_layer = ls;
+	keyboard_enter(server, ls->wlr->surface);
+}
+
+/* The keyboard goes back to the focused window. */
+static void layer_unfocus(struct trinitywm_server *server) {
+	server->focused_layer = NULL;
+	struct view *view = focused_view(server);
+	if (view && frame_on_screen(server, view->frame)) {
+		keyboard_enter(server, view->impl->surface(view));
+	} else {
+		wlr_seat_keyboard_notify_clear_focus(server->seat);
+		focus_fallback(server);
+	}
+}
+
+bool layer_holds_keyboard(struct trinitywm_server *server) {
+	struct layer_surface *ls = server->focused_layer;
+	return ls && ls->wlr->current.keyboard_interactive ==
+		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE;
+}
+
+void layer_focus_lost(struct trinitywm_server *server) {
+	server->focused_layer = NULL;
+}
+
+static struct layer_surface *layer_from_surface(struct wlr_surface *surface) {
+	if (!surface) {
+		return NULL;
+	}
+	struct wlr_layer_surface_v1 *w = wlr_layer_surface_v1_try_from_wlr_surface(
+		wlr_surface_get_root_surface(surface));
+	return w ? w->data : NULL;
+}
+
+/* A click on a surface that takes the keyboard gives it the keyboard. */
+void layer_clicked(struct trinitywm_server *server,
+		struct wlr_surface *surface) {
+	struct layer_surface *ls = layer_from_surface(surface);
+	if (ls && ls != server->focused_layer && ls->wlr->current.keyboard_interactive !=
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
+		layer_focus(ls);
+	}
+}
+
+bool surface_is_background(struct wlr_surface *surface) {
+	struct layer_surface *ls = layer_from_surface(surface);
+	return ls && ls->layer == ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND;
+}
+
+bool surface_is_layer(struct wlr_surface *surface) {
+	return layer_from_surface(surface) != NULL;
+}
+
+/* An exclusive surface in the top or overlay layer, such as a lock
+ * screen or a launcher, takes the keyboard when it shows. */
+static bool wants_keyboard(struct layer_surface *ls) {
+	return ls->wlr->surface->mapped &&
+		ls->wlr->current.keyboard_interactive ==
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE &&
+		ls->layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP;
+}
+
+/* ---- Lifetime ------------------------------------------------------------ */
+
+static void handle_map(struct wl_listener *listener, void *data) {
+	struct layer_surface *ls = wl_container_of(listener, ls, map);
+	layers_arrange(ls->server);
+	if (wants_keyboard(ls)) {
+		layer_focus(ls);
+	}
+	pointer_refresh_later(ls->server);
+}
+
+static void handle_unmap(struct wl_listener *listener, void *data) {
+	struct layer_surface *ls = wl_container_of(listener, ls, unmap);
+	struct trinitywm_server *server = ls->server;
+	if (server->focused_layer == ls) {
+		layer_unfocus(server);
+	}
+	layers_arrange(server);
+	pointer_refresh_later(server);
+}
+
+static void handle_commit(struct wl_listener *listener, void *data) {
+	struct layer_surface *ls = wl_container_of(listener, ls, commit);
+	struct wlr_layer_surface_v1 *w = ls->wlr;
+	if (!w->initialized || !w->output) {
+		return;
+	}
+	struct trinitywm_server *server = ls->server;
+	if (w->current.layer != ls->layer) {
+		ls->layer = w->current.layer;
+		wlr_scene_node_reparent(&ls->scene->tree->node,
+			server->shell_layers[ls->layer]);
+	}
+	if (w->initial_commit || w->current.committed) {
+		layers_arrange(server);
+	}
+	if (server->focused_layer == ls && !layer_holds_keyboard(server) &&
+			w->current.keyboard_interactive ==
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE) {
+		layer_unfocus(server);
+	} else if (server->focused_layer != ls && wants_keyboard(ls) &&
+			(w->current.committed & WLR_LAYER_SURFACE_V1_STATE_KEYBOARD_INTERACTIVITY)) {
+		layer_focus(ls);
+	}
+}
+
+/* A menu of a panel: over the windows, kept on the panel's monitor. Its
+ * own menus come through xdg-shell, as a window's do. */
+struct layer_popup {
+	struct layer_surface *ls;
+	struct wlr_xdg_popup *popup;
+	struct wl_listener commit, destroy;
+};
+
+static void layer_popup_free(struct layer_popup *lp) {
+	wl_list_remove(&lp->commit.link);
+	wl_list_remove(&lp->destroy.link);
+	free(lp);
+}
+
+/* Fitted to the monitor on its first commit, when it can take a
+ * configure. */
+static void layer_popup_commit(struct wl_listener *listener, void *data) {
+	struct layer_popup *lp = wl_container_of(listener, lp, commit);
+	if (!lp->popup->base->initial_commit) {
+		return;
+	}
+	struct layer_surface *ls = lp->ls;
+	struct wlr_box area = output_box(ls->server, ls->wlr->output);
+	if (area.width > 0 && area.height > 0) {
+		area.x -= ls->popups->node.x;
+		area.y -= ls->popups->node.y;
+		wlr_xdg_popup_unconstrain_from_box(lp->popup, &area);
+	}
+	layer_popup_free(lp);
+}
+
+static void layer_popup_destroy(struct wl_listener *listener, void *data) {
+	struct layer_popup *lp = wl_container_of(listener, lp, destroy);
+	layer_popup_free(lp);
+}
+
+static void handle_new_popup(struct wl_listener *listener, void *data) {
+	struct layer_surface *ls = wl_container_of(listener, ls, new_popup);
+	struct wlr_xdg_popup *popup = data;
+	struct wlr_scene_tree *tree =
+		wlr_scene_xdg_surface_create(ls->popups, popup->base);
+	if (!tree) {
+		return;
+	}
+	popup->base->data = tree;
+	struct layer_popup *lp = calloc(1, sizeof(*lp));
+	if (!lp) {
+		return;
+	}
+	lp->ls = ls;
+	lp->popup = popup;
+	lp->commit.notify = layer_popup_commit;
+	wl_signal_add(&popup->base->surface->events.commit, &lp->commit);
+	lp->destroy.notify = layer_popup_destroy;
+	wl_signal_add(&popup->base->events.destroy, &lp->destroy);
+}
+
+static void handle_destroy(struct wl_listener *listener, void *data) {
+	struct layer_surface *ls = wl_container_of(listener, ls, destroy);
+	struct trinitywm_server *server = ls->server;
+	wl_list_remove(&ls->new_popup.link);
+	wl_list_remove(&ls->map.link);
+	wl_list_remove(&ls->unmap.link);
+	wl_list_remove(&ls->commit.link);
+	wl_list_remove(&ls->destroy.link);
+	wl_list_remove(&ls->link);
+	wlr_scene_node_destroy(&ls->popups->node);
+	if (server->focused_layer == ls) {
+		layer_unfocus(server);
+	}
+	ls->wlr->data = NULL;
+	free(ls);
+	layers_arrange(server);
+}
+
+void server_new_layer_surface(struct wl_listener *listener, void *data) {
+	struct trinitywm_server *server =
+		wl_container_of(listener, server, new_layer_surface);
+	struct wlr_layer_surface_v1 *w = data;
+	if (!w->output) {
+		/* The app left it to us: the active monitor. */
+		struct wlr_box box = active_output_box(server);
+		w->output = wlr_output_layout_output_at(server->output_layout,
+			box.x + box.width / 2.0, box.y + box.height / 2.0);
+	}
+	if (!w->output || !find_output(server, w->output)) {
+		wlr_log(WLR_INFO, "layer surface %s: no monitor for it",
+			w->namespace);
+		wlr_layer_surface_v1_destroy(w);
+		return;
+	}
+	struct layer_surface *ls = calloc(1, sizeof(*ls));
+	if (!ls) {
+		wlr_layer_surface_v1_destroy(w);
+		return;
+	}
+	ls->server = server;
+	ls->wlr = w;
+	ls->layer = w->pending.layer;
+	ls->scene = wlr_scene_layer_surface_v1_create(
+		server->shell_layers[ls->layer], w);
+	ls->popups = wlr_scene_tree_create(server->layer_popup_tree);
+	w->data = ls;
+	ls->map.notify = handle_map;
+	wl_signal_add(&w->surface->events.map, &ls->map);
+	ls->unmap.notify = handle_unmap;
+	wl_signal_add(&w->surface->events.unmap, &ls->unmap);
+	ls->commit.notify = handle_commit;
+	wl_signal_add(&w->surface->events.commit, &ls->commit);
+	ls->destroy.notify = handle_destroy;
+	wl_signal_add(&w->events.destroy, &ls->destroy);
+	ls->new_popup.notify = handle_new_popup;
+	wl_signal_add(&w->events.new_popup, &ls->new_popup);
+	wl_list_insert(&server->layer_surfaces, &ls->link);
+}
+
+/* A monitor is going: close what is on it. */
+void layers_output_gone(struct trinitywm_server *server,
+		struct wlr_output *wlr_output) {
+	struct layer_surface *ls, *tmp;
+	wl_list_for_each_safe(ls, tmp, &server->layer_surfaces, link) {
+		if (ls->wlr->output == wlr_output) {
+			ls->wlr->output = NULL;
+			wlr_layer_surface_v1_destroy(ls->wlr);
+		}
+	}
+}
+
+/* For trinitywm-ctl: one line each. */
+void layers_list(struct trinitywm_server *server, struct ctl_reply *reply) {
+	static const char *const names[] = {
+		"background", "bottom", "top", "overlay",
+	};
+	struct layer_surface *ls;
+	wl_list_for_each_reverse(ls, &server->layer_surfaces, link) {
+		struct wlr_scene_node *n = &ls->scene->tree->node;
+		char ns[128];
+		size_t i = 0;
+		for (const char *p = ls->wlr->namespace; p && *p &&
+				i + 1 < sizeof(ns); p++) {
+			ns[i++] = (unsigned char)*p < 0x20 ? ' ' : *p;
+		}
+		ns[i] = '\0';
+		ctl_printf(reply, "%s\t%s\t%ux%u+%d+%d\t%s\t%s\n", ns,
+			names[ls->layer], ls->wlr->current.actual_width,
+			ls->wlr->current.actual_height, n->x, n->y,
+			ls->wlr->surface->mapped ? "mapped" : "unmapped",
+			server->focused_layer == ls ? "keyboard" : "-");
+	}
+}

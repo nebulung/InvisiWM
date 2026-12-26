@@ -623,6 +623,58 @@ def show_desktop(wm):
     wm.expect_focus("one", "and the others are back")
 
 
+# ---- Layer-shell ------------------------------------------------------------
+
+def layers(wm):
+    return [l.split("\t") for l in wm.ctl("layers").splitlines()[1:]]
+
+
+@test()
+def layer_panel(wm):
+    bar = wm.client("bar")
+    bar.send("panel 30 0")
+    wait_for("the panel to map", lambda: layers(wm) ==
+        [["panel", "top", "%dx30+0+0" % SCREEN[0], "mapped", "-"]])
+    one = wm.open("one")
+    check(wm.windows()["one"].y >= 30, "a new window opens below the panel")
+    wm.action("Maximize")
+    wait_for("one to fill the space under the panel", lambda:
+        wm.windows()["one"].y >= 30 and
+        wm.windows()["one"].y + wm.windows()["one"].h > SCREEN[1] - 60)
+    wm.action("ToggleFullscreen")
+    wait_for("fullscreen to cover the panel", lambda:
+        wm.windows()["one"].y == 0 and wm.windows()["one"].h == SCREEN[1])
+    wm.action("ToggleFullscreen")
+    wait_for("one to go back under the panel", lambda:
+        wm.windows()["one"].y >= 30 and wm.windows()["one"].h < SCREEN[1])
+    under = wm.windows()["one"].y
+    bar.send("lpopup 10 10")
+    wait_for("the panel's popup", lambda: any(l.startswith("popup at")
+        for l in bar.lines()))
+    bar.send("unmenu", "unpanel")
+    wait_for("the panel to go", lambda: layers(wm) == [])
+    wait_for("one to take the space back", lambda:
+        wm.windows()["one"].y == under - 30)
+    wm.expect_focus("one", "after the panel")
+
+
+@test()
+def layer_keyboard(wm):
+    wm.open("one")
+    bar = wm.client("bar")
+    bar.send("panel 0 1")
+    wait_for("an exclusive panel to take the keyboard", lambda:
+        layers(wm) and layers(wm)[0][4] == "keyboard")
+    wm.action("ForEach title=one { Focus }")
+    check(layers(wm)[0][4] == "keyboard", "a window can't take it back")
+    bar.send("unpanel")
+    wait_for("the panel to go", lambda: layers(wm) == [])
+    wm.expect_focus("one", "the keyboard goes back")
+    bar.send("panel 30 2")
+    wait_for("an on-demand panel", lambda: len(layers(wm)) == 1)
+    check(layers(wm)[0][4] == "-", "on demand: no keyboard until clicked")
+
+
 # ---- Running them -----------------------------------------------------------
 
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")

@@ -285,6 +285,9 @@ static void handle_ctl(void *data, const char *request,
 				one_line(workspace_name(server, i, buf, sizeof(buf)), name,
 					sizeof(name)));
 		}
+	} else if (verb_len == 6 && strncmp(request, "layers", 6) == 0) {
+		ctl_printf(reply, "ok\n");
+		layers_list(server, reply);
 	} else if (verb_len == 6 && strncmp(request, "popups", 6) == 0) {
 		ctl_printf(reply, "ok\n");
 		const struct { const char *name; struct popup *popup; } popups[] = {
@@ -435,10 +438,23 @@ int main(int argc, char *argv[]) {
 	server.new_inhibitor.notify = handle_new_inhibitor;
 	wl_signal_add(&server.inhibit_mgr->events.new_inhibitor,
 		&server.new_inhibitor);
+	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND] =
+		wlr_scene_tree_create(&server.scene->tree);
+	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM] =
+		wlr_scene_tree_create(&server.scene->tree);
 	server.view_tree = wlr_scene_tree_create(&server.scene->tree);
 	for (int i = 0; i < FRAME_LAYERS; i++) {
 		server.layers[i] = wlr_scene_tree_create(server.view_tree);
 	}
+	/* Panels over windows, but under a focused fullscreen one. */
+	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_TOP] =
+		wlr_scene_tree_create(server.view_tree);
+	wlr_scene_node_place_below(
+		&server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_TOP]->node,
+		&server.layers[FRAME_LAYER_FULLSCREEN]->node);
+	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] =
+		wlr_scene_tree_create(&server.scene->tree);
+	server.layer_popup_tree = wlr_scene_tree_create(&server.scene->tree);
 	server.overlay_tree = wlr_scene_tree_create(&server.scene->tree);
 	server.chain_popup = popup_create(server.overlay_tree);
 	server.workspace_popup = popup_create(server.overlay_tree);
@@ -452,6 +468,11 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&server.views);
 	wl_list_init(&server.frames);
 	server.workspace_count = server.settings.workspaces;
+	wl_list_init(&server.layer_surfaces);
+	server.layer_shell = wlr_layer_shell_v1_create(server.wl_display, 4);
+	server.new_layer_surface.notify = server_new_layer_surface;
+	wl_signal_add(&server.layer_shell->events.new_surface,
+		&server.new_layer_surface);
 	server.xdg_shell = wlr_xdg_shell_create(server.wl_display, 3);
 	server.new_xdg_surface.notify = server_new_xdg_surface;
 	wl_signal_add(&server.xdg_shell->events.new_surface,

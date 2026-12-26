@@ -703,9 +703,16 @@ void server_new_xdg_surface(struct wl_listener *listener, void *data) {
 	 * scene node. A popup's position is relative to its parent, so it opens
 	 * in the right place whether or not the window has a frame. */
 	if (xdg_surface->role == WLR_XDG_SURFACE_ROLE_POPUP) {
+		if (!xdg_surface->popup->parent) {
+			/* A layer surface's: layer-shell gives it its parent
+			 * next, and layer.c takes it from there. */
+			return;
+		}
 		struct wlr_xdg_surface *parent =
 			wlr_xdg_surface_try_from_wlr_surface(xdg_surface->popup->parent);
-		assert(parent != NULL);
+		if (!parent || !parent->data) {
+			return;
+		}
 		struct wlr_scene_tree *parent_tree = parent->data;
 		xdg_surface->data = wlr_scene_xdg_surface_create(
 			parent_tree, xdg_surface);

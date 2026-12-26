@@ -30,7 +30,11 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    Popup.Selected, Popup.Cell, Popup.CurrentCell) used by the workspace
    popup and the Alt-Tab list (moved up from 7 by the user on 2026-12-26),
    seen through `trinitywm-ctl popups`. AddDesktop, RemoveDesktop and
-   ToggleShowDesktop are in too. Next: layer-shell and the usable area. Then S (running
+   ToggleShowDesktop are in too, and layer-shell (`src/layer.c`: four
+   layers, exclusive zones capped at half the monitor, the usable area in
+   `output_usable()`, keyboard focus for exclusive and on-demand surfaces,
+   popups, `trinitywm-ctl layers`). Next: the active-monitor rule, monitor
+   hooks, foreign-toplevel, then theme step 5 (shadows). Then S (running
    as a login session, with XWayland), 7 (menus, search and command
    dialogs) and 8 (theme loaders). See `docs/feature-plan.md`.
 

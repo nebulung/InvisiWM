@@ -27,6 +27,7 @@
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_pointer.h>
@@ -75,6 +76,12 @@ struct trinitywm_server {
 	struct wlr_scene_tree *view_tree;    /* windows, in layers: */
 	struct wlr_scene_tree *layers[FRAME_LAYERS];
 	struct wlr_scene_tree *overlay_tree; /* popups, above every window */
+	/* Layer-shell's layers, by enum zwlr_layer_shell_v1_layer: background
+	 * and bottom under the windows, top over them but under a focused
+	 * fullscreen window, overlay over everything but TrinityWM's popups.
+	 * Their popups go above the windows. */
+	struct wlr_scene_tree *shell_layers[4];
+	struct wlr_scene_tree *layer_popup_tree;
 	struct wlr_scene_tree *drag_tree;    /* the drag icon, on top of all */
 	/* Apps such as VMs and remote desktops may ask for every key. */
 	struct wlr_keyboard_shortcuts_inhibit_manager_v1 *inhibit_mgr;
@@ -84,6 +91,11 @@ struct trinitywm_server {
 	struct wl_listener new_xdg_surface;
 	struct wl_list views; /* mapped views, front (focused) first */
 	struct wl_list frames; /* every frame, also those of hidden windows */
+
+	struct wlr_layer_shell_v1 *layer_shell;
+	struct wl_listener new_layer_surface;
+	struct wl_list layer_surfaces;
+	struct layer_surface *focused_layer; /* it has the keyboard */
 
 	/* Decorations: xdg-decoration, and KDE's older protocol that some GTK3
 	 * and Qt apps use instead. */
@@ -219,6 +231,8 @@ struct trinitywm_output {
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener destroy;
+	/* The monitor less the exclusive zones of layer-shell panels. */
+	struct wlr_box usable;
 };
 
 struct trinitywm_keyboard {
@@ -246,6 +260,7 @@ bool view_is_covered(struct view *view);
 void drag_view(struct trinitywm_server *server, struct view *view,
 		bool resize, int context);
 struct wlr_box output_area(struct view *view);
+struct wlr_box output_full(struct view *view);
 void apply_geometry(struct view *view);
 void view_set_layer(struct view *view, enum frame_layer layer);
 void view_maximize(struct view *view, unsigned ways);
@@ -344,6 +359,22 @@ void show_desktop_end(struct trinitywm_server *server);
 
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
+void views_refit(struct trinitywm_server *server);
+
+/* layer.c */
+void server_new_layer_surface(struct wl_listener *listener, void *data);
+void layers_arrange(struct trinitywm_server *server);
+struct wlr_box output_usable(struct trinitywm_server *server,
+	struct wlr_output *wlr_output);
+bool layer_holds_keyboard(struct trinitywm_server *server);
+void layer_focus_lost(struct trinitywm_server *server);
+void layer_clicked(struct trinitywm_server *server,
+	struct wlr_surface *surface);
+bool surface_is_background(struct wlr_surface *surface);
+bool surface_is_layer(struct wlr_surface *surface);
+void layers_output_gone(struct trinitywm_server *server,
+	struct wlr_output *wlr_output);
+void layers_list(struct trinitywm_server *server, struct ctl_reply *reply);
 void server_new_output(struct wl_listener *listener, void *data);
 double frame_scale(struct trinitywm_server *server);
 

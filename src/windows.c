@@ -155,7 +155,10 @@ void focus_view(struct view *view) {
 	 * track of this and automatically send key events to the appropriate
 	 * clients without additional work on your part.
 	 */
-	if (keyboard != NULL) {
+	/* A lock screen or launcher keeps the keyboard; else a panel that had
+	 * it gives it up. */
+	if (keyboard != NULL && !layer_holds_keyboard(server)) {
+		layer_focus_lost(server);
 		wlr_seat_keyboard_notify_enter(seat, surface,
 			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
 	}
@@ -393,19 +396,26 @@ void drag_view(struct trinitywm_server *server, struct view *view,
 
 /* ---- Window states -------------------------------------------------------- */
 
-/* The output a window is on: the one under its middle, or the nearest. */
-struct wlr_box output_area(struct view *view) {
+/* The monitor a window is on: the one under its middle, or the nearest. */
+static struct wlr_output *view_output(struct view *view) {
 	struct trinitywm_server *server = view->server;
-	struct wlr_box box = view_box(view), area = {0};
+	struct wlr_box box = view_box(view);
 	double x, y;
 	wlr_output_layout_closest_point(server->output_layout, NULL,
 		box.x + box.width / 2.0, box.y + box.height / 2.0, &x, &y);
-	struct wlr_output *output =
-		wlr_output_layout_output_at(server->output_layout, x, y);
-	if (output) {
-		wlr_output_layout_get_box(server->output_layout, output, &area);
-	}
-	return area;
+	return wlr_output_layout_output_at(server->output_layout, x, y);
+}
+
+/* The usable area of the monitor a window is on, less panels' zones. */
+struct wlr_box output_area(struct view *view) {
+	struct wlr_output *output = view_output(view);
+	return output ? output_usable(view->server, output) : (struct wlr_box){0};
+}
+
+/* The whole monitor a window is on. */
+struct wlr_box output_full(struct view *view) {
+	struct wlr_output *output = view_output(view);
+	return output ? output_box(view->server, output) : (struct wlr_box){0};
 }
 
 /* Put the window's own box (without its frame) at g, in layout
@@ -437,7 +447,7 @@ void apply_geometry(struct view *view) {
 	}
 	struct wlr_box g = f->restore;
 	if (f->fullscreen) {
-		g = area;
+		g = output_full(view);
 	} else {
 		struct theme_box b = frame_border(f);
 		if (f->maximized & FRAME_MAX_HORIZONTAL) {
@@ -940,7 +950,7 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 	struct wlr_output *monitor = rp->monitor ?
 		find_monitor(server, rp->monitor) : NULL;
 	if (monitor) {
-		area = output_box(server, monitor);
+		area = output_usable(server, monitor);
 	} else if (parent) {
 		area = output_area(parent);
 	} else if (server->settings.place_on == SETTINGS_PLACE_ON_ACTIVE &&
@@ -950,10 +960,11 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 			!wl_list_empty(&server->outputs)) {
 		struct trinitywm_output *o =
 			wl_container_of(server->outputs.prev, o, link);
-		area = output_box(server, o->wlr_output);
+		area = output_usable(server, o->wlr_output);
 	} else {
-		area = output_box(server, wlr_output_layout_output_at(
-			server->output_layout, server->cursor->x, server->cursor->y));
+		struct wlr_output *under = wlr_output_layout_output_at(
+			server->output_layout, server->cursor->x, server->cursor->y);
+		area = under ? output_usable(server, under) : (struct wlr_box){0};
 	}
 	if (area.width <= 0 || area.height <= 0) {
 		return;
@@ -1007,7 +1018,7 @@ static void move_to_monitor(struct view *view, const char *spec) {
 	if (!output) {
 		return; /* not plugged in: stay put */
 	}
-	struct wlr_box from = output_area(view), to = output_box(server, output);
+	struct wlr_box from = output_area(view), to = output_usable(server, output);
 	if (wlr_box_equal(&from, &to) || to.width <= 0) {
 		return;
 	}

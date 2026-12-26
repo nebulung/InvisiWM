@@ -21,6 +21,7 @@ static const char usage[] =
 	"                  states, app id, title. A window on a workspace\n"
 	"                  not shown has the state workspace=N\n"
 	"  workspaces      list the workspaces: number, shown, name\n"
+	"  layers          layer-shell surfaces: namespace, layer, box, state\n"
 	"  popups          what each shown popup holds, a part a line\n"
 	"  reload          read the settings and theme again\n"
 	"  help            list the requests TrinityWM knows\n"

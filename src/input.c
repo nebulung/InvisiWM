@@ -174,10 +174,16 @@ struct view *view_at(struct trinitywm_server *server, double lx,
 		struct wlr_surface **surface, double *sx, double *sy) {
 	*surface = NULL;
 	/* Not the whole scene: a drag icon is always under the pointer. */
-	struct wlr_scene_node *node = wlr_scene_node_at(
-		&server->overlay_tree->node, lx, ly, sx, sy);
-	if (node == NULL) {
-		node = wlr_scene_node_at(&server->view_tree->node, lx, ly, sx, sy);
+	struct wlr_scene_tree *const order[] = {
+		server->overlay_tree, server->layer_popup_tree,
+		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY],
+		server->view_tree,
+		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM],
+		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND],
+	};
+	struct wlr_scene_node *node = NULL;
+	for (size_t i = 0; !node && i < sizeof(order) / sizeof(order[0]); i++) {
+		node = wlr_scene_node_at(&order[i]->node, lx, ly, sx, sy);
 	}
 	if (node_out) {
 		*node_out = node;
@@ -190,6 +196,17 @@ struct view *view_at(struct trinitywm_server *server, double lx,
 			wlr_scene_surface_try_from_buffer(wlr_scene_buffer_from_node(node));
 		if (scene_surface) {
 			*surface = scene_surface->surface;
+		}
+	}
+	/* Layer-shell surfaces and their popups are no window. */
+	for (struct wlr_scene_tree *t = node->parent; t; t = t->node.parent) {
+		if (t == server->layer_popup_tree) {
+			return NULL;
+		}
+		for (int i = 0; i < 4; i++) {
+			if (t == server->shell_layers[i]) {
+				return NULL;
+			}
 		}
 	}
 	/* Walk up to the frame's tree, the only tree whose data we set. */
@@ -221,14 +238,20 @@ static struct snap_box to_snap_box(struct place_box b) {
  * pointer (else its own), and the other windows. Free in->others. */
 static void snap_input(struct view *view, struct snap_input *in) {
 	struct trinitywm_server *server = view->server;
-	struct wlr_box area = output_box(server, wlr_output_layout_output_at(
-		server->output_layout, server->cursor->x, server->cursor->y));
-	if (area.width <= 0 || area.height <= 0) {
+	struct wlr_output *under = wlr_output_layout_output_at(
+		server->output_layout, server->cursor->x, server->cursor->y);
+	struct wlr_box area, screen;
+	if (under) {
+		area = output_usable(server, under);
+		screen = output_box(server, under);
+	} else {
 		area = output_area(view);
+		screen = output_full(view);
 	}
-	/* Until panels can reserve space, the usable area is the screen. */
+	/* The usable area first, then the screen's own edge. */
 	in->area = (struct snap_box){ area.x, area.y, area.width, area.height };
-	in->screen = in->area;
+	in->screen = (struct snap_box){ screen.x, screen.y, screen.width,
+		screen.height };
 	size_t n;
 	struct place_box *others = other_frames(view, &n);
 	struct snap_box *boxes = n ? calloc(n, sizeof(*boxes)) : NULL;
@@ -752,6 +775,11 @@ static enum mouse_context context_at(struct trinitywm_server *server,
 	struct view *view = view_at(server, server->cursor->x, server->cursor->y,
 		NULL, &surface, &sx, &sy);
 	*view_out = view;
+	if (!view && surface && surface_is_layer(surface) &&
+			!surface_is_background(surface)) {
+		/* A panel: its own clicks, like a window's inside. */
+		return MOUSE_CLIENT;
+	}
 	if (!view) {
 		return MOUSE_ROOT;
 	}
@@ -1097,6 +1125,11 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 	if (event->state == WLR_BUTTON_PRESSED && !server->press.active) {
+		double sx, sy;
+		struct wlr_surface *surface;
+		view_at(server, server->cursor->x, server->cursor->y, NULL,
+			&surface, &sx, &sy);
+		layer_clicked(server, surface);
 		start_press(server, event);
 	} else if (event->state == WLR_BUTTON_RELEASED && server->press.active &&
 			event->button == server->press.button) {
