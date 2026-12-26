@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* The compositor's own state, and the functions its files share. */
+#ifndef TRINITYWM_SERVER_H
+#define TRINITYWM_SERVER_H
+
+#include <assert.h>
+#include <getopt.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+#include <linux/input-event-codes.h>
+#include <time.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <wayland-server-core.h>
+#include <wlr/backend.h>
+#include <wlr/backend/session.h>
+#include <wlr/interfaces/wlr_keyboard.h>
+#include <wlr/render/allocator.h>
+#include <wlr/render/wlr_renderer.h>
+#include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_input_device.h>
+#include <wlr/types/wlr_keyboard.h>
+#include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
+#include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_pointer.h>
+#include <wlr/types/wlr_primary_selection.h>
+#include <wlr/types/wlr_primary_selection_v1.h>
+#include <wlr/types/wlr_scene.h>
+#include <wlr/types/wlr_seat.h>
+#include <wlr/types/wlr_server_decoration.h>
+#include <wlr/types/wlr_subcompositor.h>
+#include <wlr/types/wlr_xcursor_manager.h>
+#include <wlr/types/wlr_xdg_activation_v1.h>
+#include <wlr/types/wlr_xdg_decoration_v1.h>
+#include <wlr/types/wlr_xdg_shell.h>
+#include <wlr/util/log.h>
+#include <wlr/xcursor.h>
+#include <xkbcommon/xkbcommon.h>
+#include "conf.h"
+#include "ctl.h"
+#include "frame.h"
+#include "popup.h"
+#include "settings.h"
+#include "theme.h"
+#include "view.h"
+
+/* For brevity's sake, struct members are annotated where they are used. */
+enum trinitywm_cursor_mode {
+	TINYWL_CURSOR_PASSTHROUGH,
+	TINYWL_CURSOR_MOVE,
+	TINYWL_CURSOR_RESIZE,
+	TINYWL_CURSOR_GROUP,  /* GroupingDrag: a tab is being dragged */
+};
+
+struct trinitywm_server {
+	struct wl_display *wl_display;
+	const char *config_path; /* -c, or NULL for the usual place */
+	bool nested; /* in another desktop's window: Mod is NestedModifier */
+	bool reconfigure_pending;
+	unsigned int last_view_id;
+	struct ctl *ctl;
+	struct wlr_backend *backend;
+	struct wlr_session *session; /* NULL when nested or headless */
+	struct wlr_renderer *renderer;
+	struct wlr_allocator *allocator;
+	struct wlr_scene *scene;
+	struct wlr_scene_output_layout *scene_layout;
+	struct wlr_scene_tree *view_tree;    /* windows, in layers: */
+	struct wlr_scene_tree *layers[FRAME_LAYERS];
+	struct wlr_scene_tree *overlay_tree; /* popups, above every window */
+	struct wlr_scene_tree *drag_tree;    /* the drag icon, on top of all */
+	/* Apps such as VMs and remote desktops may ask for every key. */
+	struct wlr_keyboard_shortcuts_inhibit_manager_v1 *inhibit_mgr;
+	struct wl_listener new_inhibitor;
+
+	struct wlr_xdg_shell *xdg_shell;
+	struct wl_listener new_xdg_surface;
+	struct wl_list views; /* mapped views, front (focused) first */
+	struct wl_list frames; /* every frame, also those of hidden windows */
+
+	/* Decorations: xdg-decoration, and KDE's older protocol that some GTK3
+	 * and Qt apps use instead. */
+	struct wlr_xdg_decoration_manager_v1 *xdg_decoration_mgr;
+	struct wl_listener new_xdg_decoration;
+	struct wlr_server_decoration_manager *kde_decoration_mgr;
+	struct wl_listener new_kde_decoration;
+
+	/* xdg-activation: apps asking to be focused, e.g. a link opening in a
+	 * browser that is already running. */
+	struct wlr_xdg_activation_v1 *xdg_activation;
+	struct wl_listener request_activate;
+
+	struct theme *theme;
+
+	struct wlr_cursor *cursor;
+	struct wlr_xcursor_manager *cursor_mgr;
+	struct wl_listener cursor_motion;
+	struct wl_listener cursor_motion_absolute;
+	struct wl_listener cursor_button;
+	struct wl_listener cursor_axis;
+	struct wl_listener cursor_frame;
+
+	struct wlr_seat *seat;
+	struct wl_listener new_input;
+	struct wl_listener request_cursor;
+	struct wl_listener request_set_selection;
+	struct wl_listener request_set_primary;
+	struct wl_listener request_start_drag;
+	struct wl_listener start_drag;
+	struct wl_listener drag_destroy;
+	struct wl_listener pointer_grab_end;
+	/* A menu closed, and the window under the pointer may not know yet that
+	 * it has the pointer. */
+	bool pointer_stale;
+	struct wl_event_source *pointer_idle;
+	struct wl_list keyboards;
+	enum trinitywm_cursor_mode cursor_mode;
+	struct view *grabbed_view;
+	struct frame *tagged;   /* the frame new windows join, or NULL */
+	double grab_x, grab_y;
+	struct wlr_box grab_geobox;
+	uint32_t resize_edges;
+	/* The ways a resized window was maximised, on the sides dragged. */
+	unsigned grab_max;
+	/* A move or resize driven by the arrow keys, not the pointer. */
+	bool grab_keys;
+	/* The grabbed frame as it was, for Esc to put back. */
+	struct {
+		int x, y, width, height;
+		unsigned maximized;
+		struct wlr_box restore;
+	} grab_orig;
+	/* Holding an arrow during a keyboard grab repeats it. */
+	struct wl_event_source *repeat_timer;
+	struct trinitywm_keyboard *repeat_keyboard;
+	uint32_t repeat_keycode;
+	/* The button of a Mod+drag grab, which the client never saw pressed;
+	 * 0 for a move or resize the client asked for. */
+	uint32_t grab_button;
+	/* The frame button the pointer is over, and the one pressed and not
+	 * yet released. frame is NULL for none. */
+	struct button_ref {
+		struct frame *frame;
+		enum theme_button_kind kind;
+	} button_hover, button_pressed;
+
+	struct settings settings;
+
+	/* Key chains: the chain being typed (an index into settings.keys, or
+	 * -1), and the keys whose press was used, so the app doesn't see their
+	 * release either. */
+	int chain;
+	struct wl_event_source *chain_timer;
+	struct wl_event_source *chain_popup_timer;
+	struct popup *chain_popup;
+	bool chain_popup_shown;
+	uint32_t used_keys[16];
+	size_t nused_keys;
+
+	/* The mouse button held down, for Click, DoubleClick, Drag and Release
+	 * bindings. swallowed: the app never saw the press. */
+	struct {
+		bool active, dragged, swallowed;
+		uint32_t button, mods;
+		enum mouse_context context;
+		struct view *view;
+		double x, y;
+	} press;
+	struct last_click {
+		uint32_t button, time;
+		enum mouse_context context;
+		struct view *view;
+	} last_click;
+	/* What the pointer is over, for Enter and Leave: a window, or the
+	 * desktop when NULL. Unknown until the pointer first moves. */
+	bool hover_known;
+	struct view *hover_view;
+	/* A window's Enter actions, waiting FocusDelay ms; NULL: none. */
+	struct view *enter_pending;
+	struct wl_event_source *enter_timer;
+	int scroll_acc; /* wheel steps in 120ths, for Up and Down */
+
+	/* NextWindow and PreviousWindow, until the modifiers held at the
+	 * first press are let go. stepping: focus_view is called by them. */
+	struct {
+		bool active, stepping;
+		uint32_t mods;
+	} cycle;
+
+	struct wlr_output_layout *output_layout;
+	struct wl_listener layout_change;
+	struct wl_list outputs;
+	struct wl_listener new_output;
+};
+
+struct trinitywm_output {
+	struct wl_list link;
+	struct trinitywm_server *server;
+	struct wlr_output *wlr_output;
+	struct wl_listener frame;
+	struct wl_listener request_state;
+	struct wl_listener destroy;
+};
+
+struct trinitywm_keyboard {
+	struct wl_list link;
+	struct trinitywm_server *server;
+	struct wlr_keyboard *wlr_keyboard;
+
+	struct wl_listener modifiers;
+	struct wl_listener key;
+	struct wl_listener destroy;
+};
+
+/* windows.c */
+void frame_set_dialog(struct view *view);
+void update_shown_title(struct view *view);
+struct view *next_focus(struct trinitywm_server *server);
+void focus_view(struct view *view);
+struct view *view_root(struct view *view);
+void raise_view(struct view *view);
+void lower_view(struct view *view);
+void focus_raise(struct view *view);
+struct view *focused_view(struct trinitywm_server *server);
+void unfocus_all(struct trinitywm_server *server);
+bool view_is_covered(struct view *view);
+void drag_view(struct trinitywm_server *server, struct view *view,
+		bool resize, int context);
+struct wlr_box output_area(struct view *view);
+void apply_geometry(struct view *view);
+void view_set_layer(struct view *view, enum frame_layer layer);
+void view_maximize(struct view *view, unsigned ways);
+void view_set_fullscreen(struct view *view, bool fullscreen);
+void view_set_shaded(struct view *view, bool shaded);
+void focus_fallback(struct trinitywm_server *server);
+void view_iconify(struct view *view);
+void cycle_end(struct trinitywm_server *server);
+struct view *cycle_step(struct trinitywm_server *server, int step);
+struct frame *new_frame(struct trinitywm_server *server,
+		enum frame_layer layer, struct view *view, const struct theme *theme);
+void destroy_frame(struct trinitywm_server *server, struct frame *f);
+void take_tab_out(struct view *view);
+void move_to_frame(struct view *view, struct frame *to,
+		struct view *after);
+struct view *group_member(struct view *view, const char *group);
+struct place_box frame_place_box(struct view *view);
+struct place_box *other_frames(struct view *view, size_t *count);
+struct wlr_box output_box(struct trinitywm_server *server,
+		struct wlr_output *output);
+void place_new_view(struct view *view, const struct rule_props *rp);
+void apply_window_rules(struct view *view, const struct rule_props *p);
+bool apply_rules(struct view *view, const struct rule_props *p);
+void view_detach(struct view *view, int split);
+struct frame *frame_rel(struct trinitywm_server *server,
+		struct frame *from, int dir);
+void drop_tab(struct trinitywm_server *server);
+
+/* run.c */
+void spawn(const char *command);
+void run_actions(struct trinitywm_server *server,
+		const struct action_list *list, struct view *view, int context);
+
+/* keyboard.c */
+bool is_modifier_key(struct trinitywm_keyboard *keyboard,
+		uint32_t keycode);
+int chain_popup_timeout(void *data);
+void reset_chains(struct trinitywm_server *server, int break_chroots);
+int chain_timeout(void *data);
+void handle_new_inhibitor(struct wl_listener *listener, void *data);
+void configure_keyboard(struct trinitywm_server *server,
+		struct wlr_keyboard *keyboard);
+void server_new_input(struct wl_listener *listener, void *data);
+
+/* input.c */
+void seat_request_cursor(struct wl_listener *listener, void *data);
+void seat_request_set_selection(struct wl_listener *listener, void *data);
+void seat_request_set_primary(struct wl_listener *listener, void *data);
+void seat_request_start_drag(struct wl_listener *listener, void *data);
+void seat_start_drag(struct wl_listener *listener, void *data);
+void seat_drag_destroy(struct wl_listener *listener, void *data);
+void pointer_idle(void *data);
+void seat_pointer_grab_end(struct wl_listener *listener, void *data);
+struct view *view_at(struct trinitywm_server *server, double lx,
+		double ly, struct wlr_scene_node **node_out,
+		struct wlr_surface **surface, double *sx, double *sy);
+void reset_cursor_mode(struct trinitywm_server *server);
+struct wlr_box view_box(struct view *view);
+void stop_repeat(struct trinitywm_server *server);
+int repeat_key(void *data);
+bool grab_key(struct trinitywm_keyboard *keyboard, uint32_t keycode);
+void forget_buttons(struct trinitywm_server *server,
+		struct frame *frame);
+uint32_t keyboard_mods(struct trinitywm_server *server);
+int enter_timeout(void *data);
+void server_cursor_motion(struct wl_listener *listener, void *data);
+void server_cursor_motion_absolute(
+		struct wl_listener *listener, void *data);
+void server_cursor_button(struct wl_listener *listener, void *data);
+void server_cursor_axis(struct wl_listener *listener, void *data);
+void server_cursor_frame(struct wl_listener *listener, void *data);
+void begin_interactive(struct view *view,
+		enum trinitywm_cursor_mode mode, uint32_t edges);
+void start_grab(struct view *view, enum trinitywm_cursor_mode mode,
+		uint32_t edges);
+
+/* output.c */
+void layout_change(struct wl_listener *listener, void *data);
+void server_new_output(struct wl_listener *listener, void *data);
+double frame_scale(struct trinitywm_server *server);
+
+/* xdg.c */
+void server_new_xdg_decoration(struct wl_listener *listener, void *data);
+void server_request_activate(struct wl_listener *listener,
+		void *data);
+void server_new_kde_decoration(struct wl_listener *listener, void *data);
+void server_new_xdg_surface(struct wl_listener *listener, void *data);
+
+/* trinitywm.c */
+void idle_reconfigure(void *data);
+
+#endif

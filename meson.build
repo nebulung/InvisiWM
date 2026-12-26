@@ -60,7 +60,8 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
   dependencies: xkbcommon, link_with: [conf_lib, action_lib])
 
 trinitywm = executable('trinitywm',
-  ['src/trinitywm.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
+  ['src/trinitywm.c', 'src/windows.c', 'src/run.c', 'src/keyboard.c',
+   'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
    'src/popup.c', xdg_shell_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm,
     m],

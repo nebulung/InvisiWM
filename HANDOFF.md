@@ -10,7 +10,7 @@ file is newer.
 - Milestone 1 is done. Milestones 2 to 5 are mostly built; `README.md` lists
   what works.
 - Fix list: sections A (serious bugs), B (missing basics), C (window manager
-  tests) and E (docs) are done.
+  tests), D (splitting `src/trinitywm.c`) and E (docs) are done.
 - TrinityWM has only run nested in a window. It has never been tried on a real
   terminal (TTY).
 - This repo, github.com/nebulung/TrinityWM, is the source of truth. The laptop
@@ -19,13 +19,10 @@ file is newer.
 
 ## What's next, in order
 
-1. **Fix list D:** split `src/trinitywm.c` (about 4,800 lines). `meson test` now
-   covers the window manager (`tests/wm/README.md`); mouse and keyboard still
-   need the nested scripts there.
-2. **Fix list F:** the TTY test. Agree the quit and recovery steps with the
+1. **Fix list F:** the TTY test. Agree the quit and recovery steps with the
    user first, and have SSH from another machine ready. Section B lists what to
    check there.
-3. **Milestone 6:** workspaces, multiple monitors, layer-shell and
+2. **Milestone 6:** workspaces, multiple monitors, layer-shell and
    foreign-toplevel. Then S (running as a login session, with XWayland), 7
    (menus and the Alt-Tab popup) and 8 (theme loaders). See
    `docs/feature-plan.md`. Whether the Alt-Tab popup moves up from 7 to 6 is
@@ -47,7 +44,14 @@ manager scripts and AddressSanitizer.
 
 | File | What it holds |
 |---|---|
-| `src/trinitywm.c` | Window management, input, outputs, xdg-shell, decorations, startup |
+| `src/server.h` | The server's state, and the functions the files below share |
+| `src/trinitywm.c` | Startup, loading and reloading files, `trinitywm-ctl` requests |
+| `src/windows.c` | Focus, stacking, window states, tabs, rules, placement |
+| `src/run.c` | Running action lists |
+| `src/keyboard.c` | Keyboards, key bindings and chains, switching terminals |
+| `src/input.c` | Pointer and seat: move, resize, frame buttons, mouse bindings, drag and drop |
+| `src/output.c` | Monitors |
+| `src/xdg.c` | xdg-shell windows, decorations, popups, xdg-activation |
 | `src/view.h` | The window interface; XWayland would be a second implementation |
 | `src/frame.c`, `src/parts.c` | The frame object and drawing its pictures |
 | `src/theme.c` | Theme loader, and the plain built-in fallback theme |
@@ -87,7 +91,7 @@ manager scripts and AddressSanitizer.
   allows "or later", keep their notices and mark changes. PekWM is GPL-2.0
   only: take ideas from it, never code. Our files carry
   `SPDX-License-Identifier: GPL-2.0-or-later`. Keep tinywl's MIT notice at the
-  top of `src/trinitywm.c`.
+  top of `src/trinitywm.c`, and of each file split from it.
 - **wlroots:** 0.17 exactly. Check calls against the installed headers.
 - **Working:** small commits that each build and run. Commit or push only when
   the user asks.

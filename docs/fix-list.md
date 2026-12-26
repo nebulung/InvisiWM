@@ -139,6 +139,13 @@ with `trinitywm-ctl` and checks `trinitywm-ctl windows`.
 
 ## D. Split `src/trinitywm.c` (about 4,800 lines)
 
+**Done 2026-12-25**, in two commits that change no behaviour. First,
+`view_impl` gained `is_dialog`, `get_parent` and `update_decoration`, so
+nothing outside `src/xdg.c` reaches into `struct xdg_view`. Then the code
+moved into `windows.c`, `run.c`, `keyboard.c`, `input.c`, `output.c` and
+`xdg.c`, sharing `server.h`; startup stayed in `trinitywm.c`. Each split file
+keeps tinywl's notice.
+
 Do it after C, so the tests catch mistakes. Move code only, with no behaviour
 changes in the same commit. Suggested files: input, windows and focus,
 outputs, xdg-shell with decorations, and startup. `frame_set_dialog()`,

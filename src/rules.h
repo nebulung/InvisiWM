@@ -39,7 +39,7 @@ enum {
 enum rule_layer { RULE_LAYER_BELOW, RULE_LAYER_NORMAL, RULE_LAYER_ABOVE };
 
 /* Theme variants a rule can turn on (Variant), as bits. The same order as
- * enum theme_variant, which trinitywm.c checks. */
+ * enum theme_variant, which windows.c checks. */
 enum {
 	RULE_VARIANT_URGENT, RULE_VARIANT_SHADED, RULE_VARIANT_MAXIMIZED,
 	RULE_VARIANT_BORDERLESS, RULE_VARIANT_DIALOG, RULE_VARIANTS,

@@ -144,7 +144,7 @@ Its pictures are drawn by the `make-art.py` in its folder.
 ## Credits
 
 The compositor started from tinywl (wlroots 0.17.1), whose MIT notice is
-kept at the top of `src/trinitywm.c`.
+kept at the top of `src/trinitywm.c` and of the files split from it.
 
 Credits and inspiration: PekWM, Emerald, and Openbox. TrinityWM is not
 affiliated with the Trinity Desktop Environment.
