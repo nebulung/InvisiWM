@@ -19,9 +19,9 @@ file is newer.
 
 ## What's next, in order
 
-1. **Fix list F:** the TTY test. Agree the quit and recovery steps with the
-   user first, and have SSH from another machine ready. Section B lists what to
-   check there.
+1. **Fix list F:** the TTY test. The steps are agreed and are in
+   `docs/tty-test.md`. The user runs it, then copies anything that failed into
+   the fix list.
 2. **Milestone 6:** workspaces, multiple monitors, layer-shell and
    foreign-toplevel. Then S (running as a login session, with XWayland), 7
    (menus and the Alt-Tab popup) and 8 (theme loaders). See

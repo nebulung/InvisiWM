@@ -159,8 +159,8 @@ comment in `xdg_toplevel_request_maximize()`.
 
 ## F. Then
 
-1. The TTY smoke test. Agree the quit and recovery steps with the user first,
-   and have SSH from another machine ready.
+1. The TTY smoke test. The steps and checks are in `docs/tty-test.md`, agreed
+   with the user on 2026-12-25. The user runs it at the laptop.
 2. Milestone 6. Suggested, for the user to decide: move the Alt-Tab popup up
    from milestone 7.
 
