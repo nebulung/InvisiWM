@@ -35,8 +35,10 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    `output_usable()`, keyboard focus for exclusive and on-demand surfaces,
    popups, `trinitywm-ctl layers`), and foreign-toplevel (`src/foreign.c`:
    a handle per shown tab, synced on idle through `foreign_sync()`), the
-   active-monitor rule (`active_output_box()`) and `General MonitorHook`.
-   Next: theme step 5 (shadows).
+   active-monitor rule (`active_output_box()`) and `General MonitorHook`,
+   and theme step 5: `Shadow { Radius Colour Offset }` and `Title Shadow`
+   (`src/frame.c`: eight cached pieces per look, stretched; no input).
+   Shadows have not been looked at on a screen yet. M6 is otherwise done.
    Then S (running
    as a login session, with XWayland), 7 (menus, search and command
    dialogs) and 8 (theme loaders). See `docs/feature-plan.md`.

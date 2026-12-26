@@ -713,6 +713,41 @@ def monitor_hook(wm):
         % SCREEN)
 
 
+# ---- Theme ------------------------------------------------------------------
+
+SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'
+    'Title { Shadow = "#000000 1 1" }\n'
+    'Variant Maximized { Shadow { Radius = "30" } }\n')
+
+
+@test('General { Theme = "shadowy" }')
+def shadows(wm):
+    """The frame drawn in code, with a shadow: every state it draws in."""
+    themes = os.path.join(wm.dir, "config", "trinitywm", "themes", "shadowy")
+    smoke = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+        "..", "themes", "smoke")
+    shutil.copytree(smoke, themes)
+    with open(os.path.join(themes, "theme.conf"), "a") as f:
+        f.write(SHADOW_THEME)
+    wm.ctl("reload")
+    wm.open("one")
+    wm.open("two")
+    wm.action("ToggleMaximize vertical")
+    wm.action("ToggleShade")
+    wm.action("ToggleShade")
+    wm.action("ToggleMaximize")
+    wm.filled("two")
+    wm.action("ToggleFullscreen")
+    wm.action("ToggleFullscreen")
+    wm.action("Iconify")
+    wm.expect_focus("one", "after Iconify")
+    with open(os.path.join(themes, "theme.conf"), "a") as f:
+        f.write('Shadow { Radius = "0" }\n')
+    wm.ctl("reload")
+    wm.action("ForEach title=two { Focus }")
+    wm.expect("two", "maximized", "after the reload")
+
+
 # ---- Running them -----------------------------------------------------------
 
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")

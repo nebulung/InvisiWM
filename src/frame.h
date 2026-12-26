@@ -66,6 +66,9 @@ struct frame {
 	                                   * its variants */
 	struct wlr_scene_tree *tree;      /* node.data points back to the frame */
 	struct wlr_scene_buffer *image;   /* the drawn frame, behind the view */
+	struct wlr_scene_buffer *shadow[8]; /* the theme's shadow, under it:
+	                                   * corners, then edges */
+	const void *shadow_art;           /* the pictures they show */
 	struct frame_button buttons[THEME_BUTTON_KINDS];
 	bool decorated, focused;
 	bool tagged;                      /* new windows join this frame */

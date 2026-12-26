@@ -410,28 +410,82 @@ static bool get_box(struct loader *ld, const char *section, const char *key,
 	return true;
 }
 
+/* "#rrggbb" or "#rrggbbaa", the first len characters of v. */
+static bool parse_colour(const char *v, size_t len,
+		struct theme_colour *colour) {
+	unsigned int c[4] = {0, 0, 0, 255};
+	bool ok = len > 0 && v[0] == '#' && (len == 7 || len == 9);
+	for (size_t i = 1; ok && i < len; i++) {
+		ok = strchr("0123456789abcdefABCDEF", v[i]) != NULL && v[i];
+	}
+	for (size_t i = 0; ok && i < (len - 1) / 2; i++) {
+		char hex[3] = {v[1 + 2 * i], v[2 + 2 * i], 0};
+		c[i] = strtoul(hex, NULL, 16);
+	}
+	if (ok) {
+		*colour = (struct theme_colour){c[0] / 255.0, c[1] / 255.0,
+			c[2] / 255.0, c[3] / 255.0};
+	}
+	return ok;
+}
+
 static void get_colour(struct loader *ld, const char *section, const char *key,
 		struct theme_colour *colour) {
 	const struct conf_entry *e = find(ld, section, key);
 	if (!e) {
 		return;
 	}
-	const char *v = e->value;
-	size_t len = strlen(v);
-	unsigned int c[4] = {0, 0, 0, 255};
-	bool ok = v[0] == '#' && (len == 7 || len == 9) &&
-		strspn(v + 1, "0123456789abcdefABCDEF") == len - 1;
-	for (size_t i = 0; ok && i < (len - 1) / 2; i++) {
-		char hex[3] = {v[1 + 2 * i], v[2 + 2 * i], 0};
-		c[i] = strtoul(hex, NULL, 16);
-	}
-	if (!ok) {
+	if (!parse_colour(e->value, strlen(e->value), colour)) {
 		warnf(ld, e, "%s %s: expected a colour like \"#rrggbb\" or "
-			"\"#rrggbbaa\", got \"%s\"; skipped", section, key, v);
+			"\"#rrggbbaa\", got \"%s\"; skipped", section, key, e->value);
+	}
+}
+
+/* Title Shadow: "#rrggbbaa X Y", or "none". */
+static void get_title_shadow(struct loader *ld, struct theme *t) {
+	const struct conf_entry *e = find(ld, "Title", "Shadow");
+	if (!e) {
 		return;
 	}
-	*colour = (struct theme_colour){c[0] / 255.0, c[1] / 255.0,
-		c[2] / 255.0, c[3] / 255.0};
+	if (strcasecmp(e->value, "none") == 0) {
+		t->title.shadow = (struct theme_colour){0};
+		return;
+	}
+	const char *v = e->value;
+	size_t len = strcspn(v, " \t");
+	struct theme_colour c;
+	int xy[4];
+	if (!parse_colour(v, len, &c) || parse_ints(v + len, xy, 4) != 2 ||
+			abs(xy[0]) > 100 || abs(xy[1]) > 100) {
+		warnf(ld, e, "Title Shadow: expected a colour and an x and y offset, "
+			"like \"#000000aa 1 1\", or \"none\"; got \"%s\"; skipped", v);
+		return;
+	}
+	t->title.shadow = c;
+	t->title.shadow_x = xy[0];
+	t->title.shadow_y = xy[1];
+}
+
+/* The Shadow section: Radius, Colour and Offset. */
+static void get_shadow(struct loader *ld, struct theme *t) {
+	if (get_ints(ld, "Shadow", "Radius", &t->shadow.radius, 1, 0) &&
+			t->shadow.radius > 100) {
+		warnf(ld, find(ld, "Shadow", "Radius"), "Shadow Radius: at most "
+			"100; using 100");
+		t->shadow.radius = 100;
+	}
+	get_colour(ld, "Shadow", "Colour", &t->shadow.colour);
+	get_colour(ld, "Shadow", "Color", &t->shadow.colour);
+	const struct conf_entry *e = find(ld, "Shadow", "Offset");
+	int xy[4];
+	if (e && (parse_ints(e->value, xy, 4) != 2 || abs(xy[0]) > 100 ||
+			abs(xy[1]) > 100)) {
+		warnf(ld, e, "Shadow Offset: expected an x and a y from -100 to 100, "
+			"got \"%s\"; skipped", e->value);
+	} else if (e) {
+		t->shadow.x = xy[0];
+		t->shadow.y = xy[1];
+	}
 }
 
 /* A PNG from the theme's folder, as ARGB32, or NULL with a warning. */
@@ -514,7 +568,8 @@ static const char *const known_keys[][13] = {
 	{"Titlebar", "Left", "Right", "Top", "Height", "Width", "Focused",
 		"Unfocused", "Slice", "Fill", "Attention"},
 	{"Title", "Left", "Right", "Middle", "Align", "Font", "Focused",
-		"Unfocused", "Attention"},
+		"Unfocused", "Attention", "Shadow"},
+	{"Shadow", "Radius", "Colour", "Color", "Offset"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
@@ -975,6 +1030,9 @@ static struct theme *load_theme(struct loader *ld_) {
 	get_colour(&ld, "Title", "Unfocused", &t->title.unfocused);
 	t->title.attention = t->title.focused;
 	get_colour(&ld, "Title", "Attention", &t->title.attention);
+	get_title_shadow(&ld, t);
+	t->shadow.colour = (struct theme_colour){0, 0, 0, 0.5};
+	get_shadow(&ld, t);
 
 	e = find(&ld, "Popup", "Font");
 	t->popup.font = strdup(e ? e->value : "Sans 11");

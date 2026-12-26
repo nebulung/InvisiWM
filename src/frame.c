@@ -45,6 +45,14 @@ static double draw_title(cairo_t *cr, const struct theme *theme,
 	} else if (theme->title.align == THEME_ALIGN_RIGHT) {
 		x = left + room - logical.width;
 	}
+	if (draw && theme->title.shadow.a > 0) {
+		const struct theme_colour *c = &theme->title.shadow;
+		cairo_set_source_rgba(cr, c->r, c->g, c->b, c->a);
+		cairo_move_to(cr, x - logical.x + theme->title.shadow_x,
+			theme->title.middle - logical.height / 2.0 +
+			theme->title.shadow_y);
+		pango_cairo_show_layout(cr, layout);
+	}
 	if (draw) {
 		cairo_set_source_rgba(cr, colour->r, colour->g, colour->b, colour->a);
 		/* Middle is where the middle of the text goes. */
@@ -54,6 +62,188 @@ static double draw_title(cairo_t *cr, const struct theme *theme,
 	}
 	g_object_unref(layout);
 	return x + logical.width;
+}
+
+/* ---- The shadow ---------------------------------------------------------- */
+
+/* A shadow's eight pictures, made once for each look and shared by every
+ * frame: a square of side 2R blurred R wide, cut into its four corners
+ * (2R square) and four one-pixel strips through the middle of its sides,
+ * which are stretched along the frame's edges. */
+struct shadow_art {
+	int radius;
+	struct theme_colour colour;
+	double scale;
+	struct wlr_buffer *parts[8];
+};
+
+static struct shadow_art *shadow_cache[16];
+
+/* Three box blurs in a row, each 1/3 of the radius: close to a Gaussian,
+ * reaching no further than the radius. */
+static void blur_line(float *v, float *tmp, int n, int stride, int r) {
+	for (int pass = 0; pass < 3; pass++) {
+		float sum = 0;
+		int w = 2 * r + 1;
+		for (int i = -r; i <= r; i++) {
+			sum += i >= 0 && i < n ? v[i * stride] : 0;
+		}
+		for (int i = 0; i < n; i++) {
+			tmp[i] = sum / w;
+			int out = i - r, in = i + r + 1;
+			sum -= out >= 0 ? v[out * stride] : 0;
+			sum += in < n ? v[in * stride] : 0;
+		}
+		for (int i = 0; i < n; i++) {
+			v[i * stride] = tmp[i];
+		}
+	}
+}
+
+static struct shadow_art *make_shadow_art(int radius,
+		const struct theme_colour *colour, double scale) {
+	int r = (int)ceil(radius * scale);
+	int side = 4 * r;
+	float *a = calloc((size_t)side * side, sizeof(float));
+	float *tmp = calloc((size_t)side, sizeof(float));
+	struct shadow_art *art = calloc(1, sizeof(*art));
+	if (!a || !tmp || !art) {
+		free(a);
+		free(tmp);
+		free(art);
+		return NULL;
+	}
+	for (int y = r; y < 3 * r; y++) {
+		for (int x = r; x < 3 * r; x++) {
+			a[y * side + x] = 1;
+		}
+	}
+	int br = r / 3 > 0 ? r / 3 : 1;
+	for (int y = 0; y < side; y++) {
+		blur_line(a + y * side, tmp, side, 1, br);
+	}
+	for (int x = 0; x < side; x++) {
+		blur_line(a + x, tmp, side, side, br);
+	}
+	/* Where each piece is cut from: x, y, width, height. */
+	const int cut[8][4] = {
+		{0, 0, 2 * r, 2 * r}, {2 * r, 0, 2 * r, 2 * r},
+		{0, 2 * r, 2 * r, 2 * r}, {2 * r, 2 * r, 2 * r, 2 * r},
+		{2 * r, 0, 1, 2 * r}, {2 * r, 2 * r, 1, 2 * r},
+		{0, 2 * r, 2 * r, 1}, {2 * r, 2 * r, 2 * r, 1},
+	};
+	for (int p = 0; p < 8; p++) {
+		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+			cut[p][2], cut[p][3]);
+		cairo_surface_flush(s);
+		unsigned char *data = cairo_image_surface_get_data(s);
+		int stride = cairo_image_surface_get_stride(s);
+		for (int y = 0; data && y < cut[p][3]; y++) {
+			uint32_t *row = (uint32_t *)(data + y * stride);
+			for (int x = 0; x < cut[p][2]; x++) {
+				double k = a[(cut[p][1] + y) * side + cut[p][0] + x] *
+					colour->a;
+				/* Premultiplied ARGB. */
+				row[x] = (uint32_t)lround(k * 255) << 24 |
+					(uint32_t)lround(colour->r * k * 255) << 16 |
+					(uint32_t)lround(colour->g * k * 255) << 8 |
+					(uint32_t)lround(colour->b * k * 255);
+			}
+		}
+		cairo_surface_mark_dirty(s);
+		art->parts[p] = buffer_from_cairo(s);
+		cairo_surface_destroy(s);
+	}
+	free(a);
+	free(tmp);
+	art->radius = radius;
+	art->colour = *colour;
+	art->scale = scale;
+	return art;
+}
+
+/* The pictures for this look, made the first time it is asked for. A
+ * look pushed out of the cache stays alive in the frames showing it. */
+static struct shadow_art *shadow_art_for(int radius,
+		const struct theme_colour *c, double scale) {
+	size_t n = sizeof(shadow_cache) / sizeof(shadow_cache[0]);
+	for (size_t i = 0; i < n && shadow_cache[i]; i++) {
+		struct shadow_art *art = shadow_cache[i];
+		if (art->radius == radius && art->scale == scale &&
+				memcmp(&art->colour, c, sizeof(*c)) == 0) {
+			return art;
+		}
+	}
+	struct shadow_art *art = make_shadow_art(radius, c, scale);
+	if (!art) {
+		return NULL;
+	}
+	/* In at the front; the oldest goes. */
+	struct shadow_art *last = shadow_cache[n - 1];
+	if (last) {
+		for (int p = 0; p < 8; p++) {
+			wlr_buffer_drop(last->parts[p]);
+		}
+		free(last);
+	}
+	memmove(shadow_cache + 1, shadow_cache, (n - 1) * sizeof(*shadow_cache));
+	shadow_cache[0] = art;
+	return art;
+}
+
+static void hide_shadow(struct frame *frame) {
+	for (int p = 0; p < 8; p++) {
+		wlr_scene_node_set_enabled(&frame->shadow[p]->node, false);
+	}
+}
+
+/* Lay the shadow around a frame of this size. Not under a fullscreen or
+ * fully maximised window, nor a window without TrinityWM's frame. */
+static void update_shadow(struct frame *frame, int width, int height) {
+	const struct theme *theme = frame->theme;
+	int r = theme->shadow.radius;
+	if (r <= 0 || theme->shadow.colour.a <= 0 || !frame->decorated ||
+			frame->fullscreen ||
+			frame->maximized == (FRAME_MAX_HORIZONTAL | FRAME_MAX_VERTICAL)) {
+		hide_shadow(frame);
+		return;
+	}
+	struct shadow_art *art = shadow_art_for(r, &theme->shadow.colour,
+		frame->scale);
+	if (!art) {
+		hide_shadow(frame);
+		return;
+	}
+	if (frame->shadow_art != art) {
+		for (int p = 0; p < 8; p++) {
+			wlr_scene_buffer_set_buffer(frame->shadow[p], art->parts[p]);
+		}
+		frame->shadow_art = art;
+	}
+	int x0 = theme->shadow.x - r, y0 = theme->shadow.y - r;
+	int x1 = theme->shadow.x + width - r, y1 = theme->shadow.y + height - r;
+	int ew = width - 2 * r, eh = height - 2 * r;
+	const int place[8][4] = {
+		{x0, y0, 2 * r, 2 * r}, {x1, y0, 2 * r, 2 * r},
+		{x0, y1, 2 * r, 2 * r}, {x1, y1, 2 * r, 2 * r},
+		{x0 + 2 * r, y0, ew, 2 * r}, {x0 + 2 * r, y1, ew, 2 * r},
+		{x0, y0 + 2 * r, 2 * r, eh}, {x1, y0 + 2 * r, 2 * r, eh},
+	};
+	for (int p = 0; p < 8; p++) {
+		struct wlr_scene_buffer *b = frame->shadow[p];
+		bool shown = place[p][2] > 0 && place[p][3] > 0;
+		wlr_scene_node_set_enabled(&b->node, shown);
+		if (shown) {
+			wlr_scene_node_set_position(&b->node, place[p][0], place[p][1]);
+			wlr_scene_buffer_set_dest_size(b, place[p][2], place[p][3]);
+		}
+	}
+}
+
+/* The shadow is only a picture: clicks go through it. */
+static bool shadow_accepts_input(struct wlr_scene_buffer *buffer,
+		double *sx, double *sy) {
+	return false;
 }
 
 /* ---- The frame ----------------------------------------------------------- */
@@ -194,8 +384,10 @@ static void redraw(struct frame *frame) {
 	if (!frame->decorated || frame->fullscreen || width <= 0 ||
 			height <= 0) {
 		set_drawn_parts_enabled(frame, false);
+		hide_shadow(frame);
 		return;
 	}
+	update_shadow(frame, width, height);
 	frame_update_buttons(frame);
 	for (int i = 0; i < THEME_BUTTON_KINDS; i++) {
 		if (frame->buttons[i].node) {
@@ -477,6 +669,11 @@ struct frame *frame_create(struct wlr_scene_tree *parent, struct view *view,
 	wl_list_init(&frame->views);
 	frame->tree = wlr_scene_tree_create(parent);
 	frame->tree->node.data = frame;
+	for (int p = 0; p < 8; p++) {
+		frame->shadow[p] = wlr_scene_buffer_create(frame->tree, NULL);
+		frame->shadow[p]->point_accepts_input = shadow_accepts_input;
+		wlr_scene_node_set_enabled(&frame->shadow[p]->node, false);
+	}
 	frame->image = wlr_scene_buffer_create(frame->tree, NULL);
 	frame->image->node.data = frame;
 	frame->image->point_accepts_input = image_accepts_input;

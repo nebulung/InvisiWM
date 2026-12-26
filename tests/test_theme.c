@@ -219,6 +219,35 @@ static void test_fill_attention(void) {
 	theme_destroy(t);
 }
 
+/* Format 2 shadows: the frame's and the title's, in a variant too. */
+static void test_shadows(void) {
+	fresh_copy();
+	write_conf(
+		"Frame { Focused = \"frame-focused.png\" }\n"
+		"Shadow { Radius = \"14\" Colour = \"#00000099\" Offset = \"0 -4\" }\n"
+		"Title { Shadow = \"#ff000080 1 2\" }\n"
+		"Variant Maximized { Shadow { Radius = \"0\" } Title { Shadow = \"none\" } }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 0);
+	CHECK(t->shadow.radius == 14 && t->shadow.x == 0 && t->shadow.y == -4);
+	CHECK(t->shadow.colour.a > 0.59 && t->shadow.colour.a < 0.61);
+	CHECK(t->title.shadow.r == 1 && t->title.shadow_x == 1 &&
+		t->title.shadow_y == 2);
+	const struct theme *v = theme_pick(t, 1u << THEME_VARIANT_MAXIMIZED);
+	CHECK(v != t && v->shadow.radius == 0 && v->title.shadow.a == 0);
+	theme_destroy(t);
+
+	/* None by default; bad values warn and are skipped. */
+	write_conf(
+		"Frame { Focused = \"frame-focused.png\" }\n"
+		"Shadow { Radius = \"wide\" Offset = \"1\" Colour = \"black\" }\n"
+		"Title { Shadow = \"#000000 1\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 4);
+	CHECK(t->shadow.radius == 0 && t->title.shadow.a == 0);
+	theme_destroy(t);
+}
+
 static void test_popup(void) {
 	fresh_copy();
 	/* No frame picture: the built-in frame resets the layout, but the
@@ -380,6 +409,7 @@ int main(int argc, char *argv[]) {
 	test_broken_picture();
 	test_broken_conf();
 	test_fill_attention();
+	test_shadows();
 	test_popup();
 	test_search();
 	test_buttons();

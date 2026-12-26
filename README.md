@@ -93,6 +93,7 @@ Milestone six, in progress:
 - Popups and new panels go on the active monitor: the one with the window
   being moved, else the focused window's, else the pointer's.
 - `MonitorHook` runs a command when monitors come, go or change.
+- Themes can add a soft shadow around the frame, and under the title.
 
 ## Dependencies
 

@@ -140,7 +140,18 @@ struct theme {
 		enum theme_align align;
 		char *font;
 		struct theme_colour focused, unfocused, attention;
+		/* Drawn first, offset, under the text; alpha 0 for none. */
+		struct theme_colour shadow;
+		int shadow_x, shadow_y;
 	} title;
+
+	/* A soft shadow around the frame, Radius wide; 0 for none. It takes
+	 * no clicks. */
+	struct {
+		int radius;
+		struct theme_colour colour;
+		int x, y;                 /* offset */
+	} shadow;
 
 	/* Each shown only if the theme has its block. */
 	struct theme_button buttons[THEME_BUTTON_KINDS];
