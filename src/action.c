@@ -16,6 +16,20 @@ enum arg_kind {
 	ARG_DIR,     /* optional: both (the default), horizontal or vertical */
 	ARG_NUMBER,  /* optional whole number, 1 if left out */
 	ARG_LAYER,   /* required: top, normal or bottom */
+	ARG_WORKSPACE, /* required: a number from 1, or next, left, last ... */
+};
+
+/* Workspace words: Openbox's, and the compass names it also takes. */
+static const struct {
+	const char *name;
+	int value;
+} workspace_words[] = {
+	{"next", ACTION_WS_NEXT}, {"previous", ACTION_WS_PREVIOUS},
+	{"prev", ACTION_WS_PREVIOUS}, {"left", ACTION_WS_LEFT},
+	{"west", ACTION_WS_LEFT}, {"right", ACTION_WS_RIGHT},
+	{"east", ACTION_WS_RIGHT}, {"up", ACTION_WS_UP},
+	{"north", ACTION_WS_UP}, {"down", ACTION_WS_DOWN},
+	{"south", ACTION_WS_DOWN}, {"last", ACTION_WS_LAST},
 };
 
 #define IN_ALL (ACTION_IN_KEY | ACTION_IN_MOUSE | ACTION_IN_MENU | ACTION_IN_CTL)
@@ -78,6 +92,9 @@ static const struct {
 	{"GroupingDrag", ACTION_GROUPINGDRAG, ARG_NONE,  ACTION_IN_MOUSE},
 	{"NextWindow",  ACTION_NEXTWINDOW,  ARG_NONE,    IN_ALL},
 	{"PreviousWindow", ACTION_PREVIOUSWINDOW, ARG_NONE, IN_ALL},
+	{"GoToDesktop", ACTION_GOTODESKTOP, ARG_WORKSPACE, IN_ALL},
+	{"SendToDesktop", ACTION_SENDTODESKTOP, ARG_WORKSPACE, IN_ALL},
+	{"TakeToDesktop", ACTION_TAKETODESKTOP, ARG_WORKSPACE, IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names TrinityWM used before. */
@@ -87,13 +104,16 @@ static const struct {
 	{"Exec", "Execute"},
 	{"Quit", "Exit"},
 	{"Reload", "Reconfigure"},
+	{"GoToWorkspace", "GoToDesktop"},
+	{"SendToWorkspace", "SendToDesktop"},
+	{"TakeToWorkspace", "TakeToDesktop"},
 };
 
 /* In the feature plan but not built yet. */
 static const char *const planned[] = {
 	/* Openbox */
 	"ShowMenu", "DirectionalCycleWindows",
-	"DirectionalTargetWindow", "GoToDesktop", "SendToDesktop", "AddDesktop",
+	"DirectionalTargetWindow", "AddDesktop",
 	"RemoveDesktop", "ToggleShowDesktop", "Debug",
 	"Kill", "Decorate",
 	"Undecorate", "ToggleDecorations", "MoveResizeTo", "MoveToCenter", "MoveRelative", "ResizeRelative",
@@ -344,6 +364,28 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 				}
 			}
 			return fail(p, "%s takes top, normal or bottom, not \"%.*s\"",
+				actions[i].name, (int)(end - arg), arg);
+		}
+		if (actions[i].arg == ARG_WORKSPACE) {
+			char word[16], *stop;
+			snprintf(word, sizeof(word), "%.*s", (int)(end - arg), arg);
+			long value = strtol(word, &stop, 10);
+			bool fits = arg < end && end - arg < (long)sizeof(word);
+			if (fits && !*stop && value >= 1 && value <= 64) {
+				push(out, (struct action){ .type = actions[i].type,
+					.value = (int)value });
+				return true;
+			}
+			for (size_t w = 0; fits && w < sizeof(workspace_words) /
+					sizeof(workspace_words[0]); w++) {
+				if (strcasecmp(word, workspace_words[w].name) == 0) {
+					push(out, (struct action){ .type = actions[i].type,
+						.value = workspace_words[w].value });
+					return true;
+				}
+			}
+			return fail(p, "%s takes a workspace number from 1, or next, "
+				"previous, left, right, up, down or last, not \"%.*s\"",
 				actions[i].name, (int)(end - arg), arg);
 		}
 		if (actions[i].arg == ARG_NUMBER) {
@@ -689,6 +731,16 @@ static void put_list(struct out *o, const struct action_list *list) {
 			put(o, " horizontal");
 		} else if (kind == ARG_DIR && a->value == ACTION_DIR_VERTICAL) {
 			put(o, " vertical");
+		} else if (kind == ARG_WORKSPACE && a->value > 0) {
+			put(o, " %d", a->value);
+		} else if (kind == ARG_WORKSPACE) {
+			for (size_t w = 0; w < sizeof(workspace_words) /
+					sizeof(workspace_words[0]); w++) {
+				if (workspace_words[w].value == a->value) {
+					put(o, " %s", workspace_words[w].name);
+					break;
+				}
+			}
 		} else if (kind == ARG_LAYER) {
 			put(o, " %s", a->value == 0 ? "bottom" :
 				a->value == 2 ? "top" : "normal");

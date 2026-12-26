@@ -101,6 +101,18 @@ static void test_apply_on(void) {
 	rules_finish(&r);
 }
 
+static void test_workspace(void) {
+	struct rules r;
+	load(&r, "Rules { \"app_id=a\" { Workspace = \"3\" Sticky = \"yes\" }\n"
+		"\"app_id=b\" { Workspace = \"65\" Sticky = \"maybe\" } }\n");
+	CHECK(warnings == 2);
+	struct rule_props p = match(&r, "a", "", RULE_ON_NEW, false);
+	CHECK(p.workspace == 3 && p.sticky == 1);
+	p = match(&r, "b", "", RULE_ON_NEW, false);
+	CHECK(p.workspace == -1 && p.sticky == -1);
+	rules_finish(&r);
+}
+
 static void test_mistakes(void) {
 	struct rules r;
 	load(&r, "Rules {\n"
@@ -111,7 +123,7 @@ static void test_mistakes(void) {
 		"  \"app_id=/x/q\" { Shaded = \"yes\" }\n"        /* 5 */
 		"  \"app_id=b\" { Shaded = \"maybe\"\n"           /* 6 */
 		"    Geometry = \"10x\"\n"                        /* 7 */
-		"    Workspace = \"2\"\n"                         /* 8 */
+		"    Workspace = \"0\"\n"                         /* 8 */
 		"    Bogus = \"1\"\n"                             /* 9 */
 		"    ApplyOn = \"New Sometimes\"\n"              /* 10 */
 		"    Placement = \"Smart Nowhere\" }\n"          /* 11 */
@@ -191,6 +203,7 @@ static void test_title(void) {
 }
 
 int main(void) {
+	test_workspace();
 	test_match();
 	test_merge();
 	test_apply_on();

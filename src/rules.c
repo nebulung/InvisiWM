@@ -57,6 +57,7 @@ static void props_init(struct rule_props *p) {
 		.maximized = -1, .fullscreen = -1, .iconified = -1, .shaded = -1,
 		.decor = -1, .focus = -1, .layer = -1, .variants = -1,
 		.deny = -1, .allowed = -1, .opacity = -1, .opacity_unfocused = -1,
+		.workspace = -1, .sticky = -1,
 	};
 }
 
@@ -361,7 +362,7 @@ bad:
 /* Properties from the plan that aren't built yet: refused by name, so the
  * warning says so. */
 static const char *const planned[] = {
-	"Workspace", "Sticky", "Skip", "Decoration",
+	"Skip", "Decoration",
 };
 
 static void load_prop(struct loader *l, struct rule *r) {
@@ -385,6 +386,8 @@ static void load_prop(struct loader *l, struct rule *r) {
 		yn = &p->decor;
 	} else if (strcasecmp(k, "Focus") == 0) {
 		yn = &p->focus;
+	} else if (strcasecmp(k, "Sticky") == 0) {
+		yn = &p->sticky;
 	}
 	if (yn) {
 		if (!parse_yes_no(v, yn)) {
@@ -463,6 +466,14 @@ static void load_prop(struct loader *l, struct rule *r) {
 		} else {
 			p->opacity = (int)f;
 			p->opacity_unfocused = (int)u;
+		}
+	} else if (strcasecmp(k, "Workspace") == 0) {
+		char *end;
+		long n = strtol(v, &end, 10);
+		if (end == v || *end || n < 1 || n > 64) {
+			warnf(l, "Workspace = \"%s\": use a number from 1 to 64", v);
+		} else {
+			p->workspace = (int)n;
 		}
 	} else if (strcasecmp(k, "Monitor") == 0) {
 		free(r->monitor);
@@ -565,6 +576,8 @@ void rules_match(const struct rules *r, const char *app_id, const char *title,
 		MERGE(variants);
 		MERGE(deny);
 		MERGE(allowed);
+		MERGE(workspace);
+		MERGE(sticky);
 		if (p->opacity != -1) {
 			out->opacity = p->opacity;
 			out->opacity_unfocused = p->opacity_unfocused;

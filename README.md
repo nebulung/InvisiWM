@@ -75,6 +75,12 @@ Milestone three, in progress:
 - Maximise (both ways or one), iconify, shade, fullscreen, and layers
   for always on top or below. Double-click a titlebar to maximise.
 
+Milestone six, in progress:
+- Workspaces shared by every monitor, in a grid, with names. Go to one by
+  number, next or previous, by direction in the grid, or back to the last.
+  Send a window to one, or take it along. Sticky windows show on all of
+  them. Rules can open a window on a workspace, or sticky.
+
 ## Dependencies
 
 Linux Mint 22 / Ubuntu 24.04, with wlroots 0.17.1 from the distribution:
@@ -110,6 +116,8 @@ Nested, Mod is Ctrl+Alt, because Cinnamon takes Alt+drag and Super:
 | Mod+Return | open a terminal |
 | Mod+Q | close the focused window |
 | Mod+Shift+E | quit TrinityWM |
+| Mod+1 to Mod+4, Mod+Left/Right | go to a workspace |
+| Mod+Shift+1 to Mod+Shift+4 | send the window to a workspace |
 | Alt+Tab or Mod+N | next window, minimised ones included; add Shift to Alt+Tab, or use Mod+P, to go back |
 | Mod+left-drag | move a window |
 | Mod+right-drag | resize a window from the nearest corner |

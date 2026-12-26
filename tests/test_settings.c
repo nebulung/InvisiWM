@@ -340,6 +340,28 @@ static void test_focus(void) {
 	settings_finish(&s);
 }
 
+static void test_workspaces(void) {
+	struct settings s;
+	load(&s, "", false);
+	CHECK(s.workspaces == 4 && s.workspace_rows == 1 && s.workspace_wrap);
+	CHECK(s.workspace_last_delay == 750 && !s.workspace_names[0]);
+	settings_finish(&s);
+	load(&s, "Workspaces { Count = \"6\" Rows = \"2\" Wrap = \"no\"\n"
+		"LastDelay = \"0\" Names = \" Web , , Mail \" }", false);
+	CHECK(nwarn == 0);
+	CHECK(s.workspaces == 6 && s.workspace_rows == 2 && !s.workspace_wrap);
+	CHECK(s.workspace_last_delay == 0);
+	CHECK(s.workspace_names[0] && strcmp(s.workspace_names[0], "Web") == 0);
+	CHECK(!s.workspace_names[1]);
+	CHECK(s.workspace_names[2] && strcmp(s.workspace_names[2], "Mail") == 0);
+	settings_finish(&s);
+	load(&s, "Workspaces {\nCount = \"0\"\nRows = \"9\"\nWrap = \"often\"\n"
+		"Colour = \"red\" }", false);
+	CHECK(nwarn == 4);
+	CHECK(s.workspaces == 4 && s.workspace_rows == 4 && s.workspace_wrap);
+	settings_finish(&s);
+}
+
 /* What the key that types q on a us keyboard types in s's keymap. */
 static xkb_keysym_t q_key(const struct settings *s, xkb_layout_index_t group) {
 	const xkb_keysym_t *syms;
@@ -438,6 +460,7 @@ int main(int argc, char *argv[]) {
 	test_mouse();
 	test_mods_str();
 	test_focus();
+	test_workspaces();
 	test_keyboard();
 	if (argc > 1) {
 		test_file(argv[1]);

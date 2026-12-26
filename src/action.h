@@ -78,6 +78,20 @@ enum action_type {
 	ACTION_GROUPINGDRAG,       /* drag a tab onto another frame, or off */
 	ACTION_NEXTWINDOW,         /* the window focused before, and so on */
 	ACTION_PREVIOUSWINDOW,     /* the other way: longest ago first */
+	ACTION_GOTODESKTOP,        /* value: a workspace, ACTION_WS_* or from 1 */
+	ACTION_SENDTODESKTOP,      /* the window there; you stay */
+	ACTION_TAKETODESKTOP,      /* the window there, and you go with it */
+};
+
+/* Workspaces named by where they are, rather than by number. */
+enum action_workspace {
+	ACTION_WS_NEXT = -1,
+	ACTION_WS_PREVIOUS = -2,
+	ACTION_WS_LEFT = -3,
+	ACTION_WS_RIGHT = -4,
+	ACTION_WS_UP = -5,
+	ACTION_WS_DOWN = -6,
+	ACTION_WS_LAST = -7,       /* the one shown before */
 };
 
 /* The axes Maximize and its kin work on. */
@@ -132,7 +146,8 @@ struct action_list;
 struct action {
 	enum action_type type;
 	char *arg; /* NULL when the action takes none */
-	int value; /* Maximize and its kin: enum action_dir; tabs: a number */
+	int value; /* Maximize and its kin: enum action_dir; tabs: a number;
+	            * workspaces: from 1, or enum action_workspace */
 	/* If and ForEach: */
 	struct action_query *queries;
 	size_t nqueries;

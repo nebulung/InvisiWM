@@ -93,6 +93,14 @@ static void test_if(void) {
 	RT("SendToLayer middle", K, "SendToLayer normal");
 	RT("SendToLayer", K, "ERR: SendToLayer takes top, normal or bottom, "
 		"not \"\"");
+	RT("GoToDesktop 3", K, "GoToDesktop 3");
+	RT("gotoworkspace Prev", K, "GoToDesktop previous");
+	RT("SendToDesktop east", K, "SendToDesktop right");
+	RT("TakeToDesktop last", K, "TakeToDesktop last");
+	RT("GoToDesktop", K, "ERR: GoToDesktop takes a workspace number from 1, "
+		"or next, previous, left, right, up, down or last, not \"\"");
+	RT("GoToDesktop 0", K, "ERR: GoToDesktop takes a workspace number from "
+		"1, or next, previous, left, right, up, down or last, not \"0\"");
 	RT("SendToLayer sky", K, "ERR: SendToLayer takes top, normal or bottom, "
 		"not \"sky\"");
 

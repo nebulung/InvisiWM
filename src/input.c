@@ -117,7 +117,7 @@ void seat_drag_destroy(struct wl_listener *listener, void *data) {
 	struct wlr_seat *seat = server->seat;
 	struct view *view = focused_view(server);
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
-	if (view && keyboard && !view->frame->iconified) {
+	if (view && keyboard && frame_on_screen(server, view->frame)) {
 		wlr_seat_keyboard_notify_enter(seat, view->impl->surface(view),
 			keyboard->keycodes, keyboard->num_keycodes,
 			&keyboard->modifiers);
@@ -153,6 +153,12 @@ void pointer_idle(void *data) {
 void seat_pointer_grab_end(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server = wl_container_of(
 			listener, server, pointer_grab_end);
+	pointer_refresh_later(server);
+}
+
+/* Give the pointer to whatever is under it once the loop is idle, such as
+ * after the windows shown changed. */
+void pointer_refresh_later(struct trinitywm_server *server) {
 	server->pointer_stale = true;
 	if (!server->pointer_idle) {
 		server->pointer_idle = wl_event_loop_add_idle(

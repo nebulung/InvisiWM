@@ -87,6 +87,9 @@ enum settings_raise_after_close {
 	SETTINGS_RAISE_IF_COVERED, /* only when another window overlaps it */
 };
 
+/* The most workspaces there can be. */
+#define SETTINGS_MAX_WORKSPACES 64
+
 struct settings {
 	struct rules rules;
 	char *theme;
@@ -115,6 +118,15 @@ struct settings {
 	struct xkb_keymap *keymap;
 	int repeat_rate;          /* keys a second; 0: held keys don't repeat */
 	int repeat_delay;         /* ms */
+	/* Workspaces: how many, in a grid of rows (filled a row at a time),
+	 * their names (NULL for "Workspace N"), whether stepping past the end
+	 * wraps round, and how long one must be shown before going back to it
+	 * with "last" leads there. */
+	int workspaces;
+	int workspace_rows;
+	char *workspace_names[SETTINGS_MAX_WORKSPACES];
+	bool workspace_wrap;
+	int workspace_last_delay; /* ms */
 };
 
 /* Fill s from conf, which may be empty. nested picks NestedModifier over

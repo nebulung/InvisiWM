@@ -81,6 +81,7 @@ struct frame {
 	bool fullscreen;  /* no decoration, covers its output */
 	bool iconified;   /* hidden until focused again */
 	bool sticky;      /* on every workspace */
+	int workspace;    /* the one it is on, from 0; any while sticky */
 	unsigned maximized;               /* FRAME_MAX_* */
 	enum frame_layer layer;           /* below, normal or above */
 	struct wlr_box restore;           /* the window's box before maximise

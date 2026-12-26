@@ -91,7 +91,8 @@ static void show_tab(struct view *view) {
 struct view *next_focus(struct trinitywm_server *server) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
-		if (view == view->frame->view && !view->frame->iconified) {
+		if (view == view->frame->view &&
+				frame_on_screen(server, view->frame)) {
 			return view;
 		}
 	}
@@ -111,6 +112,9 @@ void focus_view(struct view *view) {
 	}
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *surface = view->impl->surface(view);
+	if (!frame_here(server, view->frame)) {
+		workspace_switch(server, view->frame->workspace, false);
+	}
 	show_tab(view);
 	if (view->frame->iconified) {
 		/* Focusing an iconified window brings it back. */
@@ -326,7 +330,8 @@ bool view_is_covered(struct view *view) {
 	struct view *v;
 	wl_list_for_each(v, &view->server->views, link) {
 		if (v->frame == view->frame || v != v->frame->view ||
-				v->frame->iconified || !frame_is_above(v->frame, view->frame)) {
+				!frame_on_screen(v->server, v->frame) ||
+				!frame_is_above(v->frame, view->frame)) {
 			continue;
 		}
 		o = outer_box(v);
@@ -638,7 +643,8 @@ struct view *cycle_step(struct trinitywm_server *server, int step) {
 	for (int i = 0; i < n && !to; i++) {
 		at = (at + step + n) % n;
 		struct view *view = cycle_view(server, at);
-		if (view && view == view->frame->view) {
+		if (view && view == view->frame->view &&
+				frame_here(server, view->frame)) {
 			to = view;
 		}
 	}
@@ -668,6 +674,7 @@ struct view *cycle_step(struct trinitywm_server *server, int step) {
 struct frame *new_frame(struct trinitywm_server *server,
 		enum frame_layer layer, struct view *view, const struct theme *theme) {
 	struct frame *f = frame_create(server->layers[layer], view, theme);
+	f->workspace = server->workspace;
 	wl_list_insert(&server->frames, &f->link);
 	return f;
 }
@@ -811,7 +818,7 @@ struct place_box *other_frames(struct view *view, size_t *count) {
 	struct view *v;
 	wl_list_for_each(v, &view->server->views, link) {
 		if (v->frame == view->frame || !v->mapped ||
-				v->frame->view != v || v->frame->iconified) {
+				v->frame->view != v || !frame_on_screen(v->server, v->frame)) {
 			continue;
 		}
 		if (n == cap) {
@@ -1010,6 +1017,15 @@ bool apply_rules(struct view *view, const struct rule_props *p) {
 	if (p->shaded >= 0) {
 		view_set_shaded(view, p->shaded);
 	}
+	if (p->sticky >= 0) {
+		view_set_sticky(view, p->sticky);
+	}
+	if (p->workspace >= 1 && !view->frame->sticky) {
+		/* Past the last workspace: the last. */
+		int last = view->server->workspace_count;
+		view->frame->workspace = (p->workspace < last ? p->workspace : last) - 1;
+		frame_update_shown(view->server, view->frame);
+	}
 	return true;
 }
 
@@ -1036,6 +1052,8 @@ static void detach_to(struct view *view, struct wlr_box o) {
 	struct frame *from = view->frame;
 	struct frame *f = new_frame(server, from->layer, NULL, from->base);
 	f->layer = from->layer;
+	f->workspace = from->workspace;
+	f->sticky = from->sticky;
 	frame_set_scale(f, from->scale);
 	take_tab_out(view);
 	frame_add_view(f, view, NULL);
@@ -1086,7 +1104,8 @@ struct frame *frame_rel(struct trinitywm_server *server,
 	int n = 0, cur = -1;
 	struct view *v;
 	wl_list_for_each(v, &server->views, link) {
-		if (v == v->frame->view && !v->frame->iconified && n < 256) {
+		if (v == v->frame->view && frame_on_screen(server, v->frame) &&
+				n < 256) {
 			if (v->frame == from) {
 				cur = n;
 			}

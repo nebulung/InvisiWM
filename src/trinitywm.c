@@ -143,6 +143,7 @@ static int reconfigure(struct trinitywm_server *server) {
 	server->settings = settings;
 	struct theme *old = server->theme;
 	server->theme = theme;
+	workspaces_configure(server);
 	struct trinitywm_keyboard *keyboard;
 	wl_list_for_each(keyboard, &server->keyboards, link) {
 		configure_keyboard(server, keyboard->wlr_keyboard);
@@ -175,9 +176,16 @@ static int reconfigure(struct trinitywm_server *server) {
 		apply_rules(view, &rp);
 		if (rp.iconified == 1) {
 			view_iconify(view);
-		} else if (rp.iconified == 0 && view->frame->iconified) {
+		} else if (rp.iconified == 0 && view->frame->iconified &&
+				frame_here(server, view->frame)) {
 			focus_raise(view);
 		}
+	}
+	/* A rule may have sent the focused window to another workspace. */
+	struct view *focused = focused_view(server);
+	if (focused && !frame_on_screen(server, focused->frame)) {
+		unfocus_all(server);
+		focus_fallback(server);
 	}
 	return 0;
 }
@@ -230,8 +238,12 @@ static void handle_ctl(void *data, const char *request,
 		struct view *focused = focused_view(server);
 		struct view *view;
 		wl_list_for_each(view, &server->views, link) {
-			char app_id[256], title[512], states[192] = "";
+			char app_id[256], title[512], states[192] = "", where[32] = "";
 			const struct frame *f = view->frame;
+			if (!frame_here(server, f)) {
+				snprintf(where, sizeof(where), "workspace=%d",
+					f->workspace + 1);
+			}
 			const char *names[] = {
 				f->maximized == (FRAME_MAX_HORIZONTAL | FRAME_MAX_VERTICAL) ?
 					"maximized" : f->maximized == FRAME_MAX_HORIZONTAL ?
@@ -247,6 +259,7 @@ static void handle_ctl(void *data, const char *request,
 				f->view != view ? "hiddentab" : NULL,
 				view->marked ? "marked" : NULL,
 				f->tagged ? "tagged" : NULL,
+				where[0] ? where : NULL,
 			};
 			for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 				if (names[i]) {
@@ -257,14 +270,24 @@ static void handle_ctl(void *data, const char *request,
 			}
 			struct wlr_box box = view_box(view);
 			ctl_printf(reply, "%u\t%s\t%dx%d+%d+%d\t%s\t%s\t%s\n", view->id,
-				view == focused && !f->iconified ? "focused" : "-",
+				view == focused && frame_on_screen(server, f) ? "focused" : "-",
 				box.width, box.height, box.x, box.y,
 				states[0] ? states : "-",
 				one_line(view->impl->get_app_id(view), app_id, sizeof(app_id)),
 				one_line(view->impl->get_title(view), title, sizeof(title)));
 		}
+	} else if (verb_len == 10 && strncmp(request, "workspaces", 10) == 0) {
+		ctl_printf(reply, "ok\n");
+		for (int i = 0; i < server->workspace_count; i++) {
+			char buf[32], name[256];
+			ctl_printf(reply, "%d\t%s\t%s\n", i + 1,
+				i == server->workspace ? "shown" : "-",
+				one_line(workspace_name(server, i, buf, sizeof(buf)), name,
+					sizeof(name)));
+		}
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
-		ctl_printf(reply, "ok\naction LIST\nwindows\nreload\nhelp\n");
+		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\nreload\n"
+			"help\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",
 			(int)verb_len, request);
@@ -409,6 +432,7 @@ int main(int argc, char *argv[]) {
 	 */
 	wl_list_init(&server.views);
 	wl_list_init(&server.frames);
+	server.workspace_count = server.settings.workspaces;
 	server.xdg_shell = wlr_xdg_shell_create(server.wl_display, 3);
 	server.new_xdg_surface.notify = server_new_xdg_surface;
 	wl_signal_add(&server.xdg_shell->events.new_surface,

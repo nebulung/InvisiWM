@@ -522,6 +522,43 @@ def detach_focus(wm):
     wm.expect_focus("loud", "AttachClientInNextFrame")
 
 
+# ---- Workspaces -------------------------------------------------------------
+
+@test('Workspaces { Count = "4" Rows = "2" Names = "Web" }\n'
+    'Rules { "app_id=late" { Workspace = "4" } }')
+def workspaces(wm):
+    check(wm.ctl("workspaces").splitlines()[1:3] ==
+        ["1\tshown\tWeb", "2\t-\tWorkspace 2"], "the workspace list")
+    wm.open("one")
+    wm.open("two")
+    wm.action("SendToDesktop 2")
+    wm.expect("two", "workspace=2", "SendToDesktop 2")
+    wm.expect_focus("one", "SendToDesktop 2")
+    wm.action("ToggleOmnipresent")
+    wm.action("GoToDesktop right")
+    wm.expect("one", "omnipresent", "GoToDesktop right")
+    wm.expect("two", "", "GoToDesktop right")
+    wm.expect_focus("one", "GoToDesktop right: sticky keeps focus")
+    wm.action("ForEach title=two { Focus }")
+    wm.expect_focus("two", "focusing two")
+    wm.action("GoToDesktop down")  # the grid: 1 2 / 3 4
+    wm.expect("two", "workspace=2", "GoToDesktop down")
+    wm.expect_focus("one", "GoToDesktop down")
+    wm.open("late")
+    wm.expect("late", "", "a rule's Workspace 4")
+    wm.expect_focus("late", "a rule's Workspace 4")
+    wm.action("TakeToDesktop 1")
+    wm.expect("late", "", "TakeToDesktop 1")
+    wm.expect_focus("late", "TakeToDesktop 1")
+    wm.action("ForEach title=two { Focus }")
+    wm.expect("late", "workspace=1", "focusing a window elsewhere")
+    wm.expect_focus("two", "focusing a window elsewhere")
+    wm.write_config('Workspaces { Count = "1" }')
+    wm.ctl("reload")
+    wm.expect("late", "", "a reload with one workspace")
+    wm.expect("two", "", "a reload with one workspace")
+
+
 # ---- Running them -----------------------------------------------------------
 
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")

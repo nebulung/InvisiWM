@@ -267,10 +267,19 @@ static bool run_list(struct trinitywm_server *server,
 			}
 			break;
 		case ACTION_TOGGLEOMNIPRESENT:
-			/* Takes effect with workspaces, in milestone 6. */
 			if (view) {
-				view->frame->sticky = !view->frame->sticky;
-				frame_update_buttons(view->frame);
+				view_set_sticky(view, !view->frame->sticky);
+			}
+			break;
+		case ACTION_GOTODESKTOP:
+			workspace_switch(server, workspace_target(server, a->value), true);
+			break;
+		case ACTION_SENDTODESKTOP:
+		case ACTION_TAKETODESKTOP:
+			if (view) {
+				view_send_to_workspace(view,
+					workspace_target(server, a->value),
+					a->type == ACTION_TAKETODESKTOP);
 			}
 			break;
 		case ACTION_TOGGLEALWAYSONTOP:

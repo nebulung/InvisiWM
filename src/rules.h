@@ -100,6 +100,9 @@ struct rule_props {
 	const char *monitor; /* a number from 1, or an output's name */
 	int opacity;        /* percent when focused; -1 to leave alone */
 	int opacity_unfocused; /* percent otherwise */
+	int workspace;      /* the workspace it opens on, from 1; -1: the
+	                     * one shown */
+	int sticky;         /* on every workspace */
 	struct place_list placement; /* len 0: the usual list */
 };
 

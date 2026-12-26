@@ -390,6 +390,9 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 			join = other->frame;
 		}
 	}
+	if (join && !frame_here(server, join)) {
+		take_focus = false; /* it stays on its own workspace */
+	}
 	if (join) {
 		view->mapped = true;
 		move_to_frame(view, join, NULL);
@@ -406,6 +409,11 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 
 	view->mapped = true;
 	view->frame->iconified = false;
+	/* On the workspace shown, or with the window it belongs to. */
+	struct view *parent = view->impl->get_parent(view);
+	view->frame->workspace = parent ? parent->frame->workspace :
+		server->workspace;
+	view->frame->sticky = parent && parent->frame->sticky;
 	wlr_scene_node_set_enabled(&view->frame->tree->node, true);
 	frame_set_scale(view->frame, frame_scale(server));
 	frame_set_dialog(view);
@@ -420,6 +428,10 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
 	}
 	/* Rules win over what the app asked for. */
 	apply_rules(view, &rp);
+	frame_update_shown(server, view->frame);
+	if (!frame_here(server, view->frame)) {
+		take_focus = false;
+	}
 	struct view *focused = focused_view(server);
 	if (!take_focus && focused) {
 		/* Behind the focused window in the focus order, and just under

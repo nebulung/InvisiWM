@@ -39,6 +39,14 @@ static char *xstrdup(const char *str) {
 	return copy;
 }
 
+static char *xstrndup(const char *str, size_t n) {
+	char *copy = strndup(str, n);
+	if (!copy) {
+		abort();
+	}
+	return copy;
+}
+
 static void *xrealloc(void *ptr, size_t size) {
 	ptr = realloc(ptr, size);
 	if (!ptr) {
@@ -486,6 +494,18 @@ static const char defaults[] =
 	"  Mod+P       = \"PreviousWindow\"\n"
 	"  A-Tab       = \"NextWindow\"\n"
 	"  A-S-Tab     = \"PreviousWindow\"\n"
+	"  Mod+Left    = \"GoToDesktop left\"\n"
+	"  Mod+Right   = \"GoToDesktop right\"\n"
+	"  Mod+Up      = \"GoToDesktop up\"\n"
+	"  Mod+Down    = \"GoToDesktop down\"\n"
+	"  Mod+1       = \"GoToDesktop 1\"\n"
+	"  Mod+Shift+1 = \"SendToDesktop 1\"\n"
+	"  Mod+2       = \"GoToDesktop 2\"\n"
+	"  Mod+Shift+2 = \"SendToDesktop 2\"\n"
+	"  Mod+3       = \"GoToDesktop 3\"\n"
+	"  Mod+Shift+3 = \"SendToDesktop 3\"\n"
+	"  Mod+4       = \"GoToDesktop 4\"\n"
+	"  Mod+Shift+4 = \"SendToDesktop 4\"\n"
 	"}\n"
 	"Mouse {\n"
 	"  Client {\n"
@@ -596,6 +616,10 @@ static const char *const general_keys[] = {
 	"RaiseAfterClose",
 };
 
+static const char *const workspace_keys[] = {
+	"Count", "Rows", "Names", "Wrap", "LastDelay",
+};
+
 static const char *const keyboard_keys[] = {
 	"Layout", "Variant", "Options", "RepeatRate", "RepeatDelay",
 };
@@ -651,6 +675,49 @@ static void load_keyboard(struct loader *l, const struct conf *conf) {
 	xkb_context_unref(context);
 }
 
+/* Names are separated by commas; spaces around each are dropped. */
+static void load_workspaces(struct loader *l, const struct conf *conf) {
+	struct settings *s = l->s;
+	parse_number(l, find_entry(conf, "Workspaces", "Count"), "Count", 1,
+		SETTINGS_MAX_WORKSPACES, false, &s->workspaces);
+	const struct conf_entry *e = find_entry(conf, "Workspaces", "Rows");
+	parse_number(l, e, "Rows", 1, SETTINGS_MAX_WORKSPACES, false,
+		&s->workspace_rows);
+	if (s->workspace_rows > s->workspaces) {
+		warnf(l, e, "Rows = \"%d\" is more than Count; using %d",
+			s->workspace_rows, s->workspaces);
+		s->workspace_rows = s->workspaces;
+	}
+	e = find_entry(conf, "Workspaces", "Wrap");
+	if (e && !parse_bool(e->value, &s->workspace_wrap)) {
+		warnf(l, e, "Wrap = \"%s\": use yes or no; keeping %s", e->value,
+			s->workspace_wrap ? "yes" : "no");
+	}
+	parse_number(l, find_entry(conf, "Workspaces", "LastDelay"),
+		"LastDelay", 0, 60000, false, &s->workspace_last_delay);
+	e = find_entry(conf, "Workspaces", "Names");
+	for (int i = 0; e && i < SETTINGS_MAX_WORKSPACES; i++) {
+		free(s->workspace_names[i]);
+		s->workspace_names[i] = NULL;
+	}
+	const char *p = e ? e->value : "";
+	for (int i = 0; *p && i < SETTINGS_MAX_WORKSPACES; i++) {
+		const char *comma = strchr(p, ',');
+		const char *end = comma ? comma : p + strlen(p);
+		while (*p == ' ' || *p == '\t') {
+			p++;
+		}
+		const char *last = end;
+		while (last > p && (last[-1] == ' ' || last[-1] == '\t')) {
+			last--;
+		}
+		if (last > p) {
+			s->workspace_names[i] = xstrndup(p, last - p);
+		}
+		p = comma ? comma + 1 : end;
+	}
+}
+
 static void load_entries(struct loader *l, const struct conf *conf) {
 	for (size_t i = 0; i < conf->len; i++) {
 		const struct conf_entry *c = &conf->entries[i];
@@ -663,6 +730,11 @@ static void load_entries(struct loader *l, const struct conf *conf) {
 			if (find_name(keyboard_keys, sizeof(keyboard_keys) /
 					sizeof(keyboard_keys[0]), c->key) < 0) {
 				warnf(l, c, "unknown setting \"%s\" in Keyboard", c->key);
+			}
+		} else if (strcasecmp(c->section, "Workspaces") == 0) {
+			if (find_name(workspace_keys, sizeof(workspace_keys) /
+					sizeof(workspace_keys[0]), c->key) < 0) {
+				warnf(l, c, "unknown setting \"%s\" in Workspaces", c->key);
 			}
 		} else if (section_is(c->section, "Keys")) {
 			load_key(l, c);
@@ -678,7 +750,7 @@ static void load_entries(struct loader *l, const struct conf *conf) {
 			}
 			if (!seen) {
 				warnf(l, c, "unknown section \"%s\"; use General, "
-					"Keyboard, Keys, Mouse or Rules", c->section);
+					"Keyboard, Workspaces, Keys, Mouse or Rules", c->section);
 			}
 		}
 	}
@@ -702,6 +774,10 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		.focus_new_child = true,
 		.repeat_rate = 25,
 		.repeat_delay = 600,
+		.workspaces = 4,
+		.workspace_rows = 1,
+		.workspace_wrap = true,
+		.workspace_last_delay = 750,
 	};
 	struct loader l = { s, name, warn, data };
 
@@ -796,6 +872,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		s->keys[i].file = NULL;
 	}
 	load_keyboard(&l, conf);
+	load_workspaces(&l, conf);
 	rules_load(&s->rules, conf, warn, data);
 }
 
@@ -837,6 +914,9 @@ void settings_finish(struct settings *s) {
 	free(s->buttons);
 	free(s->theme);
 	free(s->terminal);
+	for (int i = 0; i < SETTINGS_MAX_WORKSPACES; i++) {
+		free(s->workspace_names[i]);
+	}
 	xkb_keymap_unref(s->keymap);
 	rules_finish(&s->rules);
 	*s = (struct settings){0};

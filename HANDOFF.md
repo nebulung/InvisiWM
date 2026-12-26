@@ -23,7 +23,10 @@ The fix list is finished: the TTY test passed on 2026-12-26.
 
 
 1. **Milestone 6:** workspaces, multiple monitors, layer-shell and
-   foreign-toplevel. Then S (running as a login session, with XWayland), 7
+   foreign-toplevel. Done so far: the workspace core (`src/workspace.c`:
+   grid, names, go, send, take, last, sticky, rules, `trinitywm-ctl
+   workspaces`). Next: the workspace popup (skinnable), Add/RemoveDesktop
+   and ToggleShowDesktop, then layer-shell and the usable area. Then S (running as a login session, with XWayland), 7
    (menus and the Alt-Tab popup) and 8 (theme loaders). See
    `docs/feature-plan.md`. Whether the Alt-Tab popup moves up from 7 to 6 is
    for the user to decide.
@@ -50,6 +53,7 @@ manager scripts and AddressSanitizer.
 | `src/run.c` | Running action lists |
 | `src/keyboard.c` | Keyboards, key bindings and chains, switching terminals |
 | `src/input.c` | Pointer and seat: move, resize, frame buttons, mouse bindings, drag and drop |
+| `src/workspace.c` | Workspaces and sticky windows |
 | `src/output.c` | Monitors |
 | `src/xdg.c` | xdg-shell windows, decorations, popups, xdg-activation |
 | `src/view.h` | The window interface; XWayland would be a second implementation |

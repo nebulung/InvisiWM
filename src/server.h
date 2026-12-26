@@ -194,6 +194,12 @@ struct trinitywm_server {
 		uint32_t mods;
 	} cycle;
 
+	/* Workspaces, shared by every monitor. */
+	int workspace;         /* the one shown, from 0 */
+	int workspace_count;
+	int last_workspace;    /* where "last" leads */
+	uint32_t workspace_since; /* when the one shown was shown, in ms */
+
 	struct wlr_output_layout *output_layout;
 	struct wl_listener layout_change;
 	struct wl_list outputs;
@@ -287,6 +293,7 @@ void seat_start_drag(struct wl_listener *listener, void *data);
 void seat_drag_destroy(struct wl_listener *listener, void *data);
 void pointer_idle(void *data);
 void seat_pointer_grab_end(struct wl_listener *listener, void *data);
+void pointer_refresh_later(struct trinitywm_server *server);
 struct view *view_at(struct trinitywm_server *server, double lx,
 		double ly, struct wlr_scene_node **node_out,
 		struct wlr_surface **surface, double *sx, double *sy);
@@ -309,6 +316,18 @@ void begin_interactive(struct view *view,
 		enum trinitywm_cursor_mode mode, uint32_t edges);
 void start_grab(struct view *view, enum trinitywm_cursor_mode mode,
 		uint32_t edges);
+
+/* workspace.c */
+bool frame_here(struct trinitywm_server *server, const struct frame *f);
+bool frame_on_screen(struct trinitywm_server *server, const struct frame *f);
+void frame_update_shown(struct trinitywm_server *server, struct frame *f);
+const char *workspace_name(struct trinitywm_server *server, int ws,
+		char *buf, size_t size);
+int workspace_target(struct trinitywm_server *server, int value);
+void workspace_switch(struct trinitywm_server *server, int ws, bool refocus);
+void view_send_to_workspace(struct view *view, int ws, bool follow);
+void view_set_sticky(struct view *view, bool sticky);
+void workspaces_configure(struct trinitywm_server *server);
 
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
