@@ -305,7 +305,8 @@ static void skip_space(struct parse *p) {
 
 /* The end of a plain action: a ; outside quotes, or inside braces the }
  * that closes them. Braces the action opens itself, such as in a shell
- * command, must close again first. NULL if a quote isn't closed. */
+ * command, must close again first. NULL if a quote isn't closed, or
+ * inside braces one of its own. */
 static const char *action_end(const struct parse *p) {
 	const char *end = p->s;
 	char quote = 0;
@@ -320,6 +321,11 @@ static const char *action_end(const struct parse *p) {
 		} else if (*end == '"' || *end == '\'') {
 			quote = *end;
 		} else if (*end == ';') {
+			/* Inside braces its own must close (found by fuzzing): it
+			 * prints back followed by the block's }. */
+			if (braces > 0 && p->depth > 0) {
+				return NULL;
+			}
 			break;
 		} else if (*end == '{') {
 			braces++;
@@ -807,7 +813,7 @@ static bool parse_list(struct parse *p, struct action_list *out) {
 			p->s = word;
 			const char *end = action_end(p);
 			if (!end) {
-				return fail(p, "a quote is not closed");
+				return fail(p, "a quote or a { is not closed");
 			}
 			const char *trim = end;
 			while (trim > word && isspace((unsigned char)trim[-1])) {

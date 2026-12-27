@@ -191,7 +191,7 @@ int main(void) {
 	RT("SetWallpaper eDP-1 a b", K, wp_err);
 	RT("SetWallpaper eDP-1 a\"b\"~", K, wp_err);
 	RT("SetWallpaper eDP-1 'a\"b'", K, wp_err);
-	RT("SetWallpaper eDP-1 \"a", K, "ERR: a quote is not closed");
+	RT("SetWallpaper eDP-1 \"a", K, "ERR: a quote or a { is not closed");
 	/* Found by fuzzing: names that need quotes print with them, and
 	 * SetTheme takes a folder's name, never a path. */
 	RT("SetTheme \"My Theme\"", K, "SetTheme \"My Theme\"");
@@ -233,7 +233,10 @@ int main(void) {
 	RT("Raise; Bogus", K, "ERR: unknown action \"Bogus\"");
 	RT("None; Close", K, "ERR: None must be alone");
 	RT("Close; None", K, "ERR: None must be alone");
-	RT("Execute sh -c 'oops", K, "ERR: a quote is not closed");
+	RT("Execute sh -c 'oops", K, "ERR: a quote or a { is not closed");
+	RT("If focused { Execute s{; Raise }", K,
+		"ERR: a quote or a { is not closed");
+	RT("Execute s{; Raise", K, "Execute s{; Raise");
 
 	struct action_list a, b;
 	char err[100];
