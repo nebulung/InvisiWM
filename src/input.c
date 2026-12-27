@@ -907,6 +907,13 @@ static void process_cursor_motion(struct trinitywm_server *server, uint32_t time
 	}
 	wlr_scene_node_set_position(&server->drag_tree->node, server->cursor->x,
 		server->cursor->y);
+	if (server->menu) {
+		/* An open menu has the pointer; no window sees it. */
+		menu_motion(server);
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		wlr_seat_pointer_clear_focus(server->seat);
+		return;
+	}
 	/* If the mode is non-passthrough, delegate to those functions. */
 	if (server->grab_keys) {
 		return;
@@ -1146,6 +1153,16 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 
+	if (server->menu || server->menu_swallow_button) {
+		bool ends_press = event->state == WLR_BUTTON_RELEASED &&
+			server->press.active && event->button == server->press.button;
+		if (menu_button(server, event)) {
+			if (ends_press) {
+				end_press(server, event, false);
+			}
+			return;
+		}
+	}
 	/* During a grab a binding started, no button reaches the client;
 	 * releasing the grab's button ends it. */
 	if (server->grab_button) {
@@ -1183,6 +1200,21 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 		wlr_seat_pointer_notify_axis(server->seat, event->time_msec,
 			event->orientation, event->delta, event->delta_discrete,
 			event->source);
+		return;
+	}
+	if (server->menu) {
+		if (event->orientation == WLR_AXIS_ORIENTATION_VERTICAL &&
+				event->delta_discrete) {
+			if ((server->scroll_acc < 0) != (event->delta_discrete < 0)) {
+				server->scroll_acc = 0;
+			}
+			server->scroll_acc += event->delta_discrete;
+			int steps = server->scroll_acc / 120;
+			server->scroll_acc -= steps * 120;
+			if (steps) {
+				menu_scroll(server, steps);
+			}
+		}
 		return;
 	}
 	/* A mouse wheel's steps act as the buttons Up and Down. */
@@ -1246,6 +1278,7 @@ void input_cancel(struct trinitywm_server *server) {
 	reset_chains(server, 0);
 	cycle_end(server);
 	popup_hide(server->workspace_popup);
+	menu_close(server);
 }
 
 void begin_interactive(struct view *view,

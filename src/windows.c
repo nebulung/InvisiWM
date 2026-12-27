@@ -1420,6 +1420,7 @@ void view_unmap(struct view *view) {
  * which goes too if it held nothing else. The caller frees the view. */
 void view_destroy(struct view *view) {
 	foreign_view_gone(view);
+	menu_view_gone(view);
 	wl_list_remove(&view->link);
 	struct frame *f = view->frame;
 	if (frame_count_views(f) > 1) {

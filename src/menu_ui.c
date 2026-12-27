@@ -1,0 +1,895 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* Menus on screen: ShowMenu opens one at the pointer, drawn with the
+ * theme's Menu look. While it is open it has the pointer and the keyboard:
+ * the arrows, Enter, Esc and each line's key letter work, and a click
+ * outside closes it. Submenus open to the side, or to the other side at the
+ * edge of the screen.
+ *
+ * Each open menu's lines are copied from menu.conf, or made here for the
+ * built-in menus, so a reload or a window closing never pulls them away. */
+#define _POSIX_C_SOURCE 200809L
+#include <glib.h>
+#include <math.h>
+#include "server.h"
+#include "cairo_buffer.h"
+#include "draw.h"
+#include "menu.h"
+
+#define MENU_DEPTH 16
+/* How long the pointer rests on a line before its submenu opens, or
+ * another line's submenu closes, in ms. */
+#define SUBMENU_DELAY 200
+
+struct row {
+	enum menu_item_kind kind;
+	char *label;
+	int mnemonic;               /* byte index in label, or -1 */
+	struct action_list actions; /* Entry */
+	char *submenu;              /* Submenu: the menu it opens */
+	unsigned view_id;           /* the window it acts on; 0: the menu's */
+	int y, h;                   /* in the menu's box; y < 0: scrolled away */
+};
+
+struct level {
+	char *title;                /* or NULL */
+	struct row *rows;
+	size_t nrows;
+	int selected;               /* or -1 */
+	size_t first;               /* the first line shown */
+	int title_h;
+	int parent_row;             /* the line in the menu before it */
+	struct wlr_box box;         /* layout coordinates */
+	struct wlr_scene_buffer *buffer;
+};
+
+struct menu_ui {
+	struct trinitywm_server *server;
+	struct level levels[MENU_DEPTH];
+	int depth;
+	unsigned view_id;           /* the window it was opened for, or 0 */
+	struct wlr_box area;        /* the monitor it is on, less panels */
+	bool from_press;            /* opened by a button not yet let go */
+	double open_x, open_y;
+	struct wl_event_source *timer;
+	int pending_level, pending_row;
+};
+
+static bool never_accepts_input(struct wlr_scene_buffer *buffer,
+		double *sx, double *sy) {
+	return false;
+}
+
+static struct view *view_by_id(struct trinitywm_server *server,
+		unsigned id) {
+	struct view *view;
+	wl_list_for_each(view, &server->views, link) {
+		if (view->id == id) {
+			return view;
+		}
+	}
+	return NULL;
+}
+
+/* ---- Lines ------------------------------------------------------------ */
+
+/* Text fit to draw: valid UTF-8 with no control characters. Takes label. */
+static char *clean_label(char *label, int *mnemonic) {
+	if (!label) {
+		label = strdup("");
+		*mnemonic = -1;
+	}
+	if (!g_utf8_validate(label, -1, NULL)) {
+		char *valid = g_utf8_make_valid(label, -1);
+		free(label);
+		label = strdup(valid);
+		g_free(valid);
+		*mnemonic = -1; /* its place may have moved */
+	}
+	for (char *c = label; *c; c++) {
+		if ((unsigned char)*c < 0x20 || *c == 0x7f) {
+			*c = ' ';
+		}
+	}
+	return label;
+}
+
+/* Add a line, which owns label. */
+static struct row *add_row(struct level *l, enum menu_item_kind kind,
+		char *label, int mnemonic) {
+	struct row *rows = realloc(l->rows, (l->nrows + 1) * sizeof(*rows));
+	if (!rows) {
+		abort();
+	}
+	l->rows = rows;
+	struct row *r = &rows[l->nrows++];
+	*r = (struct row){ .kind = kind, .mnemonic = mnemonic };
+	r->label = clean_label(label, &r->mnemonic);
+	return r;
+}
+
+/* A line of TrinityWM's own: text with its _ before the key letter, or
+ * taken as it is if plain. */
+static void add_own(struct level *l, enum menu_item_kind kind,
+		const char *text, bool plain, const char *actions,
+		const char *submenu, unsigned view_id) {
+	int mnemonic = -1;
+	char *label = plain ? strndup(text, MENU_MAX_LABEL) :
+		menu_label(text, &mnemonic);
+	struct row *r = add_row(l, kind, label, mnemonic);
+	r->view_id = view_id;
+	if (actions) {
+		char err[200];
+		if (!action_list_parse(&r->actions, actions, ACTION_IN_MENU, err,
+				sizeof(err))) {
+			wlr_log(WLR_ERROR, "built-in menu line \"%s\": %s", text, err);
+		}
+	}
+	if (submenu) {
+		r->submenu = strdup(submenu);
+	}
+}
+
+static void level_finish(struct level *l) {
+	for (size_t i = 0; i < l->nrows; i++) {
+		free(l->rows[i].label);
+		free(l->rows[i].submenu);
+		action_list_finish(&l->rows[i].actions);
+	}
+	free(l->rows);
+	free(l->title);
+	if (l->buffer) {
+		wlr_scene_node_destroy(&l->buffer->node);
+	}
+	*l = (struct level){0};
+}
+
+static const char *view_label(struct view *view) {
+	const char *title = view->impl->get_title(view);
+	if (!title || !title[0]) {
+		title = view->impl->get_app_id(view);
+	}
+	return title && title[0] ? title : "(untitled)";
+}
+
+/* The window menu: what can be done to view. */
+static void fill_window(struct menu_ui *ui, struct level *l,
+		struct view *view) {
+	if (!view) {
+		add_own(l, MENU_SEPARATOR, "No window", true, NULL, NULL, 0);
+		return;
+	}
+	const struct frame *f = view->frame;
+	l->title = strndup(view_label(view), MENU_MAX_LABEL);
+	if (ui->server->workspace_count > 1) {
+		add_own(l, MENU_SUBMENU, "Send to _workspace", false, NULL,
+			"@SendTo", 0);
+		add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	}
+	add_own(l, MENU_ENTRY, "_Iconify", false, "Iconify", NULL, 0);
+	add_own(l, MENU_ENTRY, f->maximized ? "_Restore" : "Ma_ximize", false,
+		"ToggleMaximize", NULL, 0);
+	add_own(l, MENU_ENTRY, f->shaded ? "Un_shade" : "_Shade", false,
+		"ToggleShade", NULL, 0);
+	add_own(l, MENU_ENTRY, f->fullscreen ? "Leave _fullscreen" :
+		"_Fullscreen", false, "ToggleFullscreen", NULL, 0);
+	add_own(l, MENU_ENTRY, f->layer == FRAME_LAYER_ABOVE ?
+		"Stop keeping _above" : "Keep _above others", false,
+		"ToggleAlwaysOnTop", NULL, 0);
+	add_own(l, MENU_ENTRY, f->sticky ? "Only on this _desktop" :
+		"On every _desktop", false, "ToggleOmnipresent", NULL, 0);
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	add_own(l, MENU_ENTRY, "_Close", false, "Close", NULL, 0);
+}
+
+/* Windows, or only the iconified ones: choosing one shows it. */
+static void fill_windows(struct menu_ui *ui, struct level *l,
+		bool iconified_only) {
+	struct view *view;
+	wl_list_for_each(view, &ui->server->views, link) {
+		if (iconified_only && !view->frame->iconified) {
+			continue;
+		}
+		char text[MENU_MAX_LABEL + 3];
+		snprintf(text, sizeof(text), view->frame->iconified &&
+			!iconified_only ? "[%s]" : "%s", view_label(view));
+		add_own(l, MENU_ENTRY, text, true, "Focus; Raise", NULL, view->id);
+	}
+	if (l->nrows == 0) {
+		add_own(l, MENU_SEPARATOR, iconified_only ? "No iconified windows" :
+			"No windows", true, NULL, NULL, 0);
+	}
+}
+
+static void fill_send_to(struct menu_ui *ui, struct level *l) {
+	struct trinitywm_server *server = ui->server;
+	for (int i = 0; i < server->workspace_count; i++) {
+		char buf[32], text[300], actions[32];
+		const char *name = workspace_name(server, i, buf, sizeof(buf));
+		if (i < 9) {
+			snprintf(text, sizeof(text), "_%d  %s", i + 1, name);
+		} else {
+			snprintf(text, sizeof(text), "%d  %s", i + 1, name);
+		}
+		/* Underscores in the name are its own. */
+		char escaped[600];
+		size_t o = 0;
+		for (const char *c = text; *c && o + 2 < sizeof(escaped); c++) {
+			if (*c == '_' && c > text + (i < 9 ? 1 : 0)) {
+				escaped[o++] = '_';
+			}
+			escaped[o++] = *c;
+		}
+		escaped[o] = '\0';
+		snprintf(actions, sizeof(actions), "SendToDesktop %d", i + 1);
+		add_own(l, MENU_ENTRY, escaped, false, actions, NULL, 0);
+	}
+}
+
+/* Fill l with the menu called name. False if there is none. */
+static bool fill_level(struct menu_ui *ui, struct level *l,
+		const char *name) {
+	struct trinitywm_server *server = ui->server;
+	if (strcasecmp(name, "Window") == 0) {
+		fill_window(ui, l, view_by_id(server, ui->view_id));
+	} else if (strcasecmp(name, "Windows") == 0) {
+		fill_windows(ui, l, false);
+	} else if (strcasecmp(name, "Iconified") == 0) {
+		fill_windows(ui, l, true);
+	} else if (strcmp(name, "@SendTo") == 0) {
+		fill_send_to(ui, l);
+	} else {
+		const struct menu *m = menu_find(&server->menus, name);
+		if (!m) {
+			return false;
+		}
+		if (m->title) {
+			l->title = strdup(m->title);
+		}
+		for (size_t i = 0; i < m->len; i++) {
+			const struct menu_item *it = &m->items[i];
+			struct row *r = add_row(l, it->kind, strdup(it->label),
+				it->mnemonic);
+			action_list_copy(&r->actions, &it->actions);
+			if (it->menu) {
+				r->submenu = strdup(it->menu);
+			}
+		}
+		if (l->nrows == 0) {
+			add_own(l, MENU_SEPARATOR, "Empty", true, NULL, NULL, 0);
+		}
+	}
+	if (l->title) {
+		int unused = -1;
+		l->title = clean_label(l->title, &unused);
+	}
+	l->selected = -1;
+	l->parent_row = -1;
+	return true;
+}
+
+static bool selectable(const struct row *r) {
+	return r->kind != MENU_SEPARATOR;
+}
+
+/* ---- Drawing ---------------------------------------------------------- */
+
+static void text_size(cairo_t *cr, const char *font, const char *text,
+		int max, int *w, int *h) {
+	PangoLayout *layout = draw_layout(cr, font, text, max);
+	PangoRectangle logical;
+	pango_layout_get_pixel_extents(layout, NULL, &logical);
+	g_object_unref(layout);
+	*w = logical.width;
+	*h = logical.height;
+}
+
+static void draw_label(cairo_t *cr, const char *font, const char *text,
+		int mnemonic, int max, const struct theme_colour *colour,
+		double x, double y) {
+	/* max < 0: no limit; a limit is at least 1 pixel. */
+	PangoLayout *layout = draw_layout(cr, font, text,
+		max < 0 ? -1 : max > 0 ? max : 1);
+	if (mnemonic >= 0 && (size_t)mnemonic < strlen(text)) {
+		PangoAttrList *attrs = pango_attr_list_new();
+		PangoAttribute *u = pango_attr_underline_new(PANGO_UNDERLINE_SINGLE);
+		u->start_index = mnemonic;
+		u->end_index = g_utf8_next_char(text + mnemonic) - text;
+		pango_attr_list_insert(attrs, u);
+		pango_layout_set_attributes(layout, attrs);
+		pango_attr_list_unref(attrs);
+	}
+	PangoRectangle logical;
+	pango_layout_get_pixel_extents(layout, NULL, &logical);
+	draw_colour(cr, colour);
+	cairo_move_to(cr, x - logical.x, y - logical.y);
+	pango_cairo_show_layout(cr, layout);
+	g_object_unref(layout);
+}
+
+/* Work out each line's height, the box's size, and which lines fit. */
+static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
+	const struct theme *t = ui->server->theme;
+	const struct theme_box *pad = &t->menu.padding;
+	const struct theme_box *ipad = &t->menu.item_padding;
+	const struct theme_box *tpad = &t->menu.title_padding;
+	const struct theme_box *spad = &t->menu.separator_padding;
+	int max = ui->area.width / 2;
+	int arrow_w, arrow_h, w, h;
+	text_size(cr, t->menu.font, t->menu.arrow, -1, &arrow_w, &arrow_h);
+	int inner_w = 0;
+	l->title_h = 0;
+	if (l->title) {
+		text_size(cr, t->menu.title_font, l->title, max, &w, &h);
+		inner_w = w + tpad->left + tpad->right;
+		l->title_h = h + tpad->top + tpad->bottom;
+	}
+	for (size_t i = 0; i < l->nrows; i++) {
+		struct row *r = &l->rows[i];
+		if (r->kind == MENU_SEPARATOR && !r->label[0]) {
+			w = spad->left + spad->right;
+			r->h = spad->top + t->menu.separator_height + spad->bottom;
+		} else if (r->kind == MENU_SEPARATOR) {
+			text_size(cr, t->menu.title_font, r->label, max, &w, &h);
+			w += tpad->left + tpad->right;
+			r->h = h + tpad->top + tpad->bottom;
+		} else {
+			text_size(cr, t->menu.font, r->label, max, &w, &h);
+			w += ipad->left + ipad->right;
+			if (r->kind != MENU_ENTRY) {
+				w += arrow_w + ipad->right;
+			}
+			r->h = h + ipad->top + ipad->bottom;
+		}
+		inner_w = w > inner_w ? w : inner_w;
+	}
+	/* The lines that fit, from first; the selected one always among them. */
+	int room = ui->area.height - pad->top - pad->bottom - l->title_h;
+	if (l->selected >= 0 && (size_t)l->selected < l->first) {
+		l->first = l->selected;
+	}
+	for (;;) {
+		int y = 0;
+		bool shown = true;
+		for (size_t i = l->first; i < l->nrows; i++) {
+			if (y + l->rows[i].h > room && i > l->first) {
+				shown = l->selected < 0 || (size_t)l->selected < i;
+				break;
+			}
+			y += l->rows[i].h;
+		}
+		if (shown || l->first + 1 >= l->nrows) {
+			break;
+		}
+		l->first++;
+	}
+	int y = pad->top + l->title_h, used = 0;
+	bool full = false;
+	for (size_t i = 0; i < l->nrows; i++) {
+		struct row *r = &l->rows[i];
+		full = full || (i > l->first && used + r->h > room);
+		if (i < l->first || full) {
+			r->y = -1;
+			continue;
+		}
+		r->y = y;
+		y += r->h;
+		used += r->h;
+	}
+	l->box.width = inner_w + pad->left + pad->right;
+	l->box.height = y + pad->bottom;
+	if (l->box.width < 1) {
+		l->box.width = 1;
+	}
+}
+
+static void draw_level(struct menu_ui *ui, struct level *l) {
+	const struct theme *t = ui->server->theme;
+	const struct theme_box *pad = &t->menu.padding;
+	const struct theme_box *ipad = &t->menu.item_padding;
+	const struct theme_box *tpad = &t->menu.title_padding;
+	const struct theme_box *spad = &t->menu.separator_padding;
+	double scale = frame_scale(ui->server);
+	int inner_w = l->box.width - pad->left - pad->right;
+	cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+		ceil(l->box.width * scale), ceil(l->box.height * scale));
+	cairo_t *cr = cairo_create(surface);
+	cairo_scale(cr, scale, scale);
+	draw_look(cr, t, &t->menu.look, 0, 0, l->box.width, l->box.height);
+	if (l->title) {
+		draw_look(cr, t, &t->menu.title.look, pad->left, pad->top, inner_w,
+			l->title_h);
+		draw_label(cr, t->menu.title_font, l->title, -1,
+			inner_w - tpad->left - tpad->right, &t->menu.title.text,
+			pad->left + tpad->left, pad->top + tpad->top);
+	}
+	int arrow_w, arrow_h;
+	text_size(cr, t->menu.font, t->menu.arrow, -1, &arrow_w, &arrow_h);
+	for (size_t i = 0; i < l->nrows; i++) {
+		const struct row *r = &l->rows[i];
+		if (r->y < 0) {
+			continue;
+		}
+		if (r->kind == MENU_SEPARATOR && !r->label[0]) {
+			draw_look(cr, t, &t->menu.separator.look, pad->left + spad->left,
+				r->y + spad->top, inner_w - spad->left - spad->right,
+				t->menu.separator_height);
+			continue;
+		}
+		if (r->kind == MENU_SEPARATOR) {
+			draw_look(cr, t, &t->menu.separator.look, pad->left, r->y,
+				inner_w, r->h);
+			draw_label(cr, t->menu.title_font, r->label, -1,
+				inner_w - tpad->left - tpad->right, &t->menu.separator.text,
+				pad->left + tpad->left, r->y + tpad->top);
+			continue;
+		}
+		const struct theme_item *item = (int)i == l->selected ?
+			&t->menu.selected : &t->menu.item;
+		draw_look(cr, t, &item->look, pad->left, r->y, inner_w, r->h);
+		int max = inner_w - ipad->left - ipad->right;
+		if (r->kind != MENU_ENTRY) {
+			max -= arrow_w + ipad->right;
+			draw_label(cr, t->menu.font, t->menu.arrow, -1, -1, &item->text,
+				pad->left + inner_w - ipad->right - arrow_w, r->y + ipad->top);
+		}
+		draw_label(cr, t->menu.font, r->label,
+			t->menu.underline ? r->mnemonic : -1, max, &item->text,
+			pad->left + ipad->left, r->y + ipad->top);
+	}
+	cairo_destroy(cr);
+	struct wlr_buffer *buffer = buffer_from_cairo(surface);
+	cairo_surface_destroy(surface);
+	wlr_scene_buffer_set_buffer(l->buffer, buffer);
+	wlr_scene_buffer_set_dest_size(l->buffer, l->box.width, l->box.height);
+	wlr_buffer_drop(buffer);
+	wlr_scene_node_set_position(&l->buffer->node, l->box.x, l->box.y);
+}
+
+/* Measure l and place it: at x, y, or beside its parent's line. */
+static void place_level(struct menu_ui *ui, int index, int x, int y) {
+	struct level *l = &ui->levels[index];
+	cairo_surface_t *scratch =
+		cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+	cairo_t *cr = cairo_create(scratch);
+	measure(ui, l, cr);
+	cairo_destroy(cr);
+	cairo_surface_destroy(scratch);
+	const struct wlr_box *a = &ui->area;
+	int right = a->x + a->width, bottom = a->y + a->height;
+	if (index > 0) {
+		const struct level *p = &ui->levels[index - 1];
+		int overlap = ui->server->theme->menu.overlap;
+		const struct row *r = &p->rows[l->parent_row];
+		x = p->box.x + p->box.width - overlap;
+		if (x + l->box.width > right) {
+			x = p->box.x - l->box.width + overlap; /* the other side */
+		}
+		y = p->box.y + r->y - ui->server->theme->menu.padding.top;
+	} else if (x + l->box.width > right && x - l->box.width >= a->x) {
+		x -= l->box.width;
+	}
+	if (x + l->box.width > right) {
+		x = right - l->box.width;
+	}
+	if (y + l->box.height > bottom) {
+		y = bottom - l->box.height;
+	}
+	l->box.x = x > a->x ? x : a->x;
+	l->box.y = y > a->y ? y : a->y;
+}
+
+static void redraw(struct menu_ui *ui, int index) {
+	struct level *l = &ui->levels[index];
+	int x = l->box.x, y = l->box.y;
+	place_level(ui, index, x, y);
+	if (index == 0) {
+		/* Kept where it was, though scrolling may change its width. */
+		l->box.x = x;
+		l->box.y = y;
+	}
+	draw_level(ui, l);
+}
+
+/* ---- Opening and closing ---------------------------------------------- */
+
+static void close_from(struct menu_ui *ui, int index) {
+	while (ui->depth > index) {
+		level_finish(&ui->levels[--ui->depth]);
+	}
+	if (ui->timer) {
+		wl_event_source_timer_update(ui->timer, 0);
+	}
+}
+
+static void destroy_ui(struct trinitywm_server *server) {
+	struct menu_ui *ui = server->menu;
+	if (!ui) {
+		return;
+	}
+	close_from(ui, 0);
+	if (ui->timer) {
+		wl_event_source_remove(ui->timer);
+	}
+	free(ui);
+	server->menu = NULL;
+}
+
+void menu_close(struct trinitywm_server *server) {
+	if (server->menu) {
+		destroy_ui(server);
+		pointer_refresh_later(server);
+	}
+}
+
+static int first_selectable(const struct level *l, int from, int step) {
+	for (int n = 0, i = from; n < (int)l->nrows; n++, i += step) {
+		i = (i + (int)l->nrows) % (int)l->nrows;
+		if (selectable(&l->rows[i])) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+/* Open the submenu of line row in level index. */
+static void open_submenu(struct menu_ui *ui, int index, int row,
+		bool keyboard) {
+	close_from(ui, index + 1);
+	struct level *p = &ui->levels[index];
+	const struct row *r = &p->rows[row];
+	if (r->kind == MENU_PIPE) {
+		return; /* pipe menus: step 4 */
+	}
+	if (r->kind != MENU_SUBMENU || !r->submenu) {
+		return;
+	}
+	if (ui->depth >= MENU_DEPTH) {
+		wlr_log(WLR_ERROR, "menus nested more than %d deep; \"%s\" not "
+			"opened", MENU_DEPTH, r->submenu);
+		return;
+	}
+	struct level *l = &ui->levels[ui->depth];
+	if (!fill_level(ui, l, r->submenu)) {
+		wlr_log(WLR_ERROR, "no menu called \"%s\"", r->submenu);
+		level_finish(l);
+		return;
+	}
+	l->parent_row = row;
+	if (keyboard) {
+		l->selected = first_selectable(l, 0, 1);
+	}
+	l->buffer = wlr_scene_buffer_create(ui->server->overlay_tree, NULL);
+	l->buffer->point_accepts_input = never_accepts_input;
+	ui->depth++;
+	place_level(ui, ui->depth - 1, 0, 0);
+	draw_level(ui, l);
+	if (p->selected != row) {
+		p->selected = row;
+		redraw(ui, index);
+	}
+}
+
+/* Do what line row of level index does. */
+static void activate(struct menu_ui *ui, int index, int row) {
+	struct level *l = &ui->levels[index];
+	if (row < 0 || (size_t)row >= l->nrows) {
+		return;
+	}
+	const struct row *r = &l->rows[row];
+	if (r->kind != MENU_ENTRY) {
+		if (r->kind != MENU_SEPARATOR) {
+			open_submenu(ui, index, row, true);
+		}
+		return;
+	}
+	struct trinitywm_server *server = ui->server;
+	struct view *view = view_by_id(server,
+		r->view_id ? r->view_id : ui->view_id);
+	struct action_list actions;
+	action_list_copy(&actions, &r->actions);
+	menu_close(server);
+	run_actions(server, &actions, view, -1);
+	action_list_finish(&actions);
+}
+
+static int submenu_timeout(void *data) {
+	struct menu_ui *ui = data;
+	int index = ui->pending_level, row = ui->pending_row;
+	if (index >= ui->depth || ui->levels[index].selected != row) {
+		return 0;
+	}
+	if (ui->depth > index + 1 && ui->levels[index + 1].parent_row == row) {
+		return 0;
+	}
+	close_from(ui, index + 1);
+	open_submenu(ui, index, row, false);
+	return 0;
+}
+
+bool menu_show(struct trinitywm_server *server, const char *name,
+		struct view *view) {
+	if (session_locked(server)) {
+		return false;
+	}
+	menu_close(server);
+	struct menu_ui *ui = calloc(1, sizeof(*ui));
+	ui->server = server;
+	ui->view_id = view ? view->id : 0;
+	struct level *l = &ui->levels[0];
+	if (!fill_level(ui, l, name)) {
+		wlr_log(WLR_ERROR, "ShowMenu: no menu called \"%s\"", name);
+		level_finish(l);
+		free(ui);
+		return false;
+	}
+	double cx = server->cursor->x, cy = server->cursor->y;
+	struct wlr_output *output =
+		wlr_output_layout_output_at(server->output_layout, cx, cy);
+	ui->area = output ? output_usable(server, output) :
+		active_output_box(server);
+	ui->from_press = server->press.active;
+	ui->open_x = cx;
+	ui->open_y = cy;
+	if (server->press.active && !server->press.swallowed) {
+		/* The app saw the button go down; it mustn't be left held. */
+		struct timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		wlr_seat_pointer_notify_button(server->seat,
+			now.tv_sec * 1000 + now.tv_nsec / 1000000, server->press.button,
+			WLR_BUTTON_RELEASED);
+		server->press.swallowed = true;
+	}
+	if (!ui->from_press) {
+		l->selected = first_selectable(l, 0, 1);
+	}
+	ui->timer = wl_event_loop_add_timer(
+		wl_display_get_event_loop(server->wl_display), submenu_timeout, ui);
+	l->buffer = wlr_scene_buffer_create(server->overlay_tree, NULL);
+	l->buffer->point_accepts_input = never_accepts_input;
+	ui->depth = 1;
+	server->menu = ui;
+	place_level(ui, 0, (int)cx, (int)cy);
+	draw_level(ui, l);
+	wlr_seat_pointer_clear_focus(server->seat);
+	return true;
+}
+
+void menu_view_gone(struct view *view) {
+	struct menu_ui *ui = view->server->menu;
+	if (ui && ui->view_id == view->id) {
+		menu_close(view->server);
+	}
+}
+
+void menu_finish_all(struct trinitywm_server *server) {
+	destroy_ui(server);
+	menu_set_finish(&server->menus);
+}
+
+/* ---- Keyboard --------------------------------------------------------- */
+
+static void select_row(struct menu_ui *ui, int index, int row) {
+	struct level *l = &ui->levels[index];
+	if (l->selected != row) {
+		l->selected = row;
+		redraw(ui, index);
+	}
+}
+
+/* The next line whose key letter is c, after the selected one. */
+static int find_mnemonic(const struct level *l, gunichar c, int *count) {
+	int found = -1;
+	*count = 0;
+	for (size_t n = 0; n < l->nrows; n++) {
+		size_t i = (l->selected + 1 + n) % l->nrows;
+		const struct row *r = &l->rows[i];
+		if (!selectable(r) || r->mnemonic < 0) {
+			continue;
+		}
+		gunichar m = g_utf8_get_char(r->label + r->mnemonic);
+		if (g_unichar_tolower(m) == g_unichar_tolower(c)) {
+			if (found < 0) {
+				found = (int)i;
+			}
+			(*count)++;
+		}
+	}
+	return found;
+}
+
+bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym) {
+	struct menu_ui *ui = server->menu;
+	if (!ui) {
+		return false;
+	}
+	int index = ui->depth - 1;
+	struct level *l = &ui->levels[index];
+	if (ui->timer) {
+		wl_event_source_timer_update(ui->timer, 0);
+	}
+	switch (sym) {
+	case XKB_KEY_Escape:
+		if (ui->depth > 1) {
+			close_from(ui, index);
+		} else {
+			menu_close(server);
+		}
+		return true;
+	case XKB_KEY_Left:
+	case XKB_KEY_KP_Left:
+		if (ui->depth > 1) {
+			close_from(ui, index);
+		}
+		return true;
+	case XKB_KEY_Up:
+	case XKB_KEY_KP_Up:
+		select_row(ui, index, first_selectable(l,
+			l->selected < 0 ? (int)l->nrows - 1 : l->selected - 1, -1));
+		return true;
+	case XKB_KEY_Down:
+	case XKB_KEY_KP_Down:
+		select_row(ui, index, first_selectable(l, l->selected + 1, 1));
+		return true;
+	case XKB_KEY_Home:
+	case XKB_KEY_KP_Home:
+		select_row(ui, index, first_selectable(l, 0, 1));
+		return true;
+	case XKB_KEY_End:
+	case XKB_KEY_KP_End:
+		select_row(ui, index, first_selectable(l, (int)l->nrows - 1, -1));
+		return true;
+	case XKB_KEY_Right:
+	case XKB_KEY_KP_Right:
+		if (l->selected >= 0 && l->rows[l->selected].kind != MENU_ENTRY) {
+			open_submenu(ui, index, l->selected, true);
+		}
+		return true;
+	case XKB_KEY_Return:
+	case XKB_KEY_KP_Enter:
+	case XKB_KEY_space:
+		activate(ui, index, l->selected);
+		return true;
+	}
+	gunichar c = xkb_keysym_to_utf32(sym);
+	if (c > ' ') {
+		int count, row = find_mnemonic(l, c, &count);
+		if (row >= 0) {
+			select_row(ui, index, row);
+			if (count == 1) {
+				activate(ui, index, row);
+			}
+		}
+	}
+	return true;
+}
+
+/* ---- Pointer ---------------------------------------------------------- */
+
+/* The menu under the pointer, deepest first, and the line in it, or -1. */
+static int level_at(struct menu_ui *ui, double x, double y, int *row) {
+	*row = -1;
+	for (int i = ui->depth - 1; i >= 0; i--) {
+		const struct level *l = &ui->levels[i];
+		if (!wlr_box_contains_point(&l->box, x, y)) {
+			continue;
+		}
+		double ry = y - l->box.y;
+		for (size_t k = 0; k < l->nrows; k++) {
+			const struct row *r = &l->rows[k];
+			if (r->y >= 0 && ry >= r->y && ry < r->y + r->h) {
+				*row = selectable(r) ? (int)k : -1;
+				break;
+			}
+		}
+		return i;
+	}
+	return -1;
+}
+
+void menu_motion(struct trinitywm_server *server) {
+	struct menu_ui *ui = server->menu;
+	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
+	if (index < 0) {
+		return;
+	}
+	/* Each menu before it keeps the line that opened the next. */
+	for (int i = 0; i < index; i++) {
+		select_row(ui, i, ui->levels[i + 1].parent_row);
+	}
+	if (row < 0 || ui->levels[index].selected == row) {
+		if (row >= 0 && ui->depth > index + 1 &&
+				ui->levels[index + 1].parent_row == row) {
+			wl_event_source_timer_update(ui->timer, 0);
+		}
+		return;
+	}
+	select_row(ui, index, row);
+	bool sub = ui->levels[index].rows[row].kind != MENU_ENTRY;
+	if (sub || ui->depth > index + 1) {
+		ui->pending_level = index;
+		ui->pending_row = row;
+		wl_event_source_timer_update(ui->timer, SUBMENU_DELAY);
+	}
+}
+
+bool menu_button(struct trinitywm_server *server,
+		struct wlr_pointer_button_event *event) {
+	struct menu_ui *ui = server->menu;
+	if (!ui) {
+		if (event->state == WLR_BUTTON_RELEASED &&
+				event->button == server->menu_swallow_button) {
+			server->menu_swallow_button = 0;
+			return true;
+		}
+		return false;
+	}
+	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
+	if (event->state == WLR_BUTTON_PRESSED) {
+		ui->from_press = false;
+		if (index < 0) {
+			/* A click outside closes it, and goes no further. */
+			menu_close(server);
+			server->menu_swallow_button = event->button;
+		}
+		return true;
+	}
+	if (ui->from_press) {
+		/* Let go where it was pressed: the menu stays open. Dragged onto a
+		 * line: that line. */
+		ui->from_press = false;
+		double dx = server->cursor->x - ui->open_x;
+		double dy = server->cursor->y - ui->open_y;
+		double t = server->settings.drag_threshold;
+		if (dx * dx + dy * dy < t * t) {
+			return true;
+		}
+	}
+	if (index >= 0 && row >= 0) {
+		activate(ui, index, row);
+	}
+	return true;
+}
+
+void menu_scroll(struct trinitywm_server *server, int steps) {
+	struct menu_ui *ui = server->menu;
+	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
+	if (index < 0) {
+		return;
+	}
+	struct level *l = &ui->levels[index];
+	long first = (long)l->first + steps;
+	first = first < 0 ? 0 : first >= (long)l->nrows ? (long)l->nrows - 1 :
+		first;
+	if ((size_t)first == l->first) {
+		return;
+	}
+	l->first = first;
+	l->selected = -1;
+	close_from(ui, index + 1);
+	redraw(ui, index);
+}
+
+/* ---- trinitywm-ctl ------------------------------------------------------ */
+
+void menu_describe(struct trinitywm_server *server, struct ctl_reply *reply) {
+	struct menu_ui *ui = server->menu;
+	if (!ui) {
+		return;
+	}
+	static const char *const kinds[] = {
+		[MENU_ENTRY] = "entry", [MENU_SEPARATOR] = "separator",
+		[MENU_SUBMENU] = "submenu", [MENU_PIPE] = "pipe",
+	};
+	for (int i = 0; i < ui->depth; i++) {
+		const struct level *l = &ui->levels[i];
+		if (l->title) {
+			ctl_printf(reply, "menu\t%d\ttitle\t%s\n", i + 1, l->title);
+		}
+		for (size_t k = 0; k < l->nrows; k++) {
+			const struct row *r = &l->rows[k];
+			ctl_printf(reply, "menu\t%d\t%s\t%s\t%s\n", i + 1, kinds[r->kind],
+				(int)k == l->selected ? "*" : r->y < 0 ? "~" : "-",
+				r->label);
+		}
+	}
+}

@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* Drawing shared by popups and menus: theme boxes and lines of text. */
+#ifndef TRINITYWM_DRAW_H
+#define TRINITYWM_DRAW_H
+
+#include <cairo.h>
+#include <pango/pangocairo.h>
+#include "theme.h"
+
+void draw_colour(cairo_t *cr, const struct theme_colour *c);
+
+/* A box in look at x, y, w, h: its picture nine-sliced, or its colours. */
+void draw_look(cairo_t *cr, const struct theme *theme,
+	const struct theme_look *look, double x, double y, double w, double h);
+
+/* A line of text in font, cut short with an ellipsis past width (-1:
+ * never). Release it with g_object_unref. */
+PangoLayout *draw_layout(cairo_t *cr, const char *font, const char *text,
+	int width);
+
+#endif

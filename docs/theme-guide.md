@@ -236,6 +236,43 @@ nine-slice with `Slice` and `Fill`, as in Frame. If not, it's drawn as
 | `Popup.Cell` (one workspace) | `Picture Slice Fill Background BorderColour BorderWidth Size Gap` | size `24 16`, gap 4, background `#404040`, border `#808080` 1 px |
 | `Popup.CurrentCell` (the workspace shown) | `Picture Slice Fill Background BorderColour BorderWidth` | background `#4a6b9e`, border `#d9d9d9` 1 px |
 
+### Menu — the root menu, the window menu and the rest
+
+Menus are drawn by TrinityWM: the root menu (right-click the desktop), the
+window menu (right-click a titlebar, or the `Menu` button), the window list
+(middle-click the desktop) and any menu in `menu.conf`.
+
+**A theme with no Menu blocks still gets matching menus.** Each of `Menu`,
+`Menu.Item` and `Menu.Selected` that the theme leaves out is drawn as its
+`Popup`, `Popup.Item` or `Popup.Selected`, picture included. Once a theme
+has the block, that part starts from the defaults below instead, and only
+the keys you write change it.
+
+A menu is a box (`Menu`) holding an optional title line (`Menu.Title`) and
+its lines. A line is an item (`Menu.Item`, or `Menu.Selected` for the one
+the pointer or the arrow keys are on) or a separator (`Menu.Separator`). A
+separator with a label is drawn like the title, in the title's font, with the
+separator's `Text` colour. A line that opens a submenu ends in `Arrow`.
+
+| Block | Keys | Defaults |
+|---|---|---|
+| `Menu` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Arrow Overlap Underline` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, overlap 1, underline yes |
+| `Menu.Item` (a line) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the line, padding `12 4 12 4`, the popup's text colour |
+| `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the popup's selected colours |
+| `Menu.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3` |
+| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | a line 1 px high in `#ffffff33`, padding `6 4 6 4`, text as the title's |
+
+- `Arrow` is text, up to 32 bytes, so any character in the menu font works
+  (`›`, `→`, `»`).
+- `Overlap` is how many pixels a submenu covers of the menu that opened it.
+- `Underline = "no"` hides the line under each line's key letter. The key
+  still works.
+- A plain separator's box is `Height` high and sits inside `Padding`. Give
+  it a `Picture` for an engraved or bevelled rule.
+
+A menu too tall for the screen shows the lines that fit. The arrow keys and
+the mouse wheel scroll it.
+
 ### Variant — a different look for one kind of window
 
 A window of one of these kinds is drawn with the main theme plus whatever its
@@ -347,7 +384,7 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
 | **Blur behind the glass** | **NOT YET**: after milestone 7 | wlroots 0.17's scene renderer can't blur, so this needs a custom render pass or a newer wlroots that can; that choice is made when the work starts. Until then the glass is clear-tinted, not frosted. Painted frosting (noise over the glass) is a reasonable stand-in. |
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | **NOT YET**, milestone 7 | Until then, everything is PNG art. |
-| **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | **NOT YET**, milestone 7 | Menus will be drawn by TrinityWM and skinned by the theme. |
+| **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines come later in milestone 7. |
 | **Search and command dialogs** | **NOT YET**, milestone 7 | |
 | **Systembar and its start menu** | **NOT YET**, no milestone set | The `Bar` section is set aside for it. The hardening plan puts the bar's isolation work alongside it. |
 | **Day and night variants, theme wallpaper** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
@@ -503,7 +540,8 @@ binds Super only in combinations, such as `Mod+Return` for a terminal,
 
 There are two reasons Super alone does nothing yet:
 
-1. **There's no menu yet.** Menus come in milestone 7.
+1. **The menu isn't on Super yet.** Menus are in: right-click the desktop
+   for the root menu. Super comes next.
 2. **The key code has no "modifier tapped alone" binding.** Bindings are key
    combinations, and a lone press of Super isn't one.
 

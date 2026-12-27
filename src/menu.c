@@ -72,8 +72,7 @@ const struct menu *menu_find(const struct menu_set *set, const char *name) {
 	return NULL;
 }
 
-/* The label without its underscores, and where its key letter is. */
-static char *strip_label(const char *text, int *mnemonic) {
+char *menu_label(const char *text, int *mnemonic) {
 	size_t n = strlen(text);
 	if (n > MENU_MAX_LABEL) {
 		n = MENU_MAX_LABEL;
@@ -156,7 +155,7 @@ static void read_items(struct loader *ld, struct menu *m,
 		if (strcasecmp(e->key, "Title") == 0) {
 			free(m->title);
 			int unused;
-			m->title = strip_label(e->value, &unused);
+			m->title = menu_label(e->value, &unused);
 			continue;
 		}
 		size_t k;
@@ -184,7 +183,7 @@ static void read_items(struct loader *ld, struct menu *m,
 			m->items = grown;
 			struct menu_item *it = &m->items[m->len];
 			*it = (struct menu_item){.kind = starts[k].kind};
-			it->label = strip_label(e->value, &it->mnemonic);
+			it->label = menu_label(e->value, &it->mnemonic);
 			if (!it->label) {
 				continue;
 			}

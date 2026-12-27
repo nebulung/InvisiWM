@@ -153,6 +153,8 @@ static void draw_plain_buttons(struct theme_button *b,
 	}
 }
 
+static void set_builtin_menu(struct theme *t);
+
 static void set_builtin_layout(struct theme *t) {
 	t->image_scale = BUILTIN_SCALE;
 	t->border = (struct theme_box){4, 26, 4, 4};
@@ -210,6 +212,31 @@ static void set_builtin_layout(struct theme *t) {
 	t->popup.current_cell.border_colour =
 		(struct theme_colour){0.85, 0.85, 0.85, 1};
 	t->popup.current_cell.border_width = 1;
+	set_builtin_menu(t);
+}
+
+/* The menu's look before the theme's Menu blocks: like the popup's. */
+static void set_builtin_menu(struct theme *t) {
+	t->menu.padding = (struct theme_box){1, 4, 1, 4};
+	t->menu.look = t->popup.look;
+	t->menu.look.picture = NULL;
+	t->menu.overlap = 1;
+	t->menu.underline = true;
+	t->menu.item_padding = (struct theme_box){12, 4, 12, 4};
+	t->menu.item.look = (struct theme_look){0};
+	t->menu.item.text = t->popup.text;
+	t->menu.selected.look = (struct theme_look){0};
+	t->menu.selected.look.background = t->popup.selected.look.background;
+	t->menu.selected.text = t->popup.selected.text;
+	t->menu.title.look = (struct theme_look){0};
+	t->menu.title.look.background = (struct theme_colour){1, 1, 1, 0.08};
+	t->menu.title.text = (struct theme_colour){0.7, 0.7, 0.7, 1};
+	t->menu.title_padding = (struct theme_box){12, 4, 12, 4};
+	t->menu.separator.look = (struct theme_look){0};
+	t->menu.separator.look.background = (struct theme_colour){1, 1, 1, 0.2};
+	t->menu.separator.text = t->menu.title.text;
+	t->menu.separator_padding = (struct theme_box){6, 4, 6, 4};
+	t->menu.separator_height = 1;
 }
 
 static void clear_picture(struct theme_picture *p) {
@@ -262,6 +289,9 @@ struct theme *theme_builtin(void) {
 	t->name = strdup("built-in");
 	t->title.font = strdup("Sans Bold 10");
 	t->popup.font = strdup("Sans 11");
+	t->menu.font = strdup("Sans 11");
+	t->menu.title_font = strdup("Sans Bold 10");
+	t->menu.arrow = strdup("\u25B8");
 	use_builtin_frame(t);
 	return t;
 }
@@ -277,7 +307,9 @@ void theme_destroy(struct theme *t) {
 	clear_picture(&t->titlebar.picture);
 	clear_buttons(t);
 	struct theme_look *looks[] = {&t->popup.look, &t->popup.item.look,
-		&t->popup.selected.look, &t->popup.cell, &t->popup.current_cell};
+		&t->popup.selected.look, &t->popup.cell, &t->popup.current_cell,
+		&t->menu.look, &t->menu.item.look, &t->menu.selected.look,
+		&t->menu.title.look, &t->menu.separator.look};
 	for (size_t i = 0; i < sizeof(looks) / sizeof(looks[0]); i++) {
 		if (looks[i]->picture) {
 			cairo_surface_destroy(looks[i]->picture);
@@ -286,6 +318,9 @@ void theme_destroy(struct theme *t) {
 	free(t->name);
 	free(t->title.font);
 	free(t->popup.font);
+	free(t->menu.font);
+	free(t->menu.title_font);
+	free(t->menu.arrow);
 	free(t);
 }
 
@@ -598,7 +633,7 @@ static void get_look(struct loader *ld, const char *section,
 }
 
 /* Each known section and its keys; anything else gets a warning. */
-static const char *const known_keys[][13] = {
+static const char *const known_keys[][14] = {
 	{"Theme", "Name", "Format"},
 	{"Frame", "Focused", "Unfocused", "ImageScale", "Border", "Slice",
 		"MinimumSize", "ClickThrough", "Fill", "Attention"},
@@ -619,6 +654,17 @@ static const char *const known_keys[][13] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Popup.CurrentCell", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Menu", "Picture", "Slice", "Fill", "Padding", "Font", "Arrow",
+		"Overlap", "Underline", "Background", "BorderColour", "BorderColor",
+		"BorderWidth"},
+	{"Menu.Item", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Menu.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Menu.Title", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Menu.Separator", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
 };
 
 /* A button's keys. The pictures come first, in enum theme_button_state
@@ -1048,6 +1094,79 @@ static void widen_resize_zones(struct theme *t) {
 	}
 }
 
+/* A copy of look that owns its own reference to the picture. */
+static struct theme_look share_look(const struct theme_look *look) {
+	struct theme_look copy = *look;
+	if (copy.picture) {
+		cairo_surface_reference(copy.picture);
+	}
+	return copy;
+}
+
+/* get_look, for a block the theme may leave out: only if it is there, so a
+ * picture shared from the popup stays. */
+static void get_look_if(struct loader *ld, const char *section,
+		struct theme_look *look) {
+	if (conf_has_section(ld->conf, section)) {
+		get_look(ld, section, look);
+	}
+}
+
+static void load_menu(struct loader *ld) {
+	struct theme *t = ld->theme;
+	const struct conf_entry *e;
+	/* Fonts and the arrow, before anything can fail. */
+	e = find(ld, "Menu", "Font");
+	t->menu.font = strdup(e ? e->value : t->popup.font);
+	e = find(ld, "Menu.Title", "Font");
+	t->menu.title_font = strdup(e ? e->value : "Sans Bold 10");
+	e = find(ld, "Menu", "Arrow");
+	t->menu.arrow = strdup(e ? e->value : "\u25B8");
+	if (strlen(t->menu.arrow) > 32) {
+		warnf(ld, e, "Menu Arrow: at most 32 bytes; skipped");
+		free(t->menu.arrow);
+		t->menu.arrow = strdup("\u25B8");
+	}
+	/* Parts the theme has no block for are drawn as its popup. */
+	if (!conf_has_section(ld->conf, "Menu")) {
+		t->menu.look = share_look(&t->popup.look);
+	}
+	if (!conf_has_section(ld->conf, "Menu.Item")) {
+		t->menu.item.look = share_look(&t->popup.item.look);
+		t->menu.item.text = t->popup.item.text;
+		t->menu.item_padding = t->popup.item_padding;
+	}
+	if (!conf_has_section(ld->conf, "Menu.Selected")) {
+		t->menu.selected.look = share_look(&t->popup.selected.look);
+		t->menu.selected.text = t->popup.selected.text;
+	}
+	get_box(ld, "Menu", "Padding", &t->menu.padding);
+	get_look_if(ld, "Menu", &t->menu.look);
+	get_ints(ld, "Menu", "Overlap", &t->menu.overlap, 1, 0);
+	if ((e = find(ld, "Menu", "Underline"))) {
+		if (strcasecmp(e->value, "yes") == 0) {
+			t->menu.underline = true;
+		} else if (strcasecmp(e->value, "no") == 0) {
+			t->menu.underline = false;
+		} else {
+			warnf(ld, e, "Menu Underline: expected yes or no, got \"%s\"; "
+				"skipped", e->value);
+		}
+	}
+	get_box(ld, "Menu.Item", "Padding", &t->menu.item_padding);
+	get_colour(ld, "Menu.Item", "Text", &t->menu.item.text);
+	get_look_if(ld, "Menu.Item", &t->menu.item.look);
+	get_colour(ld, "Menu.Selected", "Text", &t->menu.selected.text);
+	get_look_if(ld, "Menu.Selected", &t->menu.selected.look);
+	get_box(ld, "Menu.Title", "Padding", &t->menu.title_padding);
+	get_colour(ld, "Menu.Title", "Text", &t->menu.title.text);
+	get_look_if(ld, "Menu.Title", &t->menu.title.look);
+	get_box(ld, "Menu.Separator", "Padding", &t->menu.separator_padding);
+	get_colour(ld, "Menu.Separator", "Text", &t->menu.separator.text);
+	get_ints(ld, "Menu.Separator", "Height", &t->menu.separator_height, 1, 0);
+	get_look_if(ld, "Menu.Separator", &t->menu.separator.look);
+}
+
 /* A theme from the entries in ld->conf. */
 static struct theme *load_theme(struct loader *ld_) {
 	struct loader ld = *ld_;
@@ -1102,6 +1221,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	get_ints(&ld, "Popup.Cell", "Gap", &t->popup.cell_gap, 1, 0);
 	get_look(&ld, "Popup.Cell", &t->popup.cell);
 	get_look(&ld, "Popup.CurrentCell", &t->popup.current_cell);
+	load_menu(&ld);
 	widen_resize_zones(t);
 	return t;
 }

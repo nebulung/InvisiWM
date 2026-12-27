@@ -308,6 +308,68 @@ static void test_popup(void) {
 	theme_destroy(t);
 }
 
+static void test_menu(void) {
+	fresh_copy();
+	/* No Menu blocks: drawn as the popup, sharing its pictures. */
+	write_conf(
+		"Popup {\n"
+		"    Font = \"Serif 12\"  Background = \"#00ff00\"\n"
+		"    Picture = \"frame-focused.png\"\n"
+		"    Item { Text = \"#ff0000\"  Padding = \"7 7 7 7\" }\n"
+		"    Selected { Picture = \"frame-focused.png\" }\n"
+		"}\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(strcmp(t->menu.font, "Serif 12") == 0);
+	CHECK(t->menu.look.picture == t->popup.look.picture &&
+		t->menu.look.background.g == 1);
+	CHECK(t->menu.item.text.r == 1 && t->menu.item_padding.left == 7);
+	CHECK(t->menu.selected.look.picture == t->popup.selected.look.picture);
+	CHECK(t->menu.underline && t->menu.arrow[0] && t->menu.overlap == 1);
+	theme_destroy(t);
+
+	/* Menu blocks of its own. */
+	write_conf(
+		"Popup { Picture = \"frame-focused.png\" }\n"
+		"Menu {\n"
+		"    Font = \"Mono 9\"  Background = \"#0000ff\"  Padding = \"2 2 2 2\"\n"
+		"    Arrow = \">\"  Overlap = \"4\"  Underline = \"no\"\n"
+		"    Item { Text = \"#00ff00\"  Padding = \"1 2 3 4\" }\n"
+		"    Selected { Background = \"#ff0000\" }\n"
+		"    Title { Font = \"Mono Bold 9\"  Text = \"#ffffff\"  "
+		"Padding = \"5 5 5 5\" }\n"
+		"    Separator { Height = \"2\"  Padding = \"0 3 0 3\"  "
+		"Background = \"#123456\" }\n"
+		"}\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(strcmp(t->menu.font, "Mono 9") == 0 &&
+		strcmp(t->menu.title_font, "Mono Bold 9") == 0);
+	CHECK(!t->menu.look.picture && t->menu.look.background.b == 1);
+	CHECK(t->menu.padding.top == 2 && strcmp(t->menu.arrow, ">") == 0);
+	CHECK(t->menu.overlap == 4 && !t->menu.underline);
+	CHECK(t->menu.item.text.g == 1 && t->menu.item_padding.bottom == 4);
+	CHECK(t->menu.selected.look.background.r == 1);
+	CHECK(t->menu.title.text.b == 1 && t->menu.title_padding.left == 5);
+	CHECK(t->menu.separator_height == 2 &&
+		t->menu.separator_padding.top == 3 &&
+		t->menu.separator.look.background.a == 1);
+	theme_destroy(t);
+
+	write_conf("Menu { Underline = \"maybe\"  Overlap = \"-2\"  "
+		"Arrow = \"0123456789012345678901234567890123\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 4);
+	CHECK(t->menu.underline && t->menu.overlap == 1 &&
+		strlen(t->menu.arrow) < 8);
+	theme_destroy(t);
+
+	t = theme_builtin();
+	CHECK(t->menu.font && t->menu.title_font && t->menu.arrow &&
+		t->menu.separator_height == 1);
+	theme_destroy(t);
+}
+
 static void test_search(void) {
 	char parent[512];
 	snprintf(parent, sizeof(parent), "%s/..", smoke);
@@ -431,6 +493,7 @@ int main(int argc, char *argv[]) {
 	test_fill_attention();
 	test_shadows();
 	test_popup();
+	test_menu();
 	test_search();
 	test_buttons();
 	test_variants();

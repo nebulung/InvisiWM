@@ -18,6 +18,7 @@ enum arg_kind {
 	ARG_LAYER,   /* required: top, normal or bottom */
 	ARG_WORKSPACE, /* required: a number from 1, or next, left, last ... */
 	ARG_WHERE,   /* optional: last (the default) or current */
+	ARG_NAME,    /* required: one word, or quoted */
 };
 
 /* Workspace words: Openbox's, and the compass names it also takes. */
@@ -99,6 +100,7 @@ static const struct {
 	{"AddDesktop",  ACTION_ADDDESKTOP,  ARG_WHERE,   IN_ALL},
 	{"RemoveDesktop", ACTION_REMOVEDESKTOP, ARG_WHERE, IN_ALL},
 	{"ToggleShowDesktop", ACTION_TOGGLESHOWDESKTOP, ARG_NONE, IN_ALL},
+	{"ShowMenu",    ACTION_SHOWMENU,    ARG_NAME,    IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names TrinityWM used before. */
@@ -118,7 +120,7 @@ static const struct {
 /* In the feature plan but not built yet. */
 static const char *const planned[] = {
 	/* Openbox */
-	"ShowMenu", "DirectionalCycleWindows",
+	"DirectionalCycleWindows",
 	"DirectionalTargetWindow", "Debug",
 	"Kill", "Decorate",
 	"Undecorate", "ToggleDecorations", "MoveResizeTo", "MoveToCenter", "MoveRelative", "ResizeRelative",
@@ -417,6 +419,25 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			}
 			push(out, (struct action){ .type = actions[i].type,
 				.value = (int)value });
+			return true;
+		}
+		if (actions[i].arg == ARG_NAME) {
+			const char *a = arg, *b = end;
+			if (b - a >= 2 && (*a == '"' || *a == '\'') && b[-1] == *a) {
+				a++;
+				b--;
+			}
+			bool word = a < b;
+			for (const char *c = a; c < b && word; c++) {
+				word = (unsigned char)*c >= 0x20 && *c != '"' &&
+					*c != '\'' && (a != arg || !isspace((unsigned char)*c));
+			}
+			if (!word || b - a > 255) {
+				return fail(p, "%s needs a menu's name after it, in quotes "
+					"if it has spaces", actions[i].name);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.arg = xstrndup(a, b - a) });
 			return true;
 		}
 		if (arg == end) {
@@ -739,7 +760,9 @@ static void put_list(struct out *o, const struct action_list *list) {
 	for (size_t i = 0; i < list->len; i++) {
 		const struct action *a = &list->v[i];
 		put(o, "%s%s", i ? "; " : "", action_name(a->type));
-		if (a->arg) {
+		if (a->arg && a->type == ACTION_SHOWMENU && strchr(a->arg, ' ')) {
+			put(o, " \"%s\"", a->arg);
+		} else if (a->arg) {
 			put(o, " %s", a->arg);
 		}
 		enum arg_kind kind = arg_kind(a->type);

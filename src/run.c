@@ -427,6 +427,9 @@ static bool run_list(struct trinitywm_server *server,
 		case ACTION_EXIT:
 			wl_display_terminate(server->wl_display);
 			break;
+		case ACTION_SHOWMENU:
+			menu_show(server, a->arg, view);
+			break;
 		}
 	}
 	return false;

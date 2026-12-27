@@ -122,6 +122,34 @@ static void load_settings(struct settings *settings, const char *path,
 		nested ? "nested: NestedModifier" : "Modifier");
 }
 
+/* Read the system menus, then the user's ~/.config/trinitywm/menu.conf;
+ * a menu in the user's file replaces the system one of that name. */
+static void load_menus(struct menu_set *menus, int *problems) {
+	char user[4096];
+	const char *xdg = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	if (xdg && xdg[0]) {
+		snprintf(user, sizeof(user), "%s/trinitywm/menu.conf", xdg);
+	} else {
+		snprintf(user, sizeof(user), "%s/.config/trinitywm/menu.conf",
+			home ? home : "");
+	}
+	struct conf conf;
+	conf_init(&conf);
+	const char *system[] = {TRINITYWM_SOURCE_MENU, TRINITYWM_INSTALLED_MENU};
+	for (size_t i = 0; i < 2; i++) {
+		if (conf_add_file(&conf, system[i], log_conf_warning, problems)) {
+			wlr_log(WLR_INFO, "System menus from %s", system[i]);
+			break;
+		}
+	}
+	if (conf_add_file(&conf, user, log_conf_warning, problems)) {
+		wlr_log(WLR_INFO, "Menus from %s", user);
+	}
+	menu_set_load(menus, &conf, log_conf_warning, problems);
+	conf_finish(&conf);
+}
+
 /* Read the settings and theme again. If either file has a mistake, nothing
  * changes: the old settings and theme stay, and the log says why. */
 static int reconfigure(struct trinitywm_server *server) {
@@ -130,13 +158,20 @@ static int reconfigure(struct trinitywm_server *server) {
 	struct settings settings;
 	load_settings(&settings, server->config_path, server->nested, &problems);
 	struct theme *theme = load_theme(settings.theme, &problems);
+	struct menu_set menus;
+	load_menus(&menus, &problems);
 	if (problems > 0) {
 		wlr_log(WLR_ERROR, "Reconfigure: %d mistake%s, see above; keeping "
-			"the old settings and theme", problems, problems == 1 ? "" : "s");
+			"the old settings, theme and menus", problems,
+			problems == 1 ? "" : "s");
 		settings_finish(&settings);
 		theme_destroy(theme);
+		menu_set_finish(&menus);
 		return problems;
 	}
+	menu_close(server);
+	menu_set_finish(&server->menus);
+	server->menus = menus;
 	cycle_end(server);
 	reset_chains(server, -1);
 	settings_finish(&server->settings);
@@ -310,9 +345,24 @@ static void handle_ctl(void *data, const char *request,
 				text += len + (end != NULL);
 			}
 		}
+		menu_describe(server, reply);
+	} else if (verb_len == 7 && strncmp(request, "menukey", 7) == 0) {
+		/* A key for the open menu, by its xkb name, such as Down. */
+		xkb_keysym_t sym = xkb_keysym_from_name(arg, XKB_KEYSYM_NO_FLAGS);
+		if (sym == XKB_KEY_NoSymbol) {
+			sym = xkb_keysym_from_name(arg, XKB_KEYSYM_CASE_INSENSITIVE);
+		}
+		if (!server->menu) {
+			ctl_printf(reply, "error: no menu is open\n");
+		} else if (sym == XKB_KEY_NoSymbol) {
+			ctl_printf(reply, "error: no key called \"%s\"\n", arg);
+		} else {
+			menu_key(server, sym);
+			ctl_printf(reply, "ok\n");
+		}
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\npopups\n"
-			"reload\nhelp\n");
+			"menukey KEY\nreload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",
 			(int)verb_len, request);
@@ -369,6 +419,7 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 	server.theme = load_theme(server.settings.theme, NULL);
+	load_menus(&server.menus, NULL);
 	/* The Wayland display is managed by libwayland. It handles accepting
 	 * clients from the Unix socket, manging Wayland globals, and so on. */
 	server.wl_display = wl_display_create();
@@ -654,6 +705,7 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	ctl_destroy(server.ctl);
+	menu_finish_all(&server);
 	wl_list_remove(&server.new_inhibitor.link);
 	wl_list_remove(&server.pointer_grab_end.link);
 	if (server.pointer_idle) {

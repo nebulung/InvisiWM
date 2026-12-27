@@ -40,6 +40,9 @@ add_project_arguments(
   '-DTRINITYWM_SOURCE_QUIRKS="@0@"'.format(
     meson.project_source_root() / 'config/quirks.conf'),
   '-DTRINITYWM_INSTALLED_QUIRKS="@0@"'.format(config_dir / 'quirks.conf'),
+  '-DTRINITYWM_SOURCE_MENU="@0@"'.format(
+    meson.project_source_root() / 'config/menu.conf'),
+  '-DTRINITYWM_INSTALLED_MENU="@0@"'.format(config_dir / 'menu.conf'),
   language: 'c')
 install_data('config/trinitywm.conf', 'config/quirks.conf', 'config/menu.conf',
   install_dir: config_dir)
@@ -110,11 +113,11 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
-   'src/popup.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
-  link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib],
+  link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib, menu_lib],
   install: true,
 )
 

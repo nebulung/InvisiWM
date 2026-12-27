@@ -173,6 +173,16 @@ int main(void) {
 	RT("Execute", K, "ERR: Execute needs a command after it");
 	RT("Close now", K, "ERR: Close takes nothing after it");
 	RT("Kill", K, "ERR: Kill isn't built yet");
+	RT("ShowMenu Root", K, "ShowMenu Root");
+	RT("showmenu \"My Apps\"; Raise", ACTION_IN_MENU,
+		"ShowMenu \"My Apps\"; Raise");
+	RT("ShowMenu 'Window'", M, "ShowMenu Window");
+	RT("ShowMenu", K, "ERR: ShowMenu needs a menu's name after it, in quotes "
+		"if it has spaces");
+	RT("ShowMenu My Apps", K, "ERR: ShowMenu needs a menu's name after it, "
+		"in quotes if it has spaces");
+	RT("ShowMenu \"a\\\"b\"", K, "ERR: ShowMenu needs a menu's name after it, "
+		"in quotes if it has spaces");
 	RT("nextwindow; PreviousWindow", K, "NextWindow; PreviousWindow");
 	RT("Frobnicate", K, "ERR: unknown action \"Frobnicate\"");
 	RT("Raise; Bogus", K, "ERR: unknown action \"Bogus\"");

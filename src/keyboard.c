@@ -249,6 +249,14 @@ static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 	if (switch_vt(keyboard, keycode)) {
 		return true;
 	}
+	if (server->menu) {
+		/* Modifiers still reach the app, so it never thinks one held. */
+		if (is_modifier_key(keyboard, keycode)) {
+			return false;
+		}
+		return menu_key(server, xkb_state_key_get_one_sym(
+			keyboard->wlr_keyboard->xkb_state, keycode));
+	}
 	if (grab_key(keyboard, keycode)) {
 		return true;
 	}

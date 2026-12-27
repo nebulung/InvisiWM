@@ -84,6 +84,7 @@ enum action_type {
 	ACTION_ADDDESKTOP,         /* value: 1 where the one shown is, 0 last */
 	ACTION_REMOVEDESKTOP,      /* value: 1 the one shown, 0 the last */
 	ACTION_TOGGLESHOWDESKTOP,
+	ACTION_SHOWMENU,           /* arg: the menu's name */
 };
 
 /* Workspaces named by where they are, rather than by number. */

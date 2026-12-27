@@ -298,6 +298,135 @@ def tabs(wm):
     wm.expect("two", "", "Detach")
 
 
+# ---- Menus ------------------------------------------------------------------
+
+def menu_rows(wm):
+    """The open menus' lines, as (level, kind, mark, text)."""
+    rows = []
+    for line in wm.ctl("popups").splitlines()[1:]:
+        f = line.split("\t")
+        if f[0] == "menu" and f[2] != "title":
+            rows.append((int(f[1]), f[2], f[3], f[4]))
+    return rows
+
+
+def menu_titles(wm):
+    return [l.split("\t")[3] for l in wm.ctl("popups").splitlines()[1:]
+        if l.startswith("menu\t") and l.split("\t")[2] == "title"]
+
+
+def write_menus(wm, text):
+    os.makedirs(wm.dir + "/config/trinitywm", exist_ok=True)
+    with open(wm.dir + "/config/trinitywm/menu.conf", "w") as f:
+        f.write(text)
+
+
+@test()
+def menu_root(wm):
+    wm.ctl("menukey", "Down", fails=True)  # no menu open
+    wm.action("ShowMenu Root")
+    check(menu_titles(wm) == ["TrinityWM"], "the system Root menu's title")
+    rows = menu_rows(wm)
+    check(rows[0] == (1, "entry", "*", "Terminal"),
+        "opened from a key: the first line picked, not %s" % (rows[0],))
+    check((1, "separator", "-", "") in rows and
+        rows[-1] == (1, "entry", "-", "Exit"), "Root's lines: %s" % rows)
+    wm.ctl("menukey", "Down")
+    check(menu_rows(wm)[1][:3] == (1, "submenu", "*"), "Down")
+    wm.ctl("menukey", "Up")
+    wm.ctl("menukey", "Up")  # wraps round, past the separator
+    check(menu_rows(wm)[-1][2] == "*", "Up from the first line: the last")
+    wm.ctl("menukey", "Escape")
+    check(menu_rows(wm) == [], "Esc closes it")
+    wm.ctl("action", "ShowMenu Nothing")
+    check(menu_rows(wm) == [] and 'no menu called "Nothing"' in wm.log(),
+        "an unknown menu")
+
+
+@test()
+def menu_user(wm):
+    write_menus(wm, """
+Root {
+    Entry   = "_Big"    Actions = "ToggleMaximize"
+    Submenu = "_More"   Menu = "More"
+    Submenu = "_Window" Menu = "Window"
+}
+More {
+    Title = "More"
+    Entry = "Sh_ade"    Actions = "ToggleShade"
+    Entry = "_Mine"     Actions = "Iconify"
+    Entry = "_Moo"      Actions = "Iconify"
+}
+""")
+    wm.ctl("reload")
+    wm.open("one")
+    wm.action("ShowMenu Root")
+    check([r[3] for r in menu_rows(wm)] == ["Big", "More", "Window"],
+        "the user's Root replaces the system one")
+    wm.ctl("menukey", "b")
+    check(menu_rows(wm) == [], "a key letter runs its line and closes")
+    wm.expect("one", "maximized", "Big")
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Right")
+    check(menu_titles(wm) == ["More"], "Right opens the submenu")
+    check(menu_rows(wm)[3] == (2, "entry", "*", "Shade"),
+        "the submenu's first line picked")
+    wm.ctl("menukey", "m")
+    check(menu_rows(wm)[4][2] == "*" and "one" in wm.windows() and
+        wm.windows()["one"].states == {"maximized"},
+        "two lines share M: it picks, it doesn't run")
+    wm.ctl("menukey", "m")
+    check(menu_rows(wm)[5][2] == "*", "M again: the next")
+    wm.ctl("menukey", "Left")
+    check(menu_titles(wm) == [] and len(menu_rows(wm)) == 3,
+        "Left closes the submenu only")
+    wm.ctl("menukey", "Right")
+    wm.ctl("menukey", "A")
+    wm.expect("one", "maximized shaded", "Shade, from the submenu")
+    check(menu_rows(wm) == [], "every level closed")
+    write_menus(wm, 'Root { Entry = "x" Actions = "Frobnicate" }')
+    wm.ctl("reload", fails=True)
+    wm.action("ShowMenu Root")
+    check(menu_rows(wm)[0][3] == "Big", "a broken menu.conf changes nothing")
+    wm.ctl("menukey", "Escape")
+
+
+@test('Workspaces { Count = "2" PopupTime = "0" }')
+def menu_window(wm):
+    one = wm.open("one")
+    wm.open("two")
+    wm.action("Iconify")
+    wm.action("ShowMenu Windows")
+    check([r[3] for r in menu_rows(wm)] == ["one", "[two]"],
+        "Windows: each window, iconified in brackets")
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Return")
+    wm.expect_focus("two", "chosen from Windows")
+    wm.expect("two", "", "it came back")
+    wm.action("ShowMenu Iconified")
+    check(menu_rows(wm) == [(1, "separator", "-", "No iconified windows")],
+        "Iconified, with none")
+    wm.ctl("menukey", "Escape")
+    wm.action("ShowMenu Window")
+    check(menu_titles(wm) == ["two"], "the window menu's title")
+    wm.ctl("menukey", "w")
+    check([r for r in menu_rows(wm) if r[0] == 2] ==
+        [(2, "entry", "*", "1  Workspace 1"),
+        (2, "entry", "-", "2  Workspace 2")],
+        "Send to workspace: %s" % menu_rows(wm))
+    wm.ctl("menukey", "2")
+    wm.expect("two", "workspace=2", "sent to workspace 2")
+    wm.action("ShowMenu Window")
+    wm.ctl("menukey", "i")
+    wm.expect("one", "iconified", "Iconify, from the window menu")
+    wm.action("ForEach iconified { Focus }")
+    wm.action("ShowMenu Window")
+    check(menu_titles(wm) == ["one"], "for one")
+    one.quit()
+    wait_for("its menu to close with it", lambda: menu_rows(wm) == [])
+
+
 # ---- Reload and exit --------------------------------------------------------
 
 @test()

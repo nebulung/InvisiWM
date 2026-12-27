@@ -59,6 +59,7 @@
 #include "conf.h"
 #include "ctl.h"
 #include "frame.h"
+#include "menu.h"
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
@@ -88,6 +89,11 @@ struct trinitywm_server {
 	struct wlr_scene_tree *view_tree;    /* windows, in layers: */
 	struct wlr_scene_tree *layers[FRAME_LAYERS];
 	struct wlr_scene_tree *overlay_tree; /* popups, above every window */
+	/* Menus from menu.conf, and the one open (menu_ui.c), or NULL. */
+	struct menu_set menus;
+	struct menu_ui *menu;
+	/* A click closed a menu: its release goes nowhere either. */
+	uint32_t menu_swallow_button;
 	/* Layer-shell's layers, by enum zwlr_layer_shell_v1_layer: background
 	 * and bottom under the windows, top over them but under a focused
 	 * fullscreen window, overlay over everything but TrinityWM's popups.
@@ -479,6 +485,21 @@ void server_request_activate(struct wl_listener *listener,
 void server_new_kde_decoration(struct wl_listener *listener, void *data);
 void server_new_xdg_surface(struct wl_listener *listener, void *data);
 
+/* menu_ui.c */
+/* Open the menu called name at the pointer, for view (may be NULL). False,
+ * with a message in the log, if there is no such menu. */
+bool menu_show(struct trinitywm_server *server, const char *name,
+	struct view *view);
+void menu_close(struct trinitywm_server *server);
+/* An open menu takes every key but modifiers, and every button. */
+bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym);
+void menu_motion(struct trinitywm_server *server);
+bool menu_button(struct trinitywm_server *server,
+	struct wlr_pointer_button_event *event);
+void menu_scroll(struct trinitywm_server *server, int steps);
+void menu_view_gone(struct view *view);
+void menu_describe(struct trinitywm_server *server, struct ctl_reply *reply);
+void menu_finish_all(struct trinitywm_server *server);
 /* trinitywm.c */
 void idle_reconfigure(void *data);
 

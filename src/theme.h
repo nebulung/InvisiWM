@@ -183,6 +183,28 @@ struct theme {
 		int cell_width, cell_height, cell_gap;
 		struct theme_look cell, current_cell;
 	} popup;
+
+	/* Menus. A theme with no Menu, Menu.Item or Menu.Selected block draws
+	 * that part as its Popup, Popup.Item or Popup.Selected. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;   /* room around the rows */
+		char *font;
+		char *arrow;                /* after a submenu's label */
+		int overlap;                /* a submenu over its parent's edge */
+		bool underline;             /* underline the letter that picks */
+		struct theme_box item_padding;
+		struct theme_item item, selected;
+		/* The menu's title, and a separator with a label. */
+		struct theme_item title;
+		struct theme_box title_padding;
+		char *title_font;
+		/* A separator: a line Height high, with Padding around it; one with
+		 * a label is drawn like the title, in Text. */
+		struct theme_item separator;
+		struct theme_box separator_padding;
+		int separator_height;
+	} menu;
 };
 
 /* The plain built-in theme. */

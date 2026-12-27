@@ -92,6 +92,11 @@ bool menu_is_builtin(const char *name);
 bool menu_parse_pipe(struct menu *out, const char *text, size_t len,
 	const char *name, conf_warn_fn warn, void *data);
 
+/* text without its underscores, cut to MENU_MAX_LABEL bytes, and in
+ * *mnemonic the byte index of its key letter, or -1. NULL if out of
+ * memory. */
+char *menu_label(const char *text, int *mnemonic);
+
 void menu_finish(struct menu *menu);
 void menu_set_finish(struct menu_set *set);
 
