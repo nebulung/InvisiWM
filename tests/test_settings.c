@@ -89,6 +89,17 @@ static void test_defaults(void) {
 	CHECK(button(&s, DRAG, SUPER, BTN_RIGHT) == ACTION_RESIZE);
 	CHECK(button(&s, PRESS, SUPER, BTN_LEFT) == ACTION_RAISE);
 	CHECK(button(&s, DRAG, SUPER, BTN_MIDDLE) == NONE);
+	/* A tap of Super alone opens the root menu. */
+	CHECK(key(&s, 0, XKB_KEY_Super_L) == ACTION_SHOWMENU);
+	CHECK(key(&s, 0, XKB_KEY_Super_R) == ACTION_SHOWMENU);
+	CHECK(mouse(&s, MOUSE_ROOT, PRESS, 0, BTN_RIGHT) == ACTION_SHOWMENU);
+	CHECK(mouse(&s, MOUSE_TITLEBAR, PRESS, 0, BTN_RIGHT) == ACTION_SHOWMENU);
+	settings_finish(&s);
+	/* Bound to nothing, the tap is off. */
+	load(&s, "Keys { Super_L = \"\"  super_r = \"None\" }\n", false);
+	CHECK(nwarn == 0);
+	CHECK(key(&s, 0, XKB_KEY_Super_L) == NONE);
+	CHECK(key(&s, 0, XKB_KEY_Super_R) == NONE);
 	settings_finish(&s);
 
 	load(&s, "", true);

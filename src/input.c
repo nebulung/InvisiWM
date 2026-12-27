@@ -1148,6 +1148,7 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
 	idle_activity(server);
+	server->tap_keycode = 0; /* Super+click is no tap of Super */
 	if (session_locked(server)) {
 		lock_cursor_button(server, event);
 		return;
@@ -1196,6 +1197,7 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
 	idle_activity(server);
+	server->tap_keycode = 0;
 	if (session_locked(server)) {
 		wlr_seat_pointer_notify_axis(server->seat, event->time_msec,
 			event->orientation, event->delta, event->delta_discrete,

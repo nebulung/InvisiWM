@@ -174,6 +174,7 @@ static int reconfigure(struct trinitywm_server *server) {
 	server->menus = menus;
 	cycle_end(server);
 	reset_chains(server, -1);
+	server->tap_keycode = 0;
 	settings_finish(&server->settings);
 	server->settings = settings;
 	struct theme *old = server->theme;

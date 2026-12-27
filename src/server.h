@@ -204,6 +204,11 @@ struct trinitywm_server {
 	struct popup *cycle_popup;
 	uint32_t used_keys[16];
 	size_t nused_keys;
+	/* A modifier key bound on its own, such as Super_L, runs on release
+	 * if nothing else was pressed meanwhile: its keycode while it is held
+	 * (0: none) and its index in settings.keys. */
+	uint32_t tap_keycode;
+	int tap_key;
 
 	/* The mouse button held down, for Click, DoubleClick, Drag and Release
 	 * bindings. swallowed: the app never saw the press. */

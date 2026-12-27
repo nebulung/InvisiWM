@@ -487,6 +487,8 @@ static void load_mouse(struct loader *l, const struct conf_entry *c) {
  * trinitywm.conf repeats them. */
 static const char defaults[] =
 	"Keys {\n"
+	"  Super_L     = \"ShowMenu Root\"\n"
+	"  Super_R     = \"ShowMenu Root\"\n"
 	"  Mod+Return  = \"Terminal\"\n"
 	"  Mod+Q       = \"Close\"\n"
 	"  Mod+Shift+E = \"Exit\"\n"
@@ -514,7 +516,7 @@ static const char defaults[] =
 	"  }\n"
 	"  Titlebar {\n"
 	"    Press { Left = \"Focus; Raise\"  Middle = \"Focus; Raise\"\n"
-	"            Right = \"Focus; Raise\" }\n"
+	"            Right = \"Focus; Raise; ShowMenu Window\" }\n"
 	"    Drag  { Left = \"Move\"  Middle = \"GroupingDrag\" }\n"
 	"    DoubleClick { Left = \"ToggleMaximize\" }\n"
 	"  }\n"
@@ -530,6 +532,8 @@ static const char defaults[] =
 	"  Shade  { Click { Left = \"ToggleShade\" } }\n"
 	"  AllDesktops { Click { Left = \"ToggleOmnipresent\" } }\n"
 	"  Above  { Click { Left = \"ToggleAlwaysOnTop\" } }\n"
+	"  Icon   { Press { Left = \"Focus; Raise; ShowMenu Window\" } }\n"
+	"  Root   { Press { Right = \"ShowMenu Root\"  Middle = \"ShowMenu Windows\" } }\n"
 	"  Frame {\n"
 	"    Press { Mod-Left = \"Focus; Raise\"  Mod-Right = \"Focus; Raise\" }\n"
 	"    Drag  { Mod-Left = \"Move\"  Mod-Right = \"Resize\" }\n"

@@ -532,35 +532,29 @@ pictures may be at most 4096x4096; skipped`.
 
 ## 8. First run: what Super does
 
-After a fresh install, pressing **Super on its own does nothing**. This is
-expected. A fresh install already has a complete config:
-`/usr/local/share/trinitywm/trinitywm.conf` is installed and read first. It
-binds Super only in combinations, such as `Mod+Return` for a terminal,
-`Mod+Q` to close a window and `Mod+1`–`4` for workspaces.
-
-There are two reasons Super alone does nothing yet:
-
-1. **The menu isn't on Super yet.** Menus are in: right-click the desktop
-   for the root menu. Super comes next.
-2. **The key code has no "modifier tapped alone" binding.** Bindings are key
-   combinations, and a lone press of Super isn't one.
-
-**Planned for milestone 7:** a tap of Super (pressed and released with no
-other key) will become bindable. The default config will bind it to the root
-menu, so a first-run user gets a menu from Super, the way Cinnamon does.
-
-**Until then**, a launcher fills the gap:
-
-```sh
-sudo apt install fuzzel
-```
-
-Then add this line to the `Keys { }` block in
-`~/.config/trinitywm/trinitywm.conf`:
+A tap of **Super** (pressed and let go with no other key or button in
+between) opens the root menu, the way Cinnamon's Super opens its menu. Super
+in a combination, such as `Mod+Return` for a terminal, works as before. The
+installed `/usr/local/share/trinitywm/trinitywm.conf` binds the tap like
+this:
 
 ```
-Mod+D = "Execute fuzzel"
+Keys {
+    Super_L = "ShowMenu Root"
+    Super_R = "ShowMenu Root"
+}
 ```
 
-Run `trinitywm-ctl reload`, or log in again, and Super+D opens a searchable
-app launcher.
+Any modifier key can be bound on its own this way, such as `Alt_R`, to any
+action. To switch the tap off, bind it to nothing in
+`~/.config/trinitywm/trinitywm.conf`: `Super_L = ""`.
+
+Right-clicking the desktop also opens the root menu. Its contents come from
+`menu.conf`; copy `/usr/local/share/trinitywm/menu.conf` to
+`~/.config/trinitywm/menu.conf` to change them.
+
+When TrinityWM runs in a window inside another desktop, that desktop may
+catch Super first.
+
+For a searchable app launcher as well, install one such as fuzzel
+(`sudo apt install fuzzel`) and add `Mod+D = "Execute fuzzel"` to `Keys { }`.

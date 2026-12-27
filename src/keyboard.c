@@ -240,6 +240,17 @@ static bool switch_vt(struct trinitywm_keyboard *keyboard, uint32_t keycode) {
 	return false;
 }
 
+/* Enter the chain k, or run key k's actions. */
+static void use_key(struct trinitywm_server *server, int k) {
+	const struct settings *s = &server->settings;
+	if (s->keys[k].chain) {
+		set_chain(server, k);
+		return;
+	}
+	reset_chains(server, 0);
+	run_actions(server, &s->keys[k].actions, focused_view(server), -1);
+}
+
 /* A key was pressed. Returns true if TrinityWM used it. */
 static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 		uint32_t keycode) {
@@ -279,6 +290,13 @@ static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 		}
 	}
 	int k = find_key(keyboard, keycode, server->chain);
+	if (k >= 0 && is_modifier_key(keyboard, keycode)) {
+		/* A modifier bound alone runs when it is let go, and only if no
+		 * other key or button came first; the app sees it as usual. */
+		server->tap_keycode = keycode;
+		server->tap_key = k;
+		return false;
+	}
 	if (k < 0) {
 		if (server->chain < 0 || is_modifier_key(keyboard, keycode)) {
 			return false;
@@ -290,13 +308,19 @@ static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 		}
 		return true;
 	}
-	if (s->keys[k].chain) {
-		set_chain(server, k);
-		return true;
-	}
-	reset_chains(server, 0);
-	run_actions(server, &s->keys[k].actions, focused_view(server), -1);
+	use_key(server, k);
 	return true;
+}
+
+/* A bound modifier was let go with nothing pressed while it was held. */
+static void handle_tap(struct trinitywm_server *server) {
+	int k = server->tap_key;
+	server->tap_keycode = 0;
+	if (server->menu || server->cursor_mode != TINYWL_CURSOR_PASSTHROUGH ||
+			(server->chain < 0 && shortcuts_inhibited(server))) {
+		return;
+	}
+	use_key(server, k);
 }
 
 static void keyboard_handle_key(
@@ -314,6 +338,7 @@ static void keyboard_handle_key(
 	if (session_locked(server)) {
 		/* No binding runs; only the lock surfaces can have the keyboard. */
 		server->nused_keys = 0;
+		server->tap_keycode = 0;
 		if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
 				switch_vt(keyboard, keycode)) {
 			return;
@@ -324,6 +349,7 @@ static void keyboard_handle_key(
 		return;
 	}
 	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+		server->tap_keycode = 0; /* any key spoils a tap */
 		if (handle_key_press(keyboard, keycode)) {
 			if (server->nused_keys < sizeof(server->used_keys) /
 					sizeof(server->used_keys[0])) {
@@ -332,6 +358,9 @@ static void keyboard_handle_key(
 			return;
 		}
 	} else {
+		if (keycode == server->tap_keycode) {
+			handle_tap(server);
+		}
 		if (keycode == server->repeat_keycode) {
 			stop_repeat(server);
 		}
