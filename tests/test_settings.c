@@ -529,8 +529,27 @@ static void test_wallpaper(void) {
 	CHECK(!p.image && (p.colour.r > 0 || p.colour.g > 0 || p.colour.b > 0));
 	settings_finish(&s);
 
+	/* Slideshow timing: defaults, then set, most specific winning. */
+	load(&s, "Wallpaper { Interval = \"5m\" Order = \"Random\"\n"
+		"  2 { Interval = \"30\" Fade = \"0.5s\" } }", false);
+	CHECK(nwarn == 0);
+	p = wallpaper_resolve(&s.wallpaper, NULL, "eDP-1", 0);
+	CHECK(p.interval == 300 && p.fade == 1 && p.order == WALLPAPER_RANDOM);
+	p = wallpaper_resolve(&s.wallpaper, NULL, "eDP-1", 1);
+	CHECK(p.interval == 30 && p.fade == 0.5 && p.order == WALLPAPER_RANDOM);
+	settings_finish(&s);
+	load(&s, "", false);
+	p = wallpaper_resolve(&s.wallpaper, NULL, "eDP-1", 0);
+	CHECK(p.interval == 300 && p.fade == 1 && p.order == WALLPAPER_BY_NAME);
+	settings_finish(&s);
+
 	/* Each mistake warns and is skipped. */
 	const char *bad[] = {
+		"Wallpaper { Interval = \"0\" }",
+		"Wallpaper { Interval = \"soon\" }",
+		"Wallpaper { Fade = \"11\" }",
+		"Wallpaper { Fade = \"1x\" }",
+		"Wallpaper { Order = \"Date\" }",
 		"Wallpaper { Mode = \"Zoom\" }",
 		"Wallpaper { Focus = \"120% 0\" }",
 		"Wallpaper { Focus = \"50%\" }",

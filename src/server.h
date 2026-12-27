@@ -110,6 +110,10 @@ struct trinitywm_server {
 	struct wlr_scene_tree *wallpaper_tree;
 	struct wallpaper_image *wallpaper_images;
 	size_t nwallpaper_images;
+	/* Slideshows (a folder as the Image), and the timer for crossfades. */
+	struct wallpaper_show **wallpaper_shows;
+	size_t nwallpaper_shows;
+	struct wl_event_source *wallpaper_fade_timer;
 	struct wlr_scene_tree *layer_popup_tree;
 	struct wlr_scene_tree *drag_tree;    /* the drag icon, on top of all */
 	/* Apps such as VMs and remote desktops may ask for every key. */

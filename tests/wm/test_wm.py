@@ -496,6 +496,69 @@ def wallpaper(wm):
     wm.ctl("reload", fails=True)
 
 
+def shown_image(wm):
+    line = wallpaper_lines(wm)[0]
+    return line.split(" image=")[1].split(" ")[0]
+
+
+@test('Workspaces { Count = "2" PopupTime = "0" }')
+def slideshow(wm):
+    show = wm.dir + "/show"
+    os.makedirs(show)
+    for name in ("b.png", "c.png", "a.png"):
+        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+            show + "/" + name)
+    with open(show + "/bad.png", "w") as f:   # sorts between a and b
+        f.write("not a picture")
+    with open(show + "/.hidden.png", "w") as f:
+        f.write("left out")
+    os.makedirs(show + "/sub")
+    base = 'Workspaces { Count = "2" PopupTime = "0" }\n'
+    wm.write_config(base + 'Wallpaper { Image = "show" Interval = "1h" }')
+    wm.ctl("reload")
+    line = wallpaper_lines(wm)[0]
+    check(line.endswith(" image=%s/a.png slideshow=%s" % (show, show)),
+        "first by name: %s" % line)
+    # A reload starts it again, at a.png.
+    wm.write_config(base + 'Wallpaper { Image = "show" Interval = "1" '
+        'Fade = "0.3" }')
+    wm.ctl("reload")
+    # On by name, passing over the one that won't read.
+    seen = ["a.png"]
+    def moved():
+        name = os.path.basename(shown_image(wm))
+        return name if name != seen[-1] else None
+    for want in ("b.png", "c.png", "a.png"):
+        got = wait_for("the slideshow to move on", moved)
+        check(got == want, "after %s: %s, wanted %s" % (seen[-1], got, want))
+        seen.append(got)
+    check("bad.png\": not a PNG or JPEG file" in wm.log(), "bad.png not logged")
+    check(wm.log().count("bad.png") == 1, "bad.png logged again")
+    # A picture added shows up; a workspace switch keeps the slideshow.
+    shutil.copy(show + "/a.png", show + "/ab.png")
+    got = wait_for("the new picture", lambda: os.path.basename(
+        shown_image(wm)) == "ab.png")
+    wm.action("GoToDesktop 2")
+    wm.action("GoToDesktop 1")
+    check(shown_image(wm).startswith(show + "/"), "after switching")
+    # Random never shows the same twice in a row while there's a choice.
+    wm.write_config(base + 'Wallpaper { Image = "show" Interval = "1" '
+        'Order = "Random" Fade = "0" }')
+    wm.ctl("reload")
+    seen = [os.path.basename(shown_image(wm))]
+    for _ in range(3):
+        seen.append(wait_for("a random change", moved))
+    check("bad.png" not in seen and ".hidden.png" not in seen,
+        "random: %s" % seen)
+    # A folder with nothing readable: the colour.
+    empty = wm.dir + "/empty"
+    os.makedirs(empty)
+    wm.write_config(base + 'Wallpaper { Image = "empty" }')
+    wm.ctl("reload")
+    check(wallpaper_lines(wm)[0].endswith(" image=none slideshow=%s" % empty),
+        "empty: %s" % wallpaper_lines(wm))
+
+
 @test('Workspaces { Count = "2" PopupTime = "0" }')
 def menu_window(wm):
     one = wm.open("one")
@@ -1019,7 +1082,7 @@ def workspaces(wm):
     wm.expect("two", "", "a reload with one workspace")
 
 
-@test('Workspaces { Count = "3" Names = "Web" PopupTime = "400" }')
+@test('Workspaces { Count = "3" Names = "Web" PopupTime = "2000" }')
 def workspace_popup(wm):
     check(wm.ctl("popups") == "ok\n", "no popup at the start")
     wm.action("GoToDesktop 2")

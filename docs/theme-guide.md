@@ -480,7 +480,7 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a coloured copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
 | **Drop shadow** | Works today | §4. |
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
-| **Blur behind the glass** | **NOT YET**: milestone B, next | Our own pass on stock wlroots (decided Dec 27): first a blurred copy of TrinityWM's wallpaper behind the glass on every renderer, then live blur on GLES2. Where it can't run the glass stays clear-tinted. Until then, painted frosting (noise over the glass) is a reasonable stand-in. |
+| **Blur behind the glass** | **NOT YET**: milestone B, next | Our own pass on stock wlroots (decided Dec 27): first a blurred copy of TrinityWM's wallpaper behind the glass on every renderer, then live blur on GLES2. Until live blur runs, glass over a window is plain frosted, never wallpaper showing through (Stitch, Dec 27). Where it can't run the glass stays clear-tinted. Until then, painted frosting (noise over the glass) is a reasonable stand-in. |
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |

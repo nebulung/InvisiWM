@@ -345,7 +345,7 @@ Requirements for both:
 - Blur touches only surfaces TrinityWM draws. Glass where text is read
   stays near-opaque or frosted.
 
-W, wallpaper (whole list approved; steps 1 to 4 done Dec 27):
+W, wallpaper (whole list approved; all done Dec 27):
 1. Loader and one wallpaper: PNG, and JPEG through libjpeg when present.
    Size checked in the header before decoding, hostile headers refused
    (§19, as for theme pixmaps). Drawn in a tree under layer-shell's
@@ -364,6 +364,22 @@ B, blur:
 2. Live blur: on the GLES2 renderer, what lies under the glass (windows
    included) is rendered off screen and blurred with our own shader.
    Elsewhere step 1 stays.
+
+Stitch, Dec 27: until step 2 runs, glass over a window is plain frosted,
+never blurred wallpaper ("x-ray" glass reads as a bug: it shows what isn't
+behind it). Blurred wallpaper only where the desktop is what's behind.
+
+### The menu is the settings app (Stitch, Dec 27)
+
+"It'll need a theme selector in the menu. bbLean had great configuration
+options in its menus."
+
+1. A Themes submenu: every theme in ~/.config/trinitywm/themes/ and the
+   installed themes folder, the current one marked. A click applies it
+   live, no restart and no config editing; the choice is kept.
+2. The same pattern for wallpaper, per monitor.
+3. Later: bbLean-style configuration in the menu generally (focus model,
+   placement and so on).
 
 ## 18. Decisions needed from you
 

@@ -102,7 +102,7 @@ static struct wallpaper_spec *find_spec(struct loader *l,
 	wc->specs = realloc(wc->specs, (wc->len + 1) * sizeof(*wc->specs));
 	struct wallpaper_spec *s = &wc->specs[wc->len++];
 	*s = (struct wallpaper_spec){ .monitor = monitor, .workspace = ws,
-		.mode = -1 };
+		.mode = -1, .interval = -1, .fade = -1, .order = -1 };
 	return s;
 }
 
@@ -146,9 +146,32 @@ void wallpaper_config_load(struct wallpaper_config *wc,
 				warnf(&l, e, "%s = \"%s\": use a colour like \"#rrggbb\"; "
 					"skipped", e->key, e->value);
 			}
+		} else if (strcasecmp(e->key, "Interval") == 0) {
+			if (!wallpaper_parse_seconds(e->value, 1, 7 * 86400,
+					&s->interval)) {
+				warnf(&l, e, "Interval = \"%s\": use seconds, at least 1, "
+					"such as \"300\", \"30s\", \"5m\" or \"1h\"; skipped",
+					e->value);
+			}
+		} else if (strcasecmp(e->key, "Fade") == 0) {
+			if (!wallpaper_parse_seconds(e->value, 0, 10, &s->fade)) {
+				warnf(&l, e, "Fade = \"%s\": use seconds from 0 to 10, "
+					"such as \"1\" or \"0.5s\"; skipped", e->value);
+			}
+		} else if (strcasecmp(e->key, "Order") == 0) {
+			if (strcasecmp(e->value, "Name") == 0) {
+				s->order = WALLPAPER_BY_NAME;
+			} else if (strcasecmp(e->value, "Random") == 0 ||
+					strcasecmp(e->value, "Shuffle") == 0) {
+				s->order = WALLPAPER_RANDOM;
+			} else {
+				warnf(&l, e, "Order = \"%s\": use Name or Random; skipped",
+					e->value);
+			}
 		} else {
 			warnf(&l, e, "unknown setting \"%s\" in %s; use Image, Mode, "
-				"Focus or Colour", e->key, e->section);
+				"Focus, Colour, Interval, Fade or Order", e->key,
+				e->section);
 		}
 	}
 }
@@ -170,6 +193,9 @@ struct wallpaper_props wallpaper_resolve(const struct wallpaper_config *wc,
 		.focus = {0.5, 0.5},
 		.colour = theme ? theme->wallpaper.colour :
 			(struct theme_colour){0x2b / 255.0, 0x30 / 255.0, 0x36 / 255.0, 1},
+		.interval = 300,
+		.fade = 1,
+		.order = WALLPAPER_BY_NAME,
 	};
 	if (theme) {
 		p.focus[0] = theme->wallpaper.focus[0];
@@ -198,6 +224,15 @@ struct wallpaper_props wallpaper_resolve(const struct wallpaper_config *wc,
 			}
 			if (s->has_colour) {
 				p.colour = s->colour;
+			}
+			if (s->interval >= 0) {
+				p.interval = s->interval;
+			}
+			if (s->fade >= 0) {
+				p.fade = s->fade;
+			}
+			if (s->order >= 0) {
+				p.order = s->order;
 			}
 		}
 	}

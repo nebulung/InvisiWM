@@ -4,12 +4,21 @@
  * monitor keeps the last few it drew, so switching workspaces doesn't redraw
  * them. A picture is decoded only to draw, and let go after, so a big one
  * doesn't stay in memory; one that can't be read is remembered until the
- * next reload, to log it once. */
+ * next reload, to log it once.
+ *
+ * A folder as the Image is a slideshow: one timer per folder and timing,
+ * so monitors showing the same one change together. A change from the
+ * timer crossfades: the old buffer stays in a node under the new one while
+ * the new one's opacity rises. A workspace switch never fades. */
 #define _POSIX_C_SOURCE 200809L
+#include <dirent.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <wayland-server-core.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/util/log.h>
@@ -32,10 +41,50 @@ struct wallpaper_drawn {
 
 struct wallpaper_output {
 	struct wlr_scene_buffer *node;
+	struct wlr_scene_buffer *old;  /* under node while a crossfade runs */
+	int64_t fade_start, fade_ms;   /* fade_ms 0: no crossfade running */
 	struct wallpaper_drawn drawn[WALLPAPER_KEEP];
 };
 
+struct wallpaper_show {
+	struct trinitywm_server *server;
+	char *dir;
+	double interval, fade;
+	enum wallpaper_order order;
+	char *current;  /* a full path; NULL: nothing readable in the folder */
+	struct wl_event_source *timer;
+};
+
+/* A folder holds at most this many pictures for a slideshow. */
+#define SHOW_MAX_FILES 10000
+#define FADE_TICK_MS 16
+
 static uint64_t use_count;
+
+static int64_t now_ms(void) {
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+/* For Order = Random: xorshift, seeded from the clock. */
+static uint64_t pick_number(void) {
+	static uint64_t x;
+	if (!x) {
+		struct timespec ts;
+		clock_gettime(CLOCK_REALTIME, &ts);
+		x = ((uint64_t)ts.tv_sec * 1000000007u) ^ (uint64_t)ts.tv_nsec ^ 1;
+	}
+	x ^= x << 13;
+	x ^= x >> 7;
+	x ^= x << 17;
+	return x;
+}
+
+static bool is_folder(const char *path) {
+	struct stat st;
+	return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
 
 static cairo_surface_t *get_image(struct trinitywm_server *server,
 		const char *path) {
@@ -86,6 +135,128 @@ static bool failed(struct trinitywm_server *server, const char *path) {
 		}
 	}
 	return false;
+}
+
+static int by_name(const void *a, const void *b) {
+	return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* The folder's pictures by name: regular files, hidden ones left out.
+ * Whether each is a picture is found when it's read. */
+static size_t list_folder(const char *dir, char ***out) {
+	*out = NULL;
+	DIR *d = opendir(dir);
+	if (!d) {
+		return 0;
+	}
+	size_t n = 0, cap = 0;
+	struct dirent *de;
+	while ((de = readdir(d)) && n < SHOW_MAX_FILES) {
+		if (de->d_name[0] == '.') {
+			continue;
+		}
+		size_t len = strlen(dir) + strlen(de->d_name) + 2;
+		char *path = malloc(len);
+		snprintf(path, len, "%s/%s", dir, de->d_name);
+		struct stat st;
+		if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+			free(path);
+			continue;
+		}
+		if (n == cap) {
+			cap = cap ? cap * 2 : 16;
+			*out = realloc(*out, cap * sizeof(**out));
+		}
+		(*out)[n++] = path;
+	}
+	closedir(d);
+	if (n) {
+		qsort(*out, n, sizeof(**out), by_name);
+	}
+	return n;
+}
+
+/* Move a slideshow on: the next picture by name, or another at random,
+ * passing over those known to fail. */
+static void show_advance(struct wallpaper_show *sh) {
+	char **files;
+	size_t n = list_folder(sh->dir, &files);
+	size_t ok = 0;
+	for (size_t i = 0; i < n; i++) {
+		if (!failed(sh->server, files[i])) {
+			files[ok++] = files[i];
+		} else {
+			free(files[i]);
+		}
+	}
+	char *pick = NULL;
+	if (ok && sh->order == WALLPAPER_RANDOM) {
+		size_t i = (size_t)pick_number() % ok;
+		if (ok > 1 && sh->current && strcmp(files[i], sh->current) == 0) {
+			i = (i + 1 + (size_t)pick_number() % (ok - 1)) % ok;
+		}
+		pick = files[i];
+	} else if (ok) {
+		pick = files[0];
+		for (size_t i = 0; sh->current && i < ok; i++) {
+			if (strcmp(files[i], sh->current) > 0) {
+				pick = files[i];
+				break;
+			}
+		}
+	}
+	free(sh->current);
+	sh->current = pick ? strdup(pick) : NULL;
+	for (size_t i = 0; i < ok; i++) {
+		free(files[i]);
+	}
+	free(files);
+}
+
+static void arrange(struct trinitywm_server *server, double fade);
+
+static int show_tick(void *data) {
+	struct wallpaper_show *sh = data;
+	show_advance(sh);
+	wl_event_source_timer_update(sh->timer, (int)(sh->interval * 1000));
+	arrange(sh->server, sh->fade);
+	return 0;
+}
+
+/* The slideshow for a folder and its timing, started if it isn't. */
+static struct wallpaper_show *get_show(struct trinitywm_server *server,
+		const struct wallpaper_props *p) {
+	for (size_t i = 0; i < server->nwallpaper_shows; i++) {
+		struct wallpaper_show *sh = server->wallpaper_shows[i];
+		if (strcmp(sh->dir, p->image) == 0 && sh->interval == p->interval &&
+				sh->fade == p->fade && sh->order == p->order) {
+			return sh;
+		}
+	}
+	struct wallpaper_show *sh = calloc(1, sizeof(*sh));
+	*sh = (struct wallpaper_show){ .server = server, .dir = strdup(p->image),
+		.interval = p->interval, .fade = p->fade, .order = p->order };
+	show_advance(sh);
+	sh->timer = wl_event_loop_add_timer(
+		wl_display_get_event_loop(server->wl_display), show_tick, sh);
+	wl_event_source_timer_update(sh->timer, (int)(sh->interval * 1000));
+	server->wallpaper_shows = realloc(server->wallpaper_shows,
+		(server->nwallpaper_shows + 1) * sizeof(*server->wallpaper_shows));
+	server->wallpaper_shows[server->nwallpaper_shows++] = sh;
+	return sh;
+}
+
+static void drop_shows(struct trinitywm_server *server) {
+	for (size_t i = 0; i < server->nwallpaper_shows; i++) {
+		struct wallpaper_show *sh = server->wallpaper_shows[i];
+		wl_event_source_remove(sh->timer);
+		free(sh->dir);
+		free(sh->current);
+		free(sh);
+	}
+	free(server->wallpaper_shows);
+	server->wallpaper_shows = NULL;
+	server->nwallpaper_shows = 0;
 }
 
 /* Paint the picture over w x h by mode, keeping the focus point in view
@@ -191,7 +362,86 @@ static struct wlr_buffer *find_or_draw(struct trinitywm_server *server,
 	return slot->buffer;
 }
 
-void wallpaper_arrange(struct trinitywm_server *server) {
+static void end_fade(struct wallpaper_output *wo) {
+	wo->fade_ms = 0;
+	wlr_scene_buffer_set_opacity(wo->node, 1);
+	if (wo->old) {
+		wlr_scene_buffer_set_buffer(wo->old, NULL);
+		wlr_scene_node_set_enabled(&wo->old->node, false);
+	}
+}
+
+static int fade_tick(void *data) {
+	struct trinitywm_server *server = data;
+	int64_t now = now_ms();
+	bool running = false;
+	struct trinitywm_output *output;
+	wl_list_for_each(output, &server->outputs, link) {
+		struct wallpaper_output *wo = output->wallpaper;
+		if (!wo || !wo->fade_ms) {
+			continue;
+		}
+		double t = (double)(now - wo->fade_start) / (double)wo->fade_ms;
+		if (t >= 1) {
+			end_fade(wo);
+		} else {
+			/* Smoothstep: no jolt at either end. */
+			wlr_scene_buffer_set_opacity(wo->node,
+				(float)(t * t * (3 - 2 * t)));
+			running = true;
+		}
+	}
+	if (running) {
+		wl_event_source_timer_update(server->wallpaper_fade_timer,
+			FADE_TICK_MS);
+	}
+	return 0;
+}
+
+/* Show b, crossfading from what's shown over fade seconds. */
+static void show_buffer(struct trinitywm_server *server,
+		struct wallpaper_output *wo, struct wlr_buffer *b, double fade,
+		const struct wlr_box *box) {
+	struct wlr_buffer *was = wo->node->buffer;
+	if (fade <= 0 || !was || was == b || !wo->node->node.enabled) {
+		if (was != b || wo->fade_ms) {
+			end_fade(wo);
+		}
+		wlr_scene_buffer_set_buffer(wo->node, b);
+		return;
+	}
+	if (!wo->old) {
+		wo->old = wlr_scene_buffer_create(server->wallpaper_tree, NULL);
+		wlr_scene_node_place_below(&wo->old->node, &wo->node->node);
+	}
+	wlr_scene_buffer_set_buffer(wo->old, was);
+	wlr_scene_buffer_set_dest_size(wo->old, box->width, box->height);
+	wlr_scene_node_set_position(&wo->old->node, box->x, box->y);
+	wlr_scene_node_set_enabled(&wo->old->node, true);
+	wlr_scene_buffer_set_buffer(wo->node, b);
+	wlr_scene_buffer_set_opacity(wo->node, 0);
+	wo->fade_start = now_ms();
+	wo->fade_ms = (int64_t)(fade * 1000);
+	if (!server->wallpaper_fade_timer) {
+		server->wallpaper_fade_timer = wl_event_loop_add_timer(
+			wl_display_get_event_loop(server->wl_display), fade_tick,
+			server);
+	}
+	wl_event_source_timer_update(server->wallpaper_fade_timer, FADE_TICK_MS);
+}
+
+/* The picture to draw: the Image, or a slideshow's current one. */
+static const char *picture(struct trinitywm_server *server,
+		const struct wallpaper_props *p, struct wallpaper_show **show) {
+	*show = NULL;
+	if (!p->image || !is_folder(p->image)) {
+		return p->image;
+	}
+	*show = get_show(server, p);
+	return (*show)->current;
+}
+
+static void arrange(struct trinitywm_server *server, double fade) {
 	struct trinitywm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wlr_box box;
@@ -200,6 +450,7 @@ void wallpaper_arrange(struct trinitywm_server *server) {
 		struct wallpaper_output *wo = output->wallpaper;
 		if (wlr_box_empty(&box) || !output->wlr_output->enabled) {
 			if (wo) {
+				end_fade(wo);
 				wlr_scene_node_set_enabled(&wo->node->node, false);
 			}
 			continue;
@@ -213,17 +464,32 @@ void wallpaper_arrange(struct trinitywm_server *server) {
 		struct wallpaper_props p = wallpaper_resolve(
 			&server->settings.wallpaper, server->theme,
 			output->wlr_output->name, server->workspace);
-		wlr_scene_buffer_set_buffer(wo->node,
-			find_or_draw(server, wo, w, h, &p));
+		struct wallpaper_show *show;
+		p.image = picture(server, &p, &show);
+		struct wlr_buffer *b = find_or_draw(server, wo, w, h, &p);
+		/* A slideshow picture that won't read: on to the next, which
+		 * passes over it from now on. */
+		for (int tries = 0; show && p.image && failed(server, p.image) &&
+				tries < 8; tries++) {
+			show_advance(show);
+			p.image = show->current;
+			b = find_or_draw(server, wo, w, h, &p);
+		}
 		wlr_scene_buffer_set_dest_size(wo->node, box.width, box.height);
 		wlr_scene_node_set_position(&wo->node->node, box.x, box.y);
+		show_buffer(server, wo, b, fade, &box);
 		wlr_scene_node_set_enabled(&wo->node->node, true);
 	}
 	drop_images(server, false);
 }
 
+void wallpaper_arrange(struct trinitywm_server *server) {
+	arrange(server, 0);
+}
+
 void wallpaper_reload(struct trinitywm_server *server) {
 	drop_images(server, true);
+	drop_shows(server);
 	struct trinitywm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wallpaper) {
@@ -239,6 +505,11 @@ void wallpaper_finish(struct trinitywm_server *server) {
 		wallpaper_output_gone(output);
 	}
 	drop_images(server, true);
+	drop_shows(server);
+	if (server->wallpaper_fade_timer) {
+		wl_event_source_remove(server->wallpaper_fade_timer);
+		server->wallpaper_fade_timer = NULL;
+	}
 }
 
 void wallpaper_output_gone(struct trinitywm_output *output) {
@@ -247,6 +518,9 @@ void wallpaper_output_gone(struct trinitywm_output *output) {
 		return;
 	}
 	wlr_scene_node_destroy(&wo->node->node);
+	if (wo->old) {
+		wlr_scene_node_destroy(&wo->old->node);
+	}
 	forget_drawn(wo);
 	free(wo);
 	output->wallpaper = NULL;
@@ -256,10 +530,18 @@ size_t wallpaper_describe(struct trinitywm_server *server,
 		struct trinitywm_output *output, char *out, size_t len) {
 	struct wallpaper_props p = wallpaper_resolve(&server->settings.wallpaper,
 		server->theme, output->wlr_output->name, server->workspace);
+	struct wallpaper_show *show;
+	const char *dir = p.image;
+	p.image = picture(server, &p, &show);
 	bool shown = p.image && !failed(server, p.image);
+	char extra[4200] = "";
+	if (show) {
+		snprintf(extra, sizeof(extra), " slideshow=%s", dir);
+	}
 	return (size_t)snprintf(out, len, "%s mode=%s colour=#%02x%02x%02x "
-		"image=%s%s", output->wlr_output->name,
+		"image=%s%s%s", output->wlr_output->name,
 		wallpaper_mode_names[p.mode], (int)lround(p.colour.r * 255),
 		(int)lround(p.colour.g * 255), (int)lround(p.colour.b * 255),
-		p.image ? p.image : "none", p.image && !shown ? " (unreadable)" : "");
+		p.image ? p.image : "none", p.image && !shown ? " (unreadable)" : "",
+		extra);
 }

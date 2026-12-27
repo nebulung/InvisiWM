@@ -13,6 +13,12 @@
  *       HDMI-A-1 { 2 { Mode = "Fit" } }    # workspace 2 on one monitor
  *   }
  *
+ * Image may name a folder: a slideshow of the pictures in it, changing
+ * every Interval ("300", "30s", "5m", "1h"; at least 1 second) with a
+ * crossfade of Fade seconds (0 to 10, 0 cuts), in Order "Name" or
+ * "Random". The folder is read again at each change, so pictures added
+ * show up; unreadable ones are skipped.
+ *
  * The most specific section wins, key by key. Image = "" means no picture,
  * just the colour. A theme may suggest a wallpaper in its own Wallpaper
  * section; the user's settings win over it. A picture that can't be read
@@ -89,6 +95,32 @@ static inline bool wallpaper_parse_colour(const char *v,
 	return true;
 }
 
+enum wallpaper_order { WALLPAPER_BY_NAME, WALLPAPER_RANDOM };
+
+/* "300", "30s", "5m" or "1h" into seconds, from lo to hi. */
+static inline bool wallpaper_parse_seconds(const char *v, double lo,
+		double hi, double *out) {
+	char *end;
+	double d = strtod(v, &end);
+	if (end == v) {
+		return false;
+	}
+	if (*end == 'm') {
+		d *= 60;
+		end++;
+	} else if (*end == 'h') {
+		d *= 3600;
+		end++;
+	} else if (*end == 's') {
+		end++;
+	}
+	if (*end != '\0' || !(d >= lo && d <= hi)) {
+		return false;
+	}
+	*out = d;
+	return true;
+}
+
 /* One Wallpaper section, with only the keys it sets. */
 struct wallpaper_spec {
 	char *monitor;   /* NULL: every monitor */
@@ -99,6 +131,9 @@ struct wallpaper_spec {
 	bool has_focus;
 	struct theme_colour colour;
 	bool has_colour;
+	double interval;  /* seconds; < 0: not set */
+	double fade;      /* seconds; < 0: not set */
+	int order;        /* enum wallpaper_order; -1: not set */
 };
 
 struct wallpaper_config {
@@ -112,6 +147,8 @@ struct wallpaper_props {
 	enum theme_wallpaper_mode mode;
 	double focus[2];
 	struct theme_colour colour;
+	double interval, fade;  /* for a folder: a slideshow */
+	enum wallpaper_order order;
 };
 
 /* Read the Wallpaper sections, warning about mistakes; each is skipped. */
