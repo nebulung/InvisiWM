@@ -1,0 +1,529 @@
+# How TrinityWM themes are built
+
+This guide is for making a theme by hand. It covers where themes live, every
+key the theme loader reads, how pictures are cut and stretched, what the loader
+does with mistakes, and what the Nostromo look can use today. Everything here
+was checked against `src/theme.c` and `src/theme.h` on 2026-12-27.
+
+[theme-reference.conf](theme-reference.conf) covers the same keys as a
+commented sample file. This guide adds the rules behind them.
+
+Anything marked **NOT YET** isn't built. Each one names the milestone it
+belongs to.
+
+---
+
+## 1. Where themes live and how one is picked
+
+A theme is a folder holding a `theme.conf` and its PNG pictures. The folder's
+name is the theme's name.
+
+Your settings pick the theme by folder name. That's `Theme = "..."` in the
+first section of `~/.config/trinitywm/trinitywm.conf`, and the default is
+`"smoke"`. TrinityWM looks in these places in order, and the first folder that
+holds a `theme.conf` wins:
+
+1. `~/.config/trinitywm/themes/<name>/` (or `$XDG_CONFIG_HOME/trinitywm/themes/`).
+2. `themes/<name>/` in the source tree, so a build can run without installing.
+3. The installed themes: `/usr/local/share/trinitywm/themes/<name>/` with the
+   default prefix.
+
+A theme name can't contain `/` or be `..`. If you give a bad name, or no
+folder matches, TrinityWM logs a warning and uses the plain built-in theme.
+
+**To start Nostromo:**
+
+```sh
+mkdir -p ~/.config/trinitywm/themes
+cp -r ~/Projects/TrinityWM/themes/smoke ~/.config/trinitywm/themes/nostromo
+```
+
+Then set `Theme = "nostromo"` in `~/.config/trinitywm/trinitywm.conf`. You
+only need the keys you change there; the installed file supplies the rest.
+
+### Reloading after an edit
+
+TrinityWM can reload while it runs, with no need to log out:
+
+```sh
+trinitywm-ctl reload
+```
+
+The `Reload` action does the same, so you can bind a key to it. No key is
+bound by default; for example, add `Mod+Shift+R = "Reload"` to your Keys
+block.
+
+A reload re-reads both the settings and the theme, and redraws every window
+frame with the new theme.
+
+**A reload is all or nothing.** If the settings or the theme have even one
+mistake, nothing changes. `trinitywm-ctl` prints
+`error: N mistakes in the settings or theme; nothing changed`, and the log
+lists each mistake. Fix them and reload again. This lets you edit a theme
+without ever being left with a half-applied one.
+
+Startup works differently. When TrinityWM starts, it loads what it can and
+skips the bad parts, so you always get a desktop.
+
+---
+
+## 2. How a theme file is written
+
+```
+Section {
+    Key = "value"      # a comment
+    Inner { Key = "value" }
+}
+```
+
+- Every value is in double quotes.
+- `#` starts a comment, unless it's inside quotes.
+- Section and key names ignore case, but the conventional spelling is used
+  here.
+- If a key appears twice, the last one wins.
+- Nested blocks are named with dots in error messages, for example
+  `Popup.Item` or `Buttons.Close`.
+
+**Units.** Sizes are logical pixels, meaning pixels on a normal-density
+screen. Four numbers always mean **left top right bottom**. Whole numbers must
+be between -100000 and 100000, and most keys also refuse negative numbers.
+
+**Colours.** Write `"#rrggbb"`, or `"#rrggbbaa"` to set the opacity, where
+`aa` runs from `00` (clear) to `ff` (solid). `Colour` and `Color` are both
+accepted wherever a key is named that way.
+
+**Positions.** These are measured from the **outer edge of the frame
+picture**. That includes any empty room you leave around the frame for a
+painted shadow.
+
+---
+
+## 3. Every section and key
+
+The defaults below are the built-in values a key takes when you leave it out.
+
+### Theme
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Name` | text | the folder name | The name shown in the log. |
+| `Format` | `1` or `2` | — | The format version. Both read the same keys. A higher number logs a warning, and the loader still reads what it can. |
+
+### Frame — the window border
+
+The frame is **one picture of a whole window border**, cut into nine pieces
+(see §4).
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Focused` | PNG | **required** | The frame of the window that has focus. If this picture is missing or broken, the whole theme falls back to the plain built-in frame, buttons and layout, and keeps only its colours and fonts. |
+| `Unfocused` | PNG | `Focused` | The frame of the other windows. |
+| `Attention` | PNG | `Focused` | The frame of a window that wants attention (urgent). |
+| `ImageScale` | number, 0.25–8 | `1` | How much bigger than their drawn size the pictures are. Use `2` to make double-size art that stays sharp on high-density screens. It applies to every picture in the theme. |
+| `Border` | 4 numbers | `4 26 4 4` (built-in) | How thick the frame is on each side. The app's window sits inside this. |
+| `Slice` | 4 numbers | the same as `Border` | Where the picture is cut into nine pieces (§4). |
+| `Fill` | 1 or 4 words | `Stretch` | How each edge strip fills its length: `Stretch` or `Tile`. Four words set left, top, right and bottom; one word sets all four. |
+| `MinimumSize` | 2 numbers ≥1 | `100 40` | The smallest app area a window can be resized to, as width and height. |
+| `ClickThrough` | percent, 0–100 | `0` | Frame pixels fainter than this let clicks pass to whatever is below. See §5. |
+
+### Titlebar — the area you drag to move a window
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Left`, `Right` | number | `Border` left and right | How far the drag area is from each side of the frame. |
+| `Top` | number | `0` | Where the drag area starts, measured from the top of the frame. |
+| `Height` | number | `Border` top | How tall the drag area is. |
+| `Width` | `Full` or `Title` | `Full` | `Title` shrinks the area to fit the title text, for a tab that hugs the name. The area starts at `Left` and never passes `Right`. |
+| `Focused`, `Unfocused`, `Attention` | PNG | none | Optional pictures drawn over the frame in this area. Leave them out if the frame picture already shows the titlebar. |
+| `Slice`, `Fill` | as in Frame | | Used only when a picture is given. |
+
+Any solid part of the frame outside the resize zones also moves the window.
+
+### Title — the window's name
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Left`, `Right` | number | Titlebar `Left`/`Right` + 6 | The text stays between these two. If it's too long, it's cut short with "…". |
+| `Middle` | number | the middle of the titlebar | The height, from the top of the frame, of the middle of the text. |
+| `Align` | `Left`, `Center` (or `Centre`), `Right` | `Left` | Where the text sits between Left and Right. |
+| `Font` | Pango font text | `Sans Bold 10` | For example `"Noto Sans, Sans Bold 13px"`. List fallback fonts before the size, separated by commas. |
+| `Focused`, `Unfocused` | colour | `#ededed`, `#999999` | The text colour of the focused window and of the others. |
+| `Attention` | colour | `Focused` | The text colour of an urgent window. |
+| `Shadow` | `"#colour X Y"` or `none` | `none` | A copy of the text in this colour, moved X and Y pixels and drawn underneath. X and Y must be between -100 and 100. |
+
+### Shadow — a soft shadow drawn by TrinityWM
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Radius` | number, 0–100 | `0` (no shadow) | How far the shadow spreads. A value over 100 is lowered to 100. |
+| `Colour` | colour | `#00000080` | The shadow's colour and opacity. |
+| `Offset` | 2 numbers, -100–100 | `0 0` | How far the shadow is moved, in X and Y. |
+
+The shadow never takes clicks. It isn't drawn under fullscreen windows, under
+fully maximised windows, or under windows without a TrinityWM frame. A shadow
+painted into the frame picture works too. Smoke paints its own and leaves this
+section out.
+
+### Lock — what covers the screen while the session is locked
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Colour` | colour | `#000000` | Covers every screen while the session is locked. The lock program (swaylock or similar) draws on top of it. |
+| `Abandoned` | colour | `#4c0000` | Used instead if the lock program has died without unlocking. The session **stays locked**. |
+
+Both colours are always fully opaque, and any opacity you give is ignored.
+This is deliberate, for safety (§19): nothing on your desktop may show
+through a locked screen, whatever a theme says.
+
+### Buttons
+
+There's one block per button inside `Buttons { }`. A button whose block is
+left out isn't shown. In a theme with no usable frame picture, the built-in
+Close, Maximize and Minimize buttons are shown instead.
+
+Button names: `Close`, `Maximize`, `Minimize` (`Iconify` also works),
+`Shade`, `Menu`, `Sticky` and `Above`.
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Left` or `Right` | number | `Left = 0` | Where the button is, measured from that edge of the frame. If both are given, `Left` wins and a warning is logged. |
+| `Top` | number | `0` | Where the button is, measured from the top of the frame. |
+| `Size` | 2 numbers ≥1 | `16 16` | Width and height. |
+| `Normal` | PNG | **required** | The resting picture. Without it (and without a `Strip`), a plain button is drawn and a warning is logged. |
+| `Hover`, `Pressed` | PNG | fall back to `Normal` | The pictures for when the pointer is over the button and when it's pressed. |
+| `Unfocused`, `UnfocusedHover`, `UnfocusedPressed` | PNG | the focused picture for the same state | The same three states on an unfocused window. |
+| `Toggled`, `ToggledHover`, `ToggledPressed` | PNG | see below | Used while the button's state is on: maximised, shaded, sticky or above. |
+| `Strip` | PNG | — | Six equal pictures side by side: Normal, Hover, Pressed, Unfocused, UnfocusedHover, UnfocusedPressed. |
+| `ToggledStrip` | PNG | — | The same six for the toggled look. |
+
+When a button has both a strip and separate files, the separate files win. A
+missing toggled picture first borrows another toggled picture, then the plain
+picture for the same state, so a maximised window doesn't lose its "restore"
+look on hover.
+
+### Resize — where you can grab to resize
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Sides` | 4 numbers | `0 0 0 0` | Where the frame's real edges are, ignoring the empty shadow room and any ornaments that stick out. |
+| `Outside`, `Inside` | 4 numbers | `0 0 0 0`, `4 4 4 4` | How far the grab zone reaches outside and inside those edges. |
+| `Corner` | number | `16` | How long the corner zones for diagonal resizing are. |
+
+Zones that are too thin are widened: at least 4 px inside each edge, and up to
+4 px outside where there's room. Corners are at least 8 px long. This means a
+theme can never make a window impossible to resize.
+
+### Popup — key-chain hints, the workspace popup and the Alt-Tab list
+
+One section styles every popup TrinityWM draws today:
+
+- the keys typed so far in a key chain;
+- the workspace popup, which shows a name above a grid of workspaces;
+- the window list that `NextWindow` (Alt-Tab) shows.
+
+A popup holds a title line, a list of rows and a grid of cells, `Spacing`
+apart. Each of the three is optional.
+
+Every box in a popup is drawn the same way. If it has a `Picture`, it's cut
+nine-slice with `Slice` and `Fill`, as in Frame. If not, it's drawn as
+`Background` inside a frame `BorderWidth` thick in `BorderColour`.
+
+| Block | Keys | Defaults |
+|---|---|---|
+| `Popup` | `Picture Slice Fill Background BorderColour BorderWidth Padding Spacing Font Text` | background `#1f1f1feb`, border `#808080` 1 px, padding `10 6 10 6`, spacing 6, font `Sans 11`, text `#ededed` |
+| `Popup.Item` (a row) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the row, padding `6 3 6 3`, text the same as the popup's |
+| `Popup.Selected` (the chosen row) | `Picture Slice Fill Background BorderColour BorderWidth Text` | background `#4a6b9e`, text `#ffffff` |
+| `Popup.Cell` (one workspace) | `Picture Slice Fill Background BorderColour BorderWidth Size Gap` | size `24 16`, gap 4, background `#404040`, border `#808080` 1 px |
+| `Popup.CurrentCell` (the workspace shown) | `Picture Slice Fill Background BorderColour BorderWidth` | background `#4a6b9e`, border `#d9d9d9` 1 px |
+
+### Variant — a different look for one kind of window
+
+A window of one of these kinds is drawn with the main theme plus whatever its
+Variant block changes:
+
+| Kind | When it applies |
+|---|---|
+| `Urgent` | The window wants attention. |
+| `Shaded` | The window is rolled up to its titlebar. |
+| `Maximized` | The window is maximised. |
+| `Borderless` | Only when a window rule sets `Variant = "Borderless"`. |
+| `Dialog` | The window is a dialog. |
+
+When a window is several of these kinds at once, the first kind in that list
+that the theme has a block for wins. A rule's `Variant` setting can also turn
+on any of the other kinds.
+
+Inside a variant block, the keys you give win and every other key comes from
+the main theme. An **empty** block removes that part completely. For example,
+`Variant Dialog { Buttons { Maximize { } } }` takes the Maximize button off
+dialogs. `Variant { Dialog { ... } }` means the same as `Variant Dialog { ... }`.
+
+```
+Variant Maximized { Frame { Border = "0 26 0 0" } }      # no side edges
+Variant Urgent    { Frame { Focused = "frame-urgent.png" } }
+Variant Shaded    { Shadow { Radius = "4" } }
+```
+
+### Bar
+
+The loader skips a `Bar` section without any warning. It's set aside for the
+systembar, which will read it. The planned keys are in
+[theme-reference.conf](theme-reference.conf). **NOT YET:** see the systembar
+row in §6.
+
+---
+
+## 4. Pictures: format, size, cutting, stretching
+
+**File format.** Pictures must be PNG; no other format is read. They can be
+RGBA or RGB, and a picture without alpha is made fully opaque. Cairo decodes
+them, using libpng.
+
+**Where they can come from.** A picture must be a file inside the theme's own
+folder. A path that starts with `/` or contains `..` is refused with a
+warning.
+
+**Size.** With `ImageScale = "2"`, every picture is drawn at half its size in
+pixels. Smoke's frame PNG is 144×184 pixels, so it's drawn 72×92 before it's
+stretched. Draw your art at 2× and set `ImageScale = "2"` so it stays sharp
+on high-density screens.
+
+**Nine-slice cutting.** `Slice` gives four cut lines: left, top, right and
+bottom, measured from the picture's edges in drawn (not raw) pixels.
+
+```
+ ┌────┬──────────────┬────┐
+ │ TL │  top strip   │ TR │   corners: drawn as they are
+ ├────┼──────────────┼────┤
+ │ L  │   (middle,   │ R  │   strips: stretched or tiled along their length
+ │    │  not drawn)  │    │
+ ├────┼──────────────┼────┤
+ │ BL │ bottom strip │ BR │
+ └────┴──────────────┴────┘
+```
+
+- The corners never change size or shape.
+- Each strip fills its length, stretched or tiled according to `Fill`. Use
+  `Tile` for anything with a repeating pattern, such as rivets, pinstripes or
+  hull panel seams, so it repeats instead of smearing.
+- The middle piece stretches to fill what's left. In a frame, the app's window
+  covers most of it. In a popup, it's the popup's background.
+- If the box is smaller than its corners, the corners shrink to fit.
+- If a pair of slices adds up to more than the picture (for example
+  left + right is wider than the picture), the loader warns and cuts the
+  picture in half instead.
+
+**Click-through artwork.** `ClickThrough = "45"` means any frame pixel less
+than 45% opaque lets clicks pass through to the window or desktop below. With
+`0`, only fully clear pixels let clicks through. Use it for painted shadows,
+glows and ornaments that stick out, so they don't catch clicks meant for
+something else. The titlebar's drag area still moves the window even where the
+art there is see-through.
+
+**Shadows.** There are two ways to get one:
+
+1. **Paint it into the frame PNG.** Leave empty room around the frame (Smoke
+   leaves `16 14 16 20`). Include that room in `Border`, mark the frame's real
+   edges with `Resize Sides`, and set a `ClickThrough` value so the shadow
+   doesn't take clicks.
+2. **Let TrinityWM draw it** with the `Shadow` section. It's drawn in code,
+   takes no clicks, and is hidden when a window is maximised or fullscreen.
+
+---
+
+## 5. Colour, transparency, fonts and blur: the Nostromo checklist
+
+What the Nostromo look can use **today**, and what it can't yet:
+
+| Nostromo feature | Status | How |
+|---|---|---|
+| **Transparency** | Works today | The frame, titlebar, button and popup pictures keep their alpha, and the desktop or windows behind show through. Popup and Lock colours take `#rrggbbaa`, but Lock colours are always forced opaque. |
+| **Split material** (opaque gunmetal and glass in one frame) | Works today, painted | Paint both in the same frame PNG: the gunmetal panels fully opaque, the smoked green plexiglass at about 60–85% opacity. Nine-slicing keeps both. Tile the strips if the hull texture repeats. |
+| **Pinstripe along the seam** | Works today, painted | Paint it on the frame PNG where the two materials meet. Set that strip's `Fill` to `Tile`, or keep the stripe along the strip's length so stretching doesn't blur it. |
+| **LED-gradient glass borders** (brightest near the light source) | Works today, painted and fixed | Paint the gradient into the PNG. Corners keep it exactly. A stretched strip stretches the gradient along its length, so a gradient *across* the edge stays crisp. The light can't move or react to anything; it's fixed in the art. |
+| **Different look when focused, unfocused or urgent** | Works today | `Focused`, `Unfocused` and `Attention` pictures, plus the `Urgent` variant. |
+| **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a coloured copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
+| **Drop shadow** | Works today | §4. |
+| **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
+| **Blur behind the glass** | **NOT YET**, and no milestone is set | wlroots 0.17's scene renderer can't blur, so this needs a custom render pass or a move to a wlroots-based renderer that can. Ask Stitch to assign it a milestone. Until then the glass is clear-tinted, not frosted. Painted frosting (noise over the glass) is a reasonable stand-in. |
+| **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | **NOT YET**, milestone 7 | Until then, everything is PNG art. |
+| **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | **NOT YET**, milestone 7 | Menus will be drawn by TrinityWM and skinned by the theme. |
+| **Search and command dialogs** | **NOT YET**, milestone 7 | |
+| **Systembar and its start menu** | **NOT YET**, no milestone set | The `Bar` section is set aside for it. The hardening plan puts the bar's isolation work alongside it. |
+| **Day and night variants, theme wallpaper** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
+
+**Practical Nostromo recipe for today.** Draw one 2× frame PNG with:
+
+- the gunmetal hull on the top bar and the corners;
+- smoked green glass at about 75% opacity down the sides and bottom;
+- a 1-pixel bright pinstripe where the two materials meet;
+- an LED gradient on the outer edge of the glass.
+
+Set `Fill = "Tile Tile Tile Tile"` if the hull texture repeats. Draw the
+buttons as 2× PNGs, giving each its six states and its toggled states. Put
+`Popup.Picture` on a smaller cut of the same materials, so the Alt-Tab list
+and the workspace popup match the frames.
+
+`themes/smoke/make-art.py` is a working example of drawing all the art from a
+script with Pillow, so every size stays in step with `theme.conf`.
+
+---
+
+## 6. Worked example: Smoke, annotated
+
+This is `themes/smoke/theme.conf` as it is today, with notes added (lines
+starting `#>`). The real file has none of these notes.
+
+```
+Theme {
+    Name   = "Smoke"
+    Format = "1"        #> uses only format-1 keys; "2" would load the same
+}
+
+Frame {
+    Focused    = "frame-focused.png"   #> 144x184 px RGBA, so 72x92 at ImageScale 2
+    Unfocused  = "frame-unfocused.png" #> lighter, fainter glass
+    ImageScale = "2"                   #> every picture is 2x art
+
+    # These include the empty room for the shadow: 16 14 16 20.
+    Border = "20 42 20 24"   #> frame thickness. Left: 16 shadow + 4 glass.
+                             #> Top: 14 shadow + 28 titlebar.
+    Slice  = "32 48 32 36"   #> corners bigger than Border, so the rounded
+                             #> corners and the shadow's soft corners
+                             #> don't stretch
+
+    MinimumSize  = "160 60"
+    ClickThrough = "45"      #> the painted shadow is under 45% opaque,
+                             #> so clicks pass through it
+                             #> (no Fill: plain gradients stretch well)
+}
+
+Titlebar {                   #> drag area: glass only, no shadow room
+    Left   = "20"            #> = Border left
+    Right  = "20"
+    Top    = "14"            #> just below the shadow room
+    Height = "28"            #> 14 + 28 = 42 = Border top
+                             #> (no picture: the titlebar is in the frame art)
+}
+
+Title {
+    Left   = "48"            #> leaves room for the Close button at 24..40
+    Right  = "32"
+    Middle = "28"            #> 14 + 28/2: the middle of the titlebar
+    Align  = "Left"
+    Font   = "Noto Sans, Ubuntu, DejaVu Sans, Sans Bold 13px"
+                             #> fallbacks first, then style and size
+    Focused   = "#eceef1"
+    Unfocused = "#b0b4bb"
+                             #> no Shadow: flat text
+}
+
+Buttons {                    #> only Close: no Maximize, Minimize, etc. are shown
+    Close {
+        Left = "24"          #> measured from the frame's left edge (shadow included)
+        Top  = "20"          #> centred in the titlebar: 14 + (28-16)/2
+        Size = "16 16"       #> drawn size; the PNGs are 32x32 (2x)
+        Normal    = "close-normal.png"
+        Unfocused = "close-unfocused.png"
+        Hover     = "close-hover.png"
+        Pressed   = "close-pressed.png"
+                             #> UnfocusedHover/Pressed fall back to Hover/Pressed
+    }
+}
+
+Resize {
+    Sides   = "16 14 16 20"  #> the glass edge = just inside the shadow room
+    Outside = "5 5 5 5"      #> grab up to 5 px outside it (in the shadow)
+    Inside  = "4 4 4 4"      #> and 4 px inside it
+    Corner  = "16"
+}
+
+#> Left out, so these take their defaults: Shadow (none drawn: it's painted),
+#> Lock (black / dark red), Popup (built-in grey), Variant (none).
+```
+
+---
+
+## 7. Mistakes: what happens and where to look
+
+The theme parser treats every theme as possibly hostile, as the hardening
+plan (§19 of the feature plan) asks. A broken or malicious theme can't crash
+TrinityWM or leave you without frames.
+
+**What the loader does with each kind of mistake:**
+
+| Mistake | What happens |
+|---|---|
+| Unknown section, key, button or variant | Warning, and the entry is skipped. A misspelled key shows up this way. |
+| Bad number, colour, font or word | Warning naming the key and the value it expected, then the default is used. |
+| Picture missing, not a PNG, or outside the theme folder | Warning, then the fallback picture (see the tables in §3). |
+| No usable `Frame Focused` picture | Warning, then the plain built-in frame, buttons and layout. The theme's colours, fonts, Lock and Popup settings still apply. |
+| Slice bigger than its picture | Warning, then the picture is cut in half. |
+| `Shadow Radius` over 100 | Warning, then 100 is used. |
+| A value over 4096 characters | Cut short, with a warning. |
+| Sections nested more than 8 deep, or a section name over 256 characters | That section is ignored, with a warning. |
+| `INCLUDE` nested more than 16 deep | Skipped, with a warning. |
+| No theme with that name, or a bad name | Warning, then the built-in theme. |
+
+**Where the messages go.** Every message is logged at error level in the form
+`file:line: message`, for example:
+
+```
+/home/stitch/.config/trinitywm/themes/nostromo/theme.conf:23: Title Align: expected Left, Center or Right, got "Middle"; skipped
+```
+
+TrinityWM writes its log to standard error:
+
+- **Started from the login screen:** LightDM sends the session's output to
+  `~/.xsession-errors`. At the next login that file is renamed
+  `~/.xsession-errors.old`, so after going back to Cinnamon, the TrinityWM
+  session's log is in the `.old` file.
+- **Started nested in a window, or from a console:** the messages appear in
+  the terminal you started it from.
+- **On reload:** `trinitywm-ctl reload` prints how many mistakes there were,
+  and the details go to the same log.
+
+For quick checking while you work, run a nested copy of TrinityWM from a
+terminal inside Cinnamon, and watch its output as you edit and reload.
+
+**A known gap in the hardening.** §19 asks for capped picture dimensions. The
+loader doesn't check a PNG's width and height before decoding it. libpng's own
+limits and a failed allocation do stop it (the picture is then reported as
+unreadable), but a huge PNG can briefly use a lot of memory. This is set for a
+fix before the parser-fuzzing work.
+
+---
+
+## 8. First run: what Super does
+
+After a fresh install, pressing **Super on its own does nothing**. This is
+expected. A fresh install already has a complete config:
+`/usr/local/share/trinitywm/trinitywm.conf` is installed and read first. It
+binds Super only in combinations, such as `Mod+Return` for a terminal,
+`Mod+Q` to close a window and `Mod+1`–`4` for workspaces.
+
+There are two reasons Super alone does nothing yet:
+
+1. **There's no menu yet.** Menus come in milestone 7.
+2. **The key code has no "modifier tapped alone" binding.** Bindings are key
+   combinations, and a lone press of Super isn't one.
+
+**Planned for milestone 7:** a tap of Super (pressed and released with no
+other key) will become bindable. The default config will bind it to the root
+menu, so a first-run user gets a menu from Super, the way Cinnamon does.
+
+**Until then**, a launcher fills the gap:
+
+```sh
+sudo apt install fuzzel
+```
+
+Then add this line to the `Keys { }` block in
+`~/.config/trinitywm/trinitywm.conf`:
+
+```
+Mod+D = "Execute fuzzel"
+```
+
+Run `trinitywm-ctl reload`, or log in again, and Super+D opens a searchable
+app launcher.
