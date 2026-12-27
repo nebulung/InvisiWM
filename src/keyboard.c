@@ -263,6 +263,13 @@ static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 	if (server->menu) {
 		/* Modifiers still reach the app, so it never thinks one held. */
 		if (is_modifier_key(keyboard, keycode)) {
+			/* A tap of a bound modifier closes the menu, as it would
+			 * open one. */
+			int k = find_key(keyboard, keycode, server->chain);
+			if (k >= 0) {
+				server->tap_keycode = keycode;
+				server->tap_key = k;
+			}
 			return false;
 		}
 		return menu_key(server, xkb_state_key_get_one_sym(
@@ -316,7 +323,11 @@ static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 static void handle_tap(struct trinitywm_server *server) {
 	int k = server->tap_key;
 	server->tap_keycode = 0;
-	if (server->menu || server->cursor_mode != TINYWL_CURSOR_PASSTHROUGH ||
+	if (server->menu) {
+		menu_close(server);
+		return;
+	}
+	if (server->cursor_mode != TINYWL_CURSOR_PASSTHROUGH ||
 			(server->chain < 0 && shortcuts_inhibited(server))) {
 		return;
 	}

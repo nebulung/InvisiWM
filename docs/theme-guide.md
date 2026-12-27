@@ -533,7 +533,7 @@ pictures may be at most 4096x4096; skipped`.
 ## 8. First run: what Super does
 
 A tap of **Super** (pressed and let go with no other key or button in
-between) opens the root menu, the way Cinnamon's Super opens its menu. Super
+between) opens the root menu, the way Cinnamon's Super opens its menu; a second tap closes it. Super
 in a combination, such as `Mod+Return` for a terminal, works as before. The
 installed `/usr/local/share/trinitywm/trinitywm.conf` binds the tap like
 this:

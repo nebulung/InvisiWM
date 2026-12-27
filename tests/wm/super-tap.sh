@@ -12,5 +12,7 @@ xdotool key super+x; sleep .3; echo "Super+x (want 0): $(m)"
 xdotool keydown Super_L click 1; sleep .1; xdotool keyup Super_L; sleep .3; echo "Super+click (want 0): $(m)"
 xdotool keydown Super_L; sleep .1; xdotool keydown Shift_L keyup Shift_L keyup Super_L; sleep .3; echo "Super+Shift (want 0): $(m)"
 xdotool key Super_L; sleep .3; echo "tap again (want rows): $(m)"
-xdotool key Super_L; sleep .3; echo "tap with menu open: $(m)"
+xdotool key Super_L; sleep .3; echo "tap with menu open (want 0): $(m)"
+xdotool key Super_L; sleep .3; echo "tap again (want rows): $(m)"
+xdotool keydown Super_L; sleep .1; xdotool key Down; xdotool keyup Super_L; sleep .3; echo "Super+Down with menu open (want rows): $(m)"
 finish
