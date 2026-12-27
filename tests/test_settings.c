@@ -622,6 +622,13 @@ static void test_choices(void) {
 	}
 	CHECK(got == 2);
 	conf_finish(&conf);
+	/* NULL drops a choice and keeps the rest. */
+	char *before = NULL;
+	CHECK(choices_set(path, "Wallpaper.EDP-1", "image", NULL, &before, err,
+		sizeof(err)));
+	free(before);
+	text = slurp(path);
+	CHECK(text && !strstr(text, "eDP-1") && strstr(text, "nostromo"));
 	/* Put back: the text before, then no file at all. */
 	CHECK(choices_restore(path, old));
 	text = slurp(path);

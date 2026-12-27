@@ -89,6 +89,9 @@ enum action_type {
 	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */
 	ACTION_SETTHEME,           /* arg: a theme's folder name; kept in
 	                            * choices.conf, applied at once */
+	ACTION_SETWALLPAPER,       /* arg: a monitor's name, then a tab and a
+	                            * picture or folder ("" for the colour
+	                            * alone); no tab: back to the settings */
 };
 
 /* Workspaces named by where they are, rather than by number. */

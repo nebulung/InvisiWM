@@ -15,7 +15,7 @@
  *
  * Icons are read when a menu opens, sized for the theme's Menu IconSize,
  * and kept until it closes, so a changed file shows the next time. */
-#define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700
 #include <errno.h>
 #include <fcntl.h>
 #include <glib.h>
@@ -24,6 +24,7 @@
 #include <sys/stat.h>
 #include "server.h"
 #include "cairo_buffer.h"
+#include "choices.h"
 #include "draw.h"
 #include "menu.h"
 #include "png.h"
@@ -365,6 +366,263 @@ static void fill_themes(struct menu_ui *ui, struct level *l) {
 	}
 }
 
+/* Wallpapers: per monitor, a picture or folder chosen from the folders
+ * where pictures are kept, written to choices.conf by SetWallpaper. A
+ * folder's menu is called "@Wallpaper:" then the monitor, a tab and the
+ * folder; "" is the monitor's first menu. */
+#define WALLPAPER_MENU "@Wallpaper:"
+
+/* What choices.conf holds for monitor's Image: a malloc'd string, or NULL
+ * if it holds nothing (the settings are used). */
+static char *wallpaper_choice(const char *monitor) {
+	char path[4096], section[128];
+	choices_path(path, sizeof(path));
+	snprintf(section, sizeof(section), "Wallpaper.%s", monitor);
+	struct conf conf;
+	conf_init(&conf);
+	conf.untrusted = true;
+	char *found = NULL;
+	if (conf_add_file(&conf, path, NULL, NULL)) {
+		for (size_t i = 0; i < conf.len; i++) {
+			if (strcasecmp(conf.entries[i].section, section) == 0 &&
+					strcasecmp(conf.entries[i].key, "Image") == 0) {
+				free(found);
+				found = strdup(conf.entries[i].value);
+			}
+		}
+	}
+	conf_finish(&conf);
+	return found;
+}
+
+/* A path an action can carry as it is, in quotes. */
+static bool plain_path(const char *path) {
+	for (const char *c = path; *c; c++) {
+		if ((unsigned char)*c < 0x20 || *c == 0x7f) {
+			return false;
+		}
+	}
+	return !strpbrk(path, "\"\\'$;{}") && strlen(path) < 4000;
+}
+
+/* path with the home folder written ~, into out. */
+static const char *short_path(const char *path, char *out, size_t len) {
+	const char *home = getenv("HOME");
+	size_t n = home ? strlen(home) : 0;
+	if (n > 1 && strncmp(path, home, n) == 0 &&
+			(path[n] == '/' || path[n] == '\0')) {
+		snprintf(out, len, "~%s", path + n);
+	} else {
+		snprintf(out, len, "%s", path);
+	}
+	return out;
+}
+
+static bool is_picture(const char *name) {
+	const char *dot = strrchr(name, '.');
+	return dot && (strcasecmp(dot, ".png") == 0
+#ifdef HAVE_JPEG
+		|| strcasecmp(dot, ".jpg") == 0 || strcasecmp(dot, ".jpeg") == 0
+#endif
+		);
+}
+
+/* Is choice dir, or inside it? */
+static bool within(const char *choice, const char *dir) {
+	size_t n = strlen(dir);
+	return choice && strncmp(choice, dir, n) == 0 &&
+		(choice[n] == '\0' || choice[n] == '/');
+}
+
+static int by_path(const void *a, const void *b) {
+	return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* A line that opens dir's menu for monitor. */
+static void add_folder(struct level *l, const char *monitor, const char *dir,
+		const char *label, const char *choice) {
+	size_t n = strlen(WALLPAPER_MENU) + strlen(monitor) + strlen(dir) + 2;
+	char *menu = malloc(n);
+	snprintf(menu, n, WALLPAPER_MENU "%s\t%s", monitor, dir);
+	add_own(l, MENU_SUBMENU, label, true, NULL, menu, 0);
+	l->rows[l->nrows - 1].current = within(choice, dir);
+	free(menu);
+}
+
+/* A line that sets monitor's picture to image, or with image NULL goes
+ * back to the settings. */
+static void add_pick(struct level *l, const char *monitor, const char *image,
+		const char *label, bool current) {
+	char actions[4200];
+	snprintf(actions, sizeof(actions), image ? "SetWallpaper %s \"%s\"" :
+		"SetWallpaper %s", monitor, image);
+	add_own(l, MENU_ENTRY, label, true, actions, NULL, 0);
+	l->rows[l->nrows - 1].current = current;
+}
+
+/* The folders of pictures: the user's own, the one the monitor's picture
+ * is in, and the system's. */
+static void fill_wallpaper_top(struct menu_ui *ui, struct level *l,
+		const char *monitor, const char *choice) {
+	add_pick(l, monitor, NULL, "From the settings", !choice);
+	add_pick(l, monitor, "", "Colour only", choice && !choice[0]);
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	char user[4096], shown[4096] = "";
+	const char *config = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	if (config && config[0] == '/') {
+		snprintf(user, sizeof(user), "%s/trinitywm/wallpapers", config);
+	} else {
+		snprintf(user, sizeof(user), "%s/.config/trinitywm/wallpapers",
+			home ? home : "");
+	}
+	struct wallpaper_props p = wallpaper_resolve(
+		&ui->server->settings.wallpaper, ui->server->theme, monitor,
+		ui->server->workspace);
+	struct stat st;
+	if (p.image && stat(p.image, &st) == 0) {
+		snprintf(shown, sizeof(shown), "%s", p.image);
+		char *slash = strrchr(shown, '/');
+		if (!S_ISDIR(st.st_mode) && slash) {
+			*slash = '\0';
+		}
+	}
+	const char *dirs[] = {user, shown, "/usr/share/backgrounds"};
+	char *real[3] = {0};
+	size_t before = l->nrows;
+	for (int d = 0; d < 3; d++) {
+		real[d] = dirs[d][0] ? realpath(dirs[d], NULL) : NULL;
+		bool seen = false;
+		for (int e = 0; e < d && real[d]; e++) {
+			seen = seen || (real[e] && strcmp(real[e], real[d]) == 0);
+		}
+		if (!real[d] || seen || stat(real[d], &st) != 0 ||
+				!S_ISDIR(st.st_mode) || !plain_path(real[d])) {
+			continue;
+		}
+		char label[MENU_MAX_LABEL];
+		add_folder(l, monitor, real[d], short_path(real[d], label,
+			sizeof(label)), choice);
+	}
+	for (int d = 0; d < 3; d++) {
+		free(real[d]);
+	}
+	if (l->nrows == before) {
+		char label[MENU_MAX_LABEL], text[MENU_MAX_LABEL + 30];
+		snprintf(text, sizeof(text), "Put pictures in %s",
+			short_path(user, label, sizeof(label)));
+		add_own(l, MENU_SEPARATOR, text, true, NULL, NULL, 0);
+	}
+}
+
+/* dir's pictures and folders, and a slideshow of it. */
+static void fill_wallpaper_folder(struct level *l, const char *monitor,
+		const char *dir, const char *choice) {
+	add_pick(l, monitor, dir, "Slideshow of this folder",
+		choice && strcmp(choice, dir) == 0);
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	char **folders = NULL, **pictures = NULL;
+	size_t nfolders = 0, npictures = 0;
+	DIR *d = opendir(dir);
+	struct dirent *de;
+	while (d && (de = readdir(d)) && nfolders + npictures < MENU_MAX_ITEMS) {
+		if (de->d_name[0] == '.') {
+			continue;
+		}
+		size_t n = strlen(dir) + strlen(de->d_name) + 2;
+		char *path = malloc(n);
+		snprintf(path, n, "%s/%s", dir, de->d_name);
+		struct stat st;
+		if (!plain_path(path) || stat(path, &st) != 0) {
+			free(path);
+		} else if (S_ISDIR(st.st_mode)) {
+			folders = realloc(folders, (nfolders + 1) * sizeof(*folders));
+			folders[nfolders++] = path;
+		} else if (S_ISREG(st.st_mode) && is_picture(de->d_name)) {
+			pictures = realloc(pictures, (npictures + 1) * sizeof(*pictures));
+			pictures[npictures++] = path;
+		} else {
+			free(path);
+		}
+	}
+	if (d) {
+		closedir(d);
+	}
+	if (nfolders) {
+		qsort(folders, nfolders, sizeof(*folders), by_path);
+	}
+	if (npictures) {
+		qsort(pictures, npictures, sizeof(*pictures), by_path);
+	}
+	for (size_t i = 0; i < nfolders; i++) {
+		add_folder(l, monitor, folders[i], strrchr(folders[i], '/') + 1,
+			choice);
+		free(folders[i]);
+	}
+	for (size_t i = 0; i < npictures; i++) {
+		add_pick(l, monitor, pictures[i], strrchr(pictures[i], '/') + 1,
+			choice && strcmp(choice, pictures[i]) == 0);
+		free(pictures[i]);
+	}
+	free(folders);
+	free(pictures);
+	if (nfolders + npictures == 0) {
+		add_own(l, MENU_SEPARATOR, "No pictures here", true, NULL, NULL, 0);
+	}
+}
+
+/* "Wallpapers": the first monitor's menu, or with several a line for
+ * each; and the menus under them. */
+static void fill_wallpapers(struct menu_ui *ui, struct level *l,
+		const char *name) {
+	struct trinitywm_server *server = ui->server;
+	char monitor[128] = "", dir[4096] = "";
+	if (strncmp(name, WALLPAPER_MENU, strlen(WALLPAPER_MENU)) == 0) {
+		name += strlen(WALLPAPER_MENU);
+		const char *tab = strchr(name, '\t');
+		snprintf(monitor, sizeof(monitor), "%.*s",
+			tab ? (int)(tab - name) : (int)strlen(name), name);
+		snprintf(dir, sizeof(dir), "%s", tab ? tab + 1 : "");
+	} else {
+		int count = wl_list_length(&server->outputs);
+		struct trinitywm_output *o;
+		if (count > 1) {
+			l->title = strdup("Wallpaper");
+			wl_list_for_each(o, &server->outputs, link) {
+				size_t n = strlen(WALLPAPER_MENU) + strlen(o->wlr_output->name)
+					+ 2;
+				char *menu = malloc(n);
+				snprintf(menu, n, WALLPAPER_MENU "%s\t",
+					o->wlr_output->name);
+				add_own(l, MENU_SUBMENU, o->wlr_output->name, true, NULL,
+					menu, 0);
+				free(menu);
+			}
+			return;
+		}
+		if (count == 1) {
+			o = wl_container_of(server->outputs.next, o, link);
+			snprintf(monitor, sizeof(monitor), "%s", o->wlr_output->name);
+		}
+	}
+	if (!monitor[0]) {
+		add_own(l, MENU_SEPARATOR, "No monitors", true, NULL, NULL, 0);
+		return;
+	}
+	char *choice = wallpaper_choice(monitor);
+	if (dir[0]) {
+		char title[MENU_MAX_LABEL];
+		l->title = strdup(short_path(dir, title, sizeof(title)));
+		fill_wallpaper_folder(l, monitor, dir, choice);
+	} else {
+		char title[200];
+		snprintf(title, sizeof(title), "Wallpaper: %s", monitor);
+		l->title = strdup(title);
+		fill_wallpaper_top(ui, l, monitor, choice);
+	}
+	free(choice);
+}
+
 /* Copy m's lines into l. */
 static void fill_from_menu(struct level *l, const struct menu *m) {
 	if (m->title) {
@@ -412,6 +670,9 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 		fill_windows(ui, l, true);
 	} else if (strcasecmp(name, "Themes") == 0) {
 		fill_themes(ui, l);
+	} else if (strcasecmp(name, "Wallpapers") == 0 ||
+			strncmp(name, WALLPAPER_MENU, strlen(WALLPAPER_MENU)) == 0) {
+		fill_wallpapers(ui, l, name);
 	} else if (strcmp(name, "@SendTo") == 0) {
 		fill_send_to(ui, l);
 	} else {
@@ -550,7 +811,8 @@ static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
 			w += ipad->left + ipad->right + icon_room;
 			if (r->kind != MENU_ENTRY) {
 				w += arrow_w + ipad->right;
-			} else if (r->current) {
+			}
+			if (r->current) {
 				w += mark_w + ipad->right;
 			}
 			r->text_h = h;
@@ -672,10 +934,13 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 			max -= arrow_w + ipad->right;
 			draw_label(cr, t->menu.font, t->menu.arrow, -1, -1, &item->text,
 				pad->left + inner_w - ipad->right - arrow_w, text_y);
-		} else if (r->current) {
+		}
+		if (r->current) {
+			/* Left of the arrow, if there is one: the way to the choice. */
+			int right = r->kind != MENU_ENTRY ? arrow_w + ipad->right : 0;
 			max -= mark_w + ipad->right;
 			draw_label(cr, t->menu.font, t->menu.mark, -1, -1, &item->text,
-				pad->left + inner_w - ipad->right - mark_w, text_y);
+				pad->left + inner_w - ipad->right - right - mark_w, text_y);
 		}
 		draw_label(cr, t->menu.font, r->label,
 			t->menu.underline ? r->mnemonic : -1, max, &item->text,

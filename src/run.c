@@ -55,6 +55,27 @@ void spawn(const char *command) {
 	waitpid(pid, NULL, 0);
 }
 
+/* Keep a SetTheme or SetWallpaper choice for idle_reconfigure. */
+static void choose(struct trinitywm_server *server, const struct action *a) {
+	struct pending_choice *c = calloc(1, sizeof(*c));
+	if (a->type == ACTION_SETTHEME) {
+		c->section = strdup("General");
+		c->key = strdup("Theme");
+		c->value = strdup(a->arg);
+		c->checked = true;
+	} else {
+		const char *tab = strchr(a->arg, '\t');
+		size_t n = (tab ? (size_t)(tab - a->arg) : strlen(a->arg)) + 11;
+		c->section = malloc(n);
+		snprintf(c->section, n, "Wallpaper.%.*s",
+			tab ? (int)(tab - a->arg) : (int)strlen(a->arg), a->arg);
+		c->key = strdup("Image");
+		c->value = tab ? strdup(tab + 1) : NULL;
+	}
+	pending_choice_free(server->pending_choice);
+	server->pending_choice = c;
+}
+
 static bool test_view(const struct action *a, struct view *view) {
 	if (!view) {
 		return action_test(a, NULL);
@@ -437,9 +458,9 @@ static bool run_list(struct trinitywm_server *server,
 			dialog_show(server, DIALOG_COMMAND);
 			break;
 		case ACTION_SETTHEME:
+		case ACTION_SETWALLPAPER:
 			/* Later, as reloading frees this list. */
-			free(server->pending_theme);
-			server->pending_theme = strdup(a->arg);
+			choose(server, a);
 			if (!server->reconfigure_pending) {
 				server->reconfigure_pending = true;
 				wl_event_loop_add_idle(

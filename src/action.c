@@ -19,6 +19,7 @@ enum arg_kind {
 	ARG_WORKSPACE, /* required: a number from 1, or next, left, last ... */
 	ARG_WHERE,   /* optional: last (the default) or current */
 	ARG_NAME,    /* required: one word, or quoted */
+	ARG_WALLPAPER, /* a monitor, then optionally a picture, each quoted */
 };
 
 /* Workspace words: Openbox's, and the compass names it also takes. */
@@ -104,6 +105,7 @@ static const struct {
 	{"ShowSearchDialog", ACTION_SHOWSEARCHDIALOG, ARG_NONE, IN_ALL},
 	{"ShowCmdDialog", ACTION_SHOWCMDDIALOG, ARG_NONE, IN_ALL},
 	{"SetTheme",    ACTION_SETTHEME,    ARG_NAME,    IN_ALL},
+	{"SetWallpaper", ACTION_SETWALLPAPER, ARG_WALLPAPER, IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names TrinityWM used before. */
@@ -325,6 +327,66 @@ static const char *action_end(const struct parse *p) {
 	return quote ? NULL : end;
 }
 
+/* One word, bare or in quotes, from *s; NULL if there is none. The quotes
+ * may hold spaces, or nothing. */
+static char *take_word(const char **s, const char *end, size_t max) {
+	const char *a = *s, *b;
+	if (a < end && (*a == '"' || *a == '\'')) {
+		b = memchr(a + 1, *a, end - a - 1);
+		if (!b) {
+			return NULL;
+		}
+		*s = b + 1;
+		a++;
+	} else {
+		for (b = a; b < end && !isspace((unsigned char)*b); b++) {
+		}
+		if (b == a) {
+			return NULL;
+		}
+		*s = b;
+	}
+	for (const char *c = a; c < b; c++) {
+		if ((unsigned char)*c < 0x20 || *c == 0x7f) {
+			return NULL;
+		}
+	}
+	if ((size_t)(b - a) > max) {
+		return NULL;
+	}
+	while (*s < end && isspace((unsigned char)**s)) {
+		(*s)++;
+	}
+	return xstrndup(a, b - a);
+}
+
+/* SetWallpaper's monitor, and its picture after a tab if one was given. */
+static char *wallpaper_arg(const char *s, const char *end) {
+	char *monitor = take_word(&s, end, 64);
+	if (!monitor || !monitor[0] ||
+			strspn(monitor, "0123456789") == strlen(monitor) ||
+			strspn(monitor, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop"
+			"qrstuvwxyz0123456789-_:") != strlen(monitor)) {
+		free(monitor);
+		return NULL;
+	}
+	if (s == end) {
+		return monitor;
+	}
+	char *image = take_word(&s, end, 4000);
+	if (!image || s != end) {
+		free(monitor);
+		free(image);
+		return NULL;
+	}
+	size_t n = strlen(monitor) + strlen(image) + 2;
+	char *out = malloc(n);
+	snprintf(out, n, "%s\t%s", monitor, image);
+	free(monitor);
+	free(image);
+	return out;
+}
+
 /* One plain action, from p->s to end, both already trimmed. */
 static bool parse_plain(struct parse *p, struct action_list *out,
 		const char *s, const char *end) {
@@ -467,6 +529,18 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			}
 			push(out, (struct action){ .type = actions[i].type,
 				.arg = xstrndup(a, b - a) });
+			return true;
+		}
+		if (actions[i].arg == ARG_WALLPAPER) {
+			char *value = wallpaper_arg(arg, end);
+			if (!value) {
+				return fail(p, "%s needs a monitor's name, then a picture "
+					"or folder, \"\" for just the colour, or nothing to go "
+					"back to the settings, such as SetWallpaper eDP-1 "
+					"\"~/Pictures/hull.png\"", actions[i].name);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.arg = value });
 			return true;
 		}
 		if (arg == end) {
@@ -789,7 +863,11 @@ static void put_list(struct out *o, const struct action_list *list) {
 	for (size_t i = 0; i < list->len; i++) {
 		const struct action *a = &list->v[i];
 		put(o, "%s%s", i ? "; " : "", action_name(a->type));
-		if (a->arg && a->type == ACTION_SHOWMENU && strchr(a->arg, ' ')) {
+		const char *tab = a->arg ? strchr(a->arg, '\t') : NULL;
+		if (a->type == ACTION_SETWALLPAPER && tab) {
+			put(o, " %.*s \"%s\"", (int)(tab - a->arg), a->arg, tab + 1);
+		} else if (a->arg && a->type == ACTION_SHOWMENU &&
+				strchr(a->arg, ' ')) {
 			put(o, " \"%s\"", a->arg);
 		} else if (a->arg) {
 			put(o, " %s", a->arg);

@@ -14,7 +14,7 @@
 void choices_path(char *out, size_t len);
 
 /* Set key in section (a nested one written with dots, such as
- * "Wallpaper.eDP-1") to value, keeping the file's other choices. The file
+ * "Wallpaper.eDP-1") to value, or drop it if value is NULL, keeping the file's other choices. The file
  * is replaced whole, through a temporary file and a rename. *old gets what
  * the file held before (NULL if there was none), for choices_restore; free
  * it after. False, with a message in err, if it couldn't be written. */

@@ -117,7 +117,9 @@ bool choices_set(const char *path, const char *section, const char *key,
 		}
 		write_entry(f, e->section, e->key, e->value);
 	}
-	write_entry(f, section, key, value);
+	if (value) {
+		write_entry(f, section, key, value);
+	}
 	conf_finish(&conf);
 	bool ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
 	ok = fclose(f) == 0 && ok;

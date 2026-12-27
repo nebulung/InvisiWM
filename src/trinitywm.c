@@ -244,30 +244,39 @@ static int reconfigure(struct trinitywm_server *server) {
 	return 0;
 }
 
+void pending_choice_free(struct pending_choice *c) {
+	if (c) {
+		free(c->section);
+		free(c->key);
+		free(c->value);
+		free(c);
+	}
+}
+
 void idle_reconfigure(void *data) {
 	struct trinitywm_server *server = data;
 	server->reconfigure_pending = false;
-	char *theme = server->pending_theme;
-	server->pending_theme = NULL;
-	if (!theme) {
+	struct pending_choice *c = server->pending_choice;
+	server->pending_choice = NULL;
+	if (!c) {
 		reconfigure(server);
 		return;
 	}
-	/* A theme chosen in a menu: kept in choices.conf, and put back as it
-	 * was if the theme doesn't load. */
+	/* A choice made in a menu: kept in choices.conf, and put back as it
+	 * was if it is checked and the settings then don't load. */
 	char path[4096], err[4300];
 	choices_path(path, sizeof(path));
 	char *old = NULL;
-	if (!choices_set(path, "General", "Theme", theme, &old, err,
+	if (!choices_set(path, c->section, c->key, c->value, &old, err,
 			sizeof(err))) {
-		wlr_log(WLR_ERROR, "Theme \"%s\": %s", theme, err);
-	} else if (reconfigure(server) > 0) {
+		wlr_log(WLR_ERROR, "%s %s: %s", c->section, c->key, err);
+	} else if (reconfigure(server) > 0 && c->checked) {
 		wlr_log(WLR_ERROR, "Theme \"%s\" not applied; keeping the old one",
-			theme);
+			c->value);
 		choices_restore(path, old);
 	}
 	free(old);
-	free(theme);
+	pending_choice_free(c);
 }
 
 /* Strip control characters, so a title can't break the reply's lines. */
@@ -792,7 +801,7 @@ int main(int argc, char *argv[]) {
 	popup_destroy(server.cycle_popup);
 	/* Before the scene takes its nodes. */
 	wallpaper_finish(&server);
-	free(server.pending_theme);
+	pending_choice_free(server.pending_choice);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);

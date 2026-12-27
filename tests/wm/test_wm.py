@@ -615,6 +615,78 @@ def menu_themes(wm):
     check(themes()[1] == ["Walled"], "still Walled")
 
 
+@test('')
+def menu_wallpapers(wm):
+    pics = wm.dir + "/config/trinitywm/wallpapers"
+    os.makedirs(pics + "/sub")
+    for name in ("b.png", "a.png", "sub/c.png", 'odd"name.png'):
+        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+            pics + "/" + name)
+    with open(pics + "/notes.txt", "w") as f:
+        f.write("not a picture")
+    wm.write_config('Wallpaper { Image = "%s/b.png" }' % pics)
+    wm.ctl("reload")
+    monitor = wallpaper_lines(wm)[0].split(" ")[0]
+    check(shown_image(wm) == pics + "/b.png", "from trinitywm.conf")
+
+    def current(level):
+        return [l.split("\t")[4] for l in wm.ctl("popups").splitlines()
+            if l.startswith("menu\t%d\t" % level) and l.endswith("\tcurrent")]
+
+    def open_folder():
+        wm.action("ShowMenu Wallpapers")
+        rows = menu_rows(wm)
+        check(menu_titles(wm) == ["Wallpaper: " + monitor],
+            "one monitor: its menu at once: %s" % menu_titles(wm))
+        check([r[3] for r in rows[:2]] == ["From the settings",
+            "Colour only"], "the first lines: %s" % rows)
+        check(rows[3][1:] == ("submenu", "-",
+            "~/config/trinitywm/wallpapers"), "the user's folder: %s" % rows)
+        wm.ctl("menukey", "Down")
+        wm.ctl("menukey", "Down")
+        wm.ctl("menukey", "Right")
+
+    open_folder()
+    check(current(1) == ["From the settings"], "nothing chosen yet")
+    check([r[3] for r in menu_rows(wm) if r[0] == 2] ==
+        ["Slideshow of this folder", "", "sub", "a.png", "b.png"],
+        "folders, then pictures; odd names and other files left out: %s"
+        % menu_rows(wm))
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Return")
+    wait_for("the picture to change",
+        lambda: shown_image(wm) == pics + "/a.png")
+    choices = wm.dir + "/config/trinitywm/choices.conf"
+    with open(choices) as f:
+        check('Wallpaper { %s { Image = "%s/a.png" } }' % (monitor, pics)
+            in f.read(), "kept in choices.conf")
+    open_folder()
+    check(current(1) == ["~/config/trinitywm/wallpapers"] and
+        current(2) == ["a.png"], "the way to it marked: %s %s"
+        % (current(1), current(2)))
+    wm.ctl("menukey", "Escape")
+    wm.ctl("menukey", "Escape")
+    # A reload keeps it; a folder is a slideshow; "" is the colour alone.
+    wm.ctl("reload")
+    check(shown_image(wm) == pics + "/a.png", "kept across a reload")
+    wm.action('SetWallpaper %s "%s"' % (monitor, pics))
+    wait_for("the slideshow", lambda: wallpaper_lines(wm)[0].endswith(
+        " slideshow=" + pics))
+    wm.action('SetWallpaper %s ""' % monitor)
+    wait_for("the colour alone", lambda: shown_image(wm) == "none")
+    # Back to the settings: the choice goes, the rest of the file stays.
+    wm.action("SetTheme smoke")
+    wait_for("the theme", lambda: "Theme: Smoke" in wm.log())
+    wm.action("SetWallpaper " + monitor)
+    wait_for("trinitywm.conf again",
+        lambda: shown_image(wm) == pics + "/b.png")
+    with open(choices) as f:
+        text = f.read()
+    check("Wallpaper" not in text and 'Theme = "smoke"' in text,
+        "only the wallpaper choice dropped: %s" % text)
+
+
 @test('Workspaces { Count = "2" PopupTime = "0" }')
 def menu_window(wm):
     one = wm.open("one")

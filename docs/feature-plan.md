@@ -380,7 +380,13 @@ options in its menus."
    27: the SetTheme action writes choices.conf, which TrinityWM reads after
    trinitywm.conf (never editing the user's file), and puts it back if the
    theme doesn't load. Later choices go in the same file.
-2. The same pattern for wallpaper, per monitor.
+2. The same pattern for wallpaper, per monitor. Done Dec 27: a Wallpapers
+   menu per monitor (a line per monitor when there are several) with
+   "From the settings", "Colour only" and the picture folders
+   (~/.config/trinitywm/wallpapers, the shown picture's folder,
+   /usr/share/backgrounds), browsable, each with "Slideshow of this
+   folder". SetWallpaper writes `Wallpaper.<monitor> Image` to choices.conf;
+   the way to the choice is marked. Thumbnails as icons are later work.
 3. Later: bbLean-style configuration in the menu generally (focus model,
    placement and so on).
 

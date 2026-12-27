@@ -174,6 +174,19 @@ int main(void) {
 	RT("Close now", K, "ERR: Close takes nothing after it");
 	RT("Kill", K, "ERR: Kill isn't built yet");
 	RT("ShowMenu Root", K, "ShowMenu Root");
+	RT("SetWallpaper eDP-1", K, "SetWallpaper eDP-1");
+	RT("SetWallpaper eDP-1 \"\"", K, "SetWallpaper eDP-1 \"\"");
+	RT("SetWallpaper 'HDMI-A-1' '/a b/c.png'; Raise", K,
+		"SetWallpaper HDMI-A-1 \"/a b/c.png\"; Raise");
+	RT("SetWallpaper X11-1 ~/p.jpg", K, "SetWallpaper X11-1 \"~/p.jpg\"");
+	const char *wp_err = "ERR: SetWallpaper needs a monitor's name, then a "
+		"picture or folder, \"\" for just the colour, or nothing to go back "
+		"to the settings, such as SetWallpaper eDP-1 \"~/Pictures/hull.png\"";
+	RT("SetWallpaper", K, wp_err);
+	RT("SetWallpaper 3 a.png", K, wp_err);
+	RT("SetWallpaper a/b a.png", K, wp_err);
+	RT("SetWallpaper eDP-1 a b", K, wp_err);
+	RT("SetWallpaper eDP-1 \"a", K, "ERR: a quote is not closed");
 	RT("showmenu \"My Apps\"; Raise", ACTION_IN_MENU,
 		"ShowMenu \"My Apps\"; Raise");
 	RT("ShowMenu 'Window'", M, "ShowMenu Window");
