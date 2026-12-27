@@ -302,6 +302,19 @@ static void keyboard_handle_key(
 
 	/* Translate libinput keycode -> xkbcommon */
 	uint32_t keycode = event->keycode + 8;
+	idle_activity(server);
+	if (session_locked(server)) {
+		/* No binding runs; only the lock surfaces can have the keyboard. */
+		server->nused_keys = 0;
+		if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
+				switch_vt(keyboard, keycode)) {
+			return;
+		}
+		wlr_seat_set_keyboard(seat, keyboard->wlr_keyboard);
+		wlr_seat_keyboard_notify_key(seat, event->time_msec,
+			event->keycode, event->state);
+		return;
+	}
 	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		if (handle_key_press(keyboard, keycode)) {
 			if (server->nused_keys < sizeof(server->used_keys) /

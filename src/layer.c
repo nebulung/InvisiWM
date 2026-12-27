@@ -97,6 +97,9 @@ struct wlr_box output_usable(struct trinitywm_server *server,
 
 static void keyboard_enter(struct trinitywm_server *server,
 		struct wlr_surface *surface) {
+	if (session_locked(server)) {
+		return; /* Only lock surfaces get it. */
+	}
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
 	if (keyboard) {
 		wlr_seat_keyboard_notify_enter(server->seat, surface,
@@ -122,6 +125,15 @@ static void layer_unfocus(struct trinitywm_server *server) {
 	} else {
 		wlr_seat_keyboard_notify_clear_focus(server->seat);
 		focus_fallback(server);
+	}
+}
+
+void keyboard_refocus(struct trinitywm_server *server) {
+	struct layer_surface *ls = server->focused_layer;
+	if (ls && ls->wlr->surface->mapped) {
+		keyboard_enter(server, ls->wlr->surface);
+	} else {
+		layer_unfocus(server);
 	}
 }
 

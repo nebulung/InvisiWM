@@ -158,7 +158,8 @@ void focus_view(struct view *view) {
 	 */
 	/* A lock screen or launcher keeps the keyboard; else a panel that had
 	 * it gives it up. */
-	if (keyboard != NULL && !layer_holds_keyboard(server)) {
+	if (keyboard != NULL && !layer_holds_keyboard(server) &&
+			!session_locked(server)) {
 		layer_focus_lost(server);
 		wlr_seat_keyboard_notify_enter(seat, surface,
 			keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);

@@ -27,6 +27,8 @@
 #include <wlr/types/wlr_data_device.h>
 #include <wlr/types/wlr_export_dmabuf_v1.h>
 #include <wlr/types/wlr_gamma_control_v1.h>
+#include <wlr/types/wlr_idle_inhibit_v1.h>
+#include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
@@ -42,6 +44,7 @@
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_server_decoration.h>
+#include <wlr/types/wlr_session_lock_v1.h>
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
@@ -240,6 +243,18 @@ struct trinitywm_server {
 	struct wl_listener output_mgr_test;
 	struct wlr_output_power_manager_v1 *output_power_mgr;
 	struct wl_listener output_power_set_mode;
+	/* Set while the session is locked (lock.c). */
+	struct trinitywm_lock *lock;
+	struct wlr_session_lock_manager_v1 *lock_mgr;
+	struct wl_listener new_lock;
+	struct wlr_scene_tree *lock_tree;   /* over everything */
+	struct wlr_idle_notifier_v1 *idle_notifier;
+	struct wlr_idle_inhibit_manager_v1 *idle_inhibit_mgr;
+	struct wl_listener new_idle_inhibitor;
+	struct wl_list idle_inhibitors;
+	bool idle_inhibited;
+	struct wl_listener lock_pointer_grab, lock_keyboard_grab, lock_touch_grab;
+	struct wl_event_source *lock_grab_idle;
 	struct wl_list outputs;
 	struct wl_listener new_output;
 };
@@ -255,6 +270,8 @@ struct trinitywm_output {
 	struct wlr_box usable;
 	/* A gamma ramp is waiting to go out with the next frame. */
 	bool gamma_changed;
+	/* It has drawn a frame since the session began to lock. */
+	bool lock_shown;
 };
 
 struct trinitywm_keyboard {
@@ -382,6 +399,26 @@ void show_desktop_end(struct trinitywm_server *server);
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
 void outputs_init(struct trinitywm_server *server);
+/* lock.c */
+void lock_init(struct trinitywm_server *server);
+void lock_finish(struct trinitywm_server *server);
+void lock_watch_seat(struct trinitywm_server *server);
+void outputs_finish(struct trinitywm_server *server);
+bool session_locked(struct trinitywm_server *server);
+void lock_arrange(struct trinitywm_server *server);
+void lock_output_drawn(struct trinitywm_output *output);
+void lock_output_gone(struct trinitywm_server *server);
+void lock_cursor_motion(struct trinitywm_server *server, uint32_t time);
+void lock_cursor_button(struct trinitywm_server *server,
+	struct wlr_pointer_button_event *event);
+void lock_status(struct trinitywm_server *server, struct ctl_reply *reply);
+void idle_activity(struct trinitywm_server *server);
+void idle_update(struct trinitywm_server *server);
+/* Stop any move, resize, drag, menu grab, key chain or Alt-Tab. */
+void input_cancel(struct trinitywm_server *server);
+void pointer_refresh(struct trinitywm_server *server);
+/* The keyboard back to the panel or window that should have it. */
+void keyboard_refocus(struct trinitywm_server *server);
 void output_manager_update(struct trinitywm_server *server);
 void views_refit(struct trinitywm_server *server);
 int monitor_hook_run(void *data);

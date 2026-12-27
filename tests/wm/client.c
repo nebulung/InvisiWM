@@ -18,8 +18,10 @@
 #include "wlr-layer-shell-client-protocol.h"
 #include "wlr-foreign-toplevel-client-protocol.h"
 #include "wlr-output-management-client-protocol.h"
+#include "ext-session-lock-client-protocol.h"
+#include "idle-inhibit-client-protocol.h"
 static struct wl_display *dpy; static struct wl_compositor *comp; static struct wl_shm *shm;
-static struct xdg_wm_base *wm; static struct wl_seat *seat; static struct zxdg_decoration_manager_v1 *deco; static struct zwp_primary_selection_device_manager_v1 *psm; static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *inhib; static struct zwlr_layer_shell_v1 *lsh; static struct wl_registry *reg; static uint32_t ftm_name, om_name;
+static struct xdg_wm_base *wm; static struct wl_seat *seat; static struct zxdg_decoration_manager_v1 *deco; static struct zwp_primary_selection_device_manager_v1 *psm; static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *inhib; static struct zwlr_layer_shell_v1 *lsh; static struct wl_registry *reg; static uint32_t ftm_name, om_name; static struct wl_output *out; static struct ext_session_lock_manager_v1 *slm; static struct zwp_idle_inhibit_manager_v1 *iim;
 struct win { struct wl_surface *s; struct xdg_surface *x; struct xdg_toplevel *t; struct xdg_popup *p; int w,h; bool want; const char *name; };
 static struct win top={.w=300,.h=200,.name="top"}, pop={.w=200,.h=150,.name="popup"};
 #define LOG(...) (printf(__VA_ARGS__), fflush(stdout))
@@ -69,7 +71,7 @@ static void caps(void*d,struct wl_seat*s,uint32_t c){static bool P,K; if((c&1)&&
 static void sn(void*d,struct wl_seat*s,const char*n){} static const struct wl_seat_listener sl={caps,sn};
 static void glob(void*d,struct wl_registry*r,uint32_t n,const char*i,uint32_t v){
 #define B(I,ptr,ver) if(!strcmp(i,I.name)) ptr=wl_registry_bind(r,n,&I,v<ver?v:ver)
- B(wl_compositor_interface,comp,4); B(wl_shm_interface,shm,1); B(wl_seat_interface,seat,5); B(xdg_wm_base_interface,wm,3); B(zwp_primary_selection_device_manager_v1_interface,psm,1); B(wl_data_device_manager_interface,ddm,3); B(zxdg_decoration_manager_v1_interface,deco,1); B(zwp_keyboard_shortcuts_inhibit_manager_v1_interface,inhib,1); B(zwlr_layer_shell_v1_interface,lsh,4); if(!strcmp(i,zwlr_foreign_toplevel_manager_v1_interface.name))ftm_name=n; if(!strcmp(i,zwlr_output_manager_v1_interface.name))om_name=n; LOG("global %s\n",i);} 
+ B(wl_compositor_interface,comp,4); B(wl_shm_interface,shm,1); B(wl_seat_interface,seat,5); B(xdg_wm_base_interface,wm,3); B(zwp_primary_selection_device_manager_v1_interface,psm,1); B(wl_data_device_manager_interface,ddm,3); B(zxdg_decoration_manager_v1_interface,deco,1); B(zwp_keyboard_shortcuts_inhibit_manager_v1_interface,inhib,1); B(zwlr_layer_shell_v1_interface,lsh,4); if(!strcmp(i,zwlr_foreign_toplevel_manager_v1_interface.name))ftm_name=n; if(!strcmp(i,zwlr_output_manager_v1_interface.name))om_name=n; B(ext_session_lock_manager_v1_interface,slm,1); B(zwp_idle_inhibit_manager_v1_interface,iim,1); if(!out){B(wl_output_interface,out,1);} LOG("global %s\n",i);} 
 /* A panel: layer-shell, along the top. */
 static struct wl_surface *ps; static struct zwlr_layer_surface_v1 *pl_;
 static void lconf(void*d,struct zwlr_layer_surface_v1*l,uint32_t ser,uint32_t w,uint32_t h){zwlr_layer_surface_v1_ack_configure(l,ser);LOG("panel configure %ux%u\n",w,h);wl_surface_attach(ps,buf(w?w:100,h?h:30,0xff222222),0,0);wl_surface_damage(ps,0,0,9999,9999);wl_surface_commit(ps);}
@@ -104,6 +106,14 @@ static const struct zwlr_output_manager_v1_listener oml={om_h,om_done,om_fin};
 static void oc_ok(void*d,struct zwlr_output_configuration_v1*c){LOG("outputs applied\n");zwlr_output_configuration_v1_destroy(c);} static void oc_bad(void*d,struct zwlr_output_configuration_v1*c){LOG("outputs failed\n");zwlr_output_configuration_v1_destroy(c);}
 static const struct zwlr_output_configuration_v1_listener ocl={oc_ok,oc_bad,oc_bad};
 static void outconf(int on,int x,int y){struct zwlr_output_configuration_v1*c=zwlr_output_manager_v1_create_configuration(om,om_serial);zwlr_output_configuration_v1_add_listener(c,&ocl,0);if(on)zwlr_output_configuration_head_v1_set_position(zwlr_output_configuration_v1_enable_head(c,om_head),x,y);else zwlr_output_configuration_v1_disable_head(c,om_head);zwlr_output_configuration_v1_apply(c);}
+/* A lock screen: ext-session-lock, on the first monitor. And an idle inhibitor on the window. */
+static struct ext_session_lock_v1 *lk; static struct wl_surface *lks; static struct ext_session_lock_surface_v1 *lksf;
+static struct zwp_idle_inhibitor_v1 *inh;
+static void lk_locked(void*d,struct ext_session_lock_v1*l){LOG("lock locked\n");} static void lk_fin(void*d,struct ext_session_lock_v1*l){LOG("lock finished\n");}
+static const struct ext_session_lock_v1_listener lkl={lk_locked,lk_fin};
+static void lks_conf(void*d,struct ext_session_lock_surface_v1*s,uint32_t ser,uint32_t w,uint32_t h){ext_session_lock_surface_v1_ack_configure(s,ser);wl_surface_attach(lks,buf(w,h,0xff112233),0,0);wl_surface_damage(lks,0,0,9999,9999);wl_surface_commit(lks);LOG("lock configure %ux%u\n",w,h);}
+static const struct ext_session_lock_surface_v1_listener lksl={lks_conf};
+static void lock_on(void){lk=ext_session_lock_manager_v1_lock(slm);ext_session_lock_v1_add_listener(lk,&lkl,0);lks=wl_compositor_create_surface(comp);lksf=ext_session_lock_v1_get_lock_surface(lk,lks,out);ext_session_lock_surface_v1_add_listener(lksf,&lksl,0);}
 static void gone(void*d,struct wl_registry*r,uint32_t n){} static const struct wl_registry_listener rl={glob,gone};
 static struct xdg_positioner*positioner(int x,int y){struct xdg_positioner*q=xdg_wm_base_create_positioner(wm);xdg_positioner_set_size(q,200,150);xdg_positioner_set_anchor_rect(q,x,y,1,1);xdg_positioner_set_anchor(q,XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT);xdg_positioner_set_gravity(q,XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);xdg_positioner_set_constraint_adjustment(q,1|2|4|8);return q;}
 static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d",c,&a,&b);sscanf(l,"%*s %63s",w);
@@ -126,6 +136,8 @@ static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d"
  else if(!strncmp(c,"tl",2)){struct zwlr_foreign_toplevel_handle_v1*h=tl_find(w);if(h){if(!strcmp(c,"tlact"))zwlr_foreign_toplevel_handle_v1_activate(h,seat);else if(!strcmp(c,"tlmin"))zwlr_foreign_toplevel_handle_v1_set_minimized(h);else if(!strcmp(c,"tlmax"))zwlr_foreign_toplevel_handle_v1_set_maximized(h);else if(!strcmp(c,"tlclose"))zwlr_foreign_toplevel_handle_v1_close(h);}}
  else if(!strcmp(c,"outputs")){om=wl_registry_bind(reg,om_name,&zwlr_output_manager_v1_interface,1);zwlr_output_manager_v1_add_listener(om,&oml,0);}
  else if(!strcmp(c,"outon"))outconf(1,a,b); else if(!strcmp(c,"outoff"))outconf(0,0,0);
+ else if(!strcmp(c,"lock"))lock_on(); else if(!strcmp(c,"unlock")){ext_session_lock_surface_v1_destroy(lksf);wl_surface_destroy(lks);ext_session_lock_v1_unlock_and_destroy(lk);}
+ else if(!strcmp(c,"idleinhibit"))inh=zwp_idle_inhibit_manager_v1_create_inhibitor(iim,top.s); else if(!strcmp(c,"idleuninhibit"))zwp_idle_inhibitor_v1_destroy(inh);
  else if(!strcmp(c,"sync")){wl_display_roundtrip(dpy);LOG("synced\n");return;}
  else if(!strcmp(c,"quit"))exit(0); LOG("did %s\n",c);} 
 int main(int argc,char**argv){dpy=wl_display_connect(0);if(!dpy)return 3;struct wl_registry*r=reg=wl_display_get_registry(dpy);wl_registry_add_listener(r,&rl,0);wl_display_roundtrip(dpy);

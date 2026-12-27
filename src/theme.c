@@ -570,6 +570,7 @@ static const char *const known_keys[][13] = {
 	{"Title", "Left", "Right", "Middle", "Align", "Font", "Focused",
 		"Unfocused", "Attention", "Shadow"},
 	{"Shadow", "Radius", "Colour", "Color", "Offset"},
+	{"Lock", "Colour", "Color", "Abandoned"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
@@ -1033,6 +1034,13 @@ static struct theme *load_theme(struct loader *ld_) {
 	get_title_shadow(&ld, t);
 	t->shadow.colour = (struct theme_colour){0, 0, 0, 0.5};
 	get_shadow(&ld, t);
+	t->lock.colour = (struct theme_colour){0, 0, 0, 1};
+	t->lock.abandoned = (struct theme_colour){0.3, 0, 0, 1};
+	get_colour(&ld, "Lock", "Colour", &t->lock.colour);
+	get_colour(&ld, "Lock", "Color", &t->lock.colour);
+	get_colour(&ld, "Lock", "Abandoned", &t->lock.abandoned);
+	/* Nothing may show through. */
+	t->lock.colour.a = t->lock.abandoned.a = 1;
 
 	e = find(&ld, "Popup", "Font");
 	t->popup.font = strdup(e ? e->value : "Sans 11");

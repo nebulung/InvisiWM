@@ -83,7 +83,7 @@ void seat_request_start_drag(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server = wl_container_of(
 			listener, server, request_start_drag);
 	struct wlr_seat_request_start_drag_event *event = data;
-	if (!server->seat->drag &&
+	if (!server->seat->drag && !session_locked(server) &&
 			server->cursor_mode == TINYWL_CURSOR_PASSTHROUGH &&
 			wlr_seat_validate_pointer_grab_serial(server->seat,
 				event->origin, event->serial)) {
@@ -117,6 +117,9 @@ void seat_drag_destroy(struct wl_listener *listener, void *data) {
 	struct wlr_seat *seat = server->seat;
 	struct view *view = focused_view(server);
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat);
+	if (session_locked(server)) {
+		return;
+	}
 	if (view && keyboard && frame_on_screen(server, view->frame)) {
 		wlr_seat_keyboard_notify_enter(seat, view->impl->surface(view),
 			keyboard->keycodes, keyboard->num_keycodes,
@@ -140,6 +143,11 @@ static void refresh_pointer(struct trinitywm_server *server) {
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	process_cursor_motion(server, now.tv_sec * 1000 + now.tv_nsec / 1000000);
+}
+
+void pointer_refresh(struct trinitywm_server *server) {
+	server->pointer_stale = true;
+	refresh_pointer(server);
 }
 
 void pointer_idle(void *data) {
@@ -887,6 +895,10 @@ static struct wlr_surface *held_surface(struct trinitywm_server *server,
 }
 
 static void process_cursor_motion(struct trinitywm_server *server, uint32_t time) {
+	if (session_locked(server)) {
+		lock_cursor_motion(server, time);
+		return;
+	}
 	wlr_scene_node_set_position(&server->drag_tree->node, server->cursor->x,
 		server->cursor->y);
 	/* If the mode is non-passthrough, delegate to those functions. */
@@ -991,6 +1003,7 @@ void server_cursor_motion(struct wl_listener *listener, void *data) {
 	 * the cursor around without any input. */
 	wlr_cursor_move(server->cursor, &event->pointer->base,
 			event->delta_x, event->delta_y);
+	idle_activity(server);
 	process_cursor_motion(server, event->time_msec);
 }
 
@@ -1007,6 +1020,7 @@ void server_cursor_motion_absolute(
 	struct wlr_pointer_motion_absolute_event *event = data;
 	wlr_cursor_warp_absolute(server->cursor, &event->pointer->base, event->x,
 		event->y);
+	idle_activity(server);
 	process_cursor_motion(server, event->time_msec);
 }
 
@@ -1115,6 +1129,11 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
+	idle_activity(server);
+	if (session_locked(server)) {
+		lock_cursor_button(server, event);
+		return;
+	}
 
 	/* During a grab a binding started, no button reaches the client;
 	 * releasing the grab's button ends it. */
@@ -1148,6 +1167,13 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
+	idle_activity(server);
+	if (session_locked(server)) {
+		wlr_seat_pointer_notify_axis(server->seat, event->time_msec,
+			event->orientation, event->delta, event->delta_discrete,
+			event->source);
+		return;
+	}
 	/* A mouse wheel's steps act as the buttons Up and Down. */
 	if (event->orientation == WLR_AXIS_ORIENTATION_VERTICAL &&
 			event->source == WLR_AXIS_SOURCE_WHEEL && event->delta_discrete &&
@@ -1189,6 +1215,26 @@ void server_cursor_frame(struct wl_listener *listener, void *data) {
 		wl_container_of(listener, server, cursor_frame);
 	/* Notify the client with pointer focus of the frame event. */
 	wlr_seat_pointer_notify_frame(server->seat);
+}
+
+void input_cancel(struct trinitywm_server *server) {
+	/* Menus' grabs (popups get popup_done) and drags. */
+	wlr_seat_pointer_end_grab(server->seat);
+	wlr_seat_keyboard_end_grab(server->seat);
+	wlr_seat_touch_end_grab(server->seat);
+	if (server->cursor_mode == TINYWL_CURSOR_MOVE ||
+			server->cursor_mode == TINYWL_CURSOR_RESIZE) {
+		cancel_grab(server);
+	}
+	if (server->button_pressed.frame) {
+		release_button(server);
+	}
+	server->button_pressed = (struct button_ref){0};
+	server->press.active = false;
+	reset_cursor_mode(server);
+	reset_chains(server, 0);
+	cycle_end(server);
+	popup_hide(server->workspace_popup);
 }
 
 void begin_interactive(struct view *view,

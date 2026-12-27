@@ -139,6 +139,8 @@ static void update(struct view *view, struct view *focused) {
 static void sync_idle(void *data) {
 	struct trinitywm_server *server = data;
 	server->foreign_idle = NULL;
+	/* What is shown changed, so which idle inhibitors count may have. */
+	idle_update(server);
 	struct view *focused = focused_view(server);
 	/* Parents first, so a dialog can name its parent's handle: the views
 	 * list has them in focus order, so two rounds settle it. */

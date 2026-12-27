@@ -285,6 +285,9 @@ static void handle_ctl(void *data, const char *request,
 				one_line(workspace_name(server, i, buf, sizeof(buf)), name,
 					sizeof(name)));
 		}
+	} else if (verb_len == 7 && strncmp(request, "session", 7) == 0) {
+		ctl_printf(reply, "ok\n");
+		lock_status(server, reply);
 	} else if (verb_len == 6 && strncmp(request, "layers", 6) == 0) {
 		ctl_printf(reply, "ok\n");
 		layers_list(server, reply);
@@ -463,6 +466,7 @@ int main(int argc, char *argv[]) {
 	server.workspace_popup = popup_create(server.overlay_tree);
 	server.cycle_popup = popup_create(server.overlay_tree);
 	server.drag_tree = wlr_scene_tree_create(&server.scene->tree);
+	lock_init(&server);   /* its tree goes over all the others */
 
 	/* Set up xdg-shell version 3. The xdg-shell is a Wayland protocol which is
 	 * used for application windows. For more detail on shells, refer to
@@ -565,6 +569,7 @@ int main(int argc, char *argv[]) {
 	server.pointer_grab_end.notify = seat_pointer_grab_end;
 	wl_signal_add(&server.seat->events.pointer_grab_end,
 			&server.pointer_grab_end);
+	lock_watch_seat(&server);
 
 	/* Add a Unix socket to the Wayland display. */
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
@@ -652,6 +657,8 @@ int main(int argc, char *argv[]) {
 	/* Once wl_display_run returns, we destroy all clients then shut down the
 	 * server. */
 	wl_display_destroy_clients(server.wl_display);
+	lock_finish(&server);
+	outputs_finish(&server);
 	popup_destroy(server.chain_popup);
 	popup_destroy(server.workspace_popup);
 	popup_destroy(server.cycle_popup);

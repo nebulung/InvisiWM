@@ -88,7 +88,7 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
-   'src/popup.c', 'src/layer.c', 'src/foreign.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', xdg_shell_header, layer_shell_header,
    output_power_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm,
     m],
@@ -133,6 +133,8 @@ foreach name, xml : {
   'xdg-decoration': 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',
   'primary-selection': 'unstable/primary-selection/primary-selection-unstable-v1.xml',
   'keyboard-shortcuts-inhibit': 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
+  'ext-session-lock': 'staging/ext-session-lock/ext-session-lock-v1.xml',
+  'idle-inhibit': 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
 }
   test_client_src += custom_target(name + '-client-protocol.h',
     input: wl_protocol_dir / xml,

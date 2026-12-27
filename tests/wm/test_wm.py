@@ -751,6 +751,92 @@ def output_management(wm):
     wm.expect_focus("one", "after the monitor came back")
 
 
+def session_state(wm):
+    return dict(l.split("\t") for l in wm.ctl("session").splitlines()[1:])
+
+
+@test()
+def session_lock(wm):
+    """While locked nothing but the lock screen gets the keyboard, a second
+    locker is refused, and a locker that dies leaves the session locked.
+    Headless there is no keyboard, so windows never get it; panels and lock
+    screens do."""
+    def keyboard():
+        return session_state(wm)["keyboard"]
+    wm.open("one")
+    panel = wm.client("panel")
+    panel.send("panel 0 1")  # wants the keyboard, exclusively
+    wait_for("the panel to take the keyboard", lambda: keyboard() == "panel")
+    locker = wm.client("locker")
+    locker.send("lock")
+    wait_for("the lock", lambda: "lock locked" in locker.lines())
+    check(session_state(wm)["lock"] == "locked", "ctl session: not locked")
+    wait_for("the lock screen to get the keyboard", lambda:
+        keyboard() == "lock")
+    # Nothing can take it while locked.
+    wm.action("ForEach title=one { Focus }")
+    wm.open("two")
+    panel.send("unpanel")
+    panel.send("panel 0 1")
+    wait_for("the new panel to be configured", lambda:
+        len([l for l in panel.lines() if l.startswith("panel configure")]) >= 2)
+    check(keyboard() == "lock", "something took the keyboard while locked")
+    menu = wm.open("menuapp")
+    menu.send("menu 10 10")  # a grabbing menu from a hidden window
+    wait_for("its grab to be ended", lambda: "popup done" in menu.lines())
+    check(keyboard() == "lock", "a menu's grab took the keyboard")
+    other = wm.client("other")
+    other.send("lock")
+    wait_for("a second locker to be refused", lambda:
+        "lock finished" in other.lines())
+    other.quit()
+    check(keyboard() == "lock", "the refused locker moved the keyboard")
+    # The locker dies: still locked, and a new one can unlock.
+    locker.quit()
+    wait_for("the lock to be abandoned", lambda:
+        session_state(wm)["lock"] == "abandoned")
+    check(keyboard() == "none", "the keyboard went somewhere when abandoned")
+    wm.action("ForEach title=one { Focus }")
+    check(keyboard() == "none", "Focus gave the keyboard away when abandoned")
+    second = wm.client("second")
+    second.send("lock")
+    wait_for("a new locker to take over", lambda:
+        "lock locked" in second.lines())
+    wait_for("it to get the keyboard", lambda: keyboard() == "lock")
+    second.send("unlock")
+    wait_for("the unlock", lambda: session_state(wm)["lock"] == "unlocked")
+    wait_for("the panel to get the keyboard back", lambda:
+        keyboard() == "panel")
+    check(layers(wm)[0][4] == "keyboard", "ctl layers disagrees")
+
+
+@test()
+def idle_inhibit(wm):
+    """An idle inhibitor counts only while its window is shown and the
+    session is unlocked."""
+    one = wm.open("one")
+    check(session_state(wm)["idle-inhibit"] == "no", "inhibited at the start")
+    one.send("idleinhibit")
+    wait_for("the inhibitor", lambda:
+        session_state(wm)["idle-inhibit"] == "yes")
+    wm.action("Iconify")
+    wait_for("an iconified window not to inhibit", lambda:
+        session_state(wm)["idle-inhibit"] == "no")
+    wm.action("ForEach title=one { Focus }")
+    wait_for("it to count again", lambda:
+        session_state(wm)["idle-inhibit"] == "yes")
+    locker = wm.client("locker")
+    locker.send("lock")
+    wait_for("the lock", lambda: "lock locked" in locker.lines())
+    check(session_state(wm)["idle-inhibit"] == "no", "inhibited under the lock")
+    locker.send("unlock")
+    wait_for("it to count after the unlock", lambda:
+        session_state(wm)["idle-inhibit"] == "yes")
+    one.send("idleuninhibit")
+    wait_for("the inhibitor to go", lambda:
+        session_state(wm)["idle-inhibit"] == "no")
+
+
 # ---- Theme ------------------------------------------------------------------
 
 SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'

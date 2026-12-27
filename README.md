@@ -95,6 +95,18 @@ Milestone six, in progress:
 - `MonitorHook` runs a command when monitors come, go or change.
 - Themes can add a soft shadow around the frame, and under the title.
 
+Milestone S (running as your desktop), in progress:
+- Screenshots and screen sharing (grim, xdg-desktop-portal-wlr), clipboard
+  managers, night light (gamma), monitor set-up (wlr-randr, kanshi) and
+  monitor power (wlopm).
+- Locking (swaylock): everything is hidden and nothing but the lock
+  screen gets input until it unlocks. If the locker dies, the session
+  stays locked; start a new one from another terminal with this session's
+  `WAYLAND_DISPLAY`. The cover's colour is themeable (`Lock`).
+- Idle daemons (swayidle) see activity. Idle inhibitors (video players)
+  count only while their window is shown, and never under the lock.
+  `trinitywm-ctl session` shows the lock and inhibit state.
+
 ## Dependencies
 
 Linux Mint 22 / Ubuntu 24.04, with wlroots 0.17.1 from the distribution:

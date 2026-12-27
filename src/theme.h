@@ -153,6 +153,13 @@ struct theme {
 		int x, y;                 /* offset */
 	} shadow;
 
+	/* What covers the screens while the session is locked, under the lock
+	 * screen's own surfaces: Colour, and Abandoned once the locker has
+	 * died without unlocking. Always opaque. */
+	struct {
+		struct theme_colour colour, abandoned;
+	} lock;
+
 	/* Each shown only if the theme has its block. */
 	struct theme_button buttons[THEME_BUTTON_KINDS];
 

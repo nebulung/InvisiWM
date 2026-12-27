@@ -50,7 +50,9 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	}
 
 	if (!output->gamma_changed) {
-		wlr_scene_output_commit(scene_output, NULL);
+		if (wlr_scene_output_commit(scene_output, NULL)) {
+			lock_output_drawn(output);
+		}
 	} else {
 		/* A night-light client changed the gamma ramp: send it with
 		 * this frame, or drop it if the monitor refuses it. */
@@ -68,7 +70,9 @@ static void output_frame(struct wl_listener *listener, void *data) {
 				}
 				wlr_output_state_set_gamma_lut(&state, 0, NULL, NULL, NULL);
 			}
-			wlr_output_commit_state(output->wlr_output, &state);
+			if (wlr_output_commit_state(output->wlr_output, &state)) {
+				lock_output_drawn(output);
+			}
 		}
 		wlr_output_state_finish(&state);
 	}
@@ -167,6 +171,7 @@ void layout_change(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, layout_change);
 	output_manager_update(server);
+	lock_arrange(server);
 	layers_arrange(server);
 	views_refit(server);
 	if (server->monitor_hook_timer) {
@@ -188,6 +193,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	free(output);
 	update_frame_scales(server);
 	output_manager_update(server);
+	lock_output_gone(server);
 }
 
 void server_new_output(struct wl_listener *listener, void *data) {
@@ -388,6 +394,13 @@ static void output_power_set_mode(struct wl_listener *listener, void *data) {
 		event->mode == ZWLR_OUTPUT_POWER_V1_MODE_ON);
 	wlr_output_commit_state(event->output, &state);
 	wlr_output_state_finish(&state);
+}
+
+void outputs_finish(struct trinitywm_server *server) {
+	wl_list_remove(&server->set_gamma.link);
+	wl_list_remove(&server->output_mgr_apply.link);
+	wl_list_remove(&server->output_mgr_test.link);
+	wl_list_remove(&server->output_power_set_mode.link);
 }
 
 /* The globals for screenshots, screen sharing, night light, monitor
