@@ -63,7 +63,8 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    `$XDG_STATE_HOME/trinitywm/command-history`), and texture parts
    (`parts_texture` in `src/parts.c`: gradients, bevels and borders on
    every box, and `Frame`/`Titlebar` `Focused { … }` blocks in place of
-   pictures). Left: drawing menu Icons. Then Stitch's
+   pictures), and menu icons (`Icon` in menu.conf, `Menu IconSize`;
+   read with `png_load` in `src/png.c`). Milestone 7 is done. Then Stitch's
    own theme and systembar work. Theme loaders for other WMs were cut (2026-12-26):
    own format only, never re-propose them. Hardening rules are in
    `docs/feature-plan.md` §19; the rest of §19 waits: CI sanitizers and

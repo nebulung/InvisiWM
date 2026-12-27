@@ -309,7 +309,7 @@ separator's `Text` colour. A line that opens a submenu ends in `Arrow`.
 
 | Block | Keys | Defaults |
 |---|---|---|
-| `Menu` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Arrow Overlap Underline` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, overlap 1, underline yes |
+| `Menu` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Arrow Overlap Underline IconSize` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, overlap 1, underline yes, icon size 16 |
 | `Menu.Item` (a line) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the line, padding `12 4 12 4`, the popup's text colour |
 | `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the popup's selected colours |
 | `Menu.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3` |
@@ -320,6 +320,11 @@ separator's `Text` colour. A line that opens a submenu ends in `Arrow`.
 - `Overlap` is how many pixels a submenu covers of the menu that opened it.
 - `Underline = "no"` hides the line under each line's key letter. The key
   still works.
+- `IconSize` is the side of the square each line's icon is drawn in, in
+  pixels, up to 256. A picture of another shape is fitted inside, centred.
+  When any line of a menu has an icon, every line makes room for one, with
+  the item padding's left side as the gap before the text. A line is at
+  least `IconSize` high. `IconSize = "0"` draws no icons.
 - A plain separator's box is `Height` high and sits inside `Padding`. Give
   it a `Picture` for an engraved or bevelled rule.
 
@@ -461,7 +466,7 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
 | **Blur behind the glass** | **NOT YET**: after milestone 7 | wlroots 0.17's scene renderer can't blur, so this needs a custom render pass or a newer wlroots that can; that choice is made when the work starts. Until then the glass is clear-tinted, not frosted. Painted frosting (noise over the glass) is a reasonable stand-in. |
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
-| **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines come later in milestone 7. |
+| **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
 | **Systembar and its start menu** | **NOT YET**, no milestone set | The `Bar` section is set aside for it. The hardening plan puts the bar's isolation work alongside it. |
 | **Day and night variants, theme wallpaper** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |

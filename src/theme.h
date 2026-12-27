@@ -223,6 +223,7 @@ struct theme {
 		char *arrow;                /* after a submenu's label */
 		int overlap;                /* a submenu over its parent's edge */
 		bool underline;             /* underline the letter that picks */
+		int icon_size;              /* a line's icon, square; 0: none */
 		struct theme_box item_padding;
 		struct theme_item item, selected;
 		/* The menu's title, and a separator with a label. */
@@ -280,5 +281,6 @@ const struct theme *theme_pick(const struct theme *theme, unsigned kinds);
 #define THEME_MIN_GRAB 4
 /* The largest width or height a theme picture may have (§19). */
 #define THEME_MAX_IMAGE_SIDE 4096
+#define THEME_MAX_ICON_SIZE 256
 
 #endif

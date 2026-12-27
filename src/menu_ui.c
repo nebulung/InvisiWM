@@ -11,7 +11,10 @@
  * A pipe menu runs its command each time it opens, without waiting for it:
  * the menu opens when the command ends. One that runs longer than
  * PIPE_TIMEOUT or prints more than MENU_MAX_PIPE_OUTPUT is killed, with
- * everything it started, and its menu says so. */
+ * everything it started, and its menu says so.
+ *
+ * Icons are read when a menu opens, sized for the theme's Menu IconSize,
+ * and kept until it closes, so a changed file shows the next time. */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <fcntl.h>
@@ -21,6 +24,7 @@
 #include "cairo_buffer.h"
 #include "draw.h"
 #include "menu.h"
+#include "png.h"
 
 #define MENU_DEPTH 16
 /* How long the pointer rests on a line before its submenu opens, or
@@ -28,6 +32,9 @@
 #define SUBMENU_DELAY 200
 /* How long a pipe menu's command may run, in ms. */
 #define PIPE_TIMEOUT 5000
+/* The most icons an open menu reads, and the largest file it reads. */
+#define MAX_ICONS 256
+#define MAX_ICON_FILE_SIDE 1024
 
 struct row {
 	enum menu_item_kind kind;
@@ -36,6 +43,8 @@ struct row {
 	struct action_list actions; /* Entry */
 	char *submenu;              /* Submenu: the menu it opens */
 	char *command;              /* Pipe: the command that fills it */
+	char *icon;                 /* its PNG's full path, or NULL */
+	int text_h;
 	unsigned view_id;           /* the window it acts on; 0: the menu's */
 	int y, h;                   /* in the menu's box; y < 0: scrolled away */
 };
@@ -47,6 +56,7 @@ struct level {
 	int selected;               /* or -1 */
 	size_t first;               /* the first line shown */
 	int title_h;
+	bool icons;                 /* a line has one: all lines make room */
 	int parent_row;             /* the line in the menu before it */
 	struct wlr_box box;         /* layout coordinates */
 	struct wlr_scene_buffer *buffer;
@@ -75,6 +85,12 @@ struct menu_ui {
 	struct wl_event_source *timer;
 	int pending_level, pending_row;
 	struct pipe_job *pipe;      /* or NULL */
+	/* Icons read so far, at icon_px pixels; NULL where one couldn't be. */
+	struct icon {
+		char *path;
+		cairo_surface_t *surface;
+	} icons[MAX_ICONS];
+	int nicons, icon_px;
 };
 
 static bool never_accepts_input(struct wlr_scene_buffer *buffer,
@@ -157,6 +173,7 @@ static void level_finish(struct level *l) {
 		free(l->rows[i].label);
 		free(l->rows[i].submenu);
 		free(l->rows[i].command);
+		free(l->rows[i].icon);
 		action_list_finish(&l->rows[i].actions);
 	}
 	free(l->rows);
@@ -265,6 +282,9 @@ static void fill_from_menu(struct level *l, const struct menu *m) {
 		if (it->command) {
 			r->command = strdup(it->command);
 		}
+		if (it->icon && it->kind != MENU_SEPARATOR) {
+			r->icon = strdup(it->icon);
+		}
 	}
 	if (l->nrows == 0) {
 		add_own(l, MENU_SEPARATOR, "Empty", true, NULL, NULL, 0);
@@ -310,6 +330,54 @@ static bool selectable(const struct row *r) {
 
 /* ---- Drawing ---------------------------------------------------------- */
 
+static void icons_finish(struct menu_ui *ui) {
+	for (int i = 0; i < ui->nicons; i++) {
+		free(ui->icons[i].path);
+		cairo_surface_destroy(ui->icons[i].surface);
+	}
+	ui->nicons = 0;
+}
+
+/* The icon at path, px pixels square, its picture scaled to fit and
+ * centred; NULL if it can't be read, which is logged once. */
+static cairo_surface_t *icon_get(struct menu_ui *ui, const char *path,
+		int px) {
+	if (px != ui->icon_px) {
+		icons_finish(ui);
+		ui->icon_px = px;
+	}
+	for (int i = 0; i < ui->nicons; i++) {
+		if (strcmp(ui->icons[i].path, path) == 0) {
+			return ui->icons[i].surface;
+		}
+	}
+	if (ui->nicons == MAX_ICONS) {
+		return NULL;
+	}
+	char err[128];
+	cairo_surface_t *png = png_load(path, MAX_ICON_FILE_SIDE, err,
+		sizeof(err));
+	cairo_surface_t *icon = NULL;
+	if (!png) {
+		wlr_log(WLR_ERROR, "menu icon \"%s\": %s", path, err);
+	} else {
+		int w = cairo_image_surface_get_width(png);
+		int h = cairo_image_surface_get_height(png);
+		double fit = (double)px / (w > h ? w : h);
+		icon = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, px, px);
+		cairo_t *cr = cairo_create(icon);
+		cairo_translate(cr, (px - w * fit) / 2, (px - h * fit) / 2);
+		cairo_scale(cr, fit, fit);
+		cairo_set_source_surface(cr, png, 0, 0);
+		cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
+		cairo_paint(cr);
+		cairo_destroy(cr);
+		cairo_surface_destroy(png);
+	}
+	ui->icons[ui->nicons++] = (struct icon){strdup(path), icon};
+	return icon;
+}
+
 static void text_size(cairo_t *cr, const char *font, const char *text,
 		int max, int *w, int *h) {
 	PangoLayout *layout = draw_layout(cr, font, text, max);
@@ -354,6 +422,12 @@ static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
 	int arrow_w, arrow_h, w, h;
 	text_size(cr, t->menu.font, t->menu.arrow, -1, &arrow_w, &arrow_h);
 	int inner_w = 0;
+	int icon = t->menu.icon_size;
+	l->icons = false;
+	for (size_t i = 0; icon > 0 && i < l->nrows; i++) {
+		l->icons = l->icons || l->rows[i].icon;
+	}
+	int icon_room = l->icons ? icon + ipad->left : 0;
 	l->title_h = 0;
 	if (l->title) {
 		text_size(cr, t->menu.title_font, l->title, max, &w, &h);
@@ -371,9 +445,13 @@ static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
 			r->h = h + tpad->top + tpad->bottom;
 		} else {
 			text_size(cr, t->menu.font, r->label, max, &w, &h);
-			w += ipad->left + ipad->right;
+			w += ipad->left + ipad->right + icon_room;
 			if (r->kind != MENU_ENTRY) {
 				w += arrow_w + ipad->right;
+			}
+			r->text_h = h;
+			if (l->icons && icon > h) {
+				h = icon;
 			}
 			r->h = h + ipad->top + ipad->bottom;
 		}
@@ -463,15 +541,36 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 		const struct theme_item *item = (int)i == l->selected ?
 			&t->menu.selected : &t->menu.item;
 		draw_look(cr, t, &item->look, pad->left, r->y, inner_w, r->h);
+		int content_h = r->h - ipad->top - ipad->bottom;
+		int text_y = r->y + ipad->top + (content_h - r->text_h) / 2;
+		int text_x = pad->left + ipad->left;
 		int max = inner_w - ipad->left - ipad->right;
+		if (l->icons) {
+			int icon = t->menu.icon_size;
+			cairo_surface_t *s = r->icon ? icon_get(ui, r->icon,
+				(int)ceil(icon * scale)) : NULL;
+			if (s) {
+				cairo_save(cr);
+				cairo_translate(cr, text_x,
+					r->y + ipad->top + (content_h - icon) / 2);
+				cairo_scale(cr, (double)icon /
+					cairo_image_surface_get_width(s), (double)icon /
+					cairo_image_surface_get_height(s));
+				cairo_set_source_surface(cr, s, 0, 0);
+				cairo_paint(cr);
+				cairo_restore(cr);
+			}
+			text_x += icon + ipad->left;
+			max -= icon + ipad->left;
+		}
 		if (r->kind != MENU_ENTRY) {
 			max -= arrow_w + ipad->right;
 			draw_label(cr, t->menu.font, t->menu.arrow, -1, -1, &item->text,
-				pad->left + inner_w - ipad->right - arrow_w, r->y + ipad->top);
+				pad->left + inner_w - ipad->right - arrow_w, text_y);
 		}
 		draw_label(cr, t->menu.font, r->label,
 			t->menu.underline ? r->mnemonic : -1, max, &item->text,
-			pad->left + ipad->left, r->y + ipad->top);
+			text_x, text_y);
 	}
 	cairo_destroy(cr);
 	struct wlr_buffer *buffer = buffer_from_cairo(surface);
@@ -568,6 +667,7 @@ static void destroy_ui(struct trinitywm_server *server) {
 		return;
 	}
 	close_from(ui, 0);
+	icons_finish(ui);
 	if (ui->timer) {
 		wl_event_source_remove(ui->timer);
 	}
@@ -1103,9 +1203,17 @@ void menu_describe(struct trinitywm_server *server, struct ctl_reply *reply) {
 		}
 		for (size_t k = 0; k < l->nrows; k++) {
 			const struct row *r = &l->rows[k];
-			ctl_printf(reply, "menu\t%d\t%s\t%s\t%s\n", i + 1, kinds[r->kind],
+			/* Then whether its icon was drawn, if it has one. */
+			const char *icon = "";
+			for (int n = 0; r->icon && n < ui->nicons; n++) {
+				if (strcmp(ui->icons[n].path, r->icon) == 0) {
+					icon = ui->icons[n].surface ? "\ticon" : "\tno icon";
+				}
+			}
+			ctl_printf(reply, "menu\t%d\t%s\t%s\t%s%s\n", i + 1,
+				kinds[r->kind],
 				(int)k == l->selected ? "*" : r->y < 0 ? "~" : "-",
-				r->label);
+				r->label, icon);
 		}
 	}
 }

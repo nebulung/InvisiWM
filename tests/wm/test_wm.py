@@ -20,6 +20,8 @@ import tempfile
 import time
 from collections import namedtuple
 
+SOURCE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 TIMEOUT = 10  # seconds; only a failing test ever waits this long
 SCREEN = (1280, 720)  # what the headless backend creates
 Window = namedtuple("Window", "id focused w h x y states app title")
@@ -390,6 +392,42 @@ More {
     wm.ctl("reload", fails=True)
     wm.action("ShowMenu Root")
     check(menu_rows(wm)[0][3] == "Big", "a broken menu.conf changes nothing")
+    wm.ctl("menukey", "Escape")
+
+
+@test()
+def menu_icons(wm):
+    conf = wm.dir + "/config/trinitywm"
+    os.makedirs(conf + "/icons", exist_ok=True)
+    shutil.copy(SOURCE + "/themes/smoke/close-normal.png", conf + "/icons/x.png")
+    os.mkfifo(conf + "/fifo.png")
+    with open(conf + "/text.png", "w") as f:
+        f.write("not a picture")
+    write_menus(wm, """
+Root {
+    Entry   = "_Close"   Actions = "Close"   Icon = "icons/x.png"
+    Entry   = "_Lost"    Actions = "Close"   Icon = "lost.png"
+    Entry   = "_Pipe"    Actions = "Close"   Icon = "fifo.png"
+    Entry   = "_Text"    Actions = "Close"   Icon = "text.png"
+    Submenu = "_More"    Menu = "More"       Icon = "%s/icons/x.png"
+    Entry   = "_Plain"   Actions = "Close"
+}
+More { Entry = "Back" Actions = "Close" Icon = "icons/x.png" }
+""" % conf)
+    wm.ctl("reload")
+    wm.action("ShowMenu Root")
+    rows = wm.ctl("popups").splitlines()[1:]
+    marks = [l.split("\t")[5] if l.count("\t") > 4 else None for l in rows]
+    check(marks == ["icon", "no icon", "no icon", "no icon", "icon", None],
+        "which icons were drawn: %s" % marks)
+    log = wm.log()
+    check("lost.png\": file not found" in log and
+        "fifo.png\": not a file" in log and
+        "text.png\": not a PNG file" in log, "why the others weren't")
+    wm.ctl("menukey", "Escape")
+    wm.action("ShowMenu Root")
+    check(wm.log().count("lost.png") == log.count("lost.png") + 1,
+        "read again when the menu opens again, so a changed file shows")
     wm.ctl("menukey", "Escape")
 
 

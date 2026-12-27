@@ -102,7 +102,7 @@ pointer_constraints_header = custom_target('pointer-constraints-unstable-v1-prot
 )
 
 conf_lib = static_library('conf', 'src/conf.c')
-theme_lib = static_library('theme', 'src/theme.c',
+theme_lib = static_library('theme', ['src/theme.c', 'src/png.c'],
   dependencies: [cairo, m], link_with: conf_lib)
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
 action_lib = static_library('action', 'src/action.c')

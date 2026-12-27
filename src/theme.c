@@ -8,6 +8,7 @@
 #include <string.h>
 #include <strings.h>
 #include "theme.h"
+#include "png.h"
 
 /* ---- The plain built-in theme ----------------------------------------- */
 
@@ -223,6 +224,7 @@ static void set_builtin_menu(struct theme *t) {
 	t->menu.look.picture = NULL;
 	t->menu.overlap = 1;
 	t->menu.underline = true;
+	t->menu.icon_size = 16;
 	t->menu.item_padding = (struct theme_box){12, 4, 12, 4};
 	t->menu.item.look = (struct theme_look){0};
 	t->menu.item.text = t->popup.text;
@@ -558,12 +560,6 @@ static void get_shadow(struct loader *ld, struct theme *t) {
 	}
 }
 
-static cairo_status_t read_png(void *closure, unsigned char *data,
-		unsigned int length) {
-	return fread(data, 1, length, closure) == length ?
-		CAIRO_STATUS_SUCCESS : CAIRO_STATUS_READ_ERROR;
-}
-
 /* A PNG from the theme's folder, as ARGB32, or NULL with a warning. */
 static cairo_surface_t *get_image(struct loader *ld, const char *section,
 		const char *key) {
@@ -576,61 +572,15 @@ static cairo_surface_t *get_image(struct loader *ld, const char *section,
 			"folder; skipped", section, key, e->value);
 		return NULL;
 	}
-	char path[4096];
+	char path[4096], err[128];
 	snprintf(path, sizeof(path), "%s/%s", ld->dir, e->value);
-	FILE *f = fopen(path, "rb");
-	if (!f) {
-		warnf(ld, e, "%s %s: can't load \"%s\": file not found; skipped",
-			section, key, e->value);
-		return NULL;
-	}
-	/* Check the size in the header before decoding, so a theme can't
-	 * make the compositor allocate a huge picture (§19). */
-	unsigned char head[24];
-	static const unsigned char sig[] = {0x89, 'P', 'N', 'G', '\r', '\n',
-		0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
-	if (fread(head, 1, sizeof(head), f) == sizeof(head) &&
-			memcmp(head, sig, sizeof(sig)) == 0) {
-		uint32_t w = (uint32_t)head[16] << 24 | head[17] << 16 |
-			head[18] << 8 | head[19];
-		uint32_t h = (uint32_t)head[20] << 24 | head[21] << 16 |
-			head[22] << 8 | head[23];
-		if (w > THEME_MAX_IMAGE_SIDE || h > THEME_MAX_IMAGE_SIDE) {
-			warnf(ld, e, "%s %s: \"%s\" is %ux%u; pictures may be at "
-				"most %dx%d; skipped", section, key, e->value,
-				(unsigned)w, (unsigned)h, THEME_MAX_IMAGE_SIDE,
-				THEME_MAX_IMAGE_SIDE);
-			fclose(f);
-			return NULL;
-		}
-	}
-	rewind(f);
-	/* Decode the file already opened and checked, not the path again. */
-	cairo_surface_t *png = cairo_image_surface_create_from_png_stream(
-		read_png, f);
-	fclose(f);
-	if (cairo_surface_status(png) != CAIRO_STATUS_SUCCESS) {
-		/* Cairo reports a file that isn't a PNG as "out of memory". */
+	cairo_surface_t *png = png_load(path, THEME_MAX_IMAGE_SIDE, err,
+		sizeof(err));
+	if (!png) {
 		warnf(ld, e, "%s %s: can't load \"%s\": %s; skipped", section,
-			key, e->value,
-			cairo_surface_status(png) == CAIRO_STATUS_FILE_NOT_FOUND ?
-				"file not found" : "not a PNG file it can read");
-		cairo_surface_destroy(png);
-		return NULL;
+			key, e->value, err);
 	}
-	if (cairo_image_surface_get_format(png) == CAIRO_FORMAT_ARGB32) {
-		return png;
-	}
-	/* Draw anything else, such as a PNG without alpha, into ARGB32. */
-	int w = cairo_image_surface_get_width(png);
-	int h = cairo_image_surface_get_height(png);
-	cairo_surface_t *argb = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
-	cairo_t *cr = cairo_create(argb);
-	cairo_set_source_surface(cr, png, 0, 0);
-	cairo_paint(cr);
-	cairo_destroy(cr);
-	cairo_surface_destroy(png);
-	return argb;
+	return png;
 }
 
 /* Keep the slice inside the picture: each pair may use at most all of it. */
@@ -764,7 +714,7 @@ static const char *const known_keys[][16] = {
 	{"Popup.CurrentCell", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Menu", "Picture", "Slice", "Fill", "Padding", "Font", "Arrow",
-		"Overlap", "Underline", "Background", "BorderColour", "BorderColor",
+		"Overlap", "Underline", "IconSize", "Background", "BorderColour", "BorderColor",
 		"BorderWidth"},
 	{"Menu.Item", "Picture", "Slice", "Fill", "Padding", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -1344,6 +1294,15 @@ static void load_menu(struct loader *ld) {
 	get_box(ld, "Menu", "Padding", &t->menu.padding);
 	get_look_if(ld, "Menu", &t->menu.look);
 	get_ints(ld, "Menu", "Overlap", &t->menu.overlap, 1, 0);
+	int icon;
+	if (get_ints(ld, "Menu", "IconSize", &icon, 1, 0)) {
+		if (icon > THEME_MAX_ICON_SIZE) {
+			warnf(ld, find(ld, "Menu", "IconSize"), "Menu IconSize: at most "
+				"%d; %d used", THEME_MAX_ICON_SIZE, THEME_MAX_ICON_SIZE);
+			icon = THEME_MAX_ICON_SIZE;
+		}
+		t->menu.icon_size = icon;
+	}
 	if ((e = find(ld, "Menu", "Underline"))) {
 		if (strcasecmp(e->value, "yes") == 0) {
 			t->menu.underline = true;

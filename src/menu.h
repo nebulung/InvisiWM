@@ -22,7 +22,9 @@
  *   Submenu    opens the menu named by Menu
  *   Pipe       opens a menu built from what Command prints, run each time
  *              it opens; the output uses the same items, with no section
- *   Icon       a PNG for the item's line, read later by the compositor
+ *   Icon       a PNG for the item's line, read later by the compositor;
+ *              kept as a full path: ~/ is HOME, and a relative path is
+ *              beside the file (a pipe menu's must be full or ~/)
  *   Title      the menu's heading, anywhere in the menu
  *
  * In a label, _ before a letter makes that letter its key, and __ is a
@@ -58,7 +60,7 @@ struct menu_item {
 	struct action_list actions; /* Entry */
 	char *menu;       /* Submenu: the menu it opens */
 	char *command;    /* Pipe: run with /bin/sh -c */
-	char *icon;       /* or NULL */
+	char *icon;       /* a full path, or NULL */
 };
 
 struct menu {

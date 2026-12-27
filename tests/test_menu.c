@@ -76,7 +76,7 @@ static void test_items(void) {
 	if (m && m->len == 5) {
 		CHECK(m->items[0].kind == MENU_ENTRY && m->items[0].mnemonic == 0);
 		CHECK(strcmp(m->items[0].label, "Web") == 0);
-		CHECK(m->items[0].icon && strcmp(m->items[0].icon, "web.png") == 0);
+		CHECK(m->items[0].icon && strcmp(m->items[0].icon, "./web.png") == 0);
 		CHECK(m->items[1].kind == MENU_SEPARATOR &&
 			strcmp(m->items[1].label, "Tools") == 0);
 		CHECK(m->items[2].kind == MENU_SUBMENU &&
@@ -164,6 +164,43 @@ static void test_limits(void) {
 	menu_set_finish(&set);
 }
 
+/* Icon paths: full, from ~/, or beside the file; a pipe menu's are full. */
+static void test_icons(void) {
+	setenv("HOME", "/home/me", 1);
+	struct conf conf;
+	warnings = 0;
+	conf_parse_string(&conf,
+		"Root {\n"
+		"  Entry = \"A\" Actions = \"Close\" Icon = \"/usr/a.png\"\n"
+		"  Entry = \"B\" Actions = \"Close\" Icon = \"~/b.png\"\n"
+		"  Entry = \"C\" Actions = \"Close\" Icon = \"icons/c.png\"\n"
+		"  Separator = \"D\" Icon = \"d.png\"\n"
+		"}\n", "/etc/tw/menu.conf", count_warn, NULL);
+	struct menu_set set;
+	menu_set_load(&set, &conf, count_warn, NULL);
+	conf_finish(&conf);
+	const struct menu *m = menu_find(&set, "Root");
+	CHECK(warnings == 1 && m && m->len == 4);
+	if (m && m->len == 4) {
+		CHECK(strcmp(m->items[0].icon, "/usr/a.png") == 0);
+		CHECK(strcmp(m->items[1].icon, "/home/me/b.png") == 0);
+		CHECK(strcmp(m->items[2].icon, "/etc/tw/icons/c.png") == 0);
+		CHECK(m->items[3].icon == NULL);
+	}
+	menu_set_finish(&set);
+
+	struct menu p;
+	const char *out =
+		"Entry = \"A\" Actions = \"Close\" Icon = \"/usr/a.png\"\n"
+		"Entry = \"B\" Actions = \"Close\" Icon = \"b.png\"\n";
+	warnings = 0;
+	CHECK(menu_parse_pipe(&p, out, strlen(out), "pipe", count_warn, NULL));
+	CHECK(warnings == 1 && strstr(last_warning, "full path"));
+	CHECK(p.len == 2 && strcmp(p.items[0].icon, "/usr/a.png") == 0 &&
+		p.items[1].icon == NULL);
+	menu_finish(&p);
+}
+
 static void test_pipe(void) {
 	struct menu m;
 	const char *out =
@@ -211,6 +248,7 @@ int main(int argc, char *argv[]) {
 	test_layering();
 	test_limits();
 	test_pipe();
+	test_icons();
 	if (failures == 0) {
 		printf("menu: all tests passed\n");
 	}

@@ -22,6 +22,7 @@ bool menu_is_builtin(const char *name) {
 struct loader {
 	conf_warn_fn warn;
 	void *data;
+	bool pipe;        /* reading a pipe menu's output */
 };
 
 static void warnf(struct loader *ld, const struct conf_entry *e,
@@ -143,6 +144,40 @@ static char *dup_or_warn(struct loader *ld, const struct conf_entry *e,
 
 /* Add the entries of one block (or, with block 0, every entry whose
  * section is section) to m as items. */
+/* Icon's file as a full path: ~/ is the home folder, and any other path
+ * that doesn't start with / is in the folder of the file that names it. A
+ * pipe menu has no folder, so its icons need a full path. NULL, with a
+ * warning, if it has none. */
+static char *icon_path(struct loader *ld, const struct conf_entry *e) {
+	const char *v = e->value;
+	char path[4096];
+	int n;
+	if (v[0] == '/') {
+		n = snprintf(path, sizeof(path), "%s", v);
+	} else if (strncmp(v, "~/", 2) == 0) {
+		const char *home = getenv("HOME");
+		if (!home || !home[0]) {
+			warnf(ld, e, "Icon \"%s\": HOME isn't set; skipped", v);
+			return NULL;
+		}
+		n = snprintf(path, sizeof(path), "%s/%s", home, v + 2);
+	} else if (ld->pipe) {
+		warnf(ld, e, "Icon \"%s\": a pipe menu's icons need a full path; "
+			"skipped", v);
+		return NULL;
+	} else {
+		const char *slash = strrchr(e->file, '/');
+		int dir = slash ? (int)(slash - e->file) : 1;
+		n = snprintf(path, sizeof(path), "%.*s/%s", dir,
+			slash ? e->file : ".", v);
+	}
+	if (!v[0] || n < 0 || (size_t)n >= sizeof(path)) {
+		warnf(ld, e, "Icon \"%.64s\": not a usable path; skipped", v);
+		return NULL;
+	}
+	return strdup(path);
+}
+
 static void read_items(struct loader *ld, struct menu *m,
 		const struct conf *conf, const char *section, unsigned block) {
 	const struct conf_entry *start = NULL;
@@ -214,7 +249,8 @@ static void read_items(struct loader *ld, struct menu *m,
 			dup_or_warn(ld, e, &it->command);
 		} else if (strcasecmp(e->key, "Icon") == 0 &&
 				it->kind != MENU_SEPARATOR) {
-			dup_or_warn(ld, e, &it->icon);
+			free(it->icon);
+			it->icon = icon_path(ld, e);
 		} else {
 			warnf(ld, e, "%s doesn't belong to %s \"%s\"; skipped", e->key,
 				start->key, start->value);
@@ -225,7 +261,7 @@ static void read_items(struct loader *ld, struct menu *m,
 
 void menu_set_load(struct menu_set *out, const struct conf *conf,
 		conf_warn_fn warn, void *data) {
-	struct loader ld = {warn, data};
+	struct loader ld = {warn, data, false};
 	*out = (struct menu_set){0};
 	/* Each menu is read from the last block that names it, so a later file
 	 * replaces it whole. */
@@ -298,7 +334,7 @@ void menu_set_load(struct menu_set *out, const struct conf *conf,
 
 bool menu_parse_pipe(struct menu *out, const char *text, size_t len,
 		const char *name, conf_warn_fn warn, void *data) {
-	struct loader ld = {warn, data};
+	struct loader ld = {warn, data, true};
 	*out = (struct menu){.name = strdup(name)};
 	if (len > MENU_MAX_PIPE_OUTPUT) {
 		warnf(&ld, NULL, "pipe menu \"%s\" printed more than %d bytes; "
