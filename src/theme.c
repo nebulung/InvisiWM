@@ -334,6 +334,7 @@ struct theme *theme_builtin(void) {
 	t->menu.font = strdup("Sans 11");
 	t->menu.title_font = strdup("Sans Bold 10");
 	t->menu.arrow = strdup("\u25B8");
+	t->menu.mark = strdup("\u2713");
 	t->dialog.font = strdup("Sans 11");
 	t->dialog.title_font = strdup("Sans Bold 10");
 	use_builtin_frame(t);
@@ -368,6 +369,7 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.font);
 	free(t->menu.title_font);
 	free(t->menu.arrow);
+	free(t->menu.mark);
 	free(t->dialog.font);
 	free(t->dialog.title_font);
 	free(t->wallpaper.image);
@@ -728,7 +730,7 @@ static const char *const known_keys[][16] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Popup.CurrentCell", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
-	{"Menu", "Picture", "Slice", "Fill", "Padding", "Font", "Arrow",
+	{"Menu", "Picture", "Slice", "Fill", "Padding", "Font", "Arrow", "Mark",
 		"Overlap", "Underline", "IconSize", "Background", "BorderColour", "BorderColor",
 		"BorderWidth"},
 	{"Menu.Item", "Picture", "Slice", "Fill", "Padding", "Text",
@@ -1292,6 +1294,14 @@ static void load_menu(struct loader *ld) {
 		warnf(ld, e, "Menu Arrow: at most 32 bytes; skipped");
 		free(t->menu.arrow);
 		t->menu.arrow = strdup("\u25B8");
+	}
+	e = find(ld, "Menu", "Mark");
+	free(t->menu.mark);
+	t->menu.mark = strdup(e ? e->value : "\u2713");
+	if (strlen(t->menu.mark) > 32) {
+		warnf(ld, e, "Menu Mark: at most 32 bytes; skipped");
+		free(t->menu.mark);
+		t->menu.mark = strdup("\u2713");
 	}
 	/* Parts the theme has no block for are drawn as its popup. */
 	if (!conf_has_section(ld->conf, "Menu")) {

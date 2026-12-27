@@ -29,8 +29,8 @@
  *
  * In a label, _ before a letter makes that letter its key, and __ is a
  * plain _. A menu named again in a later file (the user's after the
- * system's) replaces the earlier one whole. Window, Windows and Iconified
- * are built in and can't be defined.
+ * system's) replaces the earlier one whole. Window, Windows, Iconified and
+ * Themes are built in and can't be defined.
  */
 #ifndef TRINITYWM_MENU_H
 #define TRINITYWM_MENU_H

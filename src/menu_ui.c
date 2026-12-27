@@ -19,7 +19,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <glib.h>
+#include <dirent.h>
 #include <math.h>
+#include <sys/stat.h>
 #include "server.h"
 #include "cairo_buffer.h"
 #include "draw.h"
@@ -46,6 +48,7 @@ struct row {
 	char *icon;                 /* its PNG's full path, or NULL */
 	int text_h;
 	unsigned view_id;           /* the window it acts on; 0: the menu's */
+	bool current;               /* the choice in use: the theme's mark */
 	int y, h;                   /* in the menu's box; y < 0: scrolled away */
 };
 
@@ -266,6 +269,102 @@ static void fill_send_to(struct menu_ui *ui, struct level *l) {
 	}
 }
 
+struct theme_choice {
+	char *folder, *name;
+};
+
+static int by_theme_name(const void *a, const void *b) {
+	const struct theme_choice *x = a, *y = b;
+	int c = g_utf8_collate(x->name, y->name);
+	return c ? c : strcmp(x->folder, y->folder);
+}
+
+/* A theme's Name from its theme.conf, or NULL. */
+static char *theme_title(const char *path) {
+	struct conf conf;
+	conf_init(&conf);
+	char *name = NULL;
+	if (conf_add_file(&conf, path, NULL, NULL)) {
+		for (size_t i = 0; i < conf.len; i++) {
+			if (strcasecmp(conf.entries[i].section, "Theme") == 0 &&
+					strcasecmp(conf.entries[i].key, "Name") == 0 &&
+					conf.entries[i].value[0]) {
+				free(name);
+				name = strndup(conf.entries[i].value, MENU_MAX_LABEL);
+			}
+		}
+	}
+	conf_finish(&conf);
+	return name;
+}
+
+/* Every theme where TrinityWM looks for one, by name; a folder name found
+ * twice is the first, as the theme loader takes it. Choosing one applies
+ * it and keeps it. */
+static void fill_themes(struct menu_ui *ui, struct level *l) {
+	char user[4096];
+	const char *dirs[4];
+	theme_dirs(user, dirs);
+	struct theme_choice *found = NULL;
+	size_t n = 0;
+	for (int d = 0; dirs[d]; d++) {
+		DIR *dir = opendir(dirs[d]);
+		struct dirent *de;
+		while (dir && (de = readdir(dir)) && n < MENU_MAX_ITEMS) {
+			const char *folder = de->d_name;
+			/* Only names an action can carry as they are. */
+			if (folder[0] == '.' || strpbrk(folder, "\"\\'$;{}") ||
+					strlen(folder) > 200) {
+				continue;
+			}
+			bool seen = false;
+			for (size_t i = 0; i < n && !seen; i++) {
+				seen = strcmp(found[i].folder, folder) == 0;
+			}
+			char path[4400];
+			snprintf(path, sizeof(path), "%s/%s/theme.conf", dirs[d], folder);
+			struct stat st;
+			if (seen || stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+				continue;
+			}
+			char *name = theme_title(path);
+			found = realloc(found, (n + 1) * sizeof(*found));
+			found[n++] = (struct theme_choice){ strdup(folder),
+				name ? name : strdup(folder) };
+		}
+		if (dir) {
+			closedir(dir);
+		}
+	}
+	if (n) {
+		qsort(found, n, sizeof(*found), by_theme_name);
+	}
+	l->title = strdup("Themes");
+	const char *current = ui->server->settings.theme;
+	for (size_t i = 0; i < n; i++) {
+		char actions[300];
+		snprintf(actions, sizeof(actions), "SetTheme \"%s\"",
+			found[i].folder);
+		/* Two of the same name: each says which folder it is. */
+		bool twin = (i > 0 && strcmp(found[i - 1].name, found[i].name) == 0)
+			|| (i + 1 < n && strcmp(found[i + 1].name, found[i].name) == 0);
+		char label[MENU_MAX_LABEL + 210];
+		snprintf(label, sizeof(label), twin ? "%s (%s)" : "%s",
+			found[i].name, found[i].folder);
+		add_own(l, MENU_ENTRY, label, true, actions, NULL, 0);
+		l->rows[l->nrows - 1].current = current &&
+			strcmp(current, found[i].folder) == 0;
+	}
+	for (size_t i = 0; i < n; i++) {
+		free(found[i].folder);
+		free(found[i].name);
+	}
+	free(found);
+	if (l->nrows == 0) {
+		add_own(l, MENU_SEPARATOR, "No themes found", true, NULL, NULL, 0);
+	}
+}
+
 /* Copy m's lines into l. */
 static void fill_from_menu(struct level *l, const struct menu *m) {
 	if (m->title) {
@@ -311,6 +410,8 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 		fill_windows(ui, l, false);
 	} else if (strcasecmp(name, "Iconified") == 0) {
 		fill_windows(ui, l, true);
+	} else if (strcasecmp(name, "Themes") == 0) {
+		fill_themes(ui, l);
 	} else if (strcmp(name, "@SendTo") == 0) {
 		fill_send_to(ui, l);
 	} else {
@@ -419,8 +520,9 @@ static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
 	const struct theme_box *tpad = &t->menu.title_padding;
 	const struct theme_box *spad = &t->menu.separator_padding;
 	int max = ui->area.width / 2;
-	int arrow_w, arrow_h, w, h;
+	int arrow_w, arrow_h, mark_w, mark_h, w, h;
 	text_size(cr, t->menu.font, t->menu.arrow, -1, &arrow_w, &arrow_h);
+	text_size(cr, t->menu.font, t->menu.mark, -1, &mark_w, &mark_h);
 	int inner_w = 0;
 	int icon = t->menu.icon_size;
 	l->icons = false;
@@ -448,6 +550,8 @@ static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
 			w += ipad->left + ipad->right + icon_room;
 			if (r->kind != MENU_ENTRY) {
 				w += arrow_w + ipad->right;
+			} else if (r->current) {
+				w += mark_w + ipad->right;
 			}
 			r->text_h = h;
 			if (l->icons && icon > h) {
@@ -517,8 +621,9 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 			inner_w - tpad->left - tpad->right, &t->menu.title.text,
 			pad->left + tpad->left, pad->top + tpad->top);
 	}
-	int arrow_w, arrow_h;
+	int arrow_w, arrow_h, mark_w, mark_h;
 	text_size(cr, t->menu.font, t->menu.arrow, -1, &arrow_w, &arrow_h);
+	text_size(cr, t->menu.font, t->menu.mark, -1, &mark_w, &mark_h);
 	for (size_t i = 0; i < l->nrows; i++) {
 		const struct row *r = &l->rows[i];
 		if (r->y < 0) {
@@ -567,6 +672,10 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 			max -= arrow_w + ipad->right;
 			draw_label(cr, t->menu.font, t->menu.arrow, -1, -1, &item->text,
 				pad->left + inner_w - ipad->right - arrow_w, text_y);
+		} else if (r->current) {
+			max -= mark_w + ipad->right;
+			draw_label(cr, t->menu.font, t->menu.mark, -1, -1, &item->text,
+				pad->left + inner_w - ipad->right - mark_w, text_y);
 		}
 		draw_label(cr, t->menu.font, r->label,
 			t->menu.underline ? r->mnemonic : -1, max, &item->text,
@@ -1210,10 +1319,10 @@ void menu_describe(struct trinitywm_server *server, struct ctl_reply *reply) {
 					icon = ui->icons[n].surface ? "\ticon" : "\tno icon";
 				}
 			}
-			ctl_printf(reply, "menu\t%d\t%s\t%s\t%s%s\n", i + 1,
+			ctl_printf(reply, "menu\t%d\t%s\t%s\t%s%s%s\n", i + 1,
 				kinds[r->kind],
 				(int)k == l->selected ? "*" : r->y < 0 ? "~" : "-",
-				r->label, icon);
+				r->label, icon, r->current ? "\tcurrent" : "");
 		}
 	}
 }

@@ -78,6 +78,7 @@ struct trinitywm_server {
 	const char *config_path; /* -c, or NULL for the usual place */
 	bool nested; /* in another desktop's window: Mod is NestedModifier */
 	bool reconfigure_pending;
+	char *pending_theme; /* SetTheme: chosen, applied by idle_reconfigure */
 	unsigned int last_view_id;
 	struct ctl *ctl;
 	struct wlr_backend *backend;
@@ -550,5 +551,8 @@ void dialog_describe(struct trinitywm_server *server,
 void dialog_finish_all(struct trinitywm_server *server);
 /* trinitywm.c */
 void idle_reconfigure(void *data);
+/* The folders themes are looked for in, in order: the user's, this source
+ * tree's, the installed ones. user is filled in; dirs ends with NULL. */
+void theme_dirs(char user[4096], const char *dirs[4]);
 
 #endif

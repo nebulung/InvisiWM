@@ -8,7 +8,8 @@
 #include <string.h>
 #include <strings.h>
 
-static const char *const builtin[] = {"Window", "Windows", "Iconified"};
+static const char *const builtin[] = {"Window", "Windows", "Iconified",
+	"Themes"};
 
 bool menu_is_builtin(const char *name) {
 	for (size_t i = 0; i < sizeof(builtin) / sizeof(builtin[0]); i++) {

@@ -436,6 +436,17 @@ static bool run_list(struct trinitywm_server *server,
 		case ACTION_SHOWCMDDIALOG:
 			dialog_show(server, DIALOG_COMMAND);
 			break;
+		case ACTION_SETTHEME:
+			/* Later, as reloading frees this list. */
+			free(server->pending_theme);
+			server->pending_theme = strdup(a->arg);
+			if (!server->reconfigure_pending) {
+				server->reconfigure_pending = true;
+				wl_event_loop_add_idle(
+					wl_display_get_event_loop(server->wl_display),
+					idle_reconfigure, server);
+			}
+			break;
 		}
 	}
 	return false;

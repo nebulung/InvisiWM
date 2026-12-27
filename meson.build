@@ -116,7 +116,7 @@ parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
 action_lib = static_library('action', 'src/action.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
 settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c',
-    'src/wallpaper_conf.c'],
+    'src/wallpaper_conf.c', 'src/choices.c'],
   dependencies: [xkbcommon, cairo], link_with: [conf_lib, action_lib])
 
 trinitywm = executable('trinitywm',

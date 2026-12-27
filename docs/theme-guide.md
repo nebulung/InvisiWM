@@ -321,17 +321,18 @@ A menu is a box (`Menu`) holding an optional title line (`Menu.Title`) and
 its lines. A line is an item (`Menu.Item`, or `Menu.Selected` for the one
 the pointer or the arrow keys are on) or a separator (`Menu.Separator`). A
 separator with a label is drawn like the title, in the title's font, with the
-separator's `Text` colour. A line that opens a submenu ends in `Arrow`.
+separator's `Text` colour. A line that opens a submenu ends in `Arrow`; the choice in use, such as
+the current theme in the Themes menu, ends in `Mark`.
 
 | Block | Keys | Defaults |
 |---|---|---|
-| `Menu` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Arrow Overlap Underline IconSize` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, overlap 1, underline yes, icon size 16 |
+| `Menu` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Arrow Mark Overlap Underline IconSize` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, mark `✓`, overlap 1, underline yes, icon size 16 |
 | `Menu.Item` (a line) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the line, padding `12 4 12 4`, the popup's text colour |
 | `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the popup's selected colours |
 | `Menu.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3` |
 | `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | a line 1 px high in `#ffffff33`, padding `6 4 6 4`, text as the title's |
 
-- `Arrow` is text, up to 32 bytes, so any character in the menu font works
+- `Arrow` and `Mark` are text, up to 32 bytes each, so any character in the menu font works
   (`›`, `→`, `»`).
 - `Overlap` is how many pixels a submenu covers of the menu that opened it.
 - `Underline = "no"` hides the line under each line's key letter. The key

@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include "../src/choices.h"
 #include "../src/settings.h"
 
 static int failures;
@@ -571,6 +573,70 @@ static void test_wallpaper(void) {
 	}
 }
 
+static char *slurp(const char *path) {
+	FILE *f = fopen(path, "r");
+	if (!f) {
+		return NULL;
+	}
+	static char buf[8192];
+	size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+	fclose(f);
+	buf[n] = '\0';
+	return buf;
+}
+
+/* choices.conf: written whole, other choices kept, read back as settings,
+ * and put back as it was. */
+static void test_choices(void) {
+	char dir[] = "/tmp/trinitywm-choices.XXXXXX";
+	CHECK(mkdtemp(dir) != NULL);
+	setenv("XDG_CONFIG_HOME", dir, 1);
+	char path[4096];
+	choices_path(path, sizeof(path));
+	char want[4200];
+	snprintf(want, sizeof(want), "%s/trinitywm/choices.conf", dir);
+	CHECK(strcmp(path, want) == 0);
+	char *old = (char *)1, err[300];
+	CHECK(choices_set(path, "General", "Theme", "smoke", &old, err,
+		sizeof(err)));
+	CHECK(old == NULL);
+	CHECK(choices_set(path, "Wallpaper.eDP-1", "Image", "/a \"b\".png",
+		&old, err, sizeof(err)));
+	CHECK(old && strstr(old, "Theme = \"smoke\""));
+	free(old);
+	CHECK(choices_set(path, "General", "Theme", "nostromo", &old, err,
+		sizeof(err)));
+	const char *text = slurp(path);
+	CHECK(text && !strstr(text, "smoke") &&
+		strstr(text, "General { Theme = \"nostromo\" }") &&
+		strstr(text, "Wallpaper { eDP-1 { Image = \"/a \\\"b\\\".png\" } }"));
+	struct conf conf;
+	CHECK(conf_parse_file(&conf, path, NULL, NULL));
+	int got = 0;
+	for (size_t i = 0; i < conf.len; i++) {
+		const struct conf_entry *e = &conf.entries[i];
+		got += strcmp(e->section, "Wallpaper.eDP-1") == 0 &&
+			strcmp(e->value, "/a \"b\".png") == 0;
+		got += strcmp(e->section, "General") == 0 &&
+			strcmp(e->value, "nostromo") == 0;
+	}
+	CHECK(got == 2);
+	conf_finish(&conf);
+	/* Put back: the text before, then no file at all. */
+	CHECK(choices_restore(path, old));
+	text = slurp(path);
+	CHECK(text && strstr(text, "smoke") && !strstr(text, "nostromo"));
+	free(old);
+	CHECK(choices_restore(path, NULL));
+	CHECK(slurp(path) == NULL);
+	CHECK(choices_restore(path, NULL));
+	char sub[4200];
+	snprintf(sub, sizeof(sub), "%s/trinitywm", dir);
+	rmdir(sub);
+	rmdir(dir);
+	unsetenv("XDG_CONFIG_HOME");
+}
+
 int main(int argc, char *argv[]) {
 	test_defaults();
 	test_user();
@@ -583,6 +649,7 @@ int main(int argc, char *argv[]) {
 	test_workspaces();
 	test_keyboard();
 	test_wallpaper();
+	test_choices();
 	if (argc > 1) {
 		test_file(argv[1]);
 	}

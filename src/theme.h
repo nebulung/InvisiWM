@@ -234,6 +234,7 @@ struct theme {
 		struct theme_box padding;   /* room around the rows */
 		char *font;
 		char *arrow;                /* after a submenu's label */
+		char *mark;                 /* after the current choice's */
 		int overlap;                /* a submenu over its parent's edge */
 		bool underline;             /* underline the letter that picks */
 		int icon_size;              /* a line's icon, square; 0: none */

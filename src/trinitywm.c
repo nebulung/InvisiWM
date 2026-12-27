@@ -32,6 +32,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include <glib.h>
+#include "choices.h"
 #include "server.h"
 
 _Static_assert(SETTINGS_MOD_SHIFT == WLR_MODIFIER_SHIFT &&
@@ -56,18 +57,25 @@ static void log_conf_warning(void *data, const char *name, int line,
 
 /* Load the theme named in the settings: from ~/.config/trinitywm/themes/
  * first, then the themes in this source tree, then the installed ones. */
-static struct theme *load_theme(const char *name, int *problems) {
-	char user[4096];
+void theme_dirs(char user[4096], const char *dirs[4]) {
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (xdg && xdg[0]) {
-		snprintf(user, sizeof(user), "%s/trinitywm/themes", xdg);
+		snprintf(user, 4096, "%s/trinitywm/themes", xdg);
 	} else {
-		snprintf(user, sizeof(user), "%s/.config/trinitywm/themes",
+		snprintf(user, 4096, "%s/.config/trinitywm/themes",
 			home ? home : "");
 	}
-	const char *dirs[] = {user, TRINITYWM_SOURCE_THEMES,
-		TRINITYWM_INSTALLED_THEMES, NULL};
+	dirs[0] = user;
+	dirs[1] = TRINITYWM_SOURCE_THEMES;
+	dirs[2] = TRINITYWM_INSTALLED_THEMES;
+	dirs[3] = NULL;
+}
+
+static struct theme *load_theme(const char *name, int *problems) {
+	char user[4096];
+	const char *dirs[4];
+	theme_dirs(user, dirs);
 	struct theme *theme = theme_load(name, dirs, log_conf_warning, problems);
 	wlr_log(WLR_INFO, "Theme: %s", theme->name);
 	return theme;
@@ -104,6 +112,12 @@ static void load_settings(struct settings *settings, const char *path,
 		wlr_log(WLR_INFO, "Settings from %s", path);
 	} else {
 		wlr_log(WLR_INFO, "No settings at %s", path);
+	}
+	/* What was chosen in the menus wins over the user's file. */
+	char choices[4096];
+	choices_path(choices, sizeof(choices));
+	if (conf_add_file(&conf, choices, log_conf_warning, problems)) {
+		wlr_log(WLR_INFO, "Menu choices from %s", choices);
 	}
 	/* Rules for apps that misbehave, after the user's own. */
 	const char *quirks[] = {TRINITYWM_SOURCE_QUIRKS,
@@ -233,7 +247,27 @@ static int reconfigure(struct trinitywm_server *server) {
 void idle_reconfigure(void *data) {
 	struct trinitywm_server *server = data;
 	server->reconfigure_pending = false;
-	reconfigure(server);
+	char *theme = server->pending_theme;
+	server->pending_theme = NULL;
+	if (!theme) {
+		reconfigure(server);
+		return;
+	}
+	/* A theme chosen in a menu: kept in choices.conf, and put back as it
+	 * was if the theme doesn't load. */
+	char path[4096], err[4300];
+	choices_path(path, sizeof(path));
+	char *old = NULL;
+	if (!choices_set(path, "General", "Theme", theme, &old, err,
+			sizeof(err))) {
+		wlr_log(WLR_ERROR, "Theme \"%s\": %s", theme, err);
+	} else if (reconfigure(server) > 0) {
+		wlr_log(WLR_ERROR, "Theme \"%s\" not applied; keeping the old one",
+			theme);
+		choices_restore(path, old);
+	}
+	free(old);
+	free(theme);
 }
 
 /* Strip control characters, so a title can't break the reply's lines. */
@@ -758,6 +792,7 @@ int main(int argc, char *argv[]) {
 	popup_destroy(server.cycle_popup);
 	/* Before the scene takes its nodes. */
 	wallpaper_finish(&server);
+	free(server.pending_theme);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);

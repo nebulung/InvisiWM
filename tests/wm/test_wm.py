@@ -559,6 +559,62 @@ def slideshow(wm):
         "empty: %s" % wallpaper_lines(wm))
 
 
+@test()
+def menu_themes(wm):
+    theme = wm.dir + "/config/trinitywm/themes/walled"
+    shutil.copytree(SOURCE + "/themes/smoke", theme)
+    with open(theme + "/theme.conf") as f:
+        text = f.read().replace('Name   = "Smoke"', 'Name   = "Walled"')
+    with open(theme + "/theme.conf", "w") as f:
+        f.write(text)
+    os.makedirs(wm.dir + "/config/trinitywm/themes/.hidden")
+    os.makedirs(wm.dir + "/config/trinitywm/themes/no-conf")
+
+    def themes():
+        wm.action("ShowMenu Root")
+        rows = menu_rows(wm)
+        check((1, "submenu", "-", "Themes") in rows, "Themes in Root")
+        wm.ctl("menukey", "Escape")
+        wm.action("ShowMenu Themes")
+        lines = [l.split("\t") for l in wm.ctl("popups").splitlines()[1:]
+            if l.startswith("menu\t1\tentry")]
+        wm.ctl("menukey", "Escape")
+        return ([l[4] for l in lines],
+            [l[4] for l in lines if l[-1] == "current"])
+
+    names, current = themes()
+    # A name two themes share has each folder after it.
+    check("Walled" in names and "Smoke" in names and
+        any(n.startswith("Nostromo") for n in names),
+        "every theme, by its name: %s" % names)
+    check(not any("hidden" in n or "no-conf" in n for n in names),
+        "only folders with a theme.conf: %s" % names)
+    check(len(current) == 1 and current[0] in ("Nostromo",
+        "Nostromo (nostromo)"), "the current one marked: %s" % current)
+    # Chosen from the menu: Enter on its line.
+    wm.action("ShowMenu Themes")
+    for _ in range(names.index("Walled")):  # the first is picked
+        wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Return")
+    wait_for("the theme to change", lambda: "Theme: Walled" in wm.log())
+    choices = wm.dir + "/config/trinitywm/choices.conf"
+    with open(choices) as f:
+        check('General { Theme = "walled" }' in f.read(), "kept")
+    check(themes()[1] == ["Walled"], "now marked: %s" % (themes()[1],))
+    # A reload keeps it, even with another theme in trinitywm.conf.
+    wm.write_config('General { Theme = "smoke" }')
+    wm.ctl("reload")
+    check(themes()[1] == ["Walled"], "the menu's choice wins a reload")
+    # One that doesn't load changes nothing, and isn't kept.
+    wm.action("SetTheme nosuch")
+    wait_for("the refusal", lambda: 'Theme "nosuch" not applied' in wm.log())
+    with open(choices) as f:
+        text = f.read()
+    check('Theme = "walled"' in text and "nosuch" not in text,
+        "the old choice kept: %s" % text)
+    check(themes()[1] == ["Walled"], "still Walled")
+
+
 @test('Workspaces { Count = "2" PopupTime = "0" }')
 def menu_window(wm):
     one = wm.open("one")

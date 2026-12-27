@@ -103,6 +103,7 @@ static const struct {
 	{"ShowMenu",    ACTION_SHOWMENU,    ARG_NAME,    IN_ALL},
 	{"ShowSearchDialog", ACTION_SHOWSEARCHDIALOG, ARG_NONE, IN_ALL},
 	{"ShowCmdDialog", ACTION_SHOWCMDDIALOG, ARG_NONE, IN_ALL},
+	{"SetTheme",    ACTION_SETTHEME,    ARG_NAME,    IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names TrinityWM used before. */

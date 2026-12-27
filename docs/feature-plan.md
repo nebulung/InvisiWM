@@ -376,7 +376,10 @@ options in its menus."
 
 1. A Themes submenu: every theme in ~/.config/trinitywm/themes/ and the
    installed themes folder, the current one marked. A click applies it
-   live, no restart and no config editing; the choice is kept.
+   live, no restart and no config editing; the choice is kept. Done Dec
+   27: the SetTheme action writes choices.conf, which TrinityWM reads after
+   trinitywm.conf (never editing the user's file), and puts it back if the
+   theme doesn't load. Later choices go in the same file.
 2. The same pattern for wallpaper, per monitor.
 3. Later: bbLean-style configuration in the menu generally (focus model,
    placement and so on).
