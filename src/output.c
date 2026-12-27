@@ -34,6 +34,8 @@
 #include "server.h"
 
 static void update_frame_scales(struct trinitywm_server *server);
+static void output_place(struct trinitywm_output *output, bool at,
+	int x, int y);
 
 static void output_frame(struct wl_listener *listener, void *data) {
 	/* This function is called every time an output is ready to display a frame,
@@ -43,9 +45,33 @@ static void output_frame(struct wl_listener *listener, void *data) {
 
 	struct wlr_scene_output *scene_output = wlr_scene_get_scene_output(
 		scene, output->wlr_output);
+	if (!scene_output) {
+		return; /* Switched off through output management. */
+	}
 
-	/* Render the scene if needed and commit the output */
-	wlr_scene_output_commit(scene_output, NULL);
+	if (!output->gamma_changed) {
+		wlr_scene_output_commit(scene_output, NULL);
+	} else {
+		/* A night-light client changed the gamma ramp: send it with
+		 * this frame, or drop it if the monitor refuses it. */
+		output->gamma_changed = false;
+		struct wlr_output_state state;
+		wlr_output_state_init(&state);
+		if (wlr_scene_output_build_state(scene_output, &state, NULL)) {
+			struct wlr_gamma_control_v1 *gc =
+				wlr_gamma_control_manager_v1_get_control(
+					output->server->gamma_mgr, output->wlr_output);
+			if (!wlr_gamma_control_v1_apply(gc, &state) ||
+					!wlr_output_test_state(output->wlr_output, &state)) {
+				if (gc) {
+					wlr_gamma_control_v1_send_failed_and_destroy(gc);
+				}
+				wlr_output_state_set_gamma_lut(&state, 0, NULL, NULL, NULL);
+			}
+			wlr_output_commit_state(output->wlr_output, &state);
+		}
+		wlr_output_state_finish(&state);
+	}
 
 	struct timespec now;
 	clock_gettime(CLOCK_MONOTONIC, &now);
@@ -120,6 +146,9 @@ int monitor_hook_run(void *data) {
 	size_t n = 0;
 	struct trinitywm_output *o;
 	wl_list_for_each_reverse(o, &server->outputs, link) {
+		if (!wlr_output_layout_get(server->output_layout, o->wlr_output)) {
+			continue; /* Switched off. */
+		}
 		struct wlr_box b = output_box(server, o->wlr_output);
 		int k = snprintf(list + n, sizeof(list) - n, "%s%s %dx%d+%d+%d",
 			n ? "\n" : "", o->wlr_output->name, b.width, b.height, b.x, b.y);
@@ -137,6 +166,7 @@ int monitor_hook_run(void *data) {
 void layout_change(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, layout_change);
+	output_manager_update(server);
 	layers_arrange(server);
 	views_refit(server);
 	if (server->monitor_hook_timer) {
@@ -146,6 +176,7 @@ void layout_change(struct wl_listener *listener, void *data) {
 
 static void output_destroy(struct wl_listener *listener, void *data) {
 	struct trinitywm_output *output = wl_container_of(listener, output, destroy);
+	output->wlr_output->data = NULL;
 	layers_output_gone(output->server, output->wlr_output);
 	foreign_output_gone(output->server, output->wlr_output);
 
@@ -156,6 +187,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server = output->server;
 	free(output);
 	update_frame_scales(server);
+	output_manager_update(server);
 }
 
 void server_new_output(struct wl_listener *listener, void *data) {
@@ -192,6 +224,7 @@ void server_new_output(struct wl_listener *listener, void *data) {
 	struct trinitywm_output *output = calloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
+	wlr_output->data = output;
 
 	/* Sets up a listener for the frame event. */
 	output->frame.notify = output_frame;
@@ -216,11 +249,169 @@ void server_new_output(struct wl_listener *listener, void *data) {
 	 * display, which Wayland clients can see to find out information about the
 	 * output (such as DPI, scale factor, manufacturer, etc).
 	 */
-	struct wlr_output_layout_output *l_output = wlr_output_layout_add_auto(server->output_layout,
-		wlr_output);
-	struct wlr_scene_output *scene_output = wlr_scene_output_create(server->scene, wlr_output);
-	wlr_scene_output_layout_add_output(server->scene_layout, l_output, scene_output);
+	output_place(output, false, 0, 0);
 	update_frame_scales(server);
+}
+
+/* Put a monitor in the layout, at x,y or to the right of the others, and
+ * give it a place in the scene if it has none. */
+static void output_place(struct trinitywm_output *output, bool at,
+		int x, int y) {
+	struct trinitywm_server *server = output->server;
+	struct wlr_output *wo = output->wlr_output;
+	struct wlr_output_layout_output *lo = at ?
+		wlr_output_layout_add(server->output_layout, wo, x, y) :
+		wlr_output_layout_add_auto(server->output_layout, wo);
+	if (lo && !wlr_scene_get_scene_output(server->scene, wo)) {
+		struct wlr_scene_output *so = wlr_scene_output_create(server->scene, wo);
+		wlr_scene_output_layout_add_output(server->scene_layout, lo, so);
+	}
+}
+
+/* Tell output-management clients (wlr-randr, kanshi) how the monitors are
+ * set up now. */
+void output_manager_update(struct trinitywm_server *server) {
+	if (!server->output_mgr) {
+		return;
+	}
+	struct wlr_output_configuration_v1 *config =
+		wlr_output_configuration_v1_create();
+	if (!config) {
+		return;
+	}
+	struct trinitywm_output *o;
+	wl_list_for_each(o, &server->outputs, link) {
+		struct wlr_output_configuration_head_v1 *head =
+			wlr_output_configuration_head_v1_create(config, o->wlr_output);
+		if (!head) {
+			continue;
+		}
+		struct wlr_output_layout_output *lo =
+			wlr_output_layout_get(server->output_layout, o->wlr_output);
+		head->state.enabled = lo != NULL;
+		if (lo) {
+			head->state.x = lo->x;
+			head->state.y = lo->y;
+		}
+	}
+	wlr_output_manager_v1_set_configuration(server->output_mgr, config);
+}
+
+/* Test, or apply, a whole configuration from an output-management client.
+ * Every monitor is tested first, so a bad request changes nothing. Applying
+ * then commits each in turn: a monitor that refuses then is reported as a
+ * failure, and the ones before it keep their new state. */
+static bool output_config_run(struct trinitywm_server *server,
+		struct wlr_output_configuration_v1 *config, bool apply) {
+	struct wlr_output_configuration_head_v1 *head;
+	bool ok = true;
+	wl_list_for_each(head, &config->heads, link) {
+		struct wlr_output_state state;
+		wlr_output_state_init(&state);
+		wlr_output_head_v1_state_apply(&head->state, &state);
+		ok = ok && wlr_output_test_state(head->state.output, &state);
+		wlr_output_state_finish(&state);
+	}
+	if (!ok || !apply) {
+		return ok;
+	}
+	wl_list_for_each(head, &config->heads, link) {
+		struct wlr_output *wo = head->state.output;
+		struct wlr_output_state state;
+		wlr_output_state_init(&state);
+		wlr_output_head_v1_state_apply(&head->state, &state);
+		bool done = wlr_output_commit_state(wo, &state);
+		wlr_output_state_finish(&state);
+		if (!done) {
+			ok = false;
+			continue;
+		}
+		struct trinitywm_output *o = wo->data;
+		if (!o) {
+			continue;
+		}
+		if (head->state.enabled) {
+			output_place(o, true, head->state.x, head->state.y);
+		} else {
+			/* Its scene output goes with its place in the layout;
+			 * its panels close, as when it is unplugged. */
+			layers_output_gone(server, wo);
+			foreign_output_gone(server, wo);
+			wlr_output_layout_remove(server->output_layout, wo);
+		}
+	}
+	update_frame_scales(server);
+	return ok;
+}
+
+static void output_mgr_apply(struct wl_listener *listener, void *data) {
+	struct trinitywm_server *server =
+		wl_container_of(listener, server, output_mgr_apply);
+	struct wlr_output_configuration_v1 *config = data;
+	if (output_config_run(server, config, true)) {
+		wlr_output_configuration_v1_send_succeeded(config);
+	} else {
+		wlr_output_configuration_v1_send_failed(config);
+	}
+	wlr_output_configuration_v1_destroy(config);
+	output_manager_update(server);
+}
+
+static void output_mgr_test(struct wl_listener *listener, void *data) {
+	struct trinitywm_server *server =
+		wl_container_of(listener, server, output_mgr_test);
+	struct wlr_output_configuration_v1 *config = data;
+	if (output_config_run(server, config, false)) {
+		wlr_output_configuration_v1_send_succeeded(config);
+	} else {
+		wlr_output_configuration_v1_send_failed(config);
+	}
+	wlr_output_configuration_v1_destroy(config);
+}
+
+static void set_gamma(struct wl_listener *listener, void *data) {
+	struct trinitywm_server *server =
+		wl_container_of(listener, server, set_gamma);
+	const struct wlr_gamma_control_manager_v1_set_gamma_event *event = data;
+	struct trinitywm_output *o = event->output->data;
+	if (o) {
+		o->gamma_changed = true;
+		wlr_output_schedule_frame(event->output);
+	}
+}
+
+static void output_power_set_mode(struct wl_listener *listener, void *data) {
+	const struct wlr_output_power_v1_set_mode_event *event = data;
+	struct wlr_output_state state;
+	wlr_output_state_init(&state);
+	wlr_output_state_set_enabled(&state,
+		event->mode == ZWLR_OUTPUT_POWER_V1_MODE_ON);
+	wlr_output_commit_state(event->output, &state);
+	wlr_output_state_finish(&state);
+}
+
+/* The globals for screenshots, screen sharing, night light, monitor
+ * set-up and monitor power. */
+void outputs_init(struct trinitywm_server *server) {
+	struct wl_display *d = server->wl_display;
+	wlr_xdg_output_manager_v1_create(d, server->output_layout);
+	wlr_screencopy_manager_v1_create(d);
+	wlr_export_dmabuf_manager_v1_create(d);
+
+	server->gamma_mgr = wlr_gamma_control_manager_v1_create(d);
+	server->set_gamma.notify = set_gamma;
+	wl_signal_add(&server->gamma_mgr->events.set_gamma, &server->set_gamma);
+
+	server->output_mgr = wlr_output_manager_v1_create(d);
+	server->output_mgr_apply.notify = output_mgr_apply;
+	wl_signal_add(&server->output_mgr->events.apply, &server->output_mgr_apply);
+	server->output_mgr_test.notify = output_mgr_test;
+	wl_signal_add(&server->output_mgr->events.test, &server->output_mgr_test);
+
+	server->output_power_mgr = wlr_output_power_manager_v1_create(d);
+	server->output_power_set_mode.notify = output_power_set_mode;
+	wl_signal_add(&server->output_power_mgr->events.set_mode,
+		&server->output_power_set_mode);
 }
 
 /* The largest scale of any output, so frames stay sharp on all of them. */

@@ -412,6 +412,8 @@ int main(int argc, char *argv[]) {
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
 	wlr_primary_selection_v1_device_manager_create(server.wl_display);
+	/* Clipboard managers (wl-clipboard's watchers, cliphist). */
+	wlr_data_control_manager_v1_create(server.wl_display);
 
 	/* Creates an output layout, which a wlroots utility for working with an
 	 * arrangement of screens in a physical layout. */
@@ -433,6 +435,7 @@ int main(int argc, char *argv[]) {
 	 */
 	server.scene = wlr_scene_create();
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
+	outputs_init(&server);
 	server.inhibit_mgr =
 		wlr_keyboard_shortcuts_inhibit_v1_create(server.wl_display);
 	server.new_inhibitor.notify = handle_new_inhibitor;

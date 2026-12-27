@@ -23,23 +23,30 @@
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_compositor.h>
+#include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_data_device.h>
+#include <wlr/types/wlr_export_dmabuf_v1.h>
+#include <wlr/types/wlr_gamma_control_v1.h>
 #include <wlr/types/wlr_input_device.h>
 #include <wlr/types/wlr_keyboard.h>
 #include <wlr/types/wlr_keyboard_shortcuts_inhibit_v1.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
+#include <wlr/types/wlr_output_management_v1.h>
+#include <wlr/types/wlr_output_power_management_v1.h>
 #include <wlr/types/wlr_pointer.h>
 #include <wlr/types/wlr_primary_selection.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
 #include <wlr/types/wlr_scene.h>
+#include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_server_decoration.h>
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/types/wlr_xdg_decoration_v1.h>
+#include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
 #include <wlr/xcursor.h>
@@ -226,6 +233,13 @@ struct trinitywm_server {
 
 	struct wlr_output_layout *output_layout;
 	struct wl_listener layout_change;
+	struct wlr_gamma_control_manager_v1 *gamma_mgr;
+	struct wl_listener set_gamma;
+	struct wlr_output_manager_v1 *output_mgr;
+	struct wl_listener output_mgr_apply;
+	struct wl_listener output_mgr_test;
+	struct wlr_output_power_manager_v1 *output_power_mgr;
+	struct wl_listener output_power_set_mode;
 	struct wl_list outputs;
 	struct wl_listener new_output;
 };
@@ -239,6 +253,8 @@ struct trinitywm_output {
 	struct wl_listener destroy;
 	/* The monitor less the exclusive zones of layer-shell panels. */
 	struct wlr_box usable;
+	/* A gamma ramp is waiting to go out with the next frame. */
+	bool gamma_changed;
 };
 
 struct trinitywm_keyboard {
@@ -365,6 +381,8 @@ void show_desktop_end(struct trinitywm_server *server);
 
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
+void outputs_init(struct trinitywm_server *server);
+void output_manager_update(struct trinitywm_server *server);
 void views_refit(struct trinitywm_server *server);
 int monitor_hook_run(void *data);
 

@@ -65,6 +65,12 @@ xdg_shell_header = custom_target('xdg-shell-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
+output_power_header = custom_target('wlr-output-power-management-unstable-v1-protocol.h',
+  input: 'protocols/wlr-output-power-management-unstable-v1.xml',
+  output: 'wlr-output-power-management-unstable-v1-protocol.h',
+  command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+
 layer_shell_header = custom_target('wlr-layer-shell-unstable-v1-protocol.h',
   input: 'protocols/wlr-layer-shell-unstable-v1.xml',
   output: 'wlr-layer-shell-unstable-v1-protocol.h',
@@ -82,7 +88,8 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
-   'src/popup.c', 'src/layer.c', 'src/foreign.c', xdg_shell_header, layer_shell_header],
+   'src/popup.c', 'src/layer.c', 'src/foreign.c', xdg_shell_header, layer_shell_header,
+   output_power_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm,
     m],
   link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib],
@@ -139,6 +146,7 @@ endforeach
 foreach name, xml : {
   'wlr-layer-shell': 'protocols/wlr-layer-shell-unstable-v1.xml',
   'wlr-foreign-toplevel': 'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
+  'wlr-output-management': 'protocols/wlr-output-management-unstable-v1.xml',
 }
   foreach kind : ['client-header', 'private-code']
     test_client_src += custom_target(name + '-' + kind,

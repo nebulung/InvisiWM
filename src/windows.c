@@ -953,6 +953,9 @@ static struct wlr_output *find_monitor(struct trinitywm_server *server,
 	bool number = end != spec && *end == '\0';
 	struct trinitywm_output *o;
 	wl_list_for_each_reverse(o, &server->outputs, link) {
+		if (!wlr_output_layout_get(server->output_layout, o->wlr_output)) {
+			continue; /* Switched off. */
+		}
 		if (number ? --n == 0 : strcasecmp(o->wlr_output->name, spec) == 0) {
 			return o->wlr_output;
 		}

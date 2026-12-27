@@ -713,6 +713,44 @@ def monitor_hook(wm):
         % SCREEN)
 
 
+SESSION_GLOBALS = ("zwlr_screencopy_manager_v1", "zwlr_export_dmabuf_manager_v1",
+    "zwlr_data_control_manager_v1", "zwlr_gamma_control_manager_v1",
+    "zwlr_output_manager_v1", "zwlr_output_power_manager_v1",
+    "zxdg_output_manager_v1")
+
+
+@test('General { MonitorHook = '
+    '"echo \\"\\$TRINITYWM_MONITORS\\" > \\$HOME/hook.out" }')
+def output_management(wm):
+    """A wlr-randr-style client moves the monitor, switches it off and
+    back on; windows still draw after."""
+    path = os.path.join(wm.dir, "hook.out")
+    def hook(text):
+        return os.path.exists(path) and open(path).read() == text
+    wait_for("MonitorHook at the start", lambda:
+        hook("HEADLESS-1 %dx%d+0+0\n" % SCREEN))
+    tool = wm.client("randr")
+    wait_for("the session globals", lambda: all(
+        "global " + g in tool.lines() for g in SESSION_GLOBALS))
+    tool.send("outputs")
+    wait_for("the monitor list", lambda: "outputs done" in tool.lines())
+    tool.send("outon 100 50")
+    wait_for("the move to apply", lambda: "outputs applied" in tool.lines())
+    wait_for("MonitorHook to see it", lambda:
+        hook("HEADLESS-1 %dx%d+100+50\n" % SCREEN))
+    tool.send("outoff")
+    wait_for("switching off to apply", lambda:
+        tool.lines().count("outputs applied") == 2)
+    wait_for("MonitorHook to see no monitor", lambda: hook("\n"))
+    tool.send("outon 0 0")
+    wait_for("switching on to apply", lambda:
+        tool.lines().count("outputs applied") == 3)
+    wait_for("MonitorHook to see it back", lambda:
+        hook("HEADLESS-1 %dx%d+0+0\n" % SCREEN))
+    wm.open("one")
+    wm.expect_focus("one", "after the monitor came back")
+
+
 # ---- Theme ------------------------------------------------------------------
 
 SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'
