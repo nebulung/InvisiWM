@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #define _GNU_SOURCE /* FNM_CASEFOLD */
 #include "action.h"
+#include "options.h"
 
 #include <ctype.h>
 #include <fnmatch.h>
@@ -20,6 +21,7 @@ enum arg_kind {
 	ARG_WHERE,   /* optional: last (the default) or current */
 	ARG_NAME,    /* required: one word, or quoted */
 	ARG_WALLPAPER, /* a monitor, then optionally a picture, each quoted */
+	ARG_OPTION,    /* an option's name, then optionally one of its values */
 };
 
 /* Workspace words: Openbox's, and the compass names it also takes. */
@@ -106,6 +108,7 @@ static const struct {
 	{"ShowCmdDialog", ACTION_SHOWCMDDIALOG, ARG_NONE, IN_ALL},
 	{"SetTheme",    ACTION_SETTHEME,    ARG_NAME,    IN_ALL},
 	{"SetWallpaper", ACTION_SETWALLPAPER, ARG_WALLPAPER, IN_ALL},
+	{"SetOption", ACTION_SETOPTION, ARG_OPTION, IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names TrinityWM used before. */
@@ -387,6 +390,32 @@ static char *wallpaper_arg(const char *s, const char *end) {
 	return out;
 }
 
+/* SetOption's name, and its value after a tab if one was given: only
+ * those options.h knows. */
+static char *option_arg(const char *s, const char *end) {
+	char *name = take_word(&s, end, 64);
+	const struct trinity_option *o = name ? option_find(name) : NULL;
+	if (!o) {
+		free(name);
+		return NULL;
+	}
+	if (s == end) {
+		return name;
+	}
+	char *value = take_word(&s, end, 200);
+	if (!value || s != end || !option_value_find(o, value)) {
+		free(name);
+		free(value);
+		return NULL;
+	}
+	size_t n = strlen(name) + strlen(value) + 2;
+	char *out = malloc(n);
+	snprintf(out, n, "%s\t%s", name, value);
+	free(name);
+	free(value);
+	return out;
+}
+
 /* One plain action, from p->s to end, both already trimmed. */
 static bool parse_plain(struct parse *p, struct action_list *out,
 		const char *s, const char *end) {
@@ -529,6 +558,17 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			}
 			push(out, (struct action){ .type = actions[i].type,
 				.arg = xstrndup(a, b - a) });
+			return true;
+		}
+		if (actions[i].arg == ARG_OPTION) {
+			char *value = option_arg(arg, end);
+			if (!value) {
+				return fail(p, "%s needs a name from the Settings menu, "
+					"such as Focus, then one of its values in quotes, or "
+					"nothing to go back to the settings", actions[i].name);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.arg = value });
 			return true;
 		}
 		if (actions[i].arg == ARG_WALLPAPER) {
@@ -864,7 +904,8 @@ static void put_list(struct out *o, const struct action_list *list) {
 		const struct action *a = &list->v[i];
 		put(o, "%s%s", i ? "; " : "", action_name(a->type));
 		const char *tab = a->arg ? strchr(a->arg, '\t') : NULL;
-		if (a->type == ACTION_SETWALLPAPER && tab) {
+		if ((a->type == ACTION_SETWALLPAPER || a->type == ACTION_SETOPTION) &&
+				tab) {
 			put(o, " %.*s \"%s\"", (int)(tab - a->arg), a->arg, tab + 1);
 		} else if (a->arg && a->type == ACTION_SHOWMENU &&
 				strchr(a->arg, ' ')) {

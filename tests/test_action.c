@@ -187,6 +187,20 @@ int main(void) {
 	RT("SetWallpaper a/b a.png", K, wp_err);
 	RT("SetWallpaper eDP-1 a b", K, wp_err);
 	RT("SetWallpaper eDP-1 \"a", K, "ERR: a quote is not closed");
+	/* SetOption: only the names and values options.h knows. */
+	RT("SetOption Focus", K, "SetOption Focus");
+	RT("SetOption Focus \"None\"", K, "SetOption Focus \"None\"");
+	RT("SetOption Focus \"Focus; Raise\"; Raise", K,
+		"SetOption Focus \"Focus; Raise\"; Raise");
+	RT("SetOption Workspaces 3", K, "SetOption Workspaces \"3\"");
+	const char *opt_err = "ERR: SetOption needs a name from the Settings "
+		"menu, such as Focus, then one of its values in quotes, or nothing "
+		"to go back to the settings";
+	RT("SetOption", K, opt_err);
+	RT("SetOption MonitorHook \"rm -rf\"", K, opt_err);
+	RT("SetOption Workspaces 64", K, opt_err);
+	RT("SetOption Focus \"Close\"", K, opt_err);
+	RT("SetOption Focus None extra", K, opt_err);
 	RT("showmenu \"My Apps\"; Raise", ACTION_IN_MENU,
 		"ShowMenu \"My Apps\"; Raise");
 	RT("ShowMenu 'Window'", M, "ShowMenu Window");

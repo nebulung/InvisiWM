@@ -28,6 +28,7 @@
 #include "choices.h"
 #include "draw.h"
 #include "menu.h"
+#include "options.h"
 #include "png.h"
 
 #define MENU_DEPTH 16
@@ -373,12 +374,11 @@ static void fill_themes(struct menu_ui *ui, struct level *l) {
  * folder; "" is the monitor's first menu. */
 #define WALLPAPER_MENU "@Wallpaper:"
 
-/* What choices.conf holds for monitor's Image: a malloc'd string, or NULL
+/* What choices.conf holds for section's key: a malloc'd string, or NULL
  * if it holds nothing (the settings are used). */
-static char *wallpaper_choice(const char *monitor) {
-	char path[4096], section[128];
+static char *choice_get(const char *section, const char *key) {
+	char path[4096];
 	choices_path(path, sizeof(path));
-	snprintf(section, sizeof(section), "Wallpaper.%s", monitor);
 	struct conf conf;
 	conf_init(&conf);
 	conf.untrusted = true;
@@ -386,7 +386,7 @@ static char *wallpaper_choice(const char *monitor) {
 	if (conf_add_file(&conf, path, NULL, NULL)) {
 		for (size_t i = 0; i < conf.len; i++) {
 			if (strcasecmp(conf.entries[i].section, section) == 0 &&
-					strcasecmp(conf.entries[i].key, "Image") == 0) {
+					strcasecmp(conf.entries[i].key, key) == 0) {
 				free(found);
 				found = strdup(conf.entries[i].value);
 			}
@@ -394,6 +394,55 @@ static char *wallpaper_choice(const char *monitor) {
 	}
 	conf_finish(&conf);
 	return found;
+}
+
+/* What choices.conf holds for monitor's Image, as choice_get. */
+static char *wallpaper_choice(const char *monitor) {
+	char section[128];
+	snprintf(section, sizeof(section), "Wallpaper.%s", monitor);
+	return choice_get(section, "Image");
+}
+
+/* Settings: each option of options.h, its menu "@Option:" and its name,
+ * with "From the settings" and its values; the one chosen is marked. */
+#define OPTION_MENU "@Option:"
+
+static void fill_settings(struct menu_ui *ui, struct level *l,
+		const char *name) {
+	if (strncmp(name, OPTION_MENU, strlen(OPTION_MENU)) != 0) {
+		l->title = strdup("Settings");
+		for (size_t i = 0; i < OPTIONS; i++) {
+			char menu[100];
+			snprintf(menu, sizeof(menu), OPTION_MENU "%s", options[i].name);
+			add_own(l, MENU_SUBMENU, options[i].label, false, NULL, menu, 0);
+			char *choice = choice_get(options[i].section, options[i].key);
+			l->rows[l->nrows - 1].current = choice != NULL;
+			free(choice);
+		}
+		return;
+	}
+	const struct trinity_option *o = option_find(name + strlen(OPTION_MENU));
+	if (!o) {
+		add_own(l, MENU_SEPARATOR, "No such setting", true, NULL, NULL, 0);
+		return;
+	}
+	int unused = -1;
+	char *title = menu_label(o->label, &unused);
+	l->title = title;
+	char *choice = choice_get(o->section, o->key);
+	char actions[300];
+	snprintf(actions, sizeof(actions), "SetOption %s", o->name);
+	add_own(l, MENU_ENTRY, "From the _settings", false, actions, NULL, 0);
+	l->rows[l->nrows - 1].current = !choice;
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	for (int i = 0; i < OPTION_MAX_VALUES && o->values[i].value; i++) {
+		snprintf(actions, sizeof(actions), "SetOption %s \"%s\"", o->name,
+			o->values[i].value);
+		add_own(l, MENU_ENTRY, o->values[i].label, false, actions, NULL, 0);
+		l->rows[l->nrows - 1].current = choice &&
+			strcmp(choice, o->values[i].value) == 0;
+	}
+	free(choice);
 }
 
 /* A path an action can carry as it is, in quotes. */
@@ -674,6 +723,9 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 	} else if (strcasecmp(name, "Wallpapers") == 0 ||
 			strncmp(name, WALLPAPER_MENU, strlen(WALLPAPER_MENU)) == 0) {
 		fill_wallpapers(ui, l, name);
+	} else if (strcasecmp(name, "Settings") == 0 ||
+			strncmp(name, OPTION_MENU, strlen(OPTION_MENU)) == 0) {
+		fill_settings(ui, l, name);
 	} else if (strcmp(name, "@SendTo") == 0) {
 		fill_send_to(ui, l);
 	} else {

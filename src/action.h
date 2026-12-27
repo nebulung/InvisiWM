@@ -92,6 +92,9 @@ enum action_type {
 	ACTION_SETWALLPAPER,       /* arg: a monitor's name, then a tab and a
 	                            * picture or folder ("" for the colour
 	                            * alone); no tab: back to the settings */
+	ACTION_SETOPTION,          /* arg: an option's name (options.h), then a
+	                            * tab and one of its values; no tab: back
+	                            * to the settings */
 };
 
 /* Workspaces named by where they are, rather than by number. */

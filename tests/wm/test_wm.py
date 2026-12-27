@@ -687,6 +687,66 @@ def menu_wallpapers(wm):
         "only the wallpaper choice dropped: %s" % text)
 
 
+@test()
+def menu_settings(wm):
+    choices = wm.dir + "/config/trinitywm/choices.conf"
+
+    def current(level):
+        return [l.split("\t")[4] for l in wm.ctl("popups").splitlines()
+            if l.startswith("menu\t%d\t" % level) and l.endswith("\tcurrent")]
+
+    def kept():
+        try:
+            with open(choices) as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+
+    wm.action("ShowMenu Root")
+    check((1, "submenu", "-", "Settings") in menu_rows(wm),
+        "Settings in Root: %s" % menu_rows(wm))
+    wm.ctl("menukey", "Escape")
+    wm.action("ShowMenu Settings")
+    rows = menu_rows(wm)
+    check(rows[0][3] == "Focus" and len(rows) == 11 and not current(1),
+        "every setting, none chosen: %s" % rows)
+    # Click to focus, by keyboard: into Focus, past "From the settings".
+    wm.ctl("menukey", "Right")
+    check([r[3] for r in menu_rows(wm) if r[0] == 2 and
+        r[1] != "separator"][:2] ==
+        ["From the settings", "Click to focus"] and
+        current(2) == ["From the settings"], "Focus's lines: %s" %
+        menu_rows(wm))
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Return")
+    wait_for("the choice to be kept", lambda: "None" in kept())
+    check("Mouse" in kept() and "Any" in kept(), "where: %s" % kept())
+    wait_for("the reload", lambda: "Menu choices from" in wm.log())
+    wm.action("ShowMenu Settings")
+    check(current(1) == ["Focus"], "Focus chosen: %s" % current(1))
+    wm.ctl("menukey", "Right")
+    check(current(2) == ["Click to focus"], "marked: %s" % current(2))
+    wm.ctl("menukey", "Escape")
+    wm.ctl("menukey", "Escape")
+    # The semicolon in a value survives the trip through choices.conf.
+    wm.action('SetOption Focus "Focus; Raise"')
+    wait_for("raise too", lambda: "Focus; Raise" in kept())
+    # A setting that shows at once: the number of workspaces.
+    wm.action('SetOption Workspaces "2"')
+    wait_for("two workspaces",
+        lambda: len(wm.ctl("workspaces").splitlines()) == 3)
+    wm.action("SetOption Workspaces")
+    wait_for("back to the settings' four",
+        lambda: len(wm.ctl("workspaces").splitlines()) == 5)
+    check("Focus; Raise" in kept() and "Count" not in kept(),
+        "only that choice dropped: %s" % kept())
+    check("skipped" not in wm.log() and "unknown" not in wm.log(),
+        "no warnings: %s" % wm.log()[-600:])
+    # A name or value not in the list is refused.
+    wm.ctl("action", 'SetOption MonitorHook "touch /tmp/x"',
+        fails=True)
+
+
 @test('Workspaces { Count = "2" PopupTime = "0" }')
 def menu_window(wm):
     one = wm.open("one")

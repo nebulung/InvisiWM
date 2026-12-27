@@ -31,6 +31,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include "options.h"
 #include "server.h"
 
 /* Run a shell command, detached: the child forks again and exits, so the
@@ -63,6 +64,19 @@ static void choose(struct trinitywm_server *server, const struct action *a) {
 		c->key = strdup("Theme");
 		c->value = strdup(a->arg);
 		c->checked = true;
+	} else if (a->type == ACTION_SETOPTION) {
+		const char *tab = strchr(a->arg, '\t');
+		char name[80];
+		snprintf(name, sizeof(name), "%.*s",
+			tab ? (int)(tab - a->arg) : (int)strlen(a->arg), a->arg);
+		const struct trinity_option *o = option_find(name);
+		if (!o) {
+			free(c);
+			return;
+		}
+		c->section = strdup(o->section);
+		c->key = strdup(o->key);
+		c->value = tab ? strdup(tab + 1) : NULL;
 	} else {
 		const char *tab = strchr(a->arg, '\t');
 		size_t n = (tab ? (size_t)(tab - a->arg) : strlen(a->arg)) + 11;
@@ -459,6 +473,7 @@ static bool run_list(struct trinitywm_server *server,
 			break;
 		case ACTION_SETTHEME:
 		case ACTION_SETWALLPAPER:
+		case ACTION_SETOPTION:
 			/* Later, as reloading frees this list. */
 			choose(server, a);
 			if (!server->reconfigure_pending) {

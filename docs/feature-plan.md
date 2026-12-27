@@ -407,7 +407,15 @@ options in its menus."
    folder". SetWallpaper writes `Wallpaper.<monitor> Image` to choices.conf;
    the way to the choice is marked. Thumbnails as icons are later work.
 3. Later: bbLean-style configuration in the menu generally (focus model,
-   placement and so on).
+   placement and so on). Done Dec 27: a built-in Settings menu (in Root)
+   with focus model (click, follows the mouse, follows and raises), new
+   windows take focus, placement, monitor to open on, edge and window
+   snapping, workspace count and wrap, Alt-Tab list, blur and live blur.
+   Each offers "From the settings" and its values, the chosen one
+   marked; SetOption NAME "VALUE" writes choices.conf as the Themes menu
+   does. Only names and values in src/options.h are accepted, so a menu
+   (or a program piping one) can't write anything else, such as
+   MonitorHook. Adding a setting is one line there.
 
 ## 18. Decisions needed from you
 
