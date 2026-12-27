@@ -207,5 +207,7 @@ const struct theme *theme_pick(const struct theme *theme, unsigned kinds);
 
 /* The smallest width a resize zone can have, whatever the theme says. */
 #define THEME_MIN_GRAB 4
+/* The largest width or height a theme picture may have (§19). */
+#define THEME_MAX_IMAGE_SIDE 4096
 
 #endif

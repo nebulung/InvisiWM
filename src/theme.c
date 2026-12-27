@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <math.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -488,6 +489,12 @@ static void get_shadow(struct loader *ld, struct theme *t) {
 	}
 }
 
+static cairo_status_t read_png(void *closure, unsigned char *data,
+		unsigned int length) {
+	return fread(data, 1, length, closure) == length ?
+		CAIRO_STATUS_SUCCESS : CAIRO_STATUS_READ_ERROR;
+}
+
 /* A PNG from the theme's folder, as ARGB32, or NULL with a warning. */
 static cairo_surface_t *get_image(struct loader *ld, const char *section,
 		const char *key) {
@@ -502,7 +509,37 @@ static cairo_surface_t *get_image(struct loader *ld, const char *section,
 	}
 	char path[4096];
 	snprintf(path, sizeof(path), "%s/%s", ld->dir, e->value);
-	cairo_surface_t *png = cairo_image_surface_create_from_png(path);
+	FILE *f = fopen(path, "rb");
+	if (!f) {
+		warnf(ld, e, "%s %s: can't load \"%s\": file not found; skipped",
+			section, key, e->value);
+		return NULL;
+	}
+	/* Check the size in the header before decoding, so a theme can't
+	 * make the compositor allocate a huge picture (§19). */
+	unsigned char head[24];
+	static const unsigned char sig[] = {0x89, 'P', 'N', 'G', '\r', '\n',
+		0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+	if (fread(head, 1, sizeof(head), f) == sizeof(head) &&
+			memcmp(head, sig, sizeof(sig)) == 0) {
+		uint32_t w = (uint32_t)head[16] << 24 | head[17] << 16 |
+			head[18] << 8 | head[19];
+		uint32_t h = (uint32_t)head[20] << 24 | head[21] << 16 |
+			head[22] << 8 | head[23];
+		if (w > THEME_MAX_IMAGE_SIDE || h > THEME_MAX_IMAGE_SIDE) {
+			warnf(ld, e, "%s %s: \"%s\" is %ux%u; pictures may be at "
+				"most %dx%d; skipped", section, key, e->value,
+				(unsigned)w, (unsigned)h, THEME_MAX_IMAGE_SIDE,
+				THEME_MAX_IMAGE_SIDE);
+			fclose(f);
+			return NULL;
+		}
+	}
+	rewind(f);
+	/* Decode the file already opened and checked, not the path again. */
+	cairo_surface_t *png = cairo_image_surface_create_from_png_stream(
+		read_png, f);
+	fclose(f);
 	if (cairo_surface_status(png) != CAIRO_STATUS_SUCCESS) {
 		/* Cairo reports a file that isn't a PNG as "out of memory". */
 		warnf(ld, e, "%s %s: can't load \"%s\": %s; skipped", section,

@@ -328,7 +328,8 @@ Each milestone is a set of small commits that build and run nested.
 | 5 | Per-app rules; placement list + Smart; snapping; keyboard move/resize; layers; focus policy; urgency | Step 4: variants |
 | 6 | Workspaces, multi-monitor, layer-shell, foreign-toplevel, Alt-Tab popup | Step 5: shadows |
 | S | Session: login entry, XWayland, lock, idle, screencopy and portals, clipboard, output management (§14). After this it can replace the desktop. | — |
-| 7 | Menus (incl. dynamic), search and command dialogs | Texture parts |
+| 7 | Menus (incl. dynamic), search and command dialogs; a Super tap opens the root menu | Texture parts; theme keys for menus and dialogs |
+| B | Blur behind glass (after 7). wlroots 0.17 can't blur: a wlroots upgrade or our own render pass, decided when it starts. Polish, not structure; Nostromo works without it. | — |
 
 ## 18. Decisions needed from you
 

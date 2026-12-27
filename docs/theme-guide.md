@@ -345,7 +345,7 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a coloured copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
 | **Drop shadow** | Works today | §4. |
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
-| **Blur behind the glass** | **NOT YET**, and no milestone is set | wlroots 0.17's scene renderer can't blur, so this needs a custom render pass or a move to a wlroots-based renderer that can. Ask Stitch to assign it a milestone. Until then the glass is clear-tinted, not frosted. Painted frosting (noise over the glass) is a reasonable stand-in. |
+| **Blur behind the glass** | **NOT YET**: after milestone 7 | wlroots 0.17's scene renderer can't blur, so this needs a custom render pass or a newer wlroots that can; that choice is made when the work starts. Until then the glass is clear-tinted, not frosted. Painted frosting (noise over the glass) is a reasonable stand-in. |
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | **NOT YET**, milestone 7 | Until then, everything is PNG art. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | **NOT YET**, milestone 7 | Menus will be drawn by TrinityWM and skinned by the theme. |
 | **Search and command dialogs** | **NOT YET**, milestone 7 | |
@@ -486,11 +486,10 @@ TrinityWM writes its log to standard error:
 For quick checking while you work, run a nested copy of TrinityWM from a
 terminal inside Cinnamon, and watch its output as you edit and reload.
 
-**A known gap in the hardening.** §19 asks for capped picture dimensions. The
-loader doesn't check a PNG's width and height before decoding it. libpng's own
-limits and a failed allocation do stop it (the picture is then reported as
-unreadable), but a huge PNG can briefly use a lot of memory. This is set for a
-fix before the parser-fuzzing work.
+**Picture size limit.** A picture may be at most 4096 pixels wide and 4096
+high. The loader reads the size from the PNG header before decoding, and
+skips a bigger picture with a warning such as `"bg.png" is 8000x600;
+pictures may be at most 4096x4096; skipped`.
 
 ---
 

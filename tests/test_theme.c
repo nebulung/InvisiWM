@@ -135,6 +135,25 @@ static void test_broken_picture(void) {
 	theme_destroy(t);
 }
 
+/* A header claiming a huge picture is refused before it is decoded. */
+static void test_huge_picture(void) {
+	fresh_copy();
+	char path[512];
+	snprintf(path, sizeof(path), "%s/close-hover.png", tmp);
+	static const unsigned char head[] = {0x89, 'P', 'N', 'G', '\r', '\n',
+		0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R',
+		0, 1, 0x86, 0xa0, 0, 0, 0, 10, 8, 6, 0, 0, 0};  /* 100000x10 */
+	FILE *f = fopen(path, "wb");
+	fwrite(head, 1, sizeof(head), f);
+	fclose(f);
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(strstr(last_warning, "100000x10") != NULL);
+	CHECK(t->buttons[THEME_BUTTON_CLOSE].image[THEME_BUTTON_HOVER] ==
+		t->buttons[THEME_BUTTON_CLOSE].image[THEME_BUTTON_NORMAL]);
+	theme_destroy(t);
+}
+
 static void write_conf(const char *text) {
 	char path[512];
 	snprintf(path, sizeof(path), "%s/theme.conf", tmp);
@@ -407,6 +426,7 @@ int main(int argc, char *argv[]) {
 	test_smoke();
 	test_missing_pictures();
 	test_broken_picture();
+	test_huge_picture();
 	test_broken_conf();
 	test_fill_attention();
 	test_shadows();
