@@ -273,6 +273,30 @@ separator's `Text` colour. A line that opens a submenu ends in `Arrow`.
 A menu too tall for the screen shows the lines that fit. The arrow keys and
 the mouse wheel scroll it.
 
+### Dialog — the search and command dialogs
+
+`ShowSearchDialog` (Mod+F) and `ShowCmdDialog` (Mod+R) open a box near the
+top of the screen: a title line (`Dialog.Title`), a line to type in
+(`Dialog.Input`), and under it a list of rows: the windows that match, or
+Tab's completions. A row is `Dialog.Item`, or `Dialog.Selected` for the one
+Enter picks.
+
+**A theme with no Dialog blocks still gets matching dialogs.** Each of
+`Dialog`, `Dialog.Title`, `Dialog.Item` and `Dialog.Selected` that the theme
+leaves out is drawn as its `Menu`, `Menu.Title`, `Menu.Item` or
+`Menu.Selected`. `Dialog.Input` has no menu counterpart; left out, it is a
+dark sunken box.
+
+| Block | Keys | Defaults |
+|---|---|---|
+| `Dialog` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Width Spacing` | the menu's look, the popup's padding, the menu's font, width 480 (100 to 4000; never wider than the screen), spacing 6 |
+| `Dialog.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | nothing drawn behind it, padding `2 0 2 0`, font `Sans Bold 10`, the menu title's text colour |
+| `Dialog.Input` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text Cursor` | background `#00000059`, border `#808080` 1 px, padding `6 4 6 4`, the popup's text colour; `Cursor` is the text colour unless given |
+| `Dialog.Item` (a row) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the row, the menu item's padding and text colour |
+| `Dialog.Selected` (the chosen row) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the menu's selected colours |
+
+Ten rows show at once; the rest scroll with the arrow keys.
+
 ### Variant — a different look for one kind of window
 
 A window of one of these kinds is drawn with the main theme plus whatever its

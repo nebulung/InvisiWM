@@ -92,6 +92,12 @@ struct trinitywm_server {
 	/* Menus from menu.conf, and the one open (menu_ui.c), or NULL. */
 	struct menu_set menus;
 	struct menu_ui *menu;
+	/* The search or command dialog open (dialog.c), or NULL, and the
+	 * command dialog's history, newest first. */
+	struct dialog *dialog;
+	char **cmd_history;
+	size_t ncmd_history;
+	bool cmd_history_loaded;
 	/* A click closed a menu: its release goes nowhere either. */
 	uint32_t menu_swallow_button;
 	/* Layer-shell's layers, by enum zwlr_layer_shell_v1_layer: background
@@ -385,6 +391,8 @@ void reset_cursor_mode(struct trinitywm_server *server);
 struct wlr_box view_box(struct view *view);
 void stop_repeat(struct trinitywm_server *server);
 int repeat_key(void *data);
+/* Hold keycode, and after the keyboard's delay it repeats. */
+void start_repeat(struct trinitywm_keyboard *keyboard, uint32_t keycode);
 bool grab_key(struct trinitywm_keyboard *keyboard, uint32_t keycode);
 void forget_buttons(struct trinitywm_server *server,
 		struct frame *frame);
@@ -505,6 +513,22 @@ void menu_scroll(struct trinitywm_server *server, int steps);
 void menu_view_gone(struct view *view);
 void menu_describe(struct trinitywm_server *server, struct ctl_reply *reply);
 void menu_finish_all(struct trinitywm_server *server);
+/* dialog.c */
+enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND };
+/* Open a dialog centred near the top of the monitor with the pointer.
+ * Closes any menu or other dialog. */
+void dialog_show(struct trinitywm_server *server, enum dialog_kind kind);
+void dialog_close(struct trinitywm_server *server);
+/* An open dialog takes every key but modifiers. mods: WLR_MODIFIER_*. */
+bool dialog_key(struct trinitywm_server *server, xkb_keysym_t sym,
+	uint32_t mods);
+/* A press on a row picks it; one outside closes the dialog. Both, and
+ * their releases, go no further. */
+bool dialog_button(struct trinitywm_server *server,
+	struct wlr_pointer_button_event *event);
+void dialog_describe(struct trinitywm_server *server,
+	struct ctl_reply *reply);
+void dialog_finish_all(struct trinitywm_server *server);
 /* trinitywm.c */
 void idle_reconfigure(void *data);
 

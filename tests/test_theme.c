@@ -370,6 +370,48 @@ static void test_menu(void) {
 	theme_destroy(t);
 }
 
+static void test_dialog(void) {
+	fresh_copy();
+	/* No Dialog blocks: drawn as the menu, which is drawn as the popup. */
+	write_conf(
+		"Popup { Picture = \"frame-focused.png\"  Font = \"Serif 12\"\n"
+		"        Item { Text = \"#ff0000\" } }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->dialog.look.picture == t->popup.look.picture);
+	CHECK(t->dialog.item.text.r == 1 && t->dialog.item.text.g == 0);
+	CHECK(strcmp(t->dialog.font, "Serif 12") == 0 &&
+		strcmp(t->dialog.title_font, t->menu.title_font) == 0);
+	CHECK(t->dialog.width == 480 && t->dialog.input.look.border_width == 1);
+	theme_destroy(t);
+
+	write_conf(
+		"Dialog {\n"
+		"    Font = \"Mono 9\"  Width = \"600\"  Spacing = \"3\"\n"
+		"    Background = \"#0000ff\"\n"
+		"    Input { Text = \"#00ff00\"  Cursor = \"#ff0000\"  "
+		"Padding = \"1 2 3 4\" }\n"
+		"    Selected { Picture = \"frame-focused.png\" }\n"
+		"}\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(strcmp(t->dialog.font, "Mono 9") == 0 && t->dialog.width == 600 &&
+		t->dialog.spacing == 3 && t->dialog.look.background.b == 1);
+	CHECK(t->dialog.input.text.g == 1 && t->dialog.cursor.r == 1 &&
+		t->dialog.input_padding.bottom == 4);
+	CHECK(t->dialog.selected.look.picture != NULL);
+	theme_destroy(t);
+
+	write_conf("Dialog { Width = \"20\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 2 && t->dialog.width == 480);
+	theme_destroy(t);
+
+	t = theme_builtin();
+	CHECK(t->dialog.font && t->dialog.title_font);
+	theme_destroy(t);
+}
+
 static void test_search(void) {
 	char parent[512];
 	snprintf(parent, sizeof(parent), "%s/..", smoke);
@@ -494,6 +536,7 @@ int main(int argc, char *argv[]) {
 	test_shadows();
 	test_popup();
 	test_menu();
+	test_dialog();
 	test_search();
 	test_buttons();
 	test_variants();

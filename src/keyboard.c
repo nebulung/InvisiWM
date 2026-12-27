@@ -275,6 +275,25 @@ static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 		return menu_key(server, xkb_state_key_get_one_sym(
 			keyboard->wlr_keyboard->xkb_state, keycode));
 	}
+	if (server->dialog) {
+		if (is_modifier_key(keyboard, keycode)) {
+			int k = find_key(keyboard, keycode, server->chain);
+			if (k >= 0) {
+				server->tap_keycode = keycode;
+				server->tap_key = k;
+			}
+			return false;
+		}
+		xkb_keysym_t sym = xkb_state_key_get_one_sym(
+			keyboard->wlr_keyboard->xkb_state, keycode);
+		dialog_key(server, sym,
+			wlr_keyboard_get_modifiers(keyboard->wlr_keyboard));
+		if (server->dialog && sym != XKB_KEY_Return &&
+				sym != XKB_KEY_KP_Enter && sym != XKB_KEY_Escape) {
+			start_repeat(keyboard, keycode); /* held, it types on */
+		}
+		return true;
+	}
 	if (grab_key(keyboard, keycode)) {
 		return true;
 	}
@@ -325,6 +344,10 @@ static void handle_tap(struct trinitywm_server *server) {
 	server->tap_keycode = 0;
 	if (server->menu) {
 		menu_close(server);
+		return;
+	}
+	if (server->dialog) {
+		dialog_close(server);
 		return;
 	}
 	if (server->cursor_mode != TINYWL_CURSOR_PASSTHROUGH ||

@@ -85,6 +85,8 @@ enum action_type {
 	ACTION_REMOVEDESKTOP,      /* value: 1 the one shown, 0 the last */
 	ACTION_TOGGLESHOWDESKTOP,
 	ACTION_SHOWMENU,           /* arg: the menu's name */
+	ACTION_SHOWSEARCHDIALOG,   /* type to find a window, Enter goes there */
+	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */
 };
 
 /* Workspaces named by where they are, rather than by number. */
@@ -177,6 +179,13 @@ void action_list_copy(struct action_list *dst, const struct action_list *src);
 /* Whether w meets every condition of an If or ForEach. NULL, for no
  * window, meets none, but !condition holds for it. */
 bool action_test(const struct action *action, const struct action_window *w);
+
+/* The i-th action's name, for completion, or NULL past the last. */
+const char *action_name_at(size_t i);
+
+/* Whether the len bytes at word name an action, an other spelling of one,
+ * or one not built yet, capitals ignored. */
+bool action_is_name(const char *word, size_t len);
 
 /* The action's name as written in a config file. */
 const char *action_name(enum action_type type);

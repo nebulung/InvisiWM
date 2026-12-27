@@ -205,6 +205,25 @@ struct theme {
 		struct theme_box separator_padding;
 		int separator_height;
 	} menu;
+
+	/* The search and command dialogs: a box (Dialog) with a title line,
+	 * a line to type in (Dialog.Input) and a list of rows under it, Spacing
+	 * apart. Each of Dialog, Dialog.Title, Dialog.Item and Dialog.Selected
+	 * that a theme leaves out is drawn as its Menu counterpart. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font;
+		int width, spacing;
+		struct theme_item title;
+		struct theme_box title_padding;
+		char *title_font;
+		struct theme_item input;
+		struct theme_box input_padding;
+		struct theme_colour cursor;
+		struct theme_box item_padding;
+		struct theme_item item, selected;
+	} dialog;
 };
 
 /* The plain built-in theme. */

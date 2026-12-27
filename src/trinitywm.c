@@ -31,6 +31,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include <glib.h>
 #include "server.h"
 
 _Static_assert(SETTINGS_MOD_SHIFT == WLR_MODIFIER_SHIFT &&
@@ -170,6 +171,7 @@ static int reconfigure(struct trinitywm_server *server) {
 		return problems;
 	}
 	menu_close(server);
+	dialog_close(server);
 	menu_set_finish(&server->menus);
 	server->menus = menus;
 	cycle_end(server);
@@ -347,23 +349,42 @@ static void handle_ctl(void *data, const char *request,
 			}
 		}
 		menu_describe(server, reply);
+		dialog_describe(server, reply);
+	} else if (verb_len == 4 && strncmp(request, "type", 4) == 0) {
+		/* Text typed into the open dialog, a character at a time. */
+		if (!server->dialog) {
+			ctl_printf(reply, "error: no dialog is open\n");
+		} else if (!g_utf8_validate(arg, -1, NULL)) {
+			ctl_printf(reply, "error: not UTF-8\n");
+		} else {
+			for (const char *c = arg; *c && server->dialog;
+					c = g_utf8_next_char(c)) {
+				dialog_key(server, xkb_utf32_to_keysym(g_utf8_get_char(c)),
+					0);
+			}
+			ctl_printf(reply, "ok\n");
+		}
 	} else if (verb_len == 7 && strncmp(request, "menukey", 7) == 0) {
-		/* A key for the open menu, by its xkb name, such as Down. */
+		/* A key for the open menu or dialog, by its xkb name, such as
+		 * Down. */
 		xkb_keysym_t sym = xkb_keysym_from_name(arg, XKB_KEYSYM_NO_FLAGS);
 		if (sym == XKB_KEY_NoSymbol) {
 			sym = xkb_keysym_from_name(arg, XKB_KEYSYM_CASE_INSENSITIVE);
 		}
-		if (!server->menu) {
-			ctl_printf(reply, "error: no menu is open\n");
+		if (!server->menu && !server->dialog) {
+			ctl_printf(reply, "error: no menu or dialog is open\n");
 		} else if (sym == XKB_KEY_NoSymbol) {
 			ctl_printf(reply, "error: no key called \"%s\"\n", arg);
-		} else {
+		} else if (server->menu) {
 			menu_key(server, sym);
+			ctl_printf(reply, "ok\n");
+		} else {
+			dialog_key(server, sym, 0);
 			ctl_printf(reply, "ok\n");
 		}
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\npopups\n"
-			"menukey KEY\nreload\nhelp\n");
+			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",
 			(int)verb_len, request);
@@ -707,6 +728,7 @@ int main(int argc, char *argv[]) {
 	}
 	ctl_destroy(server.ctl);
 	menu_finish_all(&server);
+	dialog_finish_all(&server);
 	wl_list_remove(&server.new_inhibitor.link);
 	wl_list_remove(&server.pointer_grab_end.link);
 	if (server.pointer_idle) {

@@ -154,6 +154,7 @@ static void draw_plain_buttons(struct theme_button *b,
 }
 
 static void set_builtin_menu(struct theme *t);
+static void set_builtin_dialog(struct theme *t);
 
 static void set_builtin_layout(struct theme *t) {
 	t->image_scale = BUILTIN_SCALE;
@@ -237,6 +238,33 @@ static void set_builtin_menu(struct theme *t) {
 	t->menu.separator.text = t->menu.title.text;
 	t->menu.separator_padding = (struct theme_box){6, 4, 6, 4};
 	t->menu.separator_height = 1;
+	set_builtin_dialog(t);
+}
+
+/* The dialogs' look before the theme's Dialog blocks: like the menu's,
+ * with a sunken line to type in. */
+static void set_builtin_dialog(struct theme *t) {
+	t->dialog.look = t->menu.look;
+	t->dialog.look.picture = NULL;
+	t->dialog.padding = t->popup.padding;
+	t->dialog.width = 480;
+	t->dialog.spacing = 6;
+	t->dialog.title.look = (struct theme_look){0};
+	t->dialog.title.text = t->menu.title.text;
+	t->dialog.title_padding = (struct theme_box){2, 0, 2, 0};
+	t->dialog.input.look = (struct theme_look){0};
+	t->dialog.input.look.background = (struct theme_colour){0, 0, 0, 0.35};
+	t->dialog.input.look.border_colour = (struct theme_colour){0.5, 0.5, 0.5, 1};
+	t->dialog.input.look.border_width = 1;
+	t->dialog.input.text = t->popup.text;
+	t->dialog.input_padding = (struct theme_box){6, 4, 6, 4};
+	t->dialog.cursor = t->popup.text;
+	t->dialog.item_padding = t->menu.item_padding;
+	t->dialog.item.look = (struct theme_look){0};
+	t->dialog.item.text = t->menu.item.text;
+	t->dialog.selected.look = (struct theme_look){0};
+	t->dialog.selected.look.background = t->menu.selected.look.background;
+	t->dialog.selected.text = t->menu.selected.text;
 }
 
 static void clear_picture(struct theme_picture *p) {
@@ -292,6 +320,8 @@ struct theme *theme_builtin(void) {
 	t->menu.font = strdup("Sans 11");
 	t->menu.title_font = strdup("Sans Bold 10");
 	t->menu.arrow = strdup("\u25B8");
+	t->dialog.font = strdup("Sans 11");
+	t->dialog.title_font = strdup("Sans Bold 10");
 	use_builtin_frame(t);
 	return t;
 }
@@ -309,7 +339,9 @@ void theme_destroy(struct theme *t) {
 	struct theme_look *looks[] = {&t->popup.look, &t->popup.item.look,
 		&t->popup.selected.look, &t->popup.cell, &t->popup.current_cell,
 		&t->menu.look, &t->menu.item.look, &t->menu.selected.look,
-		&t->menu.title.look, &t->menu.separator.look};
+		&t->menu.title.look, &t->menu.separator.look,
+		&t->dialog.look, &t->dialog.title.look, &t->dialog.input.look,
+		&t->dialog.item.look, &t->dialog.selected.look};
 	for (size_t i = 0; i < sizeof(looks) / sizeof(looks[0]); i++) {
 		if (looks[i]->picture) {
 			cairo_surface_destroy(looks[i]->picture);
@@ -321,6 +353,8 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.font);
 	free(t->menu.title_font);
 	free(t->menu.arrow);
+	free(t->dialog.font);
+	free(t->dialog.title_font);
 	free(t);
 }
 
@@ -665,6 +699,16 @@ static const char *const known_keys[][14] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Menu.Separator", "Picture", "Slice", "Fill", "Padding", "Text",
 		"Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Dialog", "Picture", "Slice", "Fill", "Padding", "Font", "Width",
+		"Spacing", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Dialog.Title", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Dialog.Input", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Cursor", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Dialog.Item", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Dialog.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 };
 
 /* A button's keys. The pictures come first, in enum theme_button_state
@@ -1167,6 +1211,56 @@ static void load_menu(struct loader *ld) {
 	get_look_if(ld, "Menu.Separator", &t->menu.separator.look);
 }
 
+/* After load_menu: parts the theme has no block for are drawn as its
+ * menu's. */
+static void load_dialog(struct loader *ld) {
+	struct theme *t = ld->theme;
+	const struct conf_entry *e;
+	e = find(ld, "Dialog", "Font");
+	t->dialog.font = strdup(e ? e->value : t->menu.font);
+	e = find(ld, "Dialog.Title", "Font");
+	t->dialog.title_font = strdup(e ? e->value : t->menu.title_font);
+	if (!conf_has_section(ld->conf, "Dialog")) {
+		t->dialog.look = share_look(&t->menu.look);
+	}
+	if (!conf_has_section(ld->conf, "Dialog.Title")) {
+		t->dialog.title.look = share_look(&t->menu.title.look);
+		t->dialog.title.text = t->menu.title.text;
+		t->dialog.title_padding = t->menu.title_padding;
+	}
+	if (!conf_has_section(ld->conf, "Dialog.Item")) {
+		t->dialog.item.look = share_look(&t->menu.item.look);
+		t->dialog.item.text = t->menu.item.text;
+		t->dialog.item_padding = t->menu.item_padding;
+	}
+	if (!conf_has_section(ld->conf, "Dialog.Selected")) {
+		t->dialog.selected.look = share_look(&t->menu.selected.look);
+		t->dialog.selected.text = t->menu.selected.text;
+	}
+	get_box(ld, "Dialog", "Padding", &t->dialog.padding);
+	get_ints(ld, "Dialog", "Width", &t->dialog.width, 1, 0);
+	if (t->dialog.width < 100 || t->dialog.width > 4000) {
+		warnf(ld, find(ld, "Dialog", "Width"), "Dialog Width: from 100 "
+			"to 4000; 480 used");
+		t->dialog.width = 480;
+	}
+	get_ints(ld, "Dialog", "Spacing", &t->dialog.spacing, 1, 0);
+	get_look_if(ld, "Dialog", &t->dialog.look);
+	get_box(ld, "Dialog.Title", "Padding", &t->dialog.title_padding);
+	get_colour(ld, "Dialog.Title", "Text", &t->dialog.title.text);
+	get_look_if(ld, "Dialog.Title", &t->dialog.title.look);
+	get_box(ld, "Dialog.Input", "Padding", &t->dialog.input_padding);
+	get_colour(ld, "Dialog.Input", "Text", &t->dialog.input.text);
+	t->dialog.cursor = t->dialog.input.text;
+	get_colour(ld, "Dialog.Input", "Cursor", &t->dialog.cursor);
+	get_look_if(ld, "Dialog.Input", &t->dialog.input.look);
+	get_box(ld, "Dialog.Item", "Padding", &t->dialog.item_padding);
+	get_colour(ld, "Dialog.Item", "Text", &t->dialog.item.text);
+	get_look_if(ld, "Dialog.Item", &t->dialog.item.look);
+	get_colour(ld, "Dialog.Selected", "Text", &t->dialog.selected.text);
+	get_look_if(ld, "Dialog.Selected", &t->dialog.selected.look);
+}
+
 /* A theme from the entries in ld->conf. */
 static struct theme *load_theme(struct loader *ld_) {
 	struct loader ld = *ld_;
@@ -1222,6 +1316,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	get_look(&ld, "Popup.Cell", &t->popup.cell);
 	get_look(&ld, "Popup.CurrentCell", &t->popup.current_cell);
 	load_menu(&ld);
+	load_dialog(&ld);
 	widen_resize_zones(t);
 	return t;
 }

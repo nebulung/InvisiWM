@@ -827,6 +827,7 @@ bool menu_show(struct trinitywm_server *server, const char *name,
 		return false;
 	}
 	menu_close(server);
+	dialog_close(server);
 	struct menu_ui *ui = calloc(1, sizeof(*ui));
 	ui->server = server;
 	ui->view_id = view ? view->id : 0;

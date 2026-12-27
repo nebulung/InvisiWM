@@ -87,7 +87,8 @@ class WM:
             if not k.startswith(("WLR_", "XKB_", "TRINITYWM_")) and
             k not in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET")}
         env.update(XDG_RUNTIME_DIR=self.dir, HOME=self.dir,
-            XDG_CONFIG_HOME=self.dir + "/config", WLR_BACKENDS="headless",
+            XDG_CONFIG_HOME=self.dir + "/config",
+            XDG_STATE_HOME=self.dir + "/state", WLR_BACKENDS="headless",
             WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
             ASAN_OPTIONS="detect_leaks=0")
         self.env = env
@@ -511,6 +512,147 @@ def menu_pipe(wm):
         lambda: not pipe_running(wm, "hang"))
     wm.ctl("menukey", "Escape")
     wm.ctl("menukey", "Escape")
+
+
+# ---- Dialogs ----------------------------------------------------------------
+
+def dialog(wm):
+    """The open dialog as (title, input, cursor, rows), rows as (mark,
+    text); None if none is open."""
+    title, text, cursor, rows = None, None, None, []
+    for line in wm.ctl("popups").splitlines()[1:]:
+        f = line.split("\t")
+        if f[0] != "dialog":
+            continue
+        if f[1] == "title":
+            title = f[2]
+        elif f[1] == "input":
+            text, cursor = f[2], int(f[3])
+        elif f[1] == "row":
+            rows.append((f[2], f[3]))
+    return None if title is None else (title, text, cursor, rows)
+
+
+def keys(wm, *names):
+    for name in names:
+        wm.ctl("menukey", name)
+
+
+@test()
+def search_dialog(wm):
+    for name in ("alpha", "beta", "gamma"):
+        wm.open(name)
+    wm.action("ShowSearchDialog")
+    title, text, cursor, rows = dialog(wm)
+    check(title == "Find a window" and text == "" and
+        sorted(r[1] for r in rows) == ["alpha", "beta", "gamma"] and
+        rows[0][0] == "*", "every window listed: %s" % (rows,))
+    wm.ctl("type", "BET")
+    check(dialog(wm)[3] == [("*", "beta")], "capitals ignored: %s" %
+        (dialog(wm)[3],))
+    wm.ctl("type", "zz")
+    check(dialog(wm)[3] == [("!", "No window matches")], "no match")
+    keys(wm, "BackSpace", "BackSpace", "Return")
+    check(dialog(wm) is None, "Enter closes it")
+    wm.expect_focus("beta", "Enter on a window")
+
+    wm.action("ForEach app_id=alpha { Iconify }")
+    wm.action("ShowSearchDialog")
+    wm.ctl("type", "alp")
+    check(dialog(wm)[3] == [("*", "[alpha]")], "iconified in brackets")
+    keys(wm, "Return")
+    wm.expect_focus("alpha", "an iconified window found")
+    wm.expect("alpha", "", "and shown again")
+
+    wm.action("ShowSearchDialog")
+    keys(wm, "Escape")
+    check(dialog(wm) is None, "Esc closes it")
+    wm.action("ShowSearchDialog")
+    wm.action("ShowMenu Root")
+    check(dialog(wm) is None and menu_rows(wm), "a menu replaces it")
+    keys(wm, "Escape")
+    wm.action("ShowCmdDialog")
+    wm.action("ShowSearchDialog")
+    check(dialog(wm)[0] == "Find a window", "one dialog at a time")
+    keys(wm, "Escape")
+
+
+@test()
+def command_dialog(wm):
+    wm.open("one")
+    history = os.path.join(wm.dir, "state", "trinitywm", "command-history")
+    wm.action("ShowCmdDialog")
+    check(dialog(wm)[:3] == ("Run an action or a command", "", 0),
+        "it opens empty: %s" % (dialog(wm),))
+    wm.ctl("type", "ToggleMaximize")
+    keys(wm, "Return")
+    check(dialog(wm) is None, "Enter closes it")
+    wm.expect("one", "maximized", "an action runs on the focused window")
+
+    wm.action("ShowCmdDialog")
+    wm.ctl("type", "Maximize sideways")
+    keys(wm, "Return")
+    _, text, _, rows = dialog(wm)
+    check(text == "Maximize sideways" and len(rows) == 1 and
+        rows[0][0] == "!", "a mistake keeps it open and says why: %s" %
+        (rows,))
+    keys(wm, "Escape")
+
+    ran = os.path.join(wm.dir, "ran")
+    wm.action("ShowCmdDialog")
+    wm.ctl("type", "touch %s.1; touch %s.2" % (ran, ran))
+    keys(wm, "Return")
+    wait_for("the command to run", lambda: os.path.exists(ran + ".2"))
+    check(os.path.exists(ran + ".1"), "the whole line, ; and all, runs")
+    with open(history) as f:
+        check(f.read().splitlines() == ["ToggleMaximize",
+            "touch %s.1; touch %s.2" % (ran, ran)],
+            "the history file: what ran, oldest first, less mistakes")
+    check(os.stat(history).st_mode & 0o777 == 0o600, "only yours to read")
+
+    wm.action("ShowCmdDialog")
+    wm.ctl("type", "draft")
+    keys(wm, "Up")
+    check(dialog(wm)[1].startswith("touch "), "Up: the last one")
+    keys(wm, "Up", "Up")
+    check(dialog(wm)[1] == "ToggleMaximize", "Up again: older; no further")
+    keys(wm, "Down", "Down")
+    check(dialog(wm)[1:3] == ("draft", 5), "Down: back to what was typed")
+    keys(wm, "Left", "Left", "BackSpace")
+    check(dialog(wm)[1:3] == ("drft", 2), "editing in the middle")
+    keys(wm, "Escape")
+
+    wm.action("ShowCmdDialog")
+    wm.ctl("type", "togglemax")
+    keys(wm, "Tab")
+    check(dialog(wm)[1:] == ("ToggleMaximize ", 15, []),
+        "one match: completed: %s" % (dialog(wm),))
+    keys(wm, "Escape")
+    wm.action("ShowCmdDialog")
+    wm.ctl("type", "ToggleS")
+    keys(wm, "Tab")
+    _, text, _, rows = dialog(wm)
+    check(text == "ToggleSh", "as far as the matches agree: %s" % text)
+    check([r[1] for r in rows] == ["ToggleShade", "ToggleShowDesktop"] and
+        all(r[0] == "-" for r in rows), "the matches listed: %s" % (rows,))
+    keys(wm, "Tab")
+    check(dialog(wm)[1] == rows[0][1] and dialog(wm)[3][0][0] == "*",
+        "Tab again: the first match")
+    keys(wm, "Escape")
+
+    os.makedirs(os.path.join(wm.dir, "box", "apricot"))
+    open(os.path.join(wm.dir, "box", "apple.txt"), "w").close()
+    wm.action("ShowCmdDialog")
+    wm.ctl("type", "ls ~/box/ap")
+    keys(wm, "Tab")
+    check(sorted(r[1] for r in dialog(wm)[3]) ==
+        ["~/box/apple.txt", "~/box/apricot/"], "files and folders: %s" %
+        (dialog(wm)[3],))
+    wm.ctl("type", "r")
+    keys(wm, "Tab")
+    check(dialog(wm)[1] == "ls ~/box/apricot/", "a folder ends in /: %s" %
+        dialog(wm)[1])
+    keys(wm, "Escape")
 
 
 # ---- Reload and exit --------------------------------------------------------
@@ -1212,6 +1354,7 @@ def session_script(wm):
         k not in ("WAYLAND_DISPLAY", "DISPLAY", "TRINITYWM_SOCK")}
     env.update(HOME=home, XDG_RUNTIME_DIR=home,
         XDG_CONFIG_HOME=os.path.join(home, "config"),
+        XDG_STATE_HOME=os.path.join(home, "state"),
         TRINITYWM_BIN=wm.build + "/trinitywm", TRINITYWM_SESSION_IMPORT="0")
     p = subprocess.Popen(["sh", wm.build + "/start-trinitywm", "-c",
         wm.config], env=env, stdout=subprocess.DEVNULL,

@@ -494,15 +494,37 @@ void stop_repeat(struct trinitywm_server *server) {
 	}
 }
 
+void start_repeat(struct trinitywm_keyboard *keyboard, uint32_t keycode) {
+	struct trinitywm_server *server = keyboard->server;
+	if (server->repeat_keycode != keycode && server->repeat_timer &&
+			keyboard->wlr_keyboard->repeat_info.rate > 0 &&
+			keyboard->wlr_keyboard->repeat_info.delay > 0) {
+		server->repeat_keycode = keycode;
+		server->repeat_keyboard = keyboard;
+		wl_event_source_timer_update(server->repeat_timer,
+			keyboard->wlr_keyboard->repeat_info.delay);
+	}
+}
+
 int repeat_key(void *data) {
 	struct trinitywm_server *server = data;
 	struct trinitywm_keyboard *keyboard = server->repeat_keyboard;
-	if (!keyboard || !server->grab_keys) {
+	if (!keyboard || (!server->grab_keys && !server->dialog)) {
 		return 0;
 	}
 	int32_t rate = keyboard->wlr_keyboard->repeat_info.rate;
 	uint32_t keycode = server->repeat_keycode;
-	grab_key(keyboard, keycode);
+	if (server->dialog) {
+		dialog_key(server, xkb_state_key_get_one_sym(
+			keyboard->wlr_keyboard->xkb_state, keycode),
+			wlr_keyboard_get_modifiers(keyboard->wlr_keyboard));
+		if (!server->dialog) {
+			stop_repeat(server);
+			return 0;
+		}
+	} else {
+		grab_key(keyboard, keycode);
+	}
 	if (server->repeat_keycode == keycode && rate > 0) {
 		wl_event_source_timer_update(server->repeat_timer, 1000 / rate);
 	}
@@ -644,14 +666,7 @@ bool grab_key(struct trinitywm_keyboard *keyboard, uint32_t keycode) {
 		} else {
 			key_resize(server, dx, dy, step, jump);
 		}
-		if (server->repeat_keycode != keycode && server->repeat_timer &&
-				keyboard->wlr_keyboard->repeat_info.rate > 0 &&
-				keyboard->wlr_keyboard->repeat_info.delay > 0) {
-			server->repeat_keycode = keycode;
-			server->repeat_keyboard = keyboard;
-			wl_event_source_timer_update(server->repeat_timer,
-				keyboard->wlr_keyboard->repeat_info.delay);
-		}
+		start_repeat(keyboard, keycode);
 		return true;
 	}
 	/* Other keys: kept from apps during a keyboard grab, so a stray key
@@ -1154,10 +1169,10 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 
-	if (server->menu || server->menu_swallow_button) {
+	if (server->dialog || server->menu || server->menu_swallow_button) {
 		bool ends_press = event->state == WLR_BUTTON_RELEASED &&
 			server->press.active && event->button == server->press.button;
-		if (menu_button(server, event)) {
+		if (dialog_button(server, event) || menu_button(server, event)) {
 			if (ends_press) {
 				end_press(server, event, false);
 			}
@@ -1281,6 +1296,7 @@ void input_cancel(struct trinitywm_server *server) {
 	cycle_end(server);
 	popup_hide(server->workspace_popup);
 	menu_close(server);
+	dialog_close(server);
 }
 
 void begin_interactive(struct view *view,

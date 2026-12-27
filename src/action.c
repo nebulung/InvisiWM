@@ -101,6 +101,8 @@ static const struct {
 	{"RemoveDesktop", ACTION_REMOVEDESKTOP, ARG_WHERE, IN_ALL},
 	{"ToggleShowDesktop", ACTION_TOGGLESHOWDESKTOP, ARG_NONE, IN_ALL},
 	{"ShowMenu",    ACTION_SHOWMENU,    ARG_NAME,    IN_ALL},
+	{"ShowSearchDialog", ACTION_SHOWSEARCHDIALOG, ARG_NONE, IN_ALL},
+	{"ShowCmdDialog", ACTION_SHOWCMDDIALOG, ARG_NONE, IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names TrinityWM used before. */
@@ -128,7 +130,7 @@ static const char *const planned[] = {
 	"SessionLogout",
 	/* PekWM */
 	"FillEdge", "MaxFill", "GrowDirection", "SetGeometry", "FindClient",
-	"ShowSearchDialog", "ShowCmdDialog", "SetOpacity", "WmSet", "Setenv",
+	"SetOpacity", "WmSet", "Setenv",
 	"SendKey",
 };
 
@@ -149,6 +151,32 @@ static enum arg_kind arg_kind(enum action_type type) {
 		}
 	}
 	return ARG_NONE;
+}
+
+const char *action_name_at(size_t i) {
+	return i < sizeof(actions) / sizeof(actions[0]) ? actions[i].name : NULL;
+}
+
+bool action_is_name(const char *word, size_t len) {
+	for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); i++) {
+		if (strlen(actions[i].name) == len &&
+				strncasecmp(word, actions[i].name, len) == 0) {
+			return true;
+		}
+	}
+	for (size_t i = 0; i < sizeof(aliases) / sizeof(aliases[0]); i++) {
+		if (strlen(aliases[i].alias) == len &&
+				strncasecmp(word, aliases[i].alias, len) == 0) {
+			return true;
+		}
+	}
+	for (size_t i = 0; i < sizeof(planned) / sizeof(planned[0]); i++) {
+		if (strlen(planned[i]) == len &&
+				strncasecmp(word, planned[i], len) == 0) {
+			return true;
+		}
+	}
+	return false;
 }
 
 const char *action_name(enum action_type type) {

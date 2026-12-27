@@ -430,6 +430,12 @@ static bool run_list(struct trinitywm_server *server,
 		case ACTION_SHOWMENU:
 			menu_show(server, a->arg, view);
 			break;
+		case ACTION_SHOWSEARCHDIALOG:
+			dialog_show(server, DIALOG_SEARCH);
+			break;
+		case ACTION_SHOWCMDDIALOG:
+			dialog_show(server, DIALOG_COMMAND);
+			break;
 		}
 	}
 	return false;
