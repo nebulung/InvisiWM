@@ -45,6 +45,9 @@ static void test_if(void) {
 		"Execute firefox");
 	RT("if !focused title='*a b*' {close} else {Lower}", K,
 		"If !focused title='*a b*' { Close } Else { Lower }");
+	RT("If app_id=f'x { Raise }", K, "If app_id=\"f'x\" { Raise }");
+	RT("If title=a'b\"c { Raise }", K,
+		"ERR: a pattern can't hold both ' and \"");
 	RT("ForEach !decorated { Raise } Else { Lower }; Terminal", K,
 		"ForEach !decorated { Raise } Else { Lower }; Terminal");
 	RT("If focused { If app_id=x { Close } }", K,

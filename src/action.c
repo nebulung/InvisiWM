@@ -681,6 +681,12 @@ static bool parse_query(struct parse *p, struct action_query *q) {
 			}
 			end = p->s;
 		}
+		/* It prints back in whichever quote it doesn't hold (found by
+		 * fuzzing), so it may not hold both. */
+		if (memchr(start, '"', end - start) &&
+				memchr(start, '\'', end - start)) {
+			return fail(p, "a pattern can't hold both ' and \"");
+		}
 		q->pattern = xstrndup(start, end - start);
 		return true;
 	}
@@ -960,7 +966,8 @@ static void put_list(struct out *o, const struct action_list *list) {
 			const struct action_query *q = &a->queries[j];
 			put(o, " %s%s", q->negate ? "!" : "", queries[q->type].name);
 			if (q->pattern) {
-				put(o, "='%s'", q->pattern);
+				char quote = strchr(q->pattern, '\'') ? '"' : '\'';
+				put(o, "=%c%s%c", quote, q->pattern, quote);
 			}
 		}
 		put(o, " { ");
