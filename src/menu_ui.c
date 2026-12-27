@@ -6,8 +6,15 @@
  * edge of the screen.
  *
  * Each open menu's lines are copied from menu.conf, or made here for the
- * built-in menus, so a reload or a window closing never pulls them away. */
+ * built-in menus, so a reload or a window closing never pulls them away.
+ *
+ * A pipe menu runs its command each time it opens, without waiting for it:
+ * the menu opens when the command ends. One that runs longer than
+ * PIPE_TIMEOUT or prints more than MENU_MAX_PIPE_OUTPUT is killed, with
+ * everything it started, and its menu says so. */
 #define _POSIX_C_SOURCE 200809L
+#include <errno.h>
+#include <fcntl.h>
 #include <glib.h>
 #include <math.h>
 #include "server.h"
@@ -19,6 +26,8 @@
 /* How long the pointer rests on a line before its submenu opens, or
  * another line's submenu closes, in ms. */
 #define SUBMENU_DELAY 200
+/* How long a pipe menu's command may run, in ms. */
+#define PIPE_TIMEOUT 5000
 
 struct row {
 	enum menu_item_kind kind;
@@ -26,6 +35,7 @@ struct row {
 	int mnemonic;               /* byte index in label, or -1 */
 	struct action_list actions; /* Entry */
 	char *submenu;              /* Submenu: the menu it opens */
+	char *command;              /* Pipe: the command that fills it */
 	unsigned view_id;           /* the window it acts on; 0: the menu's */
 	int y, h;                   /* in the menu's box; y < 0: scrolled away */
 };
@@ -42,6 +52,18 @@ struct level {
 	struct wlr_scene_buffer *buffer;
 };
 
+/* A pipe menu's command, running. */
+struct pipe_job {
+	int level, row;             /* the line that opens it */
+	bool keyboard;              /* opened from the keyboard */
+	char *name;                 /* for warnings */
+	pid_t group;                /* its process group */
+	int fd;                     /* what it prints */
+	char *buf;
+	size_t len, cap;
+	struct wl_event_source *readable, *timer;
+};
+
 struct menu_ui {
 	struct trinitywm_server *server;
 	struct level levels[MENU_DEPTH];
@@ -52,6 +74,7 @@ struct menu_ui {
 	double open_x, open_y;
 	struct wl_event_source *timer;
 	int pending_level, pending_row;
+	struct pipe_job *pipe;      /* or NULL */
 };
 
 static bool never_accepts_input(struct wlr_scene_buffer *buffer,
@@ -133,6 +156,7 @@ static void level_finish(struct level *l) {
 	for (size_t i = 0; i < l->nrows; i++) {
 		free(l->rows[i].label);
 		free(l->rows[i].submenu);
+		free(l->rows[i].command);
 		action_list_finish(&l->rows[i].actions);
 	}
 	free(l->rows);
@@ -225,6 +249,38 @@ static void fill_send_to(struct menu_ui *ui, struct level *l) {
 	}
 }
 
+/* Copy m's lines into l. */
+static void fill_from_menu(struct level *l, const struct menu *m) {
+	if (m->title) {
+		l->title = strdup(m->title);
+	}
+	for (size_t i = 0; i < m->len; i++) {
+		const struct menu_item *it = &m->items[i];
+		struct row *r = add_row(l, it->kind, strdup(it->label),
+			it->mnemonic);
+		action_list_copy(&r->actions, &it->actions);
+		if (it->menu) {
+			r->submenu = strdup(it->menu);
+		}
+		if (it->command) {
+			r->command = strdup(it->command);
+		}
+	}
+	if (l->nrows == 0) {
+		add_own(l, MENU_SEPARATOR, "Empty", true, NULL, NULL, 0);
+	}
+}
+
+/* Make l, just filled, ready to show. */
+static void level_ready(struct level *l) {
+	if (l->title) {
+		int unused = -1;
+		l->title = clean_label(l->title, &unused);
+	}
+	l->selected = -1;
+	l->parent_row = -1;
+}
+
 /* Fill l with the menu called name. False if there is none. */
 static bool fill_level(struct menu_ui *ui, struct level *l,
 		const char *name) {
@@ -242,28 +298,9 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 		if (!m) {
 			return false;
 		}
-		if (m->title) {
-			l->title = strdup(m->title);
-		}
-		for (size_t i = 0; i < m->len; i++) {
-			const struct menu_item *it = &m->items[i];
-			struct row *r = add_row(l, it->kind, strdup(it->label),
-				it->mnemonic);
-			action_list_copy(&r->actions, &it->actions);
-			if (it->menu) {
-				r->submenu = strdup(it->menu);
-			}
-		}
-		if (l->nrows == 0) {
-			add_own(l, MENU_SEPARATOR, "Empty", true, NULL, NULL, 0);
-		}
+		fill_from_menu(l, m);
 	}
-	if (l->title) {
-		int unused = -1;
-		l->title = clean_label(l->title, &unused);
-	}
-	l->selected = -1;
-	l->parent_row = -1;
+	level_ready(l);
 	return true;
 }
 
@@ -492,7 +529,31 @@ static void redraw(struct menu_ui *ui, int index) {
 
 /* ---- Opening and closing ---------------------------------------------- */
 
+static void select_row(struct menu_ui *ui, int index, int row);
+
+/* Stop waiting for the pipe menu's command; kill: and kill what it started,
+ * if it may still be running. */
+static void pipe_cancel(struct menu_ui *ui, bool kill_it) {
+	struct pipe_job *job = ui->pipe;
+	if (!job) {
+		return;
+	}
+	if (kill_it) {
+		kill(-job->group, SIGKILL);
+	}
+	wl_event_source_remove(job->readable);
+	wl_event_source_remove(job->timer);
+	close(job->fd);
+	free(job->buf);
+	free(job->name);
+	free(job);
+	ui->pipe = NULL;
+}
+
 static void close_from(struct menu_ui *ui, int index) {
+	if (ui->pipe && ui->pipe->level >= index) {
+		pipe_cancel(ui, true); /* the line that opens it is going */
+	}
 	while (ui->depth > index) {
 		level_finish(&ui->levels[--ui->depth]);
 	}
@@ -531,29 +592,12 @@ static int first_selectable(const struct level *l, int from, int step) {
 	return -1;
 }
 
-/* Open the submenu of line row in level index. */
-static void open_submenu(struct menu_ui *ui, int index, int row,
+/* Show the level just filled after the last, as the submenu of line row in
+ * level index. */
+static void show_level(struct menu_ui *ui, int index, int row,
 		bool keyboard) {
-	close_from(ui, index + 1);
 	struct level *p = &ui->levels[index];
-	const struct row *r = &p->rows[row];
-	if (r->kind == MENU_PIPE) {
-		return; /* pipe menus: step 4 */
-	}
-	if (r->kind != MENU_SUBMENU || !r->submenu) {
-		return;
-	}
-	if (ui->depth >= MENU_DEPTH) {
-		wlr_log(WLR_ERROR, "menus nested more than %d deep; \"%s\" not "
-			"opened", MENU_DEPTH, r->submenu);
-		return;
-	}
 	struct level *l = &ui->levels[ui->depth];
-	if (!fill_level(ui, l, r->submenu)) {
-		wlr_log(WLR_ERROR, "no menu called \"%s\"", r->submenu);
-		level_finish(l);
-		return;
-	}
 	l->parent_row = row;
 	if (keyboard) {
 		l->selected = first_selectable(l, 0, 1);
@@ -567,6 +611,177 @@ static void open_submenu(struct menu_ui *ui, int index, int row,
 		p->selected = row;
 		redraw(ui, index);
 	}
+}
+
+static void pipe_warn(void *data, const char *name, int line,
+		const char *msg) {
+	wlr_log(WLR_ERROR, "%s", msg);
+}
+
+/* The pipe menu's command is done, or failed as failure says: open its
+ * menu, if its line is still picked. */
+static void pipe_finish(struct menu_ui *ui, const char *failure) {
+	struct pipe_job *job = ui->pipe;
+	int index = job->level, row = job->row;
+	bool keyboard = job->keyboard;
+	struct menu m = {0};
+	if (!failure && !menu_parse_pipe(&m, job->buf ? job->buf : "", job->len,
+			job->name, pipe_warn, NULL)) {
+		failure = "Its output was refused";
+	}
+	pipe_cancel(ui, false);
+	if (index < ui->depth && ui->levels[index].selected == row &&
+			ui->depth < MENU_DEPTH) {
+		close_from(ui, index + 1);
+		struct level *l = &ui->levels[ui->depth];
+		if (failure) {
+			add_own(l, MENU_SEPARATOR, failure, true, NULL, NULL, 0);
+		} else {
+			fill_from_menu(l, &m);
+		}
+		level_ready(l);
+		show_level(ui, index, row, keyboard);
+	}
+	menu_finish(&m);
+}
+
+static int pipe_readable(int fd, uint32_t mask, void *data) {
+	struct menu_ui *ui = data;
+	struct pipe_job *job = ui->pipe;
+	for (;;) {
+		if (job->len == job->cap) {
+			if (job->cap > MENU_MAX_PIPE_OUTPUT) {
+				kill(-job->group, SIGKILL);
+				wlr_log(WLR_ERROR, "pipe menu \"%s\" printed more than %d "
+					"bytes; killed", job->name, MENU_MAX_PIPE_OUTPUT);
+				pipe_finish(ui, "It printed too much");
+				return 0;
+			}
+			/* Up to one byte past the most, to tell it went past. */
+			size_t cap = job->cap ? job->cap * 2 : 4096;
+			if (cap > MENU_MAX_PIPE_OUTPUT + 1) {
+				cap = MENU_MAX_PIPE_OUTPUT + 1;
+			}
+			char *buf = realloc(job->buf, cap);
+			if (!buf) {
+				abort();
+			}
+			job->buf = buf;
+			job->cap = cap;
+		}
+		ssize_t n = read(fd, job->buf + job->len, job->cap - job->len);
+		if (n > 0) {
+			job->len += n;
+		} else if (n == 0) {
+			pipe_finish(ui, NULL);
+			return 0;
+		} else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+			return 0;
+		} else if (errno != EINTR) {
+			wlr_log_errno(WLR_ERROR, "pipe menu \"%s\"", job->name);
+			kill(-job->group, SIGKILL);
+			pipe_finish(ui, "It could not be read");
+			return 0;
+		}
+	}
+}
+
+static int pipe_timeout(void *data) {
+	struct menu_ui *ui = data;
+	kill(-ui->pipe->group, SIGKILL);
+	wlr_log(WLR_ERROR, "pipe menu \"%s\" ran longer than %d ms; killed",
+		ui->pipe->name, PIPE_TIMEOUT);
+	pipe_finish(ui, "It took too long");
+	return 0;
+}
+
+/* Run the command of pipe line row in level index. Its menu opens when it
+ * is done. */
+static void pipe_start(struct menu_ui *ui, int index, int row,
+		bool keyboard) {
+	const struct row *r = &ui->levels[index].rows[row];
+	pipe_cancel(ui, true);
+	int fds[2];
+	if (pipe(fds) < 0) {
+		wlr_log_errno(WLR_ERROR, "pipe menu \"%s\"", r->label);
+		return;
+	}
+	fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+	fcntl(fds[0], F_SETFL, O_NONBLOCK);
+	fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+	/* As spawn() does, but in a process group of its own, to be killed
+	 * whole, and with its output kept. */
+	pid_t pid = fork();
+	if (pid < 0) {
+		wlr_log_errno(WLR_ERROR, "fork failed");
+		close(fds[0]);
+		close(fds[1]);
+		return;
+	}
+	if (pid == 0) {
+		setsid();
+		sigset_t set;
+		sigemptyset(&set);
+		sigprocmask(SIG_SETMASK, &set, NULL);
+		if (fork() == 0) {
+			int null = open("/dev/null", O_RDONLY);
+			if (null >= 0) {
+				dup2(null, STDIN_FILENO);
+			}
+			dup2(fds[1], STDOUT_FILENO);
+			execl("/bin/sh", "/bin/sh", "-c", r->command, (void *)NULL);
+			_exit(127);
+		}
+		_exit(0);
+	}
+	close(fds[1]);
+	waitpid(pid, NULL, 0);
+	struct pipe_job *job = calloc(1, sizeof(*job));
+	job->level = index;
+	job->row = row;
+	job->keyboard = keyboard;
+	job->name = strdup(r->label);
+	job->group = pid;
+	job->fd = fds[0];
+	struct wl_event_loop *loop =
+		wl_display_get_event_loop(ui->server->wl_display);
+	job->readable = wl_event_loop_add_fd(loop, fds[0], WL_EVENT_READABLE,
+		pipe_readable, ui);
+	job->timer = wl_event_loop_add_timer(loop, pipe_timeout, ui);
+	wl_event_source_timer_update(job->timer, PIPE_TIMEOUT);
+	ui->pipe = job;
+}
+
+/* Open the submenu of line row in level index. */
+static void open_submenu(struct menu_ui *ui, int index, int row,
+		bool keyboard) {
+	if (ui->pipe && ui->pipe->level == index && ui->pipe->row == row) {
+		return; /* already on its way */
+	}
+	close_from(ui, index + 1);
+	const struct row *r = &ui->levels[index].rows[row];
+	if (r->kind != MENU_PIPE && (r->kind != MENU_SUBMENU || !r->submenu)) {
+		return;
+	}
+	if (ui->depth >= MENU_DEPTH) {
+		wlr_log(WLR_ERROR, "menus nested more than %d deep; \"%s\" not "
+			"opened", MENU_DEPTH, r->label);
+		return;
+	}
+	if (r->kind == MENU_PIPE) {
+		if (r->command) {
+			pipe_start(ui, index, row, keyboard);
+			select_row(ui, index, row);
+		}
+		return;
+	}
+	struct level *l = &ui->levels[ui->depth];
+	if (!fill_level(ui, l, r->submenu)) {
+		wlr_log(WLR_ERROR, "no menu called \"%s\"", r->submenu);
+		level_finish(l);
+		return;
+	}
+	show_level(ui, index, row, keyboard);
 }
 
 /* Do what line row of level index does. */

@@ -427,6 +427,92 @@ def menu_window(wm):
     wait_for("its menu to close with it", lambda: menu_rows(wm) == [])
 
 
+PIPE_SCRIPTS = {
+    # Slow, so the menu must open without TrinityWM waiting for it.
+    "slow": """sleep 0.5
+echo 'Title = "Places"'
+echo 'Entry = "_Home" Actions = "ToggleMaximize"'
+echo 'Entry = "x" Actions = "Frobnicate"'
+echo 'Pipe = "_Deeper" Command = "true"'
+""",
+    "flood": """while :; do echo 'Entry = "y" Actions = "Raise"'; done
+""",
+    "hang": """sh "$0-child" &
+while :; do sleep 0.1; done
+""",
+    "hang-child": """while :; do sleep 0.1; done
+""",
+    "nul": """printf 'Entry = "a"\\0 Actions = "Raise"\\n'
+""",
+}
+
+
+def pipe_running(wm, name):
+    """Whether any process of the pipe script name is still running."""
+    path = os.path.join(wm.dir, "pipe-" + name)
+    return subprocess.run(["pgrep", "-f", path],
+        stdout=subprocess.DEVNULL).returncode == 0
+
+
+@test()
+def menu_pipe(wm):
+    entries = []
+    for name, text in PIPE_SCRIPTS.items():
+        with open(os.path.join(wm.dir, "pipe-" + name), "w") as f:
+            f.write(text)
+        if not name.endswith("-child"):
+            entries.append('    Pipe = "_%s" Command = "sh %s"' %
+                (name, os.path.join(wm.dir, "pipe-" + name)))
+    write_menus(wm, "Root {\n%s\n}\n" % "\n".join(entries))
+    wm.ctl("reload")
+    wm.open("one")
+
+    def sub():
+        return [r[1:] for r in menu_rows(wm) if r[0] == 2]
+
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "Right")  # slow
+    check(sub() == [], "TrinityWM went on while the command ran")
+    wait_for("the pipe menu to open", sub)
+    check(menu_titles(wm) == ["Places"] and
+        sub() == [("entry", "*", "Home"), ("pipe", "-", "Deeper")],
+        "the pipe menu's lines, less the broken one: %s" % sub())
+    check("Frobnicate" in wm.log(), "the broken line warned about")
+    wm.ctl("menukey", "h")
+    wm.expect("one", "maximized", "a line from a pipe menu runs")
+    check(menu_rows(wm) == [], "and closes the menu")
+
+    for name, failure in [("flood", "It printed too much"),
+            ("nul", "Its output was refused")]:
+        wm.action("ShowMenu Root")
+        wm.ctl("menukey", name[0])
+        wait_for(name + "'s menu", sub)
+        check(sub() == [("separator", "-", failure)], "%s: %s" % (name, sub()))
+        wm.ctl("menukey", "Escape")
+        wm.ctl("menukey", "Escape")
+        wait_for(name + " to be killed", lambda: not pipe_running(wm, name))
+
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "Right")  # slow, then Esc before it is done
+    wm.ctl("menukey", "Escape")
+    time.sleep(0.8)
+    check(menu_rows(wm) == [], "a menu closed before its pipe was done "
+        "stays closed")
+
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "h")  # hang, and a child it started
+    wait_for("hang to start", lambda: pipe_running(wm, "hang-child"))
+    deadline = time.monotonic() + 7
+    while not sub() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    check(sub() == [("separator", "-", "It took too long")],
+        "a command that never ends: %s" % sub())
+    wait_for("hang and its child to be killed",
+        lambda: not pipe_running(wm, "hang"))
+    wm.ctl("menukey", "Escape")
+    wm.ctl("menukey", "Escape")
+
+
 # ---- Reload and exit --------------------------------------------------------
 
 @test()
