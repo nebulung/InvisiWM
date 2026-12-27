@@ -112,19 +112,69 @@ The defaults below are the built-in values a key takes when you leave it out.
 ### Frame — the window border
 
 The frame is **one picture of a whole window border**, cut into nine pieces
-(see §4).
+(see §4), or a **texture drawn in code**, with no picture at all (see
+Textures below).
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `Focused` | PNG | **required** | The frame of the window that has focus. If this picture is missing or broken, the whole theme falls back to the plain built-in frame, buttons and layout, and keeps only its colours and fonts. |
-| `Unfocused` | PNG | `Focused` | The frame of the other windows. |
-| `Attention` | PNG | `Focused` | The frame of a window that wants attention (urgent). |
+| `Focused` | PNG or block | **required** | The frame of the window that has focus: a picture, or a block of texture keys such as `Focused { Background = "#334455" Bevel = "Raised" }`. If neither is there, or the picture is broken, the whole theme falls back to the plain built-in frame, buttons and layout, and keeps only its colours and fonts. |
+| `Unfocused` | PNG or block | `Focused` | The frame of the other windows. A block starts from the `Focused` block, so give only what differs. |
+| `Attention` | PNG or block | `Focused` | The frame of a window that wants attention (urgent). |
 | `ImageScale` | number, 0.25–8 | `1` | How much bigger than their drawn size the pictures are. Use `2` to make double-size art that stays sharp on high-density screens. It applies to every picture in the theme. |
 | `Border` | 4 numbers | `4 26 4 4` (built-in) | How thick the frame is on each side. The app's window sits inside this. |
-| `Slice` | 4 numbers | the same as `Border` | Where the picture is cut into nine pieces (§4). |
+| `Slice` | 4 numbers | the same as `Border` | Where the picture is cut into nine pieces (§4). Not used by a texture. |
 | `Fill` | 1 or 4 words | `Stretch` | How each edge strip fills its length: `Stretch` or `Tile`. Four words set left, top, right and bottom; one word sets all four. |
 | `MinimumSize` | 2 numbers ≥1 | `100 40` | The smallest app area a window can be resized to, as width and height. |
 | `ClickThrough` | percent, 0–100 | `0` | Frame pixels fainter than this let clicks pass to whatever is below. See §5. |
+
+Use either pictures or blocks for the frame's states, not a mix. If the
+`Focused` block is there, the frame is drawn in code and the pictures are
+skipped, with a warning for any picture given beside a block. A texture
+frame fills the whole frame area, under the app's window; it starts from
+the built-in frame's colours (`#334a63`, a 1 px `#0d0d0f` border).
+
+### Textures — boxes drawn in code
+
+Every box TrinityWM draws without a picture is a texture: the frame and
+titlebar when they use blocks, and every popup, menu and dialog box that has
+no `Picture`. These keys work in all of them:
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Background` | colour | per box | The fill, or where a gradient starts. |
+| `BackgroundTo` | colour | `Background` | Where a gradient ends. Giving `Background` alone also resets this, so a plain colour stays plain. |
+| `Gradient` | word | `None` | How `Background` blends into `BackgroundTo`; see the list below. |
+| `BorderColour` (`BorderColor`) | colour | per box | The outline. |
+| `BorderWidth` | number | per box | How thick the outline is; `0` for none. The gradient and bevel sit inside it. |
+| `Bevel` | `None`, `Raised` or `Sunken` | `None` | `Raised` lights the top and left edges and shades the bottom and right; `Sunken` the other way round. |
+| `BevelWidth` | number, at most 64 | `1` | How wide the bevel is. |
+| `BevelLight`, `BevelDark` | colour | `#ffffff40`, `#00000059` | The bevel's two colours. They're translucent by default, so they work over any background. |
+
+`Gradient` takes:
+
+- `Horizontal`: `Background` on the left, `BackgroundTo` on the right.
+- `Vertical`: top to bottom.
+- `Diagonal`: top left to bottom right. `CrossDiagonal`: top right to bottom left.
+- `MirrorHorizontal`: `Background` at the left and right edges, `BackgroundTo` down the middle. `MirrorVertical`: the same from the top and bottom edges, for a rounded bar or pipe.
+- `Rectangle`: `Background` at all four edges, `BackgroundTo` in the middle, with square contours.
+- `Radial`: the same, with round contours.
+
+Colours may be translucent (`#rrggbbaa`), so a gradient can fade glass into
+nothing. Textures are drawn at whatever size the box is, so a gradient
+always runs edge to edge, with nothing stretched or cut. Example:
+
+```
+Frame {
+    Border = "4 24 4 4"
+    Focused { Background = "#3a4650" BackgroundTo = "#1c2228"
+              Gradient = "Vertical" Bevel = "Raised" BorderWidth = "1"
+              BorderColour = "#000000" }
+    Unfocused { Background = "#2e2e2e" BackgroundTo = "#1e1e1e" }
+}
+Titlebar { Top = "2" Height = "20"
+           Focused { Background = "#ffffff18" BackgroundTo = "#ffffff00"
+                     Gradient = "MirrorVertical" } }
+```
 
 ### Titlebar — the area you drag to move a window
 
@@ -134,7 +184,7 @@ The frame is **one picture of a whole window border**, cut into nine pieces
 | `Top` | number | `0` | Where the drag area starts, measured from the top of the frame. |
 | `Height` | number | `Border` top | How tall the drag area is. |
 | `Width` | `Full` or `Title` | `Full` | `Title` shrinks the area to fit the title text, for a tab that hugs the name. The area starts at `Left` and never passes `Right`. |
-| `Focused`, `Unfocused`, `Attention` | PNG | none | Optional pictures drawn over the frame in this area. Leave them out if the frame picture already shows the titlebar. |
+| `Focused`, `Unfocused`, `Attention` | PNG or block | none | Optional pictures or texture blocks drawn over the frame in this area, as in Frame. A titlebar block starts transparent. Leave them out if the frame already shows the titlebar. With tabs, each tab is drawn with them; the tabs not shown use `Unfocused`. |
 | `Slice`, `Fill` | as in Frame | | Used only when a picture is given. |
 
 Any solid part of the frame outside the resize zones also moves the window.
@@ -225,8 +275,11 @@ A popup holds a title line, a list of rows and a grid of cells, `Spacing`
 apart. Each of the three is optional.
 
 Every box in a popup is drawn the same way. If it has a `Picture`, it's cut
-nine-slice with `Slice` and `Fill`, as in Frame. If not, it's drawn as
-`Background` inside a frame `BorderWidth` thick in `BorderColour`.
+nine-slice with `Slice` and `Fill`, as in Frame. If not, it's a texture:
+`Background` inside a frame `BorderWidth` thick in `BorderColour`, with any
+of the gradient and bevel keys from Textures above. The tables below list
+only `Background BorderColour BorderWidth`, but each of these blocks takes
+all the texture keys.
 
 | Block | Keys | Defaults |
 |---|---|---|
@@ -407,9 +460,9 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Drop shadow** | Works today | §4. |
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
 | **Blur behind the glass** | **NOT YET**: after milestone 7 | wlroots 0.17's scene renderer can't blur, so this needs a custom render pass or a newer wlroots that can; that choice is made when the work starts. Until then the glass is clear-tinted, not frosted. Painted frosting (noise over the glass) is a reasonable stand-in. |
-| **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | **NOT YET**, milestone 7 | Until then, everything is PNG art. |
+| **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines come later in milestone 7. |
-| **Search and command dialogs** | **NOT YET**, milestone 7 | |
+| **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
 | **Systembar and its start menu** | **NOT YET**, no milestone set | The `Bar` section is set aside for it. The hardening plan puts the bar's isolation work alongside it. |
 | **Day and night variants, theme wallpaper** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
 

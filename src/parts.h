@@ -22,12 +22,25 @@ struct part {
 	double sx, sy, sw, sh;         /* source, in the picture's pixels */
 	double dx, dy, dw, dh;         /* destination, in logical pixels */
 	enum part_fill fill;
+	/* A texture part has look set and no image: the look's texture is
+	 * drawn in code into the destination. */
+	const struct theme_look *look; /* not owned */
 };
 
 /* Draw the parts in order. scale is the pictures' pixels per logical pixel,
  * which sets a tile's logical size. Parts with no area are skipped. */
 void parts_draw(cairo_t *cr, const struct part *parts, size_t count,
 	double scale);
+
+/* Draw look's texture (everything but its picture) into x, y, w, h. */
+void parts_texture(cairo_t *cr, const struct theme_look *look, double x,
+	double y, double w, double h);
+
+/* A texture part for look at x, y, w, h. */
+static inline struct part parts_texture_part(const struct theme_look *look,
+		double x, double y, double w, double h) {
+	return (struct part){.look = look, .dx = x, .dy = y, .dw = w, .dh = h};
+}
 
 /* Cut image into nine parts at slice (logical pixels) to fill x, y, w, h.
  * Corners keep their size, shrunk evenly if the area is smaller than they

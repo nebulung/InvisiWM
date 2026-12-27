@@ -60,8 +60,10 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    it; pipe menus run without waiting, killed with their process group
    after 5 s or 256 KiB), and the search and command dialogs
    (`src/dialog.c`, Mod+F and Mod+R; `Dialog` theme blocks; history in
-   `$XDG_STATE_HOME/trinitywm/command-history`). Left: texture parts
-   (solid, gradient, bevel, border) and drawing menu Icons. Then Stitch's
+   `$XDG_STATE_HOME/trinitywm/command-history`), and texture parts
+   (`parts_texture` in `src/parts.c`: gradients, bevels and borders on
+   every box, and `Frame`/`Titlebar` `Focused { … }` blocks in place of
+   pictures). Left: drawing menu Icons. Then Stitch's
    own theme and systembar work. Theme loaders for other WMs were cut (2026-12-26):
    own format only, never re-propose them. Hardening rules are in
    `docs/feature-plan.md` §19; the rest of §19 waits: CI sanitizers and

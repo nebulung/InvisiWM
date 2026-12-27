@@ -366,13 +366,28 @@ static void set_drawn_parts_enabled(struct frame *frame, bool enabled) {
 	}
 }
 
-/* The picture for the frame's state: Attention wins over focus. */
-static cairo_surface_t *picture_for(const struct frame *frame,
-		const struct theme_picture *pic) {
-	if (frame->attention) {
-		return pic->attention;
+/* Whether pic has anything to draw: a picture or a texture. */
+static bool has_picture(const struct theme_picture *pic) {
+	return pic->focused || pic->textured;
+}
+
+/* pic's parts for state (0 focused, 1 unfocused, 2 attention) filling
+ * x, y, w, h: nine from its picture, or one texture part. Returns how many
+ * it wrote to out, which has room for nine. */
+static size_t picture_parts(struct part *out, const struct theme_picture *pic,
+		int state, double scale, double x, double y, double w, double h) {
+	if (pic->textured) {
+		out[0] = parts_texture_part(&pic->texture[state], x, y, w, h);
+		return 1;
 	}
-	return frame->focused ? pic->focused : pic->unfocused;
+	cairo_surface_t *image = state == 2 ? pic->attention :
+		state == 1 ? pic->unfocused : pic->focused;
+	return parts_nine_slice(out, image, scale, pic->slice, pic->fill, x, y,
+		w, h);
+}
+
+static int frame_state(const struct frame *frame) {
+	return frame->attention ? 2 : frame->focused ? 0 : 1;
 }
 
 static void redraw(struct frame *frame) {
@@ -436,8 +451,8 @@ static void redraw(struct frame *frame) {
 	const struct theme_colour *colour = frame->attention ?
 		&theme->title.attention : frame->focused ? &theme->title.focused :
 		&theme->title.unfocused;
-	n += parts_nine_slice(parts + n, picture_for(frame, pic),
-		theme->image_scale, pic->slice, pic->fill, 0, 0, width, height);
+	n += picture_parts(parts + n, pic, frame_state(frame),
+		theme->image_scale, 0, 0, width, height);
 
 	/* The titlebar runs from Left to Right, or with Width = "Title" ends
 	 * just past the text (plus the room the picture's end piece gives). */
@@ -456,10 +471,10 @@ static void redraw(struct frame *frame) {
 	}
 	frame->titlebar_width = bar_w > 0 ? bar_w : 0;
 	/* Optional titlebar pictures, laid over the frame. */
-	if (ntabs == 1 && tp->focused && bar_w > 0) {
-		n += parts_nine_slice(parts + n, picture_for(frame, tp),
-			theme->image_scale, tp->slice, tp->fill, bar_x,
-			theme->titlebar.top, bar_w, theme->titlebar.height);
+	if (ntabs == 1 && has_picture(tp) && bar_w > 0) {
+		n += picture_parts(parts + n, tp, frame_state(frame),
+			theme->image_scale, bar_x, theme->titlebar.top, bar_w,
+			theme->titlebar.height);
 	}
 	parts_draw(cr, parts, n, theme->image_scale);
 	if (ntabs == 1) {
@@ -472,11 +487,10 @@ static void redraw(struct frame *frame) {
 			bool shown = v == frame->view;
 			double x0 = tab_edge(frame, i, ntabs, width, bar_w);
 			double x1 = tab_edge(frame, i + 1, ntabs, width, bar_w);
-			if (tp->focused) {
+			if (has_picture(tp)) {
 				struct part tab[9];
-				size_t k = parts_nine_slice(tab, shown ? picture_for(frame, tp)
-					: tp->unfocused, theme->image_scale, tp->slice, tp->fill,
-					round(x0), theme->titlebar.top,
+				size_t k = picture_parts(tab, tp, shown ? frame_state(frame)
+					: 1, theme->image_scale, round(x0), theme->titlebar.top,
 					round(x1) - round(x0), theme->titlebar.height);
 				parts_draw(cr, tab, k, theme->image_scale);
 			} else if (i > 0) {

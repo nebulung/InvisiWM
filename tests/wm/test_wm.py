@@ -1412,6 +1412,49 @@ def shadows(wm):
     wm.expect("two", "maximized", "after the reload")
 
 
+TEXTURE_THEME = """Theme { Name = "Textured" }
+Frame {
+    Border = "4 24 4 4"
+    Focused { Background = "#334455" BackgroundTo = "#112233"
+              Gradient = "Vertical" Bevel = "Raised" BorderWidth = "1" }
+    Unfocused { Background = "#333333" Gradient = "Rectangle" }
+}
+Titlebar { Top = "2" Height = "20"
+           Focused { Background = "#ffffff20" BackgroundTo = "#ffffff00"
+                     Gradient = "MirrorVertical" Bevel = "Sunken" } }
+Popup { Background = "#202020" BackgroundTo = "#101010" Gradient = "Radial"
+        Bevel = "Raised" BevelWidth = "2" }
+Menu { Gradient = "Diagonal" Background = "#203040" }
+Dialog { Gradient = "CrossDiagonal" Background = "#402030" }
+Variant Maximized { Frame { Focused { Gradient = "MirrorHorizontal" } } }
+"""
+
+
+@test('General { Theme = "textured" }')
+def textured_frames(wm):
+    """Frames, tabs, menus and dialogs drawn in code, with no picture."""
+    theme = os.path.join(wm.dir, "config", "trinitywm", "themes", "textured")
+    os.makedirs(theme)
+    with open(os.path.join(theme, "theme.conf"), "w") as f:
+        f.write(TEXTURE_THEME)
+    out = wm.ctl("reload")
+    if "theme.conf" in out + wm.log():
+        raise Failure("the theme warned:\n" + out + wm.log())
+    wm.open("one")
+    wm.open("two")
+    wm.action("ToggleMaximize")
+    wm.action("ToggleMaximize")
+    wm.action("ForEach { ToggleMarked }")
+    wm.action("AttachMarked")
+    wm.expect("two", "tabbed", "AttachMarked")
+    wm.action("ActivateClientRel 1")
+    wm.action("ShowMenu Root")
+    wm.action("ShowSearchDialog")
+    if dialog(wm) is None:
+        raise Failure("no dialog over the textured theme")
+    keys(wm, "Escape")
+
+
 # ---- Running them -----------------------------------------------------------
 
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")

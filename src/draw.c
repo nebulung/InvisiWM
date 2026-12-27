@@ -21,24 +21,7 @@ void draw_look(cairo_t *cr, const struct theme *theme,
 		parts_draw(cr, parts, n, theme->image_scale);
 		return;
 	}
-	double bw = look->border_width;
-	if (2 * bw >= w || 2 * bw >= h) {
-		draw_colour(cr, &look->border_colour);
-		cairo_rectangle(cr, x, y, w, h);
-		cairo_fill(cr);
-		return;
-	}
-	if (bw > 0) {
-		draw_colour(cr, &look->border_colour);
-		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
-		cairo_rectangle(cr, x, y, w, h);
-		cairo_rectangle(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw);
-		cairo_fill(cr);
-		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING);
-	}
-	draw_colour(cr, &look->background);
-	cairo_rectangle(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw);
-	cairo_fill(cr);
+	parts_texture(cr, look, x, y, w, h);
 }
 
 /* A line of text, cut short with an ellipsis past width (-1: never). */

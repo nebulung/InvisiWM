@@ -141,7 +141,7 @@ static void test_tile(void) {
 	cairo_surface_mark_dirty(img);
 	cairo_surface_t *out = blank(6, 1);
 	cairo_t *cr = cairo_create(out);
-	struct part p = {img, 0, 0, 2, 1, 0, 0, 6, 1, PART_TILE};
+	struct part p = {img, 0, 0, 2, 1, 0, 0, 6, 1, PART_TILE, NULL};
 	parts_draw(cr, &p, 1, 1);
 	cairo_destroy(cr);
 	cairo_surface_flush(out);
@@ -173,6 +173,112 @@ static void test_nine_slice_fill(void) {
 	cairo_surface_destroy(img);
 }
 
+/* A texture drawn into a fresh w x h surface, read back as pixels. */
+static cairo_surface_t *texture(const struct theme_look *look, int w, int h) {
+	cairo_surface_t *out = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+		w, h);
+	cairo_t *cr = cairo_create(out);
+	struct part p = parts_texture_part(look, 0, 0, w, h);
+	parts_draw(cr, &p, 1, 1);
+	cairo_destroy(cr);
+	cairo_surface_flush(out);
+	return out;
+}
+
+/* The red, green or blue byte (shift 16, 8 or 0) of the pixel at x, y. */
+static int channel(cairo_surface_t *s, int x, int y, int shift) {
+	unsigned char *data = cairo_image_surface_get_data(s);
+	int stride = cairo_image_surface_get_stride(s);
+	unsigned int px = *(unsigned int *)(data + y * stride + x * 4);
+	return (px >> shift) & 0xff;
+}
+
+static bool near(int got, int want) {
+	return got >= want - 12 && got <= want + 12;
+}
+
+/* Code-drawn looks: each gradient's ends, the border, the bevel. */
+static void test_texture(void) {
+	struct theme_look look = {
+		.background = {1, 0, 0, 1},      /* red */
+		.background_to = {0, 0, 1, 1},   /* blue */
+	};
+	look.gradient = THEME_GRADIENT_VERTICAL;
+	cairo_surface_t *s = texture(&look, 40, 40);
+	CHECK(near(channel(s, 20, 0, 16), 255) && near(channel(s, 20, 0, 0), 0));
+	CHECK(near(channel(s, 20, 39, 16), 0) && near(channel(s, 20, 39, 0), 255));
+	CHECK(channel(s, 0, 5, 16) == channel(s, 39, 5, 16));
+	cairo_surface_destroy(s);
+
+	look.gradient = THEME_GRADIENT_HORIZONTAL;
+	s = texture(&look, 40, 40);
+	CHECK(near(channel(s, 0, 20, 16), 255) && near(channel(s, 39, 20, 0), 255));
+	cairo_surface_destroy(s);
+
+	look.gradient = THEME_GRADIENT_DIAGONAL;
+	s = texture(&look, 60, 20);
+	CHECK(near(channel(s, 0, 0, 16), 255) && near(channel(s, 59, 19, 0), 255));
+	/* The other two corners are halfway. */
+	CHECK(near(channel(s, 59, 0, 16), 128) && near(channel(s, 0, 19, 16), 128));
+	cairo_surface_destroy(s);
+
+	look.gradient = THEME_GRADIENT_CROSS_DIAGONAL;
+	s = texture(&look, 60, 20);
+	CHECK(near(channel(s, 59, 0, 16), 255) && near(channel(s, 0, 19, 0), 255));
+	cairo_surface_destroy(s);
+
+	look.gradient = THEME_GRADIENT_MIRROR_VERTICAL;
+	s = texture(&look, 40, 41);
+	CHECK(near(channel(s, 5, 0, 16), 255) && near(channel(s, 5, 40, 16), 255));
+	CHECK(near(channel(s, 5, 20, 0), 255));
+	cairo_surface_destroy(s);
+
+	look.gradient = THEME_GRADIENT_MIRROR_HORIZONTAL;
+	s = texture(&look, 41, 40);
+	CHECK(near(channel(s, 0, 5, 16), 255) && near(channel(s, 40, 5, 16), 255));
+	CHECK(near(channel(s, 20, 5, 0), 255));
+	cairo_surface_destroy(s);
+
+	look.gradient = THEME_GRADIENT_RECTANGLE;
+	s = texture(&look, 61, 21);
+	CHECK(near(channel(s, 30, 0, 16), 255) && near(channel(s, 0, 10, 16), 255));
+	CHECK(near(channel(s, 30, 10, 0), 255));
+	/* Halfway to the middle from the top and from the left alike. */
+	CHECK(near(channel(s, 30, 5, 0), 128) && near(channel(s, 15, 10, 0), 128));
+	cairo_surface_destroy(s);
+
+	look.gradient = THEME_GRADIENT_RADIAL;
+	s = texture(&look, 61, 21);
+	CHECK(near(channel(s, 30, 10, 0), 255));
+	CHECK(near(channel(s, 0, 0, 16), 255) && near(channel(s, 60, 20, 16), 255));
+	cairo_surface_destroy(s);
+
+	/* A border, then a raised bevel inside it, on plain red. */
+	look = (struct theme_look){
+		.background = {1, 0, 0, 1},
+		.border_colour = {0, 1, 0, 1},
+		.border_width = 2,
+		.bevel = THEME_BEVEL_RAISED,
+		.bevel_width = 2,
+		.bevel_light = {1, 1, 1, 1},
+		.bevel_dark = {0, 0, 0, 1},
+	};
+	s = texture(&look, 20, 20);
+	CHECK(channel(s, 0, 10, 8) == 255 && channel(s, 1, 10, 16) == 0);
+	CHECK(channel(s, 2, 10, 0) == 255 && channel(s, 10, 3, 0) == 255);
+	CHECK(channel(s, 17, 10, 16) == 0 && channel(s, 10, 16, 8) == 0);
+	CHECK(channel(s, 10, 10, 16) == 255 && channel(s, 10, 10, 8) == 0);
+	cairo_surface_destroy(s);
+	look.bevel = THEME_BEVEL_SUNKEN;
+	s = texture(&look, 20, 20);
+	CHECK(channel(s, 2, 10, 16) == 0 && channel(s, 17, 10, 0) == 255);
+	cairo_surface_destroy(s);
+	/* Too small for the border: all border. */
+	s = texture(&look, 3, 3);
+	CHECK(channel(s, 1, 1, 8) == 255 && channel(s, 1, 1, 16) == 0);
+	cairo_surface_destroy(s);
+}
+
 int main(int argc, char **argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: %s SMOKE_DIR\n", argv[0]);
@@ -181,6 +287,7 @@ int main(int argc, char **argv) {
 	test_smoke(argv[1]);
 	test_tile();
 	test_nine_slice_fill();
+	test_texture();
 	if (failures) {
 		fprintf(stderr, "%d failure(s)\n", failures);
 		return 1;

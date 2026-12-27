@@ -649,14 +649,89 @@ static void fit_slice(struct loader *ld, const char *section,
 static void get_fill(struct loader *ld, const char *section,
 	enum theme_fill out[4]);
 
-/* A box's look from section: Picture (with Fill and Slice), or Background,
- * BorderColour and BorderWidth. Keys not there keep what look has. */
-static void get_look(struct loader *ld, const char *section,
+/* A word from a list for section's key, as its index; warns and returns
+ * -1 if the value is none of them. */
+static int get_word(struct loader *ld, const char *section, const char *key,
+		const char *const *words, size_t count, const char *expected) {
+	const struct conf_entry *e = find(ld, section, key);
+	if (!e) {
+		return -1;
+	}
+	for (size_t i = 0; i < count; i++) {
+		if (strcasecmp(e->value, words[i]) == 0) {
+			return (int)i;
+		}
+	}
+	warnf(ld, e, "%s %s: expected %s, got \"%s\"; skipped", section, key,
+		expected, e->value);
+	return -1;
+}
+
+/* The largest BevelWidth; wider would only hide the box. */
+#define THEME_MAX_BEVEL 64
+
+/* A box's code-drawn look from section: Background, BackgroundTo and
+ * Gradient; BorderColour and BorderWidth; Bevel, BevelWidth, BevelLight and
+ * BevelDark. Keys not there keep what look has. */
+static void get_texture(struct loader *ld, const char *section,
 		struct theme_look *look) {
 	get_colour(ld, section, "Background", &look->background);
+	if (find(ld, section, "Background") &&
+			!find(ld, section, "BackgroundTo")) {
+		look->background_to = look->background;
+	}
+	get_colour(ld, section, "BackgroundTo", &look->background_to);
+	static const char *const gradients[] = {"None", "Horizontal",
+		"Vertical", "Diagonal", "CrossDiagonal", "MirrorHorizontal",
+		"MirrorVertical", "Rectangle", "Radial"};
+	int g = get_word(ld, section, "Gradient", gradients,
+		sizeof(gradients) / sizeof(gradients[0]), "None, Horizontal, "
+		"Vertical, Diagonal, CrossDiagonal, MirrorHorizontal, "
+		"MirrorVertical, Rectangle or Radial");
+	if (g >= 0) {
+		look->gradient = g;
+	}
 	get_colour(ld, section, "BorderColor", &look->border_colour);
 	get_colour(ld, section, "BorderColour", &look->border_colour);
 	get_ints(ld, section, "BorderWidth", &look->border_width, 1, 0);
+	static const char *const bevels[] = {"None", "Raised", "Sunken"};
+	int b = get_word(ld, section, "Bevel", bevels, 3,
+		"None, Raised or Sunken");
+	if (b >= 0) {
+		look->bevel = b;
+	}
+	if (look->bevel != THEME_BEVEL_NONE) {
+		/* A look that never had a bevel starts from a plain one. */
+		static const struct theme_colour zero;
+		if (look->bevel_width == 0) {
+			look->bevel_width = 1;
+		}
+		if (!memcmp(&look->bevel_light, &zero, sizeof(zero))) {
+			look->bevel_light = (struct theme_colour){1, 1, 1, 0.25};
+		}
+		if (!memcmp(&look->bevel_dark, &zero, sizeof(zero))) {
+			look->bevel_dark = (struct theme_colour){0, 0, 0, 0.35};
+		}
+	}
+	int w = look->bevel_width;
+	if (get_ints(ld, section, "BevelWidth", &w, 1, 0)) {
+		if (w > THEME_MAX_BEVEL) {
+			warnf(ld, find(ld, section, "BevelWidth"), "%s BevelWidth: "
+				"at most %d; %d used", section, THEME_MAX_BEVEL,
+				THEME_MAX_BEVEL);
+			w = THEME_MAX_BEVEL;
+		}
+		look->bevel_width = w;
+	}
+	get_colour(ld, section, "BevelLight", &look->bevel_light);
+	get_colour(ld, section, "BevelDark", &look->bevel_dark);
+}
+
+/* A box's look from section: Picture (with Fill and Slice), or a texture
+ * (see get_texture). Keys not there keep what look has. */
+static void get_look(struct loader *ld, const char *section,
+		struct theme_look *look) {
+	get_texture(ld, section, look);
 	look->picture = get_image(ld, section, "Picture");
 	if (look->picture) {
 		get_fill(ld, section, look->fill);
@@ -667,7 +742,7 @@ static void get_look(struct loader *ld, const char *section,
 }
 
 /* Each known section and its keys; anything else gets a warning. */
-static const char *const known_keys[][14] = {
+static const char *const known_keys[][16] = {
 	{"Theme", "Name", "Format"},
 	{"Frame", "Focused", "Unfocused", "ImageScale", "Border", "Slice",
 		"MinimumSize", "ClickThrough", "Fill", "Attention"},
@@ -709,6 +784,25 @@ static const char *const known_keys[][14] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Dialog.Selected", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Frame.Focused", "Background", "BorderColour", "BorderColor",
+		"BorderWidth"},
+	{"Frame.Unfocused", "Background", "BorderColour", "BorderColor",
+		"BorderWidth"},
+	{"Frame.Attention", "Background", "BorderColour", "BorderColor",
+		"BorderWidth"},
+	{"Titlebar.Focused", "Background", "BorderColour", "BorderColor",
+		"BorderWidth"},
+	{"Titlebar.Unfocused", "Background", "BorderColour", "BorderColor",
+		"BorderWidth"},
+	{"Titlebar.Attention", "Background", "BorderColour", "BorderColor",
+		"BorderWidth"},
+};
+
+/* Keys every section with a Background key also takes: the rest of a
+ * code-drawn look. */
+static const char *const texture_keys[] = {
+	"BackgroundTo", "Gradient", "Bevel", "BevelWidth", "BevelLight",
+	"BevelDark",
 };
 
 /* A button's keys. The pictures come first, in enum theme_button_state
@@ -782,8 +876,15 @@ static void check_entry(struct loader *ld, const struct conf_entry *e,
 			continue;
 		}
 		known_section = true;
-		for (int k = 1; k < 13 && known_keys[s][k]; k++) {
+		bool textured = false;
+		for (int k = 1; k < 16 && known_keys[s][k]; k++) {
 			known = known || strcasecmp(e->key, known_keys[s][k]) == 0;
+			textured = textured ||
+				strcmp(known_keys[s][k], "Background") == 0;
+		}
+		for (size_t k = 0; textured && k < sizeof(texture_keys) /
+				sizeof(texture_keys[0]); k++) {
+			known = known || strcasecmp(e->key, texture_keys[k]) == 0;
 		}
 	}
 	if (!known_section) {
@@ -1007,6 +1108,48 @@ static void load_button(struct loader *ld, enum theme_button_kind kind) {
 	}
 }
 
+/* Whether section has any entry (blocks inside it don't count). Unlike
+ * conf_has_section, this works in a variant too. */
+static bool has_entries(struct loader *ld, const char *section) {
+	for (size_t i = 0; i < ld->conf->len; i++) {
+		if (strcasecmp(ld->conf->entries[i].section, section) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* The code-drawn looks of name's Focused, Unfocused and Attention blocks,
+ * such as Frame.Focused, laid over pic->texture[0] as it is. Unfocused
+ * and Attention start from Focused. False, with pic untouched, if there is
+ * no Focused block. */
+static bool get_textures(struct loader *ld, const char *name,
+		struct theme_picture *pic) {
+	static const char *const states[3] = {"Focused", "Unfocused",
+		"Attention"};
+	char section[3][32];
+	for (int i = 0; i < 3; i++) {
+		snprintf(section[i], sizeof(section[i]), "%s.%s", name, states[i]);
+	}
+	if (!has_entries(ld, section[0])) {
+		return false;
+	}
+	for (int i = 0; i < 3; i++) {
+		const struct conf_entry *e = find(ld, name, states[i]);
+		if (e && has_entries(ld, section[i])) {
+			warnf(ld, e, "%s %s: both a picture and a block; the block is "
+				"used", name, states[i]);
+		}
+	}
+	pic->textured = true;
+	get_texture(ld, section[0], &pic->texture[0]);
+	for (int i = 1; i < 3; i++) {
+		pic->texture[i] = pic->texture[0];
+		get_texture(ld, section[i], &pic->texture[i]);
+	}
+	return true;
+}
+
 static void load_frame(struct loader *ld) {
 	struct theme *t = ld->theme;
 	const struct conf_entry *e;
@@ -1021,28 +1164,40 @@ static void load_frame(struct loader *ld) {
 				"0.25 to 8, got \"%s\"; skipped", e->value);
 		}
 	}
-	t->frame.focused = get_image(ld, "Frame", "Focused");
-	if (!t->frame.focused) {
-		e = find(ld, "Frame", "Focused");
-		warnf(ld, e, "no usable Frame Focused picture; using "
-			"the plain built-in frame");
-		use_builtin_frame(t);
-		return;
+	/* A code-drawn frame starts from the built-in frame's colours. */
+	t->frame.texture[0].background = (struct theme_colour){0.23, 0.29,
+		0.39, 1};
+	t->frame.texture[0].background_to = t->frame.texture[0].background;
+	t->frame.texture[0].border_colour = (struct theme_colour){0.05, 0.05,
+		0.06, 1};
+	t->frame.texture[0].border_width = 1;
+	if (!get_textures(ld, "Frame", &t->frame)) {
+		t->frame.focused = get_image(ld, "Frame", "Focused");
+		if (!t->frame.focused) {
+			e = find(ld, "Frame", "Focused");
+			warnf(ld, e, "no usable Frame Focused picture or block; using "
+				"the plain built-in frame");
+			use_builtin_frame(t);
+			return;
+		}
+		t->frame.unfocused = get_image(ld, "Frame", "Unfocused");
+		if (!t->frame.unfocused) {
+			t->frame.unfocused = t->frame.focused;
+		}
+		t->frame.attention = get_image(ld, "Frame", "Attention");
+		if (!t->frame.attention) {
+			t->frame.attention = t->frame.focused;
+		}
+		get_fill(ld, "Frame", t->frame.fill);
 	}
-	t->frame.unfocused = get_image(ld, "Frame", "Unfocused");
-	if (!t->frame.unfocused) {
-		t->frame.unfocused = t->frame.focused;
-	}
-	t->frame.attention = get_image(ld, "Frame", "Attention");
-	if (!t->frame.attention) {
-		t->frame.attention = t->frame.focused;
-	}
-	get_fill(ld, "Frame", t->frame.fill);
 
 	get_box(ld, "Frame", "Border", &t->border);
 	t->frame.slice = t->border;
 	get_box(ld, "Frame", "Slice", &t->frame.slice);
-	fit_slice(ld, "Frame", &t->frame.slice, t->frame.focused, t->image_scale);
+	if (!t->frame.textured) {
+		fit_slice(ld, "Frame", &t->frame.slice, t->frame.focused,
+			t->image_scale);
+	}
 	int v[2];
 	if (get_ints(ld, "Frame", "MinimumSize", v, 2, 1)) {
 		t->min_width = v[0];
@@ -1070,7 +1225,9 @@ static void load_frame(struct loader *ld) {
 		}
 	}
 	struct theme_picture *tp = &t->titlebar.picture;
-	tp->focused = get_image(ld, "Titlebar", "Focused");
+	if (!get_textures(ld, "Titlebar", tp)) {
+		tp->focused = get_image(ld, "Titlebar", "Focused");
+	}
 	if (tp->focused) {
 		tp->unfocused = get_image(ld, "Titlebar", "Unfocused");
 		if (!tp->unfocused) {

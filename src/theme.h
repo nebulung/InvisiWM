@@ -73,23 +73,53 @@ enum theme_fill {
 	THEME_FILL_TILE,
 };
 
+/* How a code-drawn box blends Background into BackgroundTo. The first
+ * four go from Background on one side to BackgroundTo on the other; the
+ * rest have Background at the edges and BackgroundTo in the middle. */
+enum theme_gradient {
+	THEME_GRADIENT_NONE,          /* Background only */
+	THEME_GRADIENT_HORIZONTAL,    /* left to right */
+	THEME_GRADIENT_VERTICAL,      /* top to bottom */
+	THEME_GRADIENT_DIAGONAL,      /* top left to bottom right */
+	THEME_GRADIENT_CROSS_DIAGONAL,/* top right to bottom left */
+	THEME_GRADIENT_MIRROR_HORIZONTAL, /* left and right edges to the middle */
+	THEME_GRADIENT_MIRROR_VERTICAL,   /* top and bottom edges to the middle */
+	THEME_GRADIENT_RECTANGLE,     /* all four edges to the middle */
+	THEME_GRADIENT_RADIAL,        /* the corners to the middle, round */
+};
+
+enum theme_bevel {
+	THEME_BEVEL_NONE,
+	THEME_BEVEL_RAISED,   /* light top and left, dark bottom and right */
+	THEME_BEVEL_SUNKEN,   /* the other way round */
+};
+
+/* A box: nine-slice from a picture if it has one, else drawn in code (a
+ * texture): Background blended into BackgroundTo by Gradient, inside a
+ * BorderWidth frame of BorderColour, with a BevelWidth bevel just inside
+ * the border. */
+struct theme_look {
+	cairo_surface_t *picture;   /* may be NULL */
+	struct theme_box slice;
+	enum theme_fill fill[4];
+	struct theme_colour background, background_to, border_colour;
+	int border_width;
+	enum theme_gradient gradient;
+	enum theme_bevel bevel;
+	int bevel_width;
+	struct theme_colour bevel_light, bevel_dark;
+};
+
 /* A nine-slice picture: corners keep their shape, the strips stretch or
- * tile. */
+ * tile. Or, if textured, a code-drawn look for each state instead, which
+ * fills the whole area. */
 struct theme_picture {
 	/* unfocused and attention may equal focused */
 	cairo_surface_t *focused, *unfocused, *attention;
 	struct theme_box slice;
 	enum theme_fill fill[4];  /* left top right bottom strips */
-};
-
-/* A box: nine-slice from a picture if it has one, else filled with
- * Background inside a BorderWidth frame of BorderColour. */
-struct theme_look {
-	cairo_surface_t *picture;   /* may be NULL */
-	struct theme_box slice;
-	enum theme_fill fill[4];
-	struct theme_colour background, border_colour;
-	int border_width;
+	bool textured;
+	struct theme_look texture[3];  /* focused, unfocused, attention */
 };
 
 /* A row in a popup's list: its box and its text colour. */

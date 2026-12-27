@@ -412,6 +412,72 @@ static void test_dialog(void) {
 	theme_destroy(t);
 }
 
+/* Code-drawn looks: gradients and bevels on any box, and Frame and
+ * Titlebar blocks in place of their pictures. */
+static void test_texture(void) {
+	fresh_copy();
+	write_conf(
+		"Frame {\n"
+		"    Border = \"3 20 3 3\"\n"
+		"    Focused { Background = \"#ff0000\"  BackgroundTo = \"#0000ff\"\n"
+		"              Gradient = \"Vertical\"  Bevel = \"Raised\" }\n"
+		"    Unfocused { Background = \"#00ff00\"  BevelWidth = \"3\" }\n"
+		"}\n"
+		"Titlebar { Focused { Gradient = \"MirrorVertical\"\n"
+		"                     Background = \"#ffffff\" } }\n"
+		"Menu { Background = \"#111111\"  Gradient = \"radial\"\n"
+		"       Bevel = \"Sunken\"  BevelLight = \"#ff000080\" }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 0);
+	CHECK(t->frame.textured && !t->frame.focused && t->border.top == 20);
+	const struct theme_look *f = &t->frame.texture[0];
+	CHECK(f->background.r == 1 && f->background_to.b == 1 &&
+		f->gradient == THEME_GRADIENT_VERTICAL &&
+		f->bevel == THEME_BEVEL_RAISED && f->bevel_width == 1 &&
+		f->bevel_light.a == 0.25 && f->border_width == 1);
+	/* Unfocused starts from Focused; its Background alone resets the
+	 * blend's end. Attention is Focused. */
+	const struct theme_look *u = &t->frame.texture[1];
+	CHECK(u->background.g == 1 && u->background_to.g == 1 &&
+		u->gradient == THEME_GRADIENT_VERTICAL && u->bevel_width == 3);
+	CHECK(t->frame.texture[2].background.r == 1);
+	CHECK(t->titlebar.picture.textured &&
+		t->titlebar.picture.texture[1].gradient ==
+			THEME_GRADIENT_MIRROR_VERTICAL);
+	CHECK(t->menu.look.gradient == THEME_GRADIENT_RADIAL &&
+		t->menu.look.bevel == THEME_BEVEL_SUNKEN &&
+		t->menu.look.bevel_light.r == 1 && t->menu.look.bevel_light.a < 0.6 &&
+		t->menu.look.background_to.r == t->menu.look.background.r);
+	/* The dialog, with no block, is drawn as the menu. */
+	CHECK(t->dialog.look.gradient == THEME_GRADIENT_RADIAL);
+	theme_destroy(t);
+
+	/* Bad words and widths, and a picture beside a block. */
+	write_conf(
+		"Frame { Focused = \"frame-focused.png\"\n"
+		"        Focused { Gradient = \"Sideways\" } }\n"
+		"Popup { Bevel = \"Up\"  BevelWidth = \"500\"  Wibble = \"1\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 5);
+	CHECK(t->frame.textured && t->frame.texture[0].gradient ==
+		THEME_GRADIENT_NONE);
+	CHECK(t->popup.look.bevel == THEME_BEVEL_NONE &&
+		t->popup.look.bevel_width == 64);
+	theme_destroy(t);
+
+	/* A variant can draw its frame in code over a picture theme. */
+	write_conf(
+		"Frame { Focused = \"frame-focused.png\"  Border = \"4 4 4 4\" }\n"
+		"Variant { Maximized { Frame { Focused { Background = \"#123456\" "
+		"} } } }\n");
+	t = load(tmp);
+	CHECK(warnings == 0);
+	CHECK(!t->frame.textured && t->frame.focused);
+	const struct theme *m = t->variants[THEME_VARIANT_MAXIMIZED];
+	CHECK(m && m->frame.textured && !m->frame.focused);
+	theme_destroy(t);
+}
+
 static void test_search(void) {
 	char parent[512];
 	snprintf(parent, sizeof(parent), "%s/..", smoke);
@@ -537,6 +603,7 @@ int main(int argc, char *argv[]) {
 	test_popup();
 	test_menu();
 	test_dialog();
+	test_texture();
 	test_search();
 	test_buttons();
 	test_variants();
