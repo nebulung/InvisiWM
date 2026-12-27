@@ -147,6 +147,18 @@ static void test_layering(void) {
 	menu_set_finish(&set);
 }
 
+/* A template used at the top level puts its menus in block 0 (found by
+ * fuzzing: this read a NULL section name). */
+static void test_template_top_level(void) {
+	struct menu_set set;
+	load(&set,
+		"Define T { Mine { Entry = \"A\" Actions = \"Close\" } }\n"
+		"@T\n");
+	const struct menu *m = menu_find(&set, "Mine");
+	CHECK(m && m->len == 1 && strcmp(m->items[0].label, "A") == 0);
+	menu_set_finish(&set);
+}
+
 static void test_limits(void) {
 	size_t size = 64 + (MENU_MAX_ITEMS + 5) * 48;
 	char *text = malloc(size);
@@ -246,6 +258,7 @@ int main(int argc, char *argv[]) {
 	test_items();
 	test_mistakes();
 	test_layering();
+	test_template_top_level();
 	test_limits();
 	test_pipe();
 	test_icons();

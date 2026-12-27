@@ -311,7 +311,9 @@ void menu_set_load(struct menu_set *out, const struct conf *conf,
 		out->menus = grown;
 		struct menu *m = &out->menus[out->len++];
 		*m = (struct menu){.name = strdup(e->section)};
-		read_items(&ld, m, conf, NULL, last);
+		/* Block 0 (a template used at the top level; found by fuzzing):
+		 * every entry of this menu is in it, so match by name. */
+		read_items(&ld, m, conf, e->section, last);
 	}
 	/* A Submenu naming a menu that isn't there is dropped. */
 	for (size_t i = 0; i < out->len; i++) {
