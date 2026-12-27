@@ -1,0 +1,67 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# TrinityWM as a login session. The display manager runs this through
+# trinitywm.desktop; from a text console, run it yourself.
+#
+#   start-trinitywm [trinitywm options]
+#
+# It sets the session's environment and starts TrinityWM, which runs this
+# script again with --ready once WAYLAND_DISPLAY and DISPLAY exist. Then
+# it hands the environment to systemd and D-Bus (so portals, notification
+# daemons and the like find the session), runs ~/.config/trinitywm/start
+# if it is executable, and then the XDG autostart entries.
+#
+# TRINITYWM_SESSION_IMPORT=0 skips handing the environment over.
+
+trinitywm=${TRINITYWM_BIN:-@BINDIR@/trinitywm}
+vars="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+XDG_SESSION_DESKTOP TRINITYWM_SOCK"
+
+import_environment() {
+	[ "${TRINITYWM_SESSION_IMPORT:-1}" = 0 ] && return
+	if command -v systemctl >/dev/null 2>&1; then
+		# shellcheck disable=SC2086
+		systemctl --user import-environment $vars 2>/dev/null
+	fi
+	if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+		# shellcheck disable=SC2086
+		dbus-update-activation-environment $vars 2>/dev/null
+	fi
+}
+
+if [ "$1" = --ready ]; then
+	import_environment
+	start=${XDG_CONFIG_HOME:-$HOME/.config}/trinitywm/start
+	if [ -x "$start" ]; then
+		"$start" &
+	fi
+	if [ "${TRINITYWM_SESSION_IMPORT:-1}" != 0 ] &&
+			command -v systemctl >/dev/null 2>&1 &&
+			systemctl --user is-system-running >/dev/null 2>&1; then
+		systemctl --user start xdg-desktop-autostart.target 2>/dev/null
+	elif command -v dex >/dev/null 2>&1; then
+		dex --autostart --environment TrinityWM >/dev/null 2>&1 &
+	fi
+	exit 0
+fi
+
+export XDG_CURRENT_DESKTOP=TrinityWM:wlroots
+export XDG_SESSION_TYPE=wayland
+export XDG_SESSION_DESKTOP=trinitywm
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM="wayland;xcb"
+export _JAVA_AWT_WM_NONREPARENTING=1
+
+# The startup command is a shell line: quote this script's path for it.
+self=$(printf '%s\n' "$0" | sed "s/'/'\\\\''/g")
+"$trinitywm" -s "/bin/sh '$self' --ready" "$@"
+status=$?
+
+# The session is over: nothing started later should look for it.
+if [ "${TRINITYWM_SESSION_IMPORT:-1}" != 0 ] &&
+		command -v systemctl >/dev/null 2>&1; then
+	systemctl --user stop xdg-desktop-autostart.target 2>/dev/null
+	# shellcheck disable=SC2086
+	systemctl --user unset-environment $vars 2>/dev/null
+fi
+exit $status

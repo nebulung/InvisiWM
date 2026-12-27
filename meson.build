@@ -44,6 +44,19 @@ add_project_arguments(
 install_data('config/trinitywm.conf', 'config/quirks.conf',
   install_dir: config_dir)
 
+# Running as a login session: the display manager's entry, the start
+# script, and which portal backends to use.
+session_conf = configuration_data()
+session_conf.set('BINDIR', get_option('prefix') / get_option('bindir'))
+configure_file(input: 'session/start-trinitywm.in', output: 'start-trinitywm',
+  configuration: session_conf, install: true,
+  install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
+configure_file(input: 'session/trinitywm.desktop.in',
+  output: 'trinitywm.desktop', configuration: session_conf, install: true,
+  install_dir: get_option('datadir') / 'wayland-sessions')
+install_data('session/trinitywm-portals.conf',
+  install_dir: get_option('datadir') / 'xdg-desktop-portal')
+
 wlroots = dependency('wlroots', version: ['>=0.17.0', '<0.18.0'])
 wayland_server = dependency('wayland-server')
 xkbcommon = dependency('xkbcommon')

@@ -165,8 +165,42 @@ command at startup. Set `TRINITYWM_DEBUG=1` for wlroots' debug log.
 window it finds TrinityWM by itself when only one is running.
 
 `ninja -C build install` installs the program, `trinitywm-ctl`, the
-system settings file and the Smoke theme
+system settings file, the Smoke theme and the session files below,
 under the Meson prefix (`/usr/local` by default).
+
+## Run it as your desktop
+
+Not yet tried on real hardware as a full session: keep another desktop to
+log back into.
+
+    meson setup build --prefix=/usr --wipe
+    ninja -C build && sudo ninja -C build install
+
+Then pick TrinityWM on the login screen. Display managers look for
+sessions in `/usr/share/wayland-sessions`, which is why the prefix is
+`/usr`; with `/usr/local`, copy `trinitywm.desktop` there yourself. From a
+text console, run `start-trinitywm`.
+
+`start-trinitywm` sets `XDG_CURRENT_DESKTOP=TrinityWM:wlroots` and the
+other session variables, hands `WAYLAND_DISPLAY` and `DISPLAY` to systemd
+and D-Bus so portals find the session, runs `~/.config/trinitywm/start` if
+it is executable (put your panel, wallpaper and idle daemon there), then
+the XDG autostart entries.
+
+For screenshots and screen sharing install `xdg-desktop-portal-wlr`;
+`trinitywm-portals.conf` routes them to it and everything else to the GTK
+portal. A typical `start`:
+
+    #!/bin/sh
+    waybar &
+    swaybg -i ~/wallpaper.png &
+    swayidle -w timeout 300 'swaylock -f' \
+        timeout 600 'wlopm --off \*' resume 'wlopm --on \*' \
+        before-sleep 'swaylock -f' &
+
+If the lock screen ever dies, the session stays locked. Switch to another
+console, log in, and run `WAYLAND_DISPLAY=wayland-1 swaylock` (the number
+is in `/run/user/$UID`) to unlock it.
 
 ## Themes
 

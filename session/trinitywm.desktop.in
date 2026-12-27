@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=TrinityWM
+Comment=A themeable window manager for Wayland
+Exec=@BINDIR@/start-trinitywm
+Type=Application
+DesktopNames=TrinityWM;wlroots

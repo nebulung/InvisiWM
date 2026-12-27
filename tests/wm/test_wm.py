@@ -919,6 +919,46 @@ def xwayland(wm):
             managed.wait()
 
 
+@test()
+def session_script(wm):
+    """start-trinitywm sets the session's environment, starts TrinityWM,
+    and runs ~/.config/trinitywm/start inside it. Handing the environment
+    to systemd and D-Bus is off, so the test never touches yours."""
+    home = os.path.join(wm.dir, "session")
+    conf = os.path.join(home, "config", "trinitywm")
+    os.makedirs(conf, mode=0o700)
+    out = os.path.join(home, "start.env")
+    start = os.path.join(conf, "start")
+    with open(start, "w") as f:
+        f.write('#!/bin/sh\nenv > "%s.part" && mv "%s.part" "%s"\n'
+            '"%s/trinitywm-ctl" action Exit\n' % (out, out, out, wm.build))
+    os.chmod(start, 0o700)
+    env = {k: v for k, v in wm.env.items() if not k.startswith("DBUS_") and
+        k not in ("WAYLAND_DISPLAY", "DISPLAY", "TRINITYWM_SOCK")}
+    env.update(HOME=home, XDG_RUNTIME_DIR=home,
+        XDG_CONFIG_HOME=os.path.join(home, "config"),
+        TRINITYWM_BIN=wm.build + "/trinitywm", TRINITYWM_SESSION_IMPORT="0")
+    p = subprocess.Popen(["sh", wm.build + "/start-trinitywm", "-c",
+        wm.config], env=env, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL)
+    try:
+        check(p.wait(TIMEOUT * 3) == 0, "the session did not end cleanly")
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+    check(os.path.exists(out), "~/.config/trinitywm/start did not run")
+    seen = dict(l.split("=", 1) for l in open(out).read().splitlines()
+        if "=" in l)
+    check(seen.get("XDG_CURRENT_DESKTOP") == "TrinityWM:wlroots",
+        "XDG_CURRENT_DESKTOP: %r" % seen.get("XDG_CURRENT_DESKTOP"))
+    check(seen.get("XDG_SESSION_TYPE") == "wayland", "XDG_SESSION_TYPE")
+    check(seen.get("WAYLAND_DISPLAY", "").startswith("wayland-"),
+        "no WAYLAND_DISPLAY")
+    check(seen.get("DISPLAY", "").startswith(":"), "no DISPLAY")
+    check(seen.get("TRINITYWM_SOCK"), "no TRINITYWM_SOCK")
+
+
 # ---- Theme ------------------------------------------------------------------
 
 SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'
