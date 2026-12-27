@@ -349,8 +349,10 @@ static char *take_word(const char **s, const char *end, size_t max) {
 		}
 		*s = b;
 	}
+	/* No quotes inside (found by fuzzing): it is printed back in double
+	 * quotes, and has to read back the same. */
 	for (const char *c = a; c < b; c++) {
-		if ((unsigned char)*c < 0x20 || *c == 0x7f) {
+		if ((unsigned char)*c < 0x20 || *c == 0x7f || *c == '"') {
 			return NULL;
 		}
 	}

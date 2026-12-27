@@ -186,6 +186,8 @@ int main(void) {
 	RT("SetWallpaper 3 a.png", K, wp_err);
 	RT("SetWallpaper a/b a.png", K, wp_err);
 	RT("SetWallpaper eDP-1 a b", K, wp_err);
+	RT("SetWallpaper eDP-1 a\"b\"~", K, wp_err);
+	RT("SetWallpaper eDP-1 'a\"b'", K, wp_err);
 	RT("SetWallpaper eDP-1 \"a", K, "ERR: a quote is not closed");
 	/* Found by fuzzing: names that need quotes print with them, and
 	 * SetTheme takes a folder's name, never a path. */
