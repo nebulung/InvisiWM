@@ -411,7 +411,11 @@ static void handle_ctl(void *data, const char *request,
 		}
 	} else if (verb_len == 7 && strncmp(request, "menukey", 7) == 0) {
 		/* A key for the open menu or dialog, by its xkb name, such as
-		 * Down. */
+		 * Down; C- before it holds Ctrl. */
+		bool ctrl = strncmp(arg, "C-", 2) == 0 && arg[2];
+		if (ctrl) {
+			arg += 2;
+		}
 		xkb_keysym_t sym = xkb_keysym_from_name(arg, XKB_KEYSYM_NO_FLAGS);
 		if (sym == XKB_KEY_NoSymbol) {
 			sym = xkb_keysym_from_name(arg, XKB_KEYSYM_CASE_INSENSITIVE);
@@ -421,7 +425,7 @@ static void handle_ctl(void *data, const char *request,
 		} else if (sym == XKB_KEY_NoSymbol) {
 			ctl_printf(reply, "error: no key called \"%s\"\n", arg);
 		} else if (server->menu) {
-			menu_key(server, sym);
+			menu_key(server, sym, ctrl);
 			ctl_printf(reply, "ok\n");
 		} else {
 			dialog_key(server, sym, 0);

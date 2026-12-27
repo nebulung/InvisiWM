@@ -1313,7 +1313,15 @@ static void open_submenu(struct menu_ui *ui, int index, int row,
 }
 
 /* Do what line row of level index does. */
-static void activate(struct menu_ui *ui, int index, int row) {
+/* Whether Ctrl is held: a line chosen with it leaves the menu open. */
+static bool ctrl_held(struct trinitywm_server *server) {
+	struct wlr_keyboard *kb = wlr_seat_get_keyboard(server->seat);
+	return kb && (wlr_keyboard_get_modifiers(kb) & WLR_MODIFIER_CTRL);
+}
+
+/* Run row's line in level index: open its submenu, or run its actions and
+ * close the menu, unless keep. */
+static void activate(struct menu_ui *ui, int index, int row, bool keep) {
 	struct level *l = &ui->levels[index];
 	if (row < 0 || (size_t)row >= l->nrows) {
 		return;
@@ -1330,7 +1338,11 @@ static void activate(struct menu_ui *ui, int index, int row) {
 		r->view_id ? r->view_id : ui->view_id);
 	struct action_list actions;
 	action_list_copy(&actions, &r->actions);
-	menu_close(server);
+	if (!keep) {
+		menu_close(server);
+	}
+	/* Kept open, the actions may still close it (ShowMenu, Reload): ui is
+	 * not touched after this. */
 	run_actions(server, &actions, view, -1);
 	action_list_finish(&actions);
 }
@@ -1441,7 +1453,8 @@ static int find_mnemonic(const struct level *l, gunichar c, int *count) {
 	return found;
 }
 
-bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym) {
+bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym,
+		bool ctrl) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
 		return false;
@@ -1491,16 +1504,27 @@ bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym) {
 	case XKB_KEY_Return:
 	case XKB_KEY_KP_Enter:
 	case XKB_KEY_space:
-		activate(ui, index, l->selected);
+		activate(ui, index, l->selected, ctrl);
 		return true;
 	}
 	gunichar c = xkb_keysym_to_utf32(sym);
 	if (c > ' ') {
 		int count, row = find_mnemonic(l, c, &count);
+		/* With no line keyed to it, a digit picks the line it counts
+		 * to, separators left out. */
+		if (row < 0 && c >= '1' && c <= '9') {
+			int want = (int)(c - '0');
+			for (size_t i = 0; i < l->nrows && row < 0; i++) {
+				if (selectable(&l->rows[i]) && --want == 0) {
+					row = (int)i;
+				}
+			}
+			count = 1;
+		}
 		if (row >= 0) {
 			select_row(ui, index, row);
 			if (count == 1) {
-				activate(ui, index, row);
+				activate(ui, index, row, ctrl);
 			}
 		}
 	}
@@ -1589,7 +1613,7 @@ bool menu_button(struct trinitywm_server *server,
 		}
 	}
 	if (index >= 0 && row >= 0) {
-		activate(ui, index, row);
+		activate(ui, index, row, ctrl_held(ui->server));
 	}
 	return true;
 }

@@ -346,6 +346,40 @@ def menu_root(wm):
         "an unknown menu")
 
 
+@test('Workspaces { Count = "3" PopupTime = "0" }')
+def menu_numbers_ctrl(wm):
+    """Digits pick the line they count to; Ctrl leaves the menu open."""
+    write_menus(wm, """
+Jump {
+    Title = "Jump"
+    Entry = "Two"    Actions = "GoToDesktop 2"
+    Separator = ""
+    Entry = "Three"  Actions = "GoToDesktop 3"
+}
+""")
+    wm.ctl("reload")
+
+    def shown():
+        return [l.split("\t")[0] for l in
+            wm.ctl("workspaces").splitlines()[1:] if "\tshown" in l]
+
+    wm.action("ShowMenu Jump")
+    wm.ctl("menukey", "C-1")
+    wait_for("workspace 2", lambda: shown() == ["2"])
+    check(menu_titles(wm) == ["Jump"], "Ctrl: still open: %s" %
+        menu_titles(wm))
+    wm.ctl("menukey", "2")   # the separator doesn't count
+    wait_for("workspace 3", lambda: shown() == ["3"])
+    check(menu_titles(wm) == [], "closed without Ctrl: %s" % menu_titles(wm))
+    # On a submenu's line, a digit opens it.
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "2")
+    check(any(r[0] == 2 for r in menu_rows(wm)), "2 in Root opens Windows: "
+        "%s" % menu_rows(wm))
+    wm.ctl("menukey", "Escape")
+    wm.ctl("menukey", "Escape")
+
+
 @test()
 def menu_user(wm):
     write_menus(wm, """

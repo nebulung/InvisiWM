@@ -536,7 +536,8 @@ bool menu_show(struct trinitywm_server *server, const char *name,
 	struct view *view);
 void menu_close(struct trinitywm_server *server);
 /* An open menu takes every key but modifiers, and every button. */
-bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym);
+/* ctrl: Ctrl is held, so a line chosen leaves the menu open. */
+bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym, bool ctrl);
 void menu_motion(struct trinitywm_server *server);
 bool menu_button(struct trinitywm_server *server,
 	struct wlr_pointer_button_event *event);

@@ -273,7 +273,9 @@ static bool handle_key_press(struct trinitywm_keyboard *keyboard,
 			return false;
 		}
 		return menu_key(server, xkb_state_key_get_one_sym(
-			keyboard->wlr_keyboard->xkb_state, keycode));
+			keyboard->wlr_keyboard->xkb_state, keycode),
+			wlr_keyboard_get_modifiers(keyboard->wlr_keyboard) &
+			WLR_MODIFIER_CTRL);
 	}
 	if (server->dialog) {
 		if (is_modifier_key(keyboard, keycode)) {

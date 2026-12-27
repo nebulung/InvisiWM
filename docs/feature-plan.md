@@ -243,6 +243,9 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
   - theme picker (PK)
 - Keyboard: `_X` mnemonics, arrows, number keys. Ctrl+select keeps the menu
   open. Press-drag-release. Submenus flip at the screen edge. (OB + PK)
+  All done by Dec 27; number keys and Ctrl last (a digit that is a
+  line's own key letter keeps to it; choices that reload, such as
+  Settings, still close the menu, as every reload does).
 - Menus are drawn by the compositor and skinned by the theme. (new)
 - Own menu format only: no Openbox `menu.xml` or PekWM `menu` import (cut
   2026-12-27). Pipe menus cover menus built by scripts.
