@@ -54,6 +54,9 @@ struct conf {
 	struct conf_entry *entries; /* in file order */
 	size_t len;
 	unsigned nblocks; /* sections opened so far */
+	/* Set before adding text that a program wrote, such as a pipe menu's
+	 * output: INCLUDE and $_NAME are then refused with a warning. */
+	bool untrusted;
 	char **sections;  /* the path of each section opened, even if empty */
 	size_t nsections;
 	/* Private to conf.c. */

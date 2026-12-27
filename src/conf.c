@@ -152,6 +152,11 @@ static void expand_var(struct parser *p, const char **s, struct buf *b) {
 	}
 	*s = braced ? end + 1 : end;
 	size_t len = end - name;
+	if (name[0] == '_' && p->out->untrusted) {
+		warnf(p, "this text can't read the environment; the variable is left "
+			"empty", NULL);
+		return;
+	}
 	if (name[0] == '_') {
 		char env[256];
 		if (len - 1 < sizeof(env)) {
@@ -642,7 +647,11 @@ static void parse_line(struct parser *p, const char *s) {
 		}
 		if (!quoted && name_len == 7 &&
 				strncasecmp(name, "INCLUDE", 7) == 0) {
-			include(p, value);
+			if (p->out->untrusted) {
+				warnf(p, "this text can't INCLUDE files; skipped", NULL);
+			} else {
+				include(p, value);
+			}
 			continue;
 		}
 		emit(p, p->path, name, name_len, value, p->name, p->line);

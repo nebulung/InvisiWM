@@ -41,7 +41,7 @@ add_project_arguments(
     meson.project_source_root() / 'config/quirks.conf'),
   '-DTRINITYWM_INSTALLED_QUIRKS="@0@"'.format(config_dir / 'quirks.conf'),
   language: 'c')
-install_data('config/trinitywm.conf', 'config/quirks.conf',
+install_data('config/trinitywm.conf', 'config/quirks.conf', 'config/menu.conf',
   install_dir: config_dir)
 
 # Running as a login session: the display manager's entry, the start
@@ -103,6 +103,7 @@ theme_lib = static_library('theme', 'src/theme.c',
   dependencies: [cairo, m], link_with: conf_lib)
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
 action_lib = static_library('action', 'src/action.c')
+menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
 settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c'],
   dependencies: xkbcommon, link_with: [conf_lib, action_lib])
 
@@ -140,6 +141,11 @@ test('action', executable('test_action', 'tests/test_action.c',
 test('settings', executable('test_settings', 'tests/test_settings.c',
     dependencies: xkbcommon, link_with: [settings_lib, action_lib, conf_lib]),
   args: [meson.project_source_root() / 'config/trinitywm.conf'],
+)
+
+test('menu', executable('test_menu', 'tests/test_menu.c',
+    link_with: [menu_lib, action_lib, conf_lib]),
+  args: [meson.project_source_root() / 'config/menu.conf'],
 )
 
 test('place', executable('test_place', ['tests/test_place.c', 'src/place.c']))
