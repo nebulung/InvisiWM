@@ -23,6 +23,7 @@ static const char usage[] =
 	"  workspaces      list the workspaces: number, shown, name\n"
 	"  layers          layer-shell surfaces: namespace, layer, box, state\n"
 	"  popups          what each shown popup holds, a part a line\n"
+	"  wallpapers      what each monitor shows as its wallpaper\n"
 	"  session         lock state, who has the keyboard, idle inhibited\n"
 	"  reload          read the settings and theme again\n"
 	"  help            list the requests TrinityWM knows\n"

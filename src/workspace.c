@@ -144,6 +144,7 @@ void workspace_switch(struct trinitywm_server *server, int ws, bool refocus) {
 	}
 	server->workspace = ws;
 	server->workspace_since = now;
+	wallpaper_arrange(server);
 
 	struct view *focused = focused_view(server);
 	struct frame *f;

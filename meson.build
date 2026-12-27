@@ -72,6 +72,11 @@ pangocairo = dependency('pangocairo')
 libdrm = dependency('libdrm')
 pixman = dependency('pixman-1')
 xcb = dependency('xcb')
+# JPEG wallpapers, when libjpeg is there; PNG works either way.
+jpeg = dependency('libjpeg', required: get_option('jpeg'))
+if jpeg.found()
+  add_project_arguments('-DHAVE_JPEG', language: 'c')
+endif
 m = meson.get_compiler('c').find_library('m')
 
 wayland_scanner = find_program(
@@ -105,18 +110,19 @@ pointer_constraints_header = custom_target('pointer-constraints-unstable-v1-prot
 )
 
 conf_lib = static_library('conf', 'src/conf.c')
-theme_lib = static_library('theme', ['src/theme.c', 'src/png.c'],
-  dependencies: [cairo, m], link_with: conf_lib)
+theme_lib = static_library('theme', ['src/theme.c', 'src/png.c', 'src/image.c'],
+  dependencies: [cairo, m, jpeg], link_with: conf_lib)
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
 action_lib = static_library('action', 'src/action.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
-settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c'],
-  dependencies: xkbcommon, link_with: [conf_lib, action_lib])
+settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c',
+    'src/wallpaper_conf.c'],
+  dependencies: [xkbcommon, cairo], link_with: [conf_lib, action_lib])
 
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
-   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
@@ -145,7 +151,7 @@ test('action', executable('test_action', 'tests/test_action.c',
   link_with: action_lib))
 
 test('settings', executable('test_settings', 'tests/test_settings.c',
-    dependencies: xkbcommon, link_with: [settings_lib, action_lib, conf_lib]),
+    dependencies: [xkbcommon, cairo], link_with: [settings_lib, action_lib, conf_lib]),
   args: [meson.project_source_root() / 'config/trinitywm.conf'],
 )
 
@@ -153,6 +159,10 @@ test('menu', executable('test_menu', 'tests/test_menu.c',
     link_with: [menu_lib, action_lib, conf_lib]),
   args: [meson.project_source_root() / 'config/menu.conf'],
 )
+
+test('image', executable('test_image', 'tests/test_image.c',
+    dependencies: [cairo, jpeg], link_with: theme_lib),
+  args: [meson.current_build_dir()])
 
 test('place', executable('test_place', ['tests/test_place.c', 'src/place.c']))
 test('snap', executable('test_snap', ['tests/test_snap.c', 'src/snap.c']))

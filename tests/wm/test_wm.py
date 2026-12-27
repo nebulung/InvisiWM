@@ -431,6 +431,71 @@ More { Entry = "Back" Actions = "Close" Icon = "icons/x.png" }
     wm.ctl("menukey", "Escape")
 
 
+# ---- Wallpaper --------------------------------------------------------------
+def wallpaper_lines(wm):
+    return wm.ctl("wallpapers").splitlines()[1:]
+
+
+@test('Workspaces { Count = "3" PopupTime = "0" }')
+def wallpaper(wm):
+    lines = wallpaper_lines(wm)
+    check(len(lines) == 1 and lines[0].startswith("HEADLESS-1 ") and
+        "image=none" in lines[0], "with nothing set: %s" % lines)
+    pics = wm.dir + "/pics"
+    os.makedirs(pics)
+    shutil.copy(SOURCE + "/themes/smoke/close-normal.png", pics + "/a.png")
+    with open(pics + "/text.png", "w") as f:
+        f.write("not a picture")
+    base = 'Workspaces { Count = "3" PopupTime = "0" }\n'
+    wm.write_config(base + """Wallpaper {
+    Image = "pics/a.png"  Mode = "Tile"  Colour = "#123456"
+    2 { Image = "pics/lost.png" }
+    HEADLESS-1 { 3 { Image = "pics/text.png" Mode = "Fit" } }
+}""")
+    wm.ctl("reload")
+    want = "HEADLESS-1 mode=Tile colour=#123456 image=%s/a.png" % pics
+    check(wallpaper_lines(wm) == [want], "workspace 1: %s" % wallpaper_lines(wm))
+    wm.action("GoToDesktop 2")
+    got = wallpaper_lines(wm)
+    check(got == ["HEADLESS-1 mode=Tile colour=#123456 image=%s/lost.png "
+        "(unreadable)" % pics], "workspace 2: %s" % got)
+    wm.action("GoToDesktop 3")
+    got = wallpaper_lines(wm)
+    check(got == ["HEADLESS-1 mode=Fit colour=#123456 image=%s/text.png "
+        "(unreadable)" % pics], "workspace 3: %s" % got)
+    log = wm.log()
+    check("lost.png\": file not found; showing the colour" in log and
+        "text.png\": not a PNG or JPEG file" in log, "why they weren't shown")
+    # Back and forth: a failure is logged once until the next reload.
+    wm.action("GoToDesktop 2")
+    wm.action("GoToDesktop 3")
+    check(wm.log().count("lost.png") == 1, "logged again")
+    # A fixed file shows after a reload.
+    shutil.copy(pics + "/a.png", pics + "/text.png")
+    wm.ctl("reload")
+    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Fit colour=#123456 "
+        "image=%s/text.png" % pics], "after the fix: %s" % wallpaper_lines(wm))
+    # A theme suggests; the user's setting wins.
+    theme = wm.dir + "/config/trinitywm/themes/walled"
+    shutil.copytree(SOURCE + "/themes/smoke", theme)
+    shutil.copy(pics + "/a.png", theme + "/wall.png")
+    with open(theme + "/theme.conf", "a") as f:
+        f.write('Wallpaper { Image = "wall.png" Mode = "Center" '
+            'Colour = "#00ff00" }\n')
+    wm.write_config(base + 'General { Theme = "walled" }')
+    wm.ctl("reload")
+    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Center colour=#00ff00 "
+        "image=%s/wall.png" % theme], "the theme's: %s" % wallpaper_lines(wm))
+    wm.write_config(base + 'General { Theme = "walled" }\n'
+        'Wallpaper { Image = "" }')
+    wm.ctl("reload")
+    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Center colour=#00ff00 "
+        "image=none"], "the user's none: %s" % wallpaper_lines(wm))
+    # A mistake is a mistake like any other: nothing changes.
+    wm.write_config(base + 'Wallpaper { Mode = "Zoom" }')
+    wm.ctl("reload", fails=True)
+
+
 @test('Workspaces { Count = "2" PopupTime = "0" }')
 def menu_window(wm):
     one = wm.open("one")

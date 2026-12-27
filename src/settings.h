@@ -17,6 +17,7 @@
 #include "place.h"
 #include "snap.h"
 #include "rules.h"
+#include "wallpaper.h"
 
 /* The same values as wlroots' WLR_MODIFIER_*; trinitywm.c checks this. */
 #define SETTINGS_MOD_SHIFT 1u
@@ -92,6 +93,7 @@ enum settings_raise_after_close {
 
 struct settings {
 	struct rules rules;
+	struct wallpaper_config wallpaper;
 	char *theme;
 	char *terminal;
 	char *monitor_hook; /* run when the monitors change, or NULL */

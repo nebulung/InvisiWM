@@ -182,6 +182,7 @@ static int reconfigure(struct trinitywm_server *server) {
 	struct theme *old = server->theme;
 	server->theme = theme;
 	workspaces_configure(server);
+	wallpaper_reload(server);
 	struct trinitywm_keyboard *keyboard;
 	wl_list_for_each(keyboard, &server->keyboards, link) {
 		configure_keyboard(server, keyboard->wlr_keyboard);
@@ -382,8 +383,17 @@ static void handle_ctl(void *data, const char *request,
 			dialog_key(server, sym, 0);
 			ctl_printf(reply, "ok\n");
 		}
+	} else if (verb_len == 10 && strncmp(request, "wallpapers", 10) == 0) {
+		ctl_printf(reply, "ok\n");
+		struct trinitywm_output *output;
+		wl_list_for_each_reverse(output, &server->outputs, link) {
+			char line[4600];
+			wallpaper_describe(server, output, line, sizeof(line));
+			ctl_printf(reply, "%s\n", line);
+		}
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\npopups\n"
+			"wallpapers\n"
 			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",
@@ -520,6 +530,7 @@ int main(int argc, char *argv[]) {
 	server.new_inhibitor.notify = handle_new_inhibitor;
 	wl_signal_add(&server.inhibit_mgr->events.new_inhibitor,
 		&server.new_inhibitor);
+	server.wallpaper_tree = wlr_scene_tree_create(&server.scene->tree);
 	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND] =
 		wlr_scene_tree_create(&server.scene->tree);
 	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM] =
@@ -745,6 +756,8 @@ int main(int argc, char *argv[]) {
 	popup_destroy(server.chain_popup);
 	popup_destroy(server.workspace_popup);
 	popup_destroy(server.cycle_popup);
+	/* Before the scene takes its nodes. */
+	wallpaper_finish(&server);
 	wlr_scene_node_destroy(&server.scene->tree.node);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);

@@ -329,7 +329,41 @@ Each milestone is a set of small commits that build and run nested.
 | 6 | Workspaces, multi-monitor, layer-shell, foreign-toplevel, Alt-Tab popup | Step 5: shadows |
 | S | Session: login entry, XWayland, lock, idle, screencopy and portals, clipboard, output management (§14). After this it can replace the desktop. | — |
 | 7 | Menus (incl. dynamic), search and command dialogs; a Super tap opens the root menu | Texture parts; theme keys for menus and dialogs |
-| B | Blur behind glass (after 7). wlroots 0.17 can't blur: a wlroots upgrade or our own render pass, decided when it starts. Polish, not structure; Nostromo works without it. | — |
+| W | Wallpaper, native and per monitor (Stitch, Dec 27). Before B: blur is only as good as what's behind the glass. | Theme `Wallpaper` suggestion and fallback colour |
+| B | Blur behind glass, our own pass on stock wlroots (Stitch, Dec 27). | Theme blur keys |
+
+### Milestones W and B (Stitch, Dec 27)
+
+Requirements for both:
+- Distro-agnostic: builds and runs anywhere wlroots 0.17 does. No fork, no
+  vendored or unpackaged dependency. Optional libraries are detected at
+  build time and left out cleanly.
+- Blur is an enhancement. Where it can't run (no GLES2, a build without
+  it, a setting off) the glass is drawn plain, never a failure.
+- The scene code under screencopy and the lock screen is not replaced or
+  patched. Blur adds nodes of our own; wlroots still renders the frame.
+- Blur touches only surfaces TrinityWM draws. Glass where text is read
+  stays near-opaque or frosted.
+
+W, wallpaper (whole list approved; steps 1 to 4 done Dec 27):
+1. Loader and one wallpaper: PNG, and JPEG through libjpeg when present.
+   Size checked in the header before decoding, hostile headers refused
+   (§19, as for theme pixmaps). Drawn in a tree under layer-shell's
+   background layer, so swaybg and the like still cover it.
+2. Fill modes Fill (crop, with a focal point), Fit, Stretch, Tile, Center.
+3. Per monitor and per workspace, most specific section wins.
+4. Fallback: a missing or broken image gives a solid colour, the user's,
+   else the theme's; never black, never a crash. A theme may suggest a
+   wallpaper; the user's setting wins. Live through `trinitywm-ctl reload`.
+5. Optional slideshow: a folder on a timer, with a crossfade.
+
+B, blur:
+1. Wallpaper blur: each glass part gets a backdrop node beneath it showing
+   a blurred copy of TrinityWM's own wallpaper, computed once per image on
+   the CPU. Works with every renderer.
+2. Live blur: on the GLES2 renderer, what lies under the glass (windows
+   included) is rendered off screen and blurred with our own shader.
+   Elsewhere step 1 stays.
 
 ## 18. Decisions needed from you
 

@@ -1,0 +1,2 @@
+option('jpeg', type: 'feature', value: 'auto',
+  description: 'JPEG wallpapers through libjpeg')

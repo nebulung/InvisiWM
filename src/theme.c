@@ -9,6 +9,7 @@
 #include <strings.h>
 #include "theme.h"
 #include "png.h"
+#include "wallpaper.h"
 
 /* ---- The plain built-in theme ----------------------------------------- */
 
@@ -314,6 +315,17 @@ static void use_builtin_frame(struct theme *t) {
 	}
 }
 
+/* A dark slate, so a missing picture never leaves a black screen. */
+static void set_builtin_wallpaper(struct theme *t) {
+	t->wallpaper.mode = THEME_WALLPAPER_FILL;
+	t->wallpaper.focus[0] = t->wallpaper.focus[1] = 0.5;
+	t->wallpaper.colour = (struct theme_colour){0x2b / 255.0, 0x30 / 255.0,
+		0x36 / 255.0, 1};
+}
+
+struct loader;
+static void load_wallpaper(struct loader *ld);
+
 struct theme *theme_builtin(void) {
 	struct theme *t = calloc(1, sizeof(*t));
 	t->name = strdup("built-in");
@@ -325,6 +337,7 @@ struct theme *theme_builtin(void) {
 	t->dialog.font = strdup("Sans 11");
 	t->dialog.title_font = strdup("Sans Bold 10");
 	use_builtin_frame(t);
+	set_builtin_wallpaper(t);
 	return t;
 }
 
@@ -357,6 +370,7 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.arrow);
 	free(t->dialog.font);
 	free(t->dialog.title_font);
+	free(t->wallpaper.image);
 	free(t);
 }
 
@@ -702,6 +716,7 @@ static const char *const known_keys[][16] = {
 		"Unfocused", "Attention", "Shadow"},
 	{"Shadow", "Radius", "Colour", "Color", "Offset"},
 	{"Lock", "Colour", "Color", "Abandoned"},
+	{"Wallpaper", "Image", "Mode", "Focus", "Colour", "Color"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
@@ -1434,7 +1449,40 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_menu(&ld);
 	load_dialog(&ld);
 	widen_resize_zones(t);
+	set_builtin_wallpaper(t);
+	load_wallpaper(&ld);
 	return t;
+}
+
+static void load_wallpaper(struct loader *ld) {
+	struct theme *t = ld->theme;
+	const struct conf_entry *e = find(ld, "Wallpaper", "Image");
+	if (e && e->value[0]) {
+		if (e->value[0] == '/' || strstr(e->value, "..")) {
+			warnf(ld, e, "Wallpaper Image: \"%s\" must be a file in the "
+				"theme's folder; skipped", e->value);
+		} else {
+			size_t n = strlen(ld->dir) + strlen(e->value) + 2;
+			t->wallpaper.image = malloc(n);
+			snprintf(t->wallpaper.image, n, "%s/%s", ld->dir, e->value);
+		}
+	}
+	if ((e = find(ld, "Wallpaper", "Mode"))) {
+		int m = wallpaper_parse_mode(e->value);
+		if (m < 0) {
+			warnf(ld, e, "Wallpaper Mode: expected Fill, Fit, Stretch, Tile "
+				"or Center, got \"%s\"; skipped", e->value);
+		} else {
+			t->wallpaper.mode = m;
+		}
+	}
+	if ((e = find(ld, "Wallpaper", "Focus")) &&
+			!wallpaper_parse_focus(e->value, t->wallpaper.focus)) {
+		warnf(ld, e, "Wallpaper Focus: expected \"X%% Y%%\", each 0 to "
+			"100, got \"%s\"; skipped", e->value);
+	}
+	get_colour(ld, "Wallpaper", "Colour", &t->wallpaper.colour);
+	get_colour(ld, "Wallpaper", "Color", &t->wallpaper.colour);
 }
 
 /* Whether a Variant block empties section: it has the section's block,

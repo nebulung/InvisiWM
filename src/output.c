@@ -173,6 +173,7 @@ void layout_change(struct wl_listener *listener, void *data) {
 	output_manager_update(server);
 	lock_arrange(server);
 	layers_arrange(server);
+	wallpaper_arrange(server);
 	views_refit(server);
 	if (server->monitor_hook_timer) {
 		wl_event_source_timer_update(server->monitor_hook_timer, 200);
@@ -183,6 +184,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	struct trinitywm_output *output = wl_container_of(listener, output, destroy);
 	output->wlr_output->data = NULL;
 	layers_output_gone(output->server, output->wlr_output);
+	wallpaper_output_gone(output);
 	foreign_output_gone(output->server, output->wlr_output);
 
 	wl_list_remove(&output->frame.link);

@@ -105,6 +105,11 @@ struct trinitywm_server {
 	 * fullscreen window, overlay over everything but TrinityWM's popups.
 	 * Their popups go above the windows. */
 	struct wlr_scene_tree *shell_layers[4];
+	/* TrinityWM's own wallpapers, under all of those (wallpaper.c), and
+	 * the pictures it read: those that failed, until the next reload. */
+	struct wlr_scene_tree *wallpaper_tree;
+	struct wallpaper_image *wallpaper_images;
+	size_t nwallpaper_images;
 	struct wlr_scene_tree *layer_popup_tree;
 	struct wlr_scene_tree *drag_tree;    /* the drag icon, on top of all */
 	/* Apps such as VMs and remote desktops may ask for every key. */
@@ -300,6 +305,7 @@ struct trinitywm_output {
 	bool gamma_changed;
 	/* It has drawn a frame since the session began to lock. */
 	bool lock_shown;
+	struct wallpaper_output *wallpaper; /* NULL until it shows one */
 };
 
 struct trinitywm_keyboard {
@@ -408,6 +414,15 @@ void begin_interactive(struct view *view,
 		enum trinitywm_cursor_mode mode, uint32_t edges);
 void start_grab(struct view *view, enum trinitywm_cursor_mode mode,
 		uint32_t edges);
+
+/* wallpaper.c. Each monitor keeps the last WALLPAPER_KEEP pictures drawn. */
+#define WALLPAPER_KEEP 4
+void wallpaper_arrange(struct trinitywm_server *server);
+void wallpaper_reload(struct trinitywm_server *server);
+void wallpaper_finish(struct trinitywm_server *server);
+void wallpaper_output_gone(struct trinitywm_output *output);
+size_t wallpaper_describe(struct trinitywm_server *server,
+	struct trinitywm_output *output, char *out, size_t len);
 
 /* workspace.c */
 bool frame_here(struct trinitywm_server *server, const struct frame *f);

@@ -68,6 +68,19 @@ enum theme_button_kind {
 const char *theme_button_name(enum theme_button_kind kind);
 
 /* How a strip between two corners fills its length. */
+/* How a wallpaper meets its monitor: Fill covers it and crops, keeping the
+ * focus point in view; Fit shows all of it with the colour round it;
+ * Stretch ignores the shape; Tile repeats it; Center shows it at its own
+ * size. */
+enum theme_wallpaper_mode {
+	THEME_WALLPAPER_FILL,
+	THEME_WALLPAPER_FIT,
+	THEME_WALLPAPER_STRETCH,
+	THEME_WALLPAPER_TILE,
+	THEME_WALLPAPER_CENTER,
+	THEME_WALLPAPER_MODES,
+};
+
 enum theme_fill {
 	THEME_FILL_STRETCH,
 	THEME_FILL_TILE,
@@ -255,6 +268,16 @@ struct theme {
 		struct theme_box item_padding;
 		struct theme_item item, selected;
 	} dialog;
+
+	/* The wallpaper the theme suggests: a picture in its folder (a full
+	 * path, or NULL), how it is fitted, and the colour under it. The
+	 * user's Wallpaper settings win over each. */
+	struct {
+		char *image;
+		enum theme_wallpaper_mode mode;
+		double focus[2];
+		struct theme_colour colour;
+	} wallpaper;
 };
 
 /* The plain built-in theme. */

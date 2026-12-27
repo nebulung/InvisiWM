@@ -225,6 +225,22 @@ Both colours are always fully opaque, and any opacity you give is ignored.
 This is deliberate, for safety (§19): nothing on your desktop may show
 through a locked screen, whatever a theme says.
 
+### Wallpaper — the picture the theme suggests
+
+A theme may suggest a wallpaper. The user's own `Wallpaper` settings in
+trinitywm.conf win over it, key by key, so a theme suggests and the user
+decides.
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Image` | file | none | A PNG or JPEG in the theme's folder. Up to 8192×8192, checked before it is read. |
+| `Mode` | word | `Fill` | `Fill` covers the screen and crops; `Fit` shows all of it with `Colour` round it; `Stretch` ignores its shape; `Tile` repeats it; `Center` shows it at its own size. |
+| `Focus` | `"X% Y%"` | `"50% 50%"` | The point kept in view when `Fill` crops (and where `Fit` and `Center` sit). `"0% 0%"` is the top left. |
+| `Colour` | colour | `#2b3036` | Under the picture, and in its place when there is none or it can't be read. Always opaque. |
+
+A picture that's missing or broken leaves the colour and a line in the log;
+it never stops the theme loading.
+
 ### Buttons
 
 There's one block per button inside `Buttons { }`. A button whose block is
@@ -464,12 +480,13 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a coloured copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
 | **Drop shadow** | Works today | §4. |
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
-| **Blur behind the glass** | **NOT YET**: after milestone 7 | wlroots 0.17's scene renderer can't blur, so this needs a custom render pass or a newer wlroots that can; that choice is made when the work starts. Until then the glass is clear-tinted, not frosted. Painted frosting (noise over the glass) is a reasonable stand-in. |
+| **Blur behind the glass** | **NOT YET**: milestone B, next | Our own pass on stock wlroots (decided Dec 27): first a blurred copy of TrinityWM's wallpaper behind the glass on every renderer, then live blur on GLES2. Where it can't run the glass stays clear-tinted. Until then, painted frosting (noise over the glass) is a reasonable stand-in. |
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
 | **Systembar and its start menu** | **NOT YET**, no milestone set | The `Bar` section is set aside for it. The hardening plan puts the bar's isolation work alongside it. |
-| **Day and night variants, theme wallpaper** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
+| **Theme wallpaper** | Works today | The `Wallpaper` section in §3. The user's settings win over it. |
+| **Day and night variants** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
 
 **Practical Nostromo recipe for today.** Draw one 2× frame PNG with:
 
