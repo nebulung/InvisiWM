@@ -317,7 +317,8 @@ These don't fit Wayland, or have a better Wayland replacement:
 - XSMP sessions.
 - X property tricks (`$@ATOM`, Xresources).
 - Passive grabs and client restack requests.
-- Size increments and aspect ratios. These are XWayland only.
+- Size increments and aspect ratios. These are XWayland only. Kept when
+  dragging, maximising and by a rule's Geometry (Dec 27); not fullscreen.
 
 ## 17. Proposed milestones
 

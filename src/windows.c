@@ -441,6 +441,21 @@ static void save_geometry(struct view *view) {
 	}
 }
 
+/* A size TrinityWM picks (maximise, a rule's Geometry) rounded down to the
+ * app's resize steps and aspect ratio, as a drag is: a terminal gets whole
+ * character cells. Not for fullscreen, which covers the monitor. */
+static void fit_steps(struct view *view, int *width, int *height) {
+	if (!view->impl->constrain_size) {
+		return;
+	}
+	int w = *width, h = *height;
+	view->impl->constrain_size(view, &w, &h);
+	if (w >= 1 && h >= 1) {
+		*width = w;
+		*height = h;
+	}
+}
+
 /* Place the window as its state says: fullscreen over its output,
  * maximised ways across it, and its saved box the other ways. */
 void apply_geometry(struct view *view) {
@@ -463,6 +478,18 @@ void apply_geometry(struct view *view) {
 			g.y = area.y + b.top;
 			g.height = area.height - b.top - b.bottom;
 		}
+		/* Kept to the app's steps, the spare room goes evenly to both
+		 * sides of each way it is maximised. */
+		int w = g.width, h = g.height;
+		fit_steps(view, &w, &h);
+		if (f->maximized & FRAME_MAX_HORIZONTAL) {
+			g.x += (g.width - w) / 2;
+		}
+		if (f->maximized & FRAME_MAX_VERTICAL) {
+			g.y += (g.height - h) / 2;
+		}
+		g.width = w;
+		g.height = h;
 	}
 	set_view_box(view, g);
 }
@@ -839,6 +866,7 @@ static void apply_rule_geometry(struct view *view,
 		}
 		box.width = box.width < 1 ? 1 : box.width;
 		box.height = box.height < 1 ? 1 : box.height;
+		fit_steps(view, &box.width, &box.height);
 	}
 	if (g->has_position) {
 		int fw = box.width + b.left + b.right;
@@ -1006,6 +1034,7 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 			(rp->geometry.width.percent ? b.left + b.right : 0);
 		height = rule_length(&rp->geometry.height, area.height) -
 			(rp->geometry.height.percent ? b.top + b.bottom : 0);
+		fit_steps(view, &width, &height);
 	}
 
 	size_t n;

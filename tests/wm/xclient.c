@@ -12,7 +12,9 @@
 
 int main(int argc, char **argv) {
 	int splash = argc >= 2 && strcmp(argv[1], "splash") == 0;
-	int override = !splash && (argc < 2 || strcmp(argv[1], "managed") != 0);
+	int steps = argc >= 2 && strcmp(argv[1], "steps") == 0;
+	int override = !splash && !steps &&
+		(argc < 2 || strcmp(argv[1], "managed") != 0);
 	xcb_connection_t *c = xcb_connect(NULL, NULL);
 	if (xcb_connection_has_error(c)) {
 		return 3;
@@ -40,6 +42,19 @@ int main(int argc, char **argv) {
 		}
 		xcb_change_property(c, XCB_PROP_MODE_REPLACE, w, a[0], XCB_ATOM_ATOM,
 			32, 3, &a[1]);
+	}
+	if (steps) {
+		/* WM_NORMAL_HINTS, as a terminal sets them: base 4x2, cells of
+		 * 7x13. Flags: PMinSize, PResizeInc, PBaseSize. */
+		uint32_t hints[18] = {16 | 64 | 256};
+		hints[5] = 4 + 7;
+		hints[6] = 2 + 13;
+		hints[9] = 7;
+		hints[10] = 13;
+		hints[15] = 4;
+		hints[16] = 2;
+		xcb_change_property(c, XCB_PROP_MODE_REPLACE, w,
+			XCB_ATOM_WM_NORMAL_HINTS, XCB_ATOM_WM_SIZE_HINTS, 32, 18, hints);
 	}
 	xcb_map_window(c, w);
 	xcb_flush(c);

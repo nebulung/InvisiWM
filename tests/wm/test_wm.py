@@ -1682,6 +1682,29 @@ def xwayland(wm):
         if xc.poll() is None:
             xc.kill()
             xc.wait()
+    # Resize steps, as a terminal's: maximised, it keeps to whole cells,
+    # the spare room split between the sides.
+    stepped = subprocess.Popen([wm.build + "/test_xclient", "steps"],
+        env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        wait_for("a stepped X window", lambda: "XClient" in wm.windows())
+        wm.action("ForEach app_id=XClient { Focus; Maximize }")
+
+        def cells():
+            w = wm.windows()["XClient"]
+            return w if "maximized" in w.states and w.w > 200 else None
+        w = wait_for("it to be maximised", cells)
+        check((w.w - 4) % 7 == 0 and (w.h - 2) % 13 == 0,
+            "whole cells: %dx%d" % (w.w, w.h))
+        check(w.x + w.w <= SCREEN[0] and w.y + w.h <= SCREEN[1] and
+            w.x + w.w > SCREEN[0] - 40, "still fills it: %s" % (w,))
+        stepped.stdin.close()
+        check(stepped.wait(TIMEOUT) == 0, "test_xclient failed")
+        wait_for("it to go", lambda: "XClient" not in wm.windows())
+    finally:
+        if stepped.poll() is None:
+            stepped.kill()
+            stepped.wait()
     managed = subprocess.Popen([wm.build + "/test_xclient", "managed"],
         env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:

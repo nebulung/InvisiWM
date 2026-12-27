@@ -52,7 +52,7 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    session is unlocked) are in, but untested on a screen: headless has no
    pointer. X11 window types match rules
    (`type=`), and dragging an X11 window's edges keeps to its resize steps
-   and aspect ratio (only by hand; maximise and Geometry ignore them).
+   and aspect ratio, as do maximise and rule Geometry (not fullscreen).
    Left in S: a full session on real hardware. First login worked on
    2026-12-27; there is no menu yet, as that is milestone 7.
 3. **Milestone 7**, started 2026-12-27. Done: menus (`src/menu.c`,
