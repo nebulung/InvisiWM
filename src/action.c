@@ -559,8 +559,11 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			}
 			bool word = a < b;
 			for (const char *c = a; c < b && word; c++) {
+				/* No backslash (found by fuzzing): a quoted name
+				 * prints back in quotes, where it escapes. */
 				word = (unsigned char)*c >= 0x20 && *c != '"' &&
-					*c != '\'' && (a != arg || !isspace((unsigned char)*c));
+					*c != '\'' && *c != '\\' &&
+					(a != arg || !isspace((unsigned char)*c));
 			}
 			if (actions[i].type == ACTION_SETTHEME) {
 				/* A folder's name, never a path: a menu (or a program

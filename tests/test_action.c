@@ -202,6 +202,8 @@ int main(void) {
 		"it, in quotes if it has spaces";
 	RT("SetTheme \"~/S b.png\"", K, th_err);
 	RT("SetTheme ..", K, th_err);
+	RT("SetTheme {\\;SetWallpaper e", K, th_err);
+	RT("SetTheme a\\b", K, th_err);
 	RT("SetTheme .hidden", K, th_err);
 	RT("If;", K, "ERR: If needs { and actions after its conditions");
 	RT("Raise; foreach;Lower", K,
