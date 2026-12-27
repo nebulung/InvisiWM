@@ -30,6 +30,9 @@ add_project_arguments(
   '-DTRINITYWM_INSTALLED_THEMES="@0@"'.format(theme_dir),
   language: 'c')
 install_subdir('themes/smoke', install_dir: theme_dir)
+# The art's sources and the script that makes it stay in the tree.
+install_subdir('themes/nostromo', install_dir: theme_dir,
+  exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
 
 # The system settings file, read before the user's own.
 config_dir = get_option('prefix') / get_option('datadir') / 'trinitywm'
