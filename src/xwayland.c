@@ -30,6 +30,8 @@ struct xwl_view {
 	struct wl_listener request_minimize, request_maximize, request_fullscreen;
 	struct wl_listener request_activate, set_title, set_decorations;
 	struct wl_listener set_geometry;
+	/* view.content went, perhaps with its frame. */
+	struct wl_listener content_destroy;
 };
 
 static const struct view_impl xwl_view_impl;
@@ -333,6 +335,13 @@ static void make_view(struct xwl_view *xv) {
 	xv->managed = true;
 }
 
+static void handle_content_destroy(struct wl_listener *listener,
+		void *data) {
+	struct xwl_view *xv = wl_container_of(listener, xv, content_destroy);
+	wl_list_remove(&xv->content_destroy.link);
+	xv->view.content = NULL;
+}
+
 static void managed_map(struct xwl_view *xv) {
 	struct view *view = &xv->view;
 	struct wlr_xwayland_surface *xs = xv->xs;
@@ -345,6 +354,9 @@ static void managed_map(struct xwl_view *xv) {
 		if (!view->content) {
 			return;
 		}
+		xv->content_destroy.notify = handle_content_destroy;
+		wl_signal_add(&view->content->node.events.destroy,
+			&xv->content_destroy);
 	}
 	xv->width = xs->width;
 	xv->height = xs->height;
@@ -389,8 +401,8 @@ static void handle_dissociate(struct wl_listener *listener, void *data) {
 	wl_list_remove(&xv->unmap.link);
 	/* The surface goes: so does what shows it. */
 	if (xv->view.content) {
+		/* content_destroy clears view.content. */
 		wlr_scene_node_destroy(&xv->view.content->node);
-		xv->view.content = NULL;
 	}
 }
 
