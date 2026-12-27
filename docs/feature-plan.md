@@ -335,6 +335,12 @@ Each milestone is a set of small commits that build and run nested.
 | 7 | Menus (incl. dynamic), search and command dialogs; a Super tap opens the root menu | Texture parts; theme keys for menus and dialogs |
 | W | Wallpaper, native and per monitor (Stitch, Dec 27). Before B: blur is only as good as what's behind the glass. | Theme `Wallpaper` suggestion and fallback colour |
 | B | Blur behind glass, our own pass on stock wlroots (Stitch, Dec 27). | Theme blur keys |
+| Y | Systembar with its own advanced start menu, separate from the root menu; pixmap-skinnable throughout (§15). | Theme keys for the bar and start menu |
+| H | Rest of §19: control socket audit (once Y settles the command set); image decoding and pipe-menu scripts isolated so a hang or crash can't wedge the compositor. | — |
+| V | Day/night theme variants; more Nostromo finish (§15). | Variant switching |
+
+Milestones 2–B are done (Dec 27). Y, H and V were added Dec 27 in that order
+(Stitch). The letters are just labels.
 
 ### Milestones W and B (Stitch, Dec 27)
 
