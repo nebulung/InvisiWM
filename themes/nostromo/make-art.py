@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """Nostromo theme art for TrinityWM. Needs Pillow and numpy.
 
-The metal, plate edges, rivets, emblem, button glyphs and glass wear come from
-the pictures in source/, which ComfyUI redrew from the hull in wallpaper.png
-and from an earlier version of this art. Drop one on ComfyUI for its workflow.
+The metal, plate edges, rivets, button glyphs and glass wear come from the
+pictures in source/, which ComfyUI redrew from the hull in wallpaper.png and
+from an earlier version of this art. Drop one on ComfyUI for its workflow.
+knot.png, the emblem, is cut from one of the theme's idea pictures.
 
 All art is 2x (ImageScale = "2"). Sizes here are logical pixels, and must
 match theme.conf. How the pieces fit together:
 
-  frame-*.png     Smoked glass titlebar with the LED line, thin edges, and the
-                  emblem on a hull plate in the top-left corner, which never
-                  stretches. The middle is fully clear.
+  frame-*.png     Green glass titlebar with the LED line, a hull metal rim with
+                  brackets and a light along the bottom, and the emblem on a
+                  hull plate in the top-left corner, which never stretches.
+                  The middle is fully clear.
   titlebar-*.png  The hull plate behind the title, laid over the glass. With
-                  Width = "Title" it hugs the title. Its metal tiles.
-  *-shaded-*      The frame of a rolled-up window (rounded all round).
+                  Width = "Title" it hugs the title. Its metal tiles, and
+                  its right end is cut on a slant, with a lit edge.
+  *-shaded-*      The frame of a rolled-up window (its own bottom rim).
   *-max-*         The frame of a maximised window (square, titlebar only).
-  popup.png       Hull plate spine with rivets, green seam, smoked glass.
+  popup.png       Hull plate spine with rivets, green seam, lit green glass.
 """
 import os
 import numpy as np
@@ -23,7 +26,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 S = 2                     # ImageScale
 SS = 4                    # extra supersampling for shapes
-TOP, SIDE, RADIUS = 48, 4, 10
+TOP, SIDE, BOTTOM = 48, 6, 8
+CUT = 10                  # how much of each corner is cut off
+END, SLANT = 30, 18       # titlebar slice right, and the slant inside it
 CELL, RIGHT = 48, 24      # frame slice left and right
 HULL_W, HULL_H = 256, 160 # the hull plate repeats every 256 x 160 logical px,
                           # and the wear on the glass every 256
@@ -33,7 +38,9 @@ LED = (126, 224, 92)
 AMBER = (255, 176, 64)
 BONE = (222, 214, 188)
 EDGE = (91, 90, 84)
-GLASS = (27, 30, 23)
+GLASS = (17, 23, 16)
+TINT = {LED: (44, 176, 58), AMBER: (176, 96, 22)}   # their light in the glass
+POPUP_GLASS = (19, 50, 23)
 OUT = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -94,6 +101,7 @@ HULL = make_hull()
 LIP_TOP = make_lip(0, 42, 5, HULL_W)
 LIP_BOTTOM = make_lip(244, 274, 4.5, HULL_W)
 LIP_SPINE = make_lip(244, 274, 4.5, HULL_H)
+KNOT = source("knot.png")
 EMBLEM = pixels(source("emblem.png").resize((CELL * S, CELL * S), Image.LANCZOS))
 
 
@@ -129,16 +137,14 @@ def make_wear():
 WEAR = make_wear()
 
 
-def glass(w, h, alpha=214, wear=1.3, light=0.0):
-    """Smoked glass with worn scratches that tile across. light adds
-    green towards the bottom, where the LED is."""
+def glass(w, h, led, power, alpha=212, wear=1.3):
+    """Glass lit green from below, with worn scratches that tile across."""
     out = np.empty((h, w, 4))
     y = np.linspace(0, 1, h)[:, None, None]
-    out[..., :3] = np.array(GLASS) * (1.12 - 0.2 * y)
-    out[..., :3] += np.array([6, 26, 4]) * light * y ** 3
-    if wear:
-        out[..., :3] += WEAR[np.arange(h) % WEAR.shape[0]][
-            :, np.arange(w) % WEAR.shape[1], None] * wear
+    out[..., :3] = np.array(GLASS) * 1.05
+    out[..., :3] += np.array(TINT[led]) * power * (0.15 + 0.30 * y ** 2.2)
+    out[..., :3] += WEAR[np.arange(h) % WEAR.shape[0]][
+        :, np.arange(w) % WEAR.shape[1], None] * wear
     out[..., 3] = alpha
     return out
 
@@ -153,6 +159,23 @@ def shape(w, h, draw):
     im = Image.new("L", (w * SS, h * SS), 0)
     draw(ImageDraw.Draw(im), S * SS)
     return im.resize((w, h), Image.BOX)
+
+
+def cut_box(d, q, w, h, inset, fill):
+    """A w x h box with its corners cut off, inset from its edges."""
+    a, b, r, t = inset * q, inset * q, (w - inset) * q - 1, (h - inset) * q - 1
+    c = (CUT - inset * 0.59) * q          # keeps the line as thick on the cut
+    d.polygon([(a + c, b), (r - c, b), (r, b + c), (r, t - c), (r - c, t),
+               (a + c, t), (a, t - c), (a, b + c)], fill=fill)
+
+
+def outline(im, lw, lh, k=1.0):
+    """Give a picture its cut corners and thin metal outline."""
+    w, h = im.size
+    line = shape(w, h, lambda d, q: (cut_box(d, q, lw, lh, 0, 255),
+                                     cut_box(d, q, lw, lh, 1, 0)))
+    paint(im, line, tuple(int(v * k) for v in EDGE), 0.95)
+    return clip(im, shape(w, h, lambda d, q: cut_box(d, q, lw, lh, 0, 255)))
 
 
 def paint(im, mask, colour, alpha=1.0):
@@ -198,48 +221,73 @@ def bevel(a, x0=0):
 
 
 def emblem(im, state):
-    """The diamond panel. Its green lights take the state's colour."""
-    led, power, k = STATES[state]
-    w, h = im.size
-    lights = np.clip((EMBLEM[..., 1] - EMBLEM[..., [0, 2]].max(2) - 6) / 58,
-                     0, 1)[..., None]
-    base = np.repeat(EMBLEM[..., [0, 2]].min(2)[..., None], 3, 2) * 0.62 * k
-    glow = np.array(led) * (0.25 + 0.75 * power)
-    y = np.linspace(1.22, 0.86, CELL * S)[:, None, None]
-    out = np.full((CELL * S, CELL * S, 4), 255.0)
-    out[..., :3] = base * (1 - lights) + glow * y * lights
-
-    def diamond(d, q, x, y, r):
-        d.polygon([(x * q, (y - r) * q), ((x + r) * q, y * q),
-                   (x * q, (y + r) * q), ((x - r) * q, y * q)], fill=255)
-
-    if power > 0.5:           # the lamp also lights the plate round it
-        halo = shape(w, h, lambda d, q: diamond(d, q, 16.9, 23.5, 6.7))
-        paint(im, halo.filter(ImageFilter.GaussianBlur(7)), led, 0.55)
-    mask = shape(CELL * S, CELL * S, lambda d, q: diamond(d, q, 24.6, 23.6, 16.8))
-    im.alpha_composite(clip(to_image(out), mask))
+    """The knot, in the same worn paint as the hull markings."""
+    k = STATES[state][2]
+    wide = 33 * S
+    tall = round(wide * KNOT.height / KNOT.width)
+    a = pixels(KNOT.resize((wide, tall), Image.LANCZOS))
+    out = np.empty((tall, wide, 4))
+    ink = AMBER if state == "attention" else BONE
+    shade = np.clip(a.mean(2, keepdims=True) / 175, 0.6, 1.08)
+    out[..., :3] = np.array(ink) * shade * (k if k == 1 else 0.6)
+    out[..., 3] = np.clip((a.mean(2) - 62) / 75, 0, 1) * 255
+    x, y = (CELL * S - wide) // 2, 22 * S - tall // 2
+    shadow = np.zeros_like(out)
+    shadow[..., 3] = out[..., 3] * 0.7
+    im.alpha_composite(to_image(shadow), (x, y + 2))
+    im.alpha_composite(to_image(out), (x, y))
 
 
 # ---- Frames ---------------------------------------------------------------
 
+def rim(a, k, led, power, lit):
+    """The hull metal round the app: thin sides, a deeper bottom with a light
+    along it, and heavier brackets in the two bottom corners."""
+    h, w = a.shape[:2]
+    top, side, bot, arm = TOP * S, SIDE * S, BOTTOM * S, 24 * S
+    metal = hull(w, h - top, x0=-CELL * S)
+    metal[..., :3] *= 0.95
+    heavy = metal[..., :3] * 1.75 + 8
+    n = metal.shape[0]
+    if lit:                               # the brackets
+        for x in (slice(0, side), slice(w - side, w)):
+            metal[n - arm:, x, :3] = heavy[n - arm:, x]
+            metal[n - arm - 2:n - arm, x, :3] *= 0.2
+    for x in (slice(0, arm), slice(w - arm, w)):
+        metal[n - bot:, x, :3] = heavy[n - bot:, x]
+    metal[:, side - 2:side, :3] *= 0.3    # the groove round the app
+    metal[:, w - side:w - side + 2, :3] *= 0.3
+    metal[n - bot:n - bot + 2, side:w - side, :3] *= 0.3
+    metal[n - bot:, arm - 2:arm, :3] *= 0.2
+    metal[n - bot:, w - arm:w - arm + 2, :3] *= 0.2
+    for x in (17, w / S - 17):
+        rivet(metal, x, n / S - BOTTOM / 2)
+    a[top:] = dim(metal, k)
+    if lit:                               # the light: a line and its glow
+        for i in range(bot - 2):
+            s = power * (1.0 if i < 3 else 0.6 * np.exp(-(i - 3) / 3.5))
+            row = a[h - bot + i, arm:w - arm, :3]
+            row[:] = row * (1 - s) + np.array(led) * s
+
+
 def frame(state, kind):
     led, power, k = STATES[state]
-    mid_w = HULL_W
-    lw = CELL + mid_w + RIGHT
-    lh = {"normal": TOP + 32 + 12, "shaded": TOP + SIDE, "max": TOP + 8}[kind]
+    lw = CELL + HULL_W + RIGHT
+    lh = {"normal": TOP + HULL_H + 24, "shaded": TOP + BOTTOM,
+          "max": TOP + 8}[kind]
     w, h, top = lw * S, lh * S, TOP * S
 
     a = np.zeros((h, w, 4))
-    if kind != "max":         # the thin dark rim round the app
-        a[..., :3] = np.array((22, 23, 20)) * k
-        a[..., 3] = 242
+    if kind != "max":
+        rim(a, k, led, power, kind == "normal")
     # Glass first, so its wear lines up with the tiled top strip.
-    a[:top] = dim(np.roll(glass(w, top, light=power), CELL * S, axis=1), k)
+    a[:top] = dim(np.roll(glass(w, top, led, power), CELL * S, axis=1), k)
+    a[2:4, :, :3] += np.array(TINT[led]) * 0.45 * power   # its top edge
 
     # The LED line along the bottom of the glass, with its glow above.
-    for i in range(22):
+    for i in range(34):
         y = top - 1 - i
-        s = power * (1.0 if i < 3 else 0.42 * np.exp(-(i - 3) / 5.0))
+        s = power * (1.0 if i < 3 else 0.55 * np.exp(-(i - 3) / 7.0))
         a[y, :, :3] = a[y, :, :3] * (1 - s) + np.array(led) * s
         a[y, :, 3] = a[y, :, 3] * (1 - s) + 255 * s
 
@@ -247,43 +295,47 @@ def frame(state, kind):
     c = CELL * S
     cell = bevel(hull(c, top, x0=-c), -c)    # runs on into the title panel
     cell[:, 2:4, :3] *= 1.35
-    cell[:, c - 4:c - 1, :3] *= 0.22      # groove before the title panel
-    for x, y in ((8, 12), (40, 12), (8, 35), (40, 35)):
-        rivet(cell, x, y)
     a[:top, :c] = dim(cell, k)
     im = to_image(a)
     emblem(im, state)
 
-    # Outline and rounded corners; then clear the middle completely.
+    # Outline and cut corners; then clear the middle completely.
+    if kind != "max":
+        im = outline(im, lw, lh, k)
+    a = np.asarray(im).copy()
     if kind == "max":
-        a = np.asarray(im).astype(float)
         a[top:] = 0
-        return to_image(a)
-    box = lambda d, q, inset, fill: d.rounded_rectangle(
-        [inset * q, inset * q, (lw - inset) * q - 1, (lh - inset) * q - 1],
-        radius=(RADIUS - inset) * q, fill=fill)
-    line = shape(w, h, lambda d, q: (box(d, q, 0, 255), box(d, q, 1, 0)))
-    paint(im, line, tuple(int(v * k) for v in EDGE), 0.95)
-    im = clip(im, shape(w, h, lambda d, q: box(d, q, 0, 255)))
-    if kind == "normal":
-        a = np.asarray(im).copy()
-        a[top:h - SIDE * S, SIDE * S:w - SIDE * S] = 0
-        im = Image.fromarray(a, "RGBA")
-    return im
+    elif kind == "normal":
+        a[top:h - BOTTOM * S, SIDE * S:w - SIDE * S] = 0
+    return Image.fromarray(a, "RGBA")
 
 
 def titlebar(state):
-    """The title panel: slice 4 | 256 tiled | 16, all of it the top strip."""
-    k = STATES[state][2]
-    w, h = (4 + HULL_W + 16) * S, TOP * S
+    """The title panel: slice 4 | 256 tiled | 30, all of it the top strip.
+    The right end is cut on a slant, and the glass shows beside it."""
+    led, power, k = STATES[state]
+    w, h = (4 + HULL_W + END) * S, TOP * S
     a = bevel(hull(w, h))
-    a[:, 0:1, :3] *= 1.4                  # lit left lip
-    for y in (12, 35):
-        rivet(a, w / S - 7.5, y)
-    a[:, w - 5:w - 3, :3] *= 1.5          # lit right lip
-    a[:, w - 3:, :3] *= 0.18              # drop on to the glass
+    rivet(a, w / S - 25, 36)
     a[:S, :, :3] = np.array(EDGE)         # carries on the frame's outline
-    return to_image(dim(a, k))
+    a = dim(a, k)
+
+    # How far each pixel is to the right of the slant.
+    yy, xx = np.mgrid[0:h, 0:w] + 0.5
+    edge = w - (6 + SLANT) * S + SLANT * S * yy / h
+    d = (xx - edge) / np.hypot(1, SLANT / TOP)
+    lip = LIP_SPINE[np.clip(-d - 3, 0, LIP_SPINE.shape[0] - 1).astype(int),
+                    yy.astype(int)] * k
+    m = (np.clip(d + 3 + LIP_SPINE.shape[0], 0, 1) * (yy > S))[..., None]
+    a[..., :3] = a[..., :3] * (1 - m) + lip * m
+    a[..., :3] *= 1 - 0.8 * np.clip(d + 3, 0, 1)[..., None]
+    # Past the plate there is only light: a line, then its glow.
+    light = np.where(d < 2, 1, 0.5 * np.exp(-np.maximum(d - 2, 0) / 5))
+    light *= np.clip((w - xx) / 8, 0, 1) * (0.55 + 0.45 * yy / h) * power
+    m = np.clip(d + 0.5, 0, 1)[..., None]
+    a[..., :3] = a[..., :3] * (1 - m) + np.array(led) * m
+    a[..., 3] = 255 * (1 - m[..., 0]) + 255 * light * m[..., 0]
+    return to_image(a)
 
 
 # ---- Buttons --------------------------------------------------------------
@@ -355,8 +407,19 @@ def popup():
     The spine tiles downwards every 160."""
     lw, lh = SPINE + 32 + 14, 14 + HULL_H + 14
     w, h = lw * S, lh * S
-    a = glass(w, h, alpha=236, wear=0)
-    a[..., :3] = np.array(GLASS) * 1.05   # flat: the middle is stretched
+    a = np.empty((h, w, 4))
+    a[..., :3] = POPUP_GLASS              # flat: the middle is stretched
+    a[..., 3] = 236
+    # Light in from the glass's edges, brightest along the bottom.
+    yy, xx = np.mgrid[0:h, 0:w] + 0.5
+    right, low = w - xx, h - yy
+    near = np.minimum(np.minimum(right, yy), np.minimum(
+        low, (right + np.minimum(yy, low) - CUT * S) / 2 ** 0.5)) - S
+    s = np.where(near < 2, 0.8, 0.42 * np.exp(-np.maximum(near - 2, 0) / 5))
+    s = np.maximum(s, np.where(low - S < 4, 1.0,
+                               0.6 * np.exp(-np.maximum(low - S - 4, 0) / 5)))
+    s = (s * (near < 13 * S - 4))[..., None]
+    a[..., :3] = a[..., :3] * (1 - s) + np.array(LED) * s
     sp = SPINE * S
     spine = hull(sp, h, x0=40 * S, y0=-14 * S)
     spine[:, 2:4, :3] *= 1.35
@@ -370,24 +433,18 @@ def popup():
     a[:, :sp] = spine
     a[:, sp - 2:sp, :3] = LED             # the seam
     for i in range(12):                   # its light on the glass
-        s = 0.32 * np.exp(-i / 4)
+        s = 0.42 * np.exp(-i / 4)
         a[:, sp + i, :3] = a[:, sp + i, :3] * (1 - s) + np.array(LED) * s
-    im = to_image(a)
-    box = lambda d, q, inset, fill: d.rounded_rectangle(
-        [inset * q, inset * q, (lw - inset) * q - 1, (lh - inset) * q - 1],
-        radius=(RADIUS - inset) * q, fill=fill)
-    paint(im, shape(w, h, lambda d, q: (box(d, q, 0, 255), box(d, q, 1, 0))),
-          EDGE, 0.95)
-    return clip(im, shape(w, h, lambda d, q: box(d, q, 0, 255)))
+    return outline(to_image(a), lw, lh)
 
 
 def selected():
-    """The chosen row: slice 4 1 4 1, a lit bar on the left."""
+    """The chosen row: slice 4 1 4 1, a thin outline and a bar on the left."""
     w, h = 32 * S, 16 * S
     a = np.zeros((h, w, 4))
-    a[..., :3] = (42, 68, 33)
-    a[..., 3] = 235
-    a[:S // 2] = a[-(S // 2):] = (66, 104, 50, 235)
+    a[..., :3] = (44, 104, 42)
+    a[..., 3] = 240
+    a[:1] = a[-1:] = a[:, -1:] = LED + (255,)
     a[:, :3 * S - 1] = LED + (255,)
     return to_image(a)
 
