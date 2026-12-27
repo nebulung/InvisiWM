@@ -50,8 +50,11 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    and pointer state. Pointer-constraints and relative-pointer
    (`src/pointer.c`: live only while the window has the keyboard and the
    session is unlocked) are in, but untested on a screen: headless has no
-   pointer. Left in S: X11 window types in rules, size increments and aspect ratios, and a
-   full session tried on real hardware.
+   pointer. X11 window types match rules
+   (`type=`), and dragging an X11 window's edges keeps to its resize steps
+   and aspect ratio (only by hand; maximise and Geometry ignore them).
+   Left in S: a full session on real hardware. First login worked on
+   2026-12-27; there is no menu yet, as that is milestone 7.
 3. Then 7 (menus, search and command dialogs), then Stitch's own theme
    and systembar work. Theme loaders for other WMs were cut (2026-12-26):
    own format only, never re-propose them. Hardening rules are in

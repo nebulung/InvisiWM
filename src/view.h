@@ -40,6 +40,12 @@ struct view_impl {
 	void (*close)(struct view *view);
 	/* Whether the window is a dialog: one with a parent, shown or not. */
 	bool (*is_dialog)(struct view *view);
+	/* Its window type, as rules' type= sees it: "normal", "dialog", or for
+	 * X11 apps one of the _NET_WM_WINDOW_TYPE names in lower case. */
+	const char *(*get_type)(struct view *view);
+	/* Optional: round a size the user drags to to the app's steps and
+	 * aspect ratio (X11 size hints). NULL when the app has none. */
+	void (*constrain_size)(struct view *view, int *width, int *height);
 	/* Its parent, if that is mapped; otherwise NULL. */
 	struct view *(*get_parent)(struct view *view);
 	/* Decide again whether it gets TrinityWM's frame, as after its rule's

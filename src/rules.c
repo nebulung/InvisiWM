@@ -11,7 +11,7 @@
 #include <string.h>
 #include <strings.h>
 
-enum rule_field { FIELD_APP_ID, FIELD_TITLE };
+enum rule_field { FIELD_APP_ID, FIELD_TITLE, FIELD_TYPE };
 
 struct rule_term {
 	enum rule_field field;
@@ -85,9 +85,11 @@ static bool parse_match(struct loader *l, const char *s, struct rule *r) {
 			t.field = FIELD_APP_ID;
 		} else if (eq && flen == 5 && strncasecmp(s, "title", 5) == 0) {
 			t.field = FIELD_TITLE;
+		} else if (eq && flen == 4 && strncasecmp(s, "type", 4) == 0) {
+			t.field = FIELD_TYPE;
 		} else {
-			warnf(l, "rule \"%s\": each part must be app_id=... or "
-				"title=...; rule skipped", l->at->section + 6);
+			warnf(l, "rule \"%s\": each part must be app_id=..., "
+				"title=... or type=...; rule skipped", l->at->section + 6);
 			return false;
 		}
 		s = eq + 1;
@@ -540,11 +542,12 @@ void rules_load(struct rules *r, const struct conf *conf,
 }
 
 static bool rule_matches(const struct rule *rule, const char *app_id,
-		const char *title);
+		const char *title, const char *type);
 
 static bool term_matches(const struct rule_term *t, const char *app_id,
-		const char *title) {
-	const char *s = t->field == FIELD_APP_ID ? app_id : title;
+		const char *title, const char *type) {
+	const char *s = t->field == FIELD_APP_ID ? app_id :
+		t->field == FIELD_TITLE ? title : type;
 	s = s ? s : "";
 	bool hit = t->is_regex ? regexec(&t->re, s, 0, NULL, 0) == 0
 		: strcmp(s, t->text) == 0;
@@ -554,7 +557,8 @@ static bool term_matches(const struct rule_term *t, const char *app_id,
 #define MERGE(f) if (p->f != -1) out->f = p->f
 
 void rules_match(const struct rules *r, const char *app_id, const char *title,
-		unsigned when, bool transient, struct rule_props *out) {
+		const char *type, unsigned when, bool transient,
+		struct rule_props *out) {
 	props_init(out);
 	for (size_t i = 0; i < r->len; i++) {
 		const struct rule *rule = &r->rules[i];
@@ -562,7 +566,7 @@ void rules_match(const struct rules *r, const char *app_id, const char *title,
 				(transient && !(rule->apply_on & RULE_ON_TRANSIENT))) {
 			continue;
 		}
-		if (!rule_matches(rule, app_id, title)) {
+		if (!rule_matches(rule, app_id, title, type)) {
 			continue;
 		}
 		const struct rule_props *p = &rule->props;
@@ -609,9 +613,9 @@ void rules_match(const struct rules *r, const char *app_id, const char *title,
 }
 
 static bool rule_matches(const struct rule *rule, const char *app_id,
-		const char *title) {
+		const char *title, const char *type) {
 	for (size_t j = 0; j < rule->nterms; j++) {
-		if (!term_matches(&rule->terms[j], app_id, title)) {
+		if (!term_matches(&rule->terms[j], app_id, title, type)) {
 			return false;
 		}
 	}
@@ -686,13 +690,13 @@ static char *substitute(const struct rule *rule, const char *title) {
 }
 
 char *rules_title(const struct rules *r, const char *app_id,
-		const char *title, bool transient) {
+		const char *title, const char *type, bool transient) {
 	const struct rule *last = NULL;
 	for (size_t i = 0; i < r->len; i++) {
 		const struct rule *rule = &r->rules[i];
 		if (rule->has_title &&
 				(!transient || (rule->apply_on & RULE_ON_TRANSIENT)) &&
-				rule_matches(rule, app_id, title)) {
+				rule_matches(rule, app_id, title, type)) {
 			last = rule;
 		}
 	}

@@ -171,7 +171,8 @@ static int reconfigure(struct trinitywm_server *server) {
 		frame_update(view->frame);
 		struct rule_props rp;
 		rules_match(&server->settings.rules, view->impl->get_app_id(view),
-			view->impl->get_title(view), RULE_ON_RELOAD,
+			view->impl->get_title(view), view->impl->get_type(view),
+			RULE_ON_RELOAD,
 			view->impl->is_dialog(view), &rp);
 		apply_rules(view, &rp);
 		if (rp.iconified == 1) {

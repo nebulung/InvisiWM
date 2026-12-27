@@ -65,6 +65,7 @@ cairo = dependency('cairo')
 pangocairo = dependency('pangocairo')
 libdrm = dependency('libdrm')
 pixman = dependency('pixman-1')
+xcb = dependency('xcb')
 m = meson.get_compiler('c').find_library('m')
 
 wayland_scanner = find_program(
@@ -110,7 +111,7 @@ trinitywm = executable('trinitywm',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
    'src/popup.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header],
-  dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman,
+  dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
   link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib],
   install: true,

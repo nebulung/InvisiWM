@@ -398,6 +398,11 @@ static void process_cursor_resize(struct trinitywm_server *server, uint32_t time
 	view_size_limits(view, &min_w, &min_h, &max_w, &max_h);
 	int w = clamp_size(new_right - new_left, min_w, max_w);
 	int h = clamp_size(new_bottom - new_top, min_h, max_h);
+	if (view->impl->constrain_size) {
+		view->impl->constrain_size(view, &w, &h);
+		w = clamp_size(w, min_w, max_w);
+		h = clamp_size(h, min_h, max_h);
+	}
 	if (server->resize_edges & WLR_EDGE_LEFT) {
 		new_left = new_right - w;
 	} else {

@@ -33,7 +33,8 @@ static void load(struct rules *r, const char *text) {
 static struct rule_props match(const struct rules *r, const char *app_id,
 		const char *title, unsigned when, bool transient) {
 	struct rule_props p;
-	rules_match(r, app_id, title, when, transient, &p);
+	rules_match(r, app_id, title, transient ? "dialog" : "normal", when,
+		transient, &p);
 	return p;
 }
 
@@ -60,6 +61,23 @@ static void test_match(void) {
 	CHECK(p.fullscreen == 1);
 	p = match(&r, "firefox", "Mozilla", RULE_ON_NEW, false);
 	CHECK(p.fullscreen == -1);
+	rules_finish(&r);
+}
+
+static void test_type(void) {
+	struct rules r;
+	load(&r, "Rules {\n"
+		"  \"type=splash\" { Decor = \"no\" }\n"
+		"  \"app_id=gimp type=/^(utility|toolbar)$/\" { Layer = \"above\" }\n"
+		"}\n");
+	CHECK(warnings == 0);
+	struct rule_props p;
+	rules_match(&r, "x", "", "splash", RULE_ON_NEW, false, &p);
+	CHECK(p.decor == 0 && p.layer == -1);
+	rules_match(&r, "gimp", "", "toolbar", RULE_ON_NEW, false, &p);
+	CHECK(p.decor == -1 && p.layer == RULE_LAYER_ABOVE);
+	rules_match(&r, "gimp", "", "normal", RULE_ON_NEW, false, &p);
+	CHECK(p.layer == -1);
 	rules_finish(&r);
 }
 
@@ -175,7 +193,7 @@ static void test_new_props(void) {
 
 static void check_title(const struct rules *r, const char *app_id,
 		const char *title, const char *want) {
-	char *got = rules_title(r, app_id, title, false);
+	char *got = rules_title(r, app_id, title, "normal", false);
 	if (want ? !got || strcmp(got, want) != 0 : got != NULL) {
 		fprintf(stderr, "FAIL title \"%s\": got \"%s\", want \"%s\"\n",
 			title, got ? got : "(null)", want ? want : "(null)");
@@ -205,6 +223,7 @@ static void test_title(void) {
 int main(void) {
 	test_workspace();
 	test_match();
+	test_type();
 	test_merge();
 	test_apply_on();
 	test_mistakes();

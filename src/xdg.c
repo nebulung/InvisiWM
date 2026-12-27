@@ -148,6 +148,12 @@ static void xdg_view_close(struct view *view) {
 	wlr_xdg_toplevel_send_close(xv->xdg_toplevel);
 }
 
+static bool xdg_view_is_dialog(struct view *view);
+
+static const char *xdg_view_get_type(struct view *view) {
+	return xdg_view_is_dialog(view) ? "dialog" : "normal";
+}
+
 static bool xdg_view_is_dialog(struct view *view) {
 	struct xdg_view *xv = wl_container_of(view, xv, view);
 	return xv->xdg_toplevel->parent != NULL;
@@ -192,6 +198,7 @@ static const struct view_impl xdg_view_impl = {
 	.set_fullscreen = xdg_view_set_fullscreen,
 	.close = xdg_view_close,
 	.is_dialog = xdg_view_is_dialog,
+	.get_type = xdg_view_get_type,
 	.get_parent = xdg_view_get_parent,
 	.update_decoration = xdg_view_redecorate,
 };

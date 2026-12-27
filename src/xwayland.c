@@ -14,6 +14,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "server.h"
+#include <ctype.h>
 #include <wlr/xwayland.h>
 
 struct xwl_view {
@@ -139,6 +140,103 @@ static bool xwl_is_dialog(struct view *view) {
 	return xs->parent != NULL || xs->modal;
 }
 
+/* ICCCM 4.1.2.3: the aspect ratio and the resize steps count from the
+ * base size (or the minimum size if there is no base). The ratio is kept
+ * by shrinking the side that is too long, then each side is rounded down
+ * to a whole step, so a terminal resizes by whole character cells. */
+static void xwl_constrain_size(struct view *view, int *width, int *height) {
+	xcb_size_hints_t *h = xwl(view)->xs->size_hints;
+	if (!h) {
+		return;
+	}
+	int bw = 0, bh = 0;
+	if (h->flags & XCB_ICCCM_SIZE_HINT_BASE_SIZE) {
+		bw = h->base_width;
+		bh = h->base_height;
+	} else if (h->flags & XCB_ICCCM_SIZE_HINT_P_MIN_SIZE) {
+		bw = h->min_width;
+		bh = h->min_height;
+	}
+	bw = bw > 0 ? bw : 0;
+	bh = bh > 0 ? bh : 0;
+	long w = *width - bw, hh = *height - bh;
+	if (w <= 0 || hh <= 0) {
+		return;
+	}
+	if ((h->flags & XCB_ICCCM_SIZE_HINT_P_ASPECT) &&
+			h->min_aspect_num > 0 && h->min_aspect_den > 0 &&
+			h->max_aspect_num > 0 && h->max_aspect_den > 0) {
+		/* w/h below min: too tall. Above max: too wide. */
+		if (w * h->min_aspect_den < hh * h->min_aspect_num) {
+			hh = w * h->min_aspect_den / h->min_aspect_num;
+		} else if (w * h->max_aspect_den > hh * h->max_aspect_num) {
+			w = hh * h->max_aspect_num / h->max_aspect_den;
+		}
+	}
+	if (h->flags & XCB_ICCCM_SIZE_HINT_P_RESIZE_INC) {
+		if (h->width_inc > 1) {
+			w -= w % h->width_inc;
+		}
+		if (h->height_inc > 1) {
+			hh -= hh % h->height_inc;
+		}
+	}
+	if (w > 0 && hh > 0) {
+		*width = bw + (int)w;
+		*height = bh + (int)hh;
+	}
+}
+
+/* _NET_WM_WINDOW_TYPE_<name>, looked up once XWayland is ready. wlroots
+ * 0.17 keeps its own atoms private, so TrinityWM asks the X server. */
+static const char *const type_names[] = {
+	"normal", "dialog", "utility", "toolbar", "splash", "menu",
+	"dropdown_menu", "popup_menu", "tooltip", "notification", "combo", "dnd",
+	"dock", "desktop",
+};
+#define NTYPES (sizeof(type_names) / sizeof(type_names[0]))
+static xcb_atom_t type_atoms[NTYPES];
+
+static void load_type_atoms(const char *display) {
+	xcb_connection_t *c = xcb_connect(display, NULL);
+	if (xcb_connection_has_error(c)) {
+		wlr_log(WLR_ERROR, "Can't read X11 window types; type= rules "
+			"see X11 windows as normal or dialog");
+		xcb_disconnect(c);
+		return;
+	}
+	xcb_intern_atom_cookie_t cookies[NTYPES];
+	for (size_t i = 0; i < NTYPES; i++) {
+		char name[64] = "_NET_WM_WINDOW_TYPE_";
+		size_t n = strlen(name);
+		for (const char *p = type_names[i]; *p && n < sizeof(name) - 1; p++) {
+			name[n++] = (char)toupper((unsigned char)*p);
+		}
+		name[n] = '\0';
+		cookies[i] = xcb_intern_atom(c, 0, (uint16_t)n, name);
+	}
+	for (size_t i = 0; i < NTYPES; i++) {
+		xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(c, cookies[i], NULL);
+		type_atoms[i] = r ? r->atom : XCB_ATOM_NONE;
+		free(r);
+	}
+	xcb_disconnect(c);
+}
+
+/* The first type the app lists that TrinityWM knows, as the spec says. */
+static const char *xwl_get_type(struct view *view) {
+	struct wlr_xwayland_surface *xs = xwl(view)->xs;
+	for (size_t i = 0; i < xs->window_type_len; i++) {
+		for (size_t j = 0; j < NTYPES; j++) {
+			if (type_atoms[j] != XCB_ATOM_NONE &&
+					xs->window_type[i] == type_atoms[j]) {
+				return type_names[j];
+			}
+		}
+	}
+	return xwl_is_dialog(view) ? "dialog" : "normal";
+}
+
 static struct view *xwl_get_parent(struct view *view) {
 	struct wlr_xwayland_surface *parent = xwl(view)->xs->parent;
 	if (!parent) {
@@ -174,6 +272,8 @@ static const struct view_impl xwl_view_impl = {
 	.set_fullscreen = xwl_set_fullscreen,
 	.close = xwl_close,
 	.is_dialog = xwl_is_dialog,
+	.get_type = xwl_get_type,
+	.constrain_size = xwl_constrain_size,
 	.get_parent = xwl_get_parent,
 	.update_decoration = xwl_update_decoration,
 	.moved = xwl_moved,
@@ -468,6 +568,7 @@ static void ready(struct wl_listener *listener, void *data) {
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, xwayland_ready);
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
+	load_type_atoms(server->xwayland->display_name);
 	/* The pointer over X11 windows that set no cursor of their own. */
 	wlr_xcursor_manager_load(server->cursor_mgr, 1);
 	struct wlr_xcursor *xc =

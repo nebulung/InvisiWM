@@ -10,7 +10,10 @@
  *   }
  *
  * The section name says which windows a rule is for: field=value terms, all
- * of which must match. A field is app_id or title. A value is plain text,
+ * of which must match. A field is app_id, title or type (the window type:
+ * normal or dialog, and for X11 apps also utility, toolbar, splash, menu,
+ * dropdown_menu, popup_menu, tooltip, notification, combo, dnd, dock or
+ * desktop). A value is plain text,
  * matched whole, or /regex/ with flags i (any case) and ! (must not match).
  * "*" matches every window.
  *
@@ -122,13 +125,13 @@ void rules_load(struct rules *r, const struct conf *conf,
  * RULE_ON_* bit). transient: the window is a dialog. out stays valid until
  * rules_finish. */
 void rules_match(const struct rules *r, const char *app_id, const char *title,
-	unsigned when, bool transient, struct rule_props *out);
+	const char *type, unsigned when, bool transient, struct rule_props *out);
 
 /* The title to show for a window: the last matching rule's Title applied
  * to title. Title rules ignore ApplyOn, and run whenever the title changes.
  * NULL if no rule changes it; else free the result. */
 char *rules_title(const struct rules *r, const char *app_id,
-	const char *title, bool transient);
+	const char *title, const char *type, bool transient);
 
 void rules_finish(struct rules *r);
 

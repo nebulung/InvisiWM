@@ -951,6 +951,34 @@ def xwayland(wm):
             managed.wait()
 
 
+@test('''Rules {
+  "type=splash"  { Geometry = "300x200+10+20" }
+  "type=utility" { Geometry = "500x400+0+0" }
+}''')
+def x11_window_type(wm):
+    """Rules match an X11 window by its type: the first it lists that
+    TrinityWM knows."""
+    if not shutil.which("Xwayland"):
+        print("      x11_window_type skipped: needs Xwayland")
+        return
+    m = re.search(r"XWayland on DISPLAY=(:\d+)", wm.log())
+    check(m, "XWayland did not start")
+    env = dict(wm.env, DISPLAY=m.group(1))
+    x = subprocess.Popen([wm.build + "/test_xclient", "splash"], env=env,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        wait_for("it to be managed", lambda: "XClient" in wm.windows())
+        w = wm.windows()["XClient"]
+        check((w.w, w.h) == (300, 200),
+            "the splash rule did not apply: %dx%d" % (w.w, w.h))
+        x.stdin.close()
+        check(x.wait(TIMEOUT) == 0, "test_xclient failed")
+    finally:
+        if x.poll() is None:
+            x.kill()
+            x.wait()
+
+
 @test()
 def session_script(wm):
     """start-trinitywm sets the session's environment, starts TrinityWM,

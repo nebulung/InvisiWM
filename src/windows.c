@@ -63,7 +63,7 @@ void update_shown_title(struct view *view) {
 	free(view->shown_title);
 	view->shown_title = rules_title(&view->server->settings.rules,
 		view->impl->get_app_id(view), view->impl->get_title(view),
-		view->impl->is_dialog(view));
+		view->impl->get_type(view), view->impl->is_dialog(view));
 	foreign_sync(view->server);
 }
 
@@ -1283,7 +1283,7 @@ void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
 	update_shown_title(view);
 	struct rule_props rp;
 	rules_match(&server->settings.rules, view->impl->get_app_id(view),
-		view->impl->get_title(view), RULE_ON_NEW,
+		view->impl->get_title(view), view->impl->get_type(view), RULE_ON_NEW,
 		view->impl->is_dialog(view), &rp);
 	bool take_focus = new_takes_focus(view, &rp);
 	/* A tagged frame takes new windows as tabs, and so does the frame of
