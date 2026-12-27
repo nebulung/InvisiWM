@@ -21,6 +21,12 @@ From Nebulung, 2026-12-25, answering docs/feature-plan.md §18
 7. **XWayland after milestone 5**, as recommended.
 8. **Yes:** texture part type and all three theme loaders (PekWM, then
    Openbox, then Emerald) added to the theme build order as in §15.
+   **Reversed** (Stitch, 2026-12-26): the three theme loaders are cut.
+   TrinityWM uses its own theme format only. The texture part type stays.
+
+**Also reversed** (Stitch, 2026-12-27): the optional import of Openbox
+`menu.xml` and PekWM `menu` files (plan §12) is cut. Own formats only, no
+foreign parsers; pipe menus cover dynamic menus from scripts.
 
 Licence note from the plan stands: Openbox core GPL-2.0-or-later (adapt
 with notices), Openbox actions reimplemented (no headers), PekWM

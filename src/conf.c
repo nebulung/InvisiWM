@@ -431,13 +431,18 @@ static void include(struct parser *p, const char *file) {
 	}
 	char path[PATH_MAX];
 	const char *home = getenv("HOME");
+	int n;
 	if (strncmp(file, "~/", 2) == 0) {
-		snprintf(path, sizeof(path), "%s/%s", home ? home : "", file + 2);
+		n = snprintf(path, sizeof(path), "%s/%s", home ? home : "", file + 2);
 	} else if (file[0] == '/' || strchr(p->name, '/') == NULL) {
-		snprintf(path, sizeof(path), "%s", file);
+		n = snprintf(path, sizeof(path), "%s", file);
 	} else {
 		int dir = strrchr(p->name, '/') - p->name;
-		snprintf(path, sizeof(path), "%.*s/%s", dir, p->name, file);
+		n = snprintf(path, sizeof(path), "%.*s/%s", dir, p->name, file);
+	}
+	if (n < 0 || (size_t)n >= sizeof(path)) {
+		warnf(p, "INCLUDE path too long; \"%.64s...\" skipped", file);
+		return;
 	}
 	if (p->nstack >= MAX_INCLUDE) {
 		warnf(p, "INCLUDE nested too deeply; \"%s\" skipped", file);

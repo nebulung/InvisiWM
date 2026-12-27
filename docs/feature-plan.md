@@ -244,7 +244,8 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 - Keyboard: `_X` mnemonics, arrows, number keys. Ctrl+select keeps the menu
   open. Press-drag-release. Submenus flip at the screen edge. (OB + PK)
 - Menus are drawn by the compositor and skinned by the theme. (new)
-- Optional: import an Openbox `menu.xml` or a PekWM `menu`. (new)
+- Own menu format only: no Openbox `menu.xml` or PekWM `menu` import (cut
+  2026-12-27). Pipe menus cover menus built by scripts.
 
 ## 13. Window cycling and dialogs
 
@@ -286,18 +287,22 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 ## 15. Themes
 
 - Format 2 build order stays as approved, steps 1–5 (step 1 done).
-- **Proposed addition:** a "texture" part type: solid colour, gradient
-  (horizontal, vertical, diagonal, pipe…), bevel and border. Openbox and
-  PekWM themes need it, and it lets our own themes avoid PNGs.
-- **Proposed new steps after step 5:**
-  1. PekWM theme loader: pixmaps + textures. Closest to our model.
-  2. Openbox theme loader: `themerc` textures + XBM button masks.
-  3. Emerald: pixmap engine first, then the code-drawn engines one by one,
-     each checked against Compiz in a VM.
+- A "texture" part type: solid colour, gradient (horizontal, vertical,
+  diagonal, pipe…), bevel and border, so our own themes can avoid PNGs.
+- **Own format only** (Stitch, 2026-12-26). No PekWM, Openbox or Emerald
+  theme loaders, parsers or compatibility shims. The lineage lives in the
+  design: Emerald's transparency with blur, pixmap parts and buttons as
+  artwork. If a feature ever seems to need a loader, ask Stitch first.
+- Direction Stitch is exploring (context, not a build order): split-material
+  frames, menu and systembar: gunmetal textured hull paneling plus smoked
+  green plexiglass, a pinstripe along the seam, LED-gradient glass borders
+  (brightest at the light source), optional blur behind glass. Flat
+  futuristic geometry, minimal bar. Palettes: amber/gold, Nostromo green.
+- Systembar: its own advanced start menu, pixmap-skinnable, separate from
+  the root menu. Pixmap support throughout the bar.
 - Day/night theme variants. (PK `pekwm_sys` idea)
 - Theme-set wallpaper, optional. (PK)
-- Loaders read the user's own theme files. We never bundle third-party
-  themes.
+- We never bundle third-party themes or unlicensed theme artwork.
 
 ## 16. Not carried over
 
@@ -324,7 +329,6 @@ Each milestone is a set of small commits that build and run nested.
 | 6 | Workspaces, multi-monitor, layer-shell, foreign-toplevel, Alt-Tab popup | Step 5: shadows |
 | S | Session: login entry, XWayland, lock, idle, screencopy and portals, clipboard, output management (§14). After this it can replace the desktop. | — |
 | 7 | Menus (incl. dynamic), search and command dialogs | Texture parts |
-| 8 | Theme loaders: PekWM, then Openbox, then Emerald | — |
 
 ## 18. Decisions needed from you
 
@@ -342,4 +346,26 @@ Each milestone is a set of small commits that build and run nested.
 7. XWayland: which milestone? It makes X11 apps, window types and size
    hints work. Recommended: after milestone 5.
 8. Add the texture part type and the three theme loaders to the theme
-   build order as listed in §15?
+   build order as listed in §15? (Loaders later cut, 2026-12-26: see §15.)
+
+## 19. Hardening
+
+Stitch, 2026-12-27: the WM must be hardened against memory-safety bugs
+such as buffer overflows. A malicious theme or config must not own the
+session.
+
+- Build flags always on: `-Wall -Wextra -Werror`,
+  `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=3`, full RELRO, PIE,
+  `-fcf-protection` where supported.
+- Parsers (config, theme, menu) are the attack surface: bounds-checked, no
+  unbounded string functions, oversized input rejected early.
+- Control socket: same user only, tight permissions, every command
+  validated as hostile.
+- Pixmap decoding: a maintained decoder, capped dimensions, header fields
+  never trusted.
+- ASan + UBSan builds in CI, with the test suite run under them.
+- Fuzz the config and theme parsers (libFuzzer or AFL++, through Meson).
+- Risky work (image decode, pipe-menu scripts) isolated where practical; a
+  hanging or spewing script must not wedge the compositor.
+- No setuid or root, ever. Lock and idle (milestone S) are treated as
+  security-sensitive, not just features.

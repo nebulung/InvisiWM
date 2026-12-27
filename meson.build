@@ -2,11 +2,25 @@
 project('trinitywm', 'c',
   version: '0.1.0',
   meson_version: '>=1.0',
-  default_options: ['c_std=c11', 'warning_level=2', 'werror=false'],
+  default_options: ['c_std=c11', 'buildtype=debugoptimized', 'warning_level=2', 'werror=true',
+    'b_pie=true'],
 )
 
 add_project_arguments('-DWLR_USE_UNSTABLE', '-Wno-unused-parameter',
   language: 'c')
+
+# Hardening, docs/feature-plan.md §19. warning_level=2 gives -Wall -Wextra and
+# werror=true makes them errors; b_pie=true builds a PIE.
+cc = meson.get_compiler('c')
+add_project_arguments(cc.get_supported_arguments(
+  '-fstack-protector-strong', '-fcf-protection'), language: 'c')
+# glibc's fortify needs optimisation, and gets in the sanitizers' way.
+if get_option('optimization') not in ['0'] and get_option('b_sanitize') == 'none'
+  add_project_arguments('-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=3',
+    language: 'c')
+endif
+add_project_link_arguments(cc.get_supported_link_arguments(
+  '-Wl,-z,relro', '-Wl,-z,now'), language: 'c')
 
 # Where themes are found besides ~/.config/trinitywm/themes: this source tree,
 # so a build runs without installing, then the installed copy.

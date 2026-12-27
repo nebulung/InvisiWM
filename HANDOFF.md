@@ -41,7 +41,9 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    Shadows have not been looked at on a screen yet. M6 is otherwise done.
    Then S (running
    as a login session, with XWayland), 7 (menus, search and command
-   dialogs) and 8 (theme loaders). See `docs/feature-plan.md`.
+   dialogs), then Stitch's own theme and systembar work. Theme loaders
+   for other WMs were cut (2026-12-26): own format only, never re-propose
+   them. Hardening rules are in `docs/feature-plan.md` §19.
 
 ## Build, test and run nested
 
