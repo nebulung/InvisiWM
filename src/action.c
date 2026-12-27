@@ -789,6 +789,12 @@ static bool parse_list(struct parse *p, struct action_list *out) {
 			if (!parse_if(p, out, ACTION_FOREACH)) {
 				return false;
 			}
+		} else if ((len == 2 && strncasecmp(word, "If", 2) == 0) ||
+				(len == 7 && strncasecmp(word, "ForEach", 7) == 0)) {
+			/* Found by fuzzing: "If;" got through as a plain action with
+			 * no lists, and running it crashed. */
+			return fail(p, "%.*s needs { and actions after its conditions",
+				(int)len, word);
 		} else {
 			p->s = word;
 			const char *end = action_end(p);

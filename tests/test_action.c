@@ -196,6 +196,10 @@ int main(void) {
 	RT("SetTheme \"~/S b.png\"", K, th_err);
 	RT("SetTheme ..", K, th_err);
 	RT("SetTheme .hidden", K, th_err);
+	RT("If;", K, "ERR: If needs { and actions after its conditions");
+	RT("Raise; foreach;Lower", K,
+		"ERR: foreach needs { and actions after its conditions");
+	RT("If}", K, "ERR: If needs { and actions after its conditions");
 	/* SetOption: only the names and values options.h knows. */
 	RT("SetOption Focus", K, "SetOption Focus");
 	RT("SetOption Focus \"None\"", K, "SetOption Focus \"None\"");

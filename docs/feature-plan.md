@@ -462,9 +462,10 @@ session.
   (with a print-and-parse-again check), settings, menus and pipe menus,
   themes and pictures. CI fuzzes each for two minutes with libFuzzer
   (clang, -Dfuzz=libfuzzer); without clang, fuzz/driver.c runs the seeds
-  as tests and has a crude mutator (-mutate SECONDS). First finds, both
-  fixed: names with spaces printed without quotes, and SetTheme took a
-  path where only a folder's name belongs.
+  as tests and has a crude mutator (-mutate SECONDS). First finds, all
+  fixed: names with spaces printed without quotes; SetTheme took a path
+  where only a folder's name belongs; and "If;" (or "ForEach;") parsed
+  as an action with no lists, which crashed TrinityWM when run.
 - Risky work (image decode, pipe-menu scripts) isolated where practical; a
   hanging or spewing script must not wedge the compositor.
 - No setuid or root, ever. Lock and idle (milestone S) are treated as
