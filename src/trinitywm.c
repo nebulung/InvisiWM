@@ -288,6 +288,7 @@ static void handle_ctl(void *data, const char *request,
 	} else if (verb_len == 7 && strncmp(request, "session", 7) == 0) {
 		ctl_printf(reply, "ok\n");
 		lock_status(server, reply);
+		ctl_printf(reply, "pointer\t%s\n", pointer_state(server));
 	} else if (verb_len == 6 && strncmp(request, "layers", 6) == 0) {
 		ctl_printf(reply, "ok\n");
 		layers_list(server, reply);
@@ -572,6 +573,7 @@ int main(int argc, char *argv[]) {
 	wl_signal_add(&server.seat->events.pointer_grab_end,
 			&server.pointer_grab_end);
 	lock_watch_seat(&server);
+	pointer_init(&server);
 	xwayland_init(&server);
 
 	/* Add a Unix socket to the Wayland display. */
@@ -661,6 +663,7 @@ int main(int argc, char *argv[]) {
 	 * server. */
 	xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
+	pointer_finish(&server);
 	lock_finish(&server);
 	outputs_finish(&server);
 	popup_destroy(server.chain_popup);

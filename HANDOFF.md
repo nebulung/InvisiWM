@@ -46,9 +46,11 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    see its header comment); XWayland (`src/xwayland.c`, managed and
    override-redirect windows; shared map/unmap/destroy now in
    `windows.c`); the login entry, `start-trinitywm` and portals config
-   (`session/`). `trinitywm-ctl session` shows lock, keyboard and idle
-   state. Left in S: pointer-constraints and relative-pointer (games),
-   X11 window types in rules, size increments and aspect ratios, and a
+   (`session/`). `trinitywm-ctl session` shows lock, keyboard, idle
+   and pointer state. Pointer-constraints and relative-pointer
+   (`src/pointer.c`: live only while the window has the keyboard and the
+   session is unlocked) are in, but untested on a screen: headless has no
+   pointer. Left in S: X11 window types in rules, size increments and aspect ratios, and a
    full session tried on real hardware.
 3. Then 7 (menus, search and command dialogs), then Stitch's own theme
    and systembar work. Theme loaders for other WMs were cut (2026-12-26):

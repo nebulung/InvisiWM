@@ -38,8 +38,10 @@
 #include <wlr/types/wlr_output_management_v1.h>
 #include <wlr/types/wlr_output_power_management_v1.h>
 #include <wlr/types/wlr_pointer.h>
+#include <wlr/types/wlr_pointer_constraints_v1.h>
 #include <wlr/types/wlr_primary_selection.h>
 #include <wlr/types/wlr_primary_selection_v1.h>
+#include <wlr/types/wlr_relative_pointer_v1.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_screencopy_v1.h>
 #include <wlr/types/wlr_seat.h>
@@ -260,6 +262,10 @@ struct trinitywm_server {
 	bool idle_inhibited;
 	struct wl_listener lock_pointer_grab, lock_keyboard_grab, lock_touch_grab;
 	struct wl_event_source *lock_grab_idle;
+	struct wlr_relative_pointer_manager_v1 *relative_pointer_mgr;
+	struct wlr_pointer_constraints_v1 *pointer_constraints;
+	struct wlr_pointer_constraint_v1 *active_constraint;
+	struct wl_listener new_constraint, constraint_focus_change;
 	struct wl_list outputs;
 	struct wl_listener new_output;
 };
@@ -423,6 +429,15 @@ void lock_cursor_button(struct trinitywm_server *server,
 	struct wlr_pointer_button_event *event);
 void lock_status(struct trinitywm_server *server, struct ctl_reply *reply);
 void idle_activity(struct trinitywm_server *server);
+
+/* pointer.c */
+void pointer_init(struct trinitywm_server *server);
+void pointer_finish(struct trinitywm_server *server);
+void pointer_constraint_update(struct trinitywm_server *server);
+void pointer_motion(struct trinitywm_server *server,
+	struct wlr_input_device *device, uint32_t time_msec,
+	double dx, double dy, double dx_raw, double dy_raw);
+const char *pointer_state(struct trinitywm_server *server);
 void idle_update(struct trinitywm_server *server);
 /* Stop any move, resize, drag, menu grab, key chain or Alt-Tab. */
 void input_cancel(struct trinitywm_server *server);

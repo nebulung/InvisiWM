@@ -837,6 +837,38 @@ def idle_inhibit(wm):
         session_state(wm)["idle-inhibit"] == "no")
 
 
+@test()
+def pointer_constraints(wm):
+    """A window may ask to lock or confine the pointer, but it only takes
+    hold while that window has the keyboard. Headless no window gets the
+    keyboard, so the pointer must stay free; the client may drop its
+    request, and a lock in between changes nothing."""
+    one = wm.open("one")
+    check(session_state(wm)["pointer"] == "free", "not free at the start")
+    one.send("plock")
+    one.send("sync")
+    wait_for("the request", lambda: "synced" in one.lines())
+    if "no pointer" in one.lines():
+        print("      pointer_constraints skipped: no pointer here; try a game")
+        return
+    check(session_state(wm)["pointer"] == "free",
+        "a window without the keyboard locked the pointer")
+    check("pointer locked" not in one.lines(), "told it was locked")
+    one.send("punlock")
+    one.send("pconfine")
+    locker = wm.client("locker")
+    locker.send("lock")
+    wait_for("the lock", lambda: "lock locked" in locker.lines())
+    check(session_state(wm)["pointer"] == "free", "constrained under the lock")
+    locker.send("unlock")
+    wait_for("the unlock", lambda: session_state(wm)["lock"] == "unlocked")
+    one.send("punlock")
+    one.send("sync")
+    wait_for("the drop", lambda: one.lines().count("synced") >= 2)
+    check(session_state(wm)["pointer"] == "free", "not free at the end")
+    check("pointer confined" not in one.lines(), "told it was confined")
+
+
 def x_box(env, name):
     """Where an X11 window thinks it is: x, y, width, height."""
     r = subprocess.run(["xwininfo", "-name", name], env=env,

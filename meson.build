@@ -64,6 +64,7 @@ wayland_protocols = dependency('wayland-protocols')
 cairo = dependency('cairo')
 pangocairo = dependency('pangocairo')
 libdrm = dependency('libdrm')
+pixman = dependency('pixman-1')
 m = meson.get_compiler('c').find_library('m')
 
 wayland_scanner = find_program(
@@ -90,6 +91,12 @@ layer_shell_header = custom_target('wlr-layer-shell-unstable-v1-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
+pointer_constraints_header = custom_target('pointer-constraints-unstable-v1-protocol.h',
+  input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+  output: 'pointer-constraints-unstable-v1-protocol.h',
+  command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+
 conf_lib = static_library('conf', 'src/conf.c')
 theme_lib = static_library('theme', 'src/theme.c',
   dependencies: [cairo, m], link_with: conf_lib)
@@ -101,9 +108,9 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
-   'src/popup.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', xdg_shell_header, layer_shell_header,
-   output_power_header],
-  dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm,
+   'src/popup.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', xdg_shell_header, layer_shell_header,
+   output_power_header, pointer_constraints_header],
+  dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman,
     m],
   link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib],
   install: true,
@@ -148,6 +155,7 @@ foreach name, xml : {
   'keyboard-shortcuts-inhibit': 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
   'ext-session-lock': 'staging/ext-session-lock/ext-session-lock-v1.xml',
   'idle-inhibit': 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
+  'pointer-constraints': 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
 }
   test_client_src += custom_target(name + '-client-protocol.h',
     input: wl_protocol_dir / xml,

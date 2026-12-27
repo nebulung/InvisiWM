@@ -1002,8 +1002,9 @@ void server_cursor_motion(struct wl_listener *listener, void *data) {
 	 * special configuration applied for the specific input device which
 	 * generated the event. You can pass NULL for the device if you want to move
 	 * the cursor around without any input. */
-	wlr_cursor_move(server->cursor, &event->pointer->base,
-			event->delta_x, event->delta_y);
+	pointer_motion(server, &event->pointer->base, event->time_msec,
+		event->delta_x, event->delta_y,
+		event->unaccel_dx, event->unaccel_dy);
 	idle_activity(server);
 	process_cursor_motion(server, event->time_msec);
 }
@@ -1019,8 +1020,12 @@ void server_cursor_motion_absolute(
 	struct trinitywm_server *server =
 		wl_container_of(listener, server, cursor_motion_absolute);
 	struct wlr_pointer_motion_absolute_event *event = data;
-	wlr_cursor_warp_absolute(server->cursor, &event->pointer->base, event->x,
-		event->y);
+	double lx, ly;
+	wlr_cursor_absolute_to_layout_coords(server->cursor, &event->pointer->base,
+		event->x, event->y, &lx, &ly);
+	double dx = lx - server->cursor->x, dy = ly - server->cursor->y;
+	pointer_motion(server, &event->pointer->base, event->time_msec,
+		dx, dy, dx, dy);
 	idle_activity(server);
 	process_cursor_motion(server, event->time_msec);
 }
