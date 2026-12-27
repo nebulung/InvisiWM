@@ -1254,3 +1254,179 @@ void drop_tab(struct trinitywm_server *server) {
 		detach_to(view, o);
 	}
 }
+
+/* ---- Shown, hidden and gone, for every kind of window ------------------- */
+
+/* Whether a new window takes focus: its rule, else FocusNewChild for a
+ * dialog of the focused window, else FocusNew. */
+static bool new_takes_focus(struct view *view, const struct rule_props *rp) {
+	if (rp->focus >= 0) {
+		return rp->focus;
+	}
+	struct view *parent = view->impl->get_parent(view);
+	if (parent && focused_view(view->server) == parent) {
+		return view->server->settings.focus_new_child;
+	}
+	return view->server->settings.focus_new;
+}
+
+/* A window is shown for the first time, or again: rules, its place, its
+ * frame and focus. want_fullscreen and want_maximized are the states the
+ * app asked for before it was shown. */
+void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
+	struct trinitywm_server *server = view->server;
+	cycle_end(server);
+	/* A new window ends ToggleShowDesktop. */
+	show_desktop_end(server);
+	foreign_sync(server);
+
+	update_shown_title(view);
+	struct rule_props rp;
+	rules_match(&server->settings.rules, view->impl->get_app_id(view),
+		view->impl->get_title(view), RULE_ON_NEW,
+		view->impl->is_dialog(view), &rp);
+	bool take_focus = new_takes_focus(view, &rp);
+	/* A tagged frame takes new windows as tabs, and so does the frame of
+	 * a window in the same Group. */
+	struct frame *join = server->tagged != view->frame ? server->tagged : NULL;
+	if (join) {
+		take_focus = rp.focus != 0;
+	}
+	if (rp.group) {
+		free(view->group);
+		view->group = strdup(rp.group);
+		struct view *other = group_member(view, rp.group);
+		if (!join && other) {
+			join = other->frame;
+		}
+	}
+	if (join && !frame_here(server, join)) {
+		take_focus = false; /* it stays on its own workspace */
+	}
+	if (join) {
+		view->mapped = true;
+		move_to_frame(view, join, NULL);
+		/* The frame keeps its own place and state. */
+		apply_window_rules(view, &rp);
+		if (take_focus) {
+			focus_raise(view);
+		} else {
+			wl_list_remove(&view->link);
+			wl_list_insert(server->views.prev, &view->link);
+		}
+		return;
+	}
+
+	view->mapped = true;
+	view->frame->iconified = false;
+	/* On the workspace shown, or with the window it belongs to. */
+	struct view *parent = view->impl->get_parent(view);
+	view->frame->workspace = parent ? parent->frame->workspace :
+		server->workspace;
+	view->frame->sticky = parent && parent->frame->sticky;
+	wlr_scene_node_set_enabled(&view->frame->tree->node, true);
+	frame_set_scale(view->frame, frame_scale(server));
+	frame_set_dialog(view);
+	frame_update(view->frame);
+	place_new_view(view, &rp);
+	/* States the app asked for before it was shown. */
+	if (want_fullscreen) {
+		view_set_fullscreen(view, true);
+	}
+	if (want_maximized) {
+		view_maximize(view, FRAME_MAX_HORIZONTAL | FRAME_MAX_VERTICAL);
+	}
+	/* Rules win over what the app asked for. */
+	apply_rules(view, &rp);
+	frame_update_shown(server, view->frame);
+	if (!frame_here(server, view->frame)) {
+		take_focus = false;
+	}
+	struct view *focused = focused_view(server);
+	if (!take_focus && focused) {
+		/* Behind the focused window in the focus order, and just under
+		 * it on screen when they share a layer. */
+		wl_list_remove(&view->link);
+		wl_list_insert(&focused->link, &view->link);
+		struct wlr_scene_node *n = &view->frame->tree->node,
+			*on = &focused->frame->tree->node;
+		if (n->parent == on->parent) {
+			wlr_scene_node_place_below(n, on);
+		}
+	} else {
+		/* focus_view puts it at the front of the list, after unfocusing
+		 * the window that was there. */
+		focus_raise(view);
+	}
+	if (rp.iconified == 1) {
+		view_iconify(view);
+	}
+}
+
+/* A window is hidden by its app. */
+void view_unmap(struct view *view) {
+	struct trinitywm_server *server = view->server;
+
+	cycle_end(server);
+	/* Reset the cursor mode if the grabbed view was unmapped. */
+	if (view == server->grabbed_view) {
+		reset_cursor_mode(server);
+	}
+
+	view->mapped = false;
+	forget_buttons(server, view->frame);
+	if (server->press.view == view) {
+		server->press.view = NULL;
+		server->press.dragged = true; /* no Click on what is gone */
+	}
+	if (server->last_click.view == view) {
+		server->last_click.button = 0;
+	}
+	if (server->hover_view == view) {
+		server->hover_known = false;
+		server->hover_view = NULL;
+	}
+	if (server->enter_pending == view) {
+		server->enter_pending = NULL;
+		wl_event_source_timer_update(server->enter_timer, 0);
+	}
+	bool was_focused = focused_view(server) == view;
+	wl_list_remove(&view->link);
+	wl_list_init(&view->link);
+	foreign_view_gone(view);
+	foreign_sync(server);
+	view->marked = false;
+	struct frame *f = view->frame;
+	if (frame_count_views(f) > 1) {
+		/* Out of the tabs, into a hidden frame of its own until it is
+		 * shown again. */
+		struct frame *own = new_frame(server, FRAME_LAYER_NORMAL, NULL,
+			f->base);
+		take_tab_out(view);
+		frame_add_view(own, view, NULL);
+	} else if (server->tagged == f) {
+		server->tagged = NULL;
+		f->tagged = false;
+	}
+	/* Its frame, hidden until it is shown again. */
+	wlr_scene_node_set_enabled(&view->frame->tree->node, false);
+
+	if (was_focused) {
+		focus_fallback(server);
+	}
+}
+
+/* A window is gone for good: out of every list, and out of its frame,
+ * which goes too if it held nothing else. The caller frees the view. */
+void view_destroy(struct view *view) {
+	foreign_view_gone(view);
+	wl_list_remove(&view->link);
+	struct frame *f = view->frame;
+	if (frame_count_views(f) > 1) {
+		take_tab_out(view);
+	} else {
+		destroy_frame(view->server, f);
+	}
+	free(view->group);
+	free(view->shown_title);
+}

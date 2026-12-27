@@ -110,6 +110,7 @@ struct settings {
 	enum settings_place_on place_on;
 	struct snap_config snap;  /* EdgeAttract, EdgeResist, WindowAttract, WindowResist */
 	bool focus_new;           /* new windows take focus */
+	bool xwayland;            /* run X11 apps; read at startup only */
 	bool focus_new_child;     /* so do new dialogs of the focused window */
 	int focus_delay;          /* ms before a window's Enter actions run */
 	enum settings_raise_after_close raise_after_close;

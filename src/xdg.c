@@ -35,6 +35,7 @@
 
 static void kde_decoration_mode(struct wl_listener *listener, void *data);
 static void kde_decoration_destroy(struct wl_listener *listener, void *data);
+static const struct view_impl xdg_view_impl;
 
 /* ---- xdg-shell windows ------------------------------------------------- */
 
@@ -160,6 +161,9 @@ static struct view *xdg_view_get_parent(struct view *view) {
 		return NULL;
 	}
 	wl_list_for_each(v, &view->server->views, link) {
+		if (v->impl != &xdg_view_impl) {
+			continue; /* an X window is never an xdg window's parent */
+		}
 		struct xdg_view *pv = wl_container_of(v, pv, view);
 		if (v->mapped && pv->xdg_toplevel == parent) {
 			return v;
@@ -348,167 +352,18 @@ void server_new_kde_decoration(struct wl_listener *listener, void *data) {
 	xdg_view_update_decoration(xv);
 }
 
-/* Whether a new window takes focus: its rule, else FocusNewChild for a
- * dialog of the focused window, else FocusNew. */
-static bool new_takes_focus(struct xdg_view *xv, const struct rule_props *rp) {
-	if (rp->focus >= 0) {
-		return rp->focus;
-	}
-	struct wlr_xdg_toplevel *parent = xv->xdg_toplevel->parent;
-	struct xdg_view *pv = parent ? xdg_view_from_surface(parent->base) : NULL;
-	struct view *focused = focused_view(xv->view.server);
-	if (pv && focused == &pv->view) {
-		return xv->view.server->settings.focus_new_child;
-	}
-	return xv->view.server->settings.focus_new;
-}
+
+
 
 static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
-	/* Called when the surface is mapped, or ready to display on-screen. */
 	struct xdg_view *xv = wl_container_of(listener, xv, map);
-	struct view *view = &xv->view;
-	struct trinitywm_server *server = view->server;
-	cycle_end(server);
-	/* A new window ends ToggleShowDesktop. */
-	show_desktop_end(server);
-	foreign_sync(server);
-
-	update_shown_title(view);
-	struct rule_props rp;
-	rules_match(&server->settings.rules, view->impl->get_app_id(view),
-		view->impl->get_title(view), RULE_ON_NEW,
-		xv->xdg_toplevel->parent != NULL, &rp);
-	bool take_focus = new_takes_focus(xv, &rp);
-	/* A tagged frame takes new windows as tabs, and so does the frame of
-	 * a window in the same Group. */
-	struct frame *join = server->tagged != view->frame ? server->tagged : NULL;
-	if (join) {
-		take_focus = rp.focus != 0;
-	}
-	if (rp.group) {
-		free(view->group);
-		view->group = strdup(rp.group);
-		struct view *other = group_member(view, rp.group);
-		if (!join && other) {
-			join = other->frame;
-		}
-	}
-	if (join && !frame_here(server, join)) {
-		take_focus = false; /* it stays on its own workspace */
-	}
-	if (join) {
-		view->mapped = true;
-		move_to_frame(view, join, NULL);
-		/* The frame keeps its own place and state. */
-		apply_window_rules(view, &rp);
-		if (take_focus) {
-			focus_raise(view);
-		} else {
-			wl_list_remove(&view->link);
-			wl_list_insert(server->views.prev, &view->link);
-		}
-		return;
-	}
-
-	view->mapped = true;
-	view->frame->iconified = false;
-	/* On the workspace shown, or with the window it belongs to. */
-	struct view *parent = view->impl->get_parent(view);
-	view->frame->workspace = parent ? parent->frame->workspace :
-		server->workspace;
-	view->frame->sticky = parent && parent->frame->sticky;
-	wlr_scene_node_set_enabled(&view->frame->tree->node, true);
-	frame_set_scale(view->frame, frame_scale(server));
-	frame_set_dialog(view);
-	frame_update(view->frame);
-	place_new_view(view, &rp);
-	/* States the app asked for before it was shown. */
-	if (xv->xdg_toplevel->requested.fullscreen) {
-		view_set_fullscreen(view, true);
-	}
-	if (xv->xdg_toplevel->requested.maximized) {
-		view_maximize(view, FRAME_MAX_HORIZONTAL | FRAME_MAX_VERTICAL);
-	}
-	/* Rules win over what the app asked for. */
-	apply_rules(view, &rp);
-	frame_update_shown(server, view->frame);
-	if (!frame_here(server, view->frame)) {
-		take_focus = false;
-	}
-	struct view *focused = focused_view(server);
-	if (!take_focus && focused) {
-		/* Behind the focused window in the focus order, and just under
-		 * it on screen when they share a layer. */
-		wl_list_remove(&view->link);
-		wl_list_insert(&focused->link, &view->link);
-		struct wlr_scene_node *n = &view->frame->tree->node,
-			*on = &focused->frame->tree->node;
-		if (n->parent == on->parent) {
-			wlr_scene_node_place_below(n, on);
-		}
-	} else {
-		/* focus_view puts it at the front of the list, after unfocusing
-		 * the window that was there. */
-		focus_raise(view);
-	}
-	if (rp.iconified == 1) {
-		view_iconify(view);
-	}
+	view_map(&xv->view, xv->xdg_toplevel->requested.fullscreen,
+		xv->xdg_toplevel->requested.maximized);
 }
 
 static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
-	/* Called when the surface is unmapped, and should no longer be shown. */
 	struct xdg_view *xv = wl_container_of(listener, xv, unmap);
-	struct view *view = &xv->view;
-	struct trinitywm_server *server = view->server;
-
-	cycle_end(server);
-	/* Reset the cursor mode if the grabbed view was unmapped. */
-	if (view == server->grabbed_view) {
-		reset_cursor_mode(server);
-	}
-
-	view->mapped = false;
-	forget_buttons(server, view->frame);
-	if (server->press.view == view) {
-		server->press.view = NULL;
-		server->press.dragged = true; /* no Click on what is gone */
-	}
-	if (server->last_click.view == view) {
-		server->last_click.button = 0;
-	}
-	if (server->hover_view == view) {
-		server->hover_known = false;
-		server->hover_view = NULL;
-	}
-	if (server->enter_pending == view) {
-		server->enter_pending = NULL;
-		wl_event_source_timer_update(server->enter_timer, 0);
-	}
-	bool was_focused = focused_view(server) == view;
-	wl_list_remove(&view->link);
-	wl_list_init(&view->link);
-	foreign_view_gone(view);
-	foreign_sync(server);
-	view->marked = false;
-	struct frame *f = view->frame;
-	if (frame_count_views(f) > 1) {
-		/* Out of the tabs, into a hidden frame of its own until it is
-		 * shown again. */
-		struct frame *own = new_frame(server, FRAME_LAYER_NORMAL, NULL,
-			f->base);
-		take_tab_out(view);
-		frame_add_view(own, view, NULL);
-	} else if (server->tagged == f) {
-		server->tagged = NULL;
-		f->tagged = false;
-	}
-	/* Its frame, hidden until it is shown again. */
-	wlr_scene_node_set_enabled(&view->frame->tree->node, false);
-
-	if (was_focused) {
-		focus_fallback(server);
-	}
+	view_unmap(&xv->view);
 }
 
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
@@ -525,7 +380,6 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 	/* Called when the xdg_toplevel is destroyed. */
 	struct xdg_view *xv = wl_container_of(listener, xv, destroy);
 
-	foreign_view_gone(&xv->view);
 	wl_list_remove(&xv->map.link);
 	wl_list_remove(&xv->unmap.link);
 	wl_list_remove(&xv->commit.link);
@@ -545,16 +399,7 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 		wl_list_remove(&xv->kde_decoration_mode.link);
 		wl_list_remove(&xv->kde_decoration_destroy.link);
 	}
-	wl_list_remove(&xv->view.link);
-
-	struct frame *f = xv->view.frame;
-	if (frame_count_views(f) > 1) {
-		take_tab_out(&xv->view);
-	} else {
-		destroy_frame(xv->view.server, f);
-	}
-	free(xv->view.group);
-	free(xv->view.shown_title);
+	view_destroy(&xv->view);
 	free(xv);
 }
 

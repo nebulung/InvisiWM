@@ -613,7 +613,7 @@ static const char *const general_keys[] = {
 	"ChainTimeout", "ChainPopupDelay", "DoubleClickTime", "DragThreshold",
 	"Placement", "PlaceOn", "EdgeAttract", "EdgeResist", "WindowAttract",
 	"WindowResist", "FocusNew", "FocusNewChild", "FocusDelay",
-	"RaiseAfterClose", "CyclePopup", "MonitorHook",
+	"RaiseAfterClose", "CyclePopup", "MonitorHook", "XWayland",
 };
 
 static const char *const workspace_keys[] = {
@@ -773,6 +773,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		.place_on = SETTINGS_PLACE_ON_MOUSE,
 		.snap = { 10, 20, 10, 10 },
 		.focus_new = true,
+		.xwayland = true,
 		.focus_new_child = true,
 		.repeat_rate = 25,
 		.repeat_delay = 600,
@@ -805,6 +806,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	load_number(&l, conf, "WindowAttract", 500, false, &s->snap.window_attract);
 	load_number(&l, conf, "WindowResist", 500, false, &s->snap.window_resist);
 	load_bool(&l, conf, "FocusNew", &s->focus_new);
+	load_bool(&l, conf, "XWayland", &s->xwayland);
 	load_bool(&l, conf, "FocusNewChild", &s->focus_new_child);
 	load_bool(&l, conf, "CyclePopup", &s->cycle_popup);
 	load_number(&l, conf, "FocusDelay", 10000, false, &s->focus_delay);

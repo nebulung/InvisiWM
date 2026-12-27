@@ -837,6 +837,88 @@ def idle_inhibit(wm):
         session_state(wm)["idle-inhibit"] == "no")
 
 
+def x_box(env, name):
+    """Where an X11 window thinks it is: x, y, width, height."""
+    r = subprocess.run(["xwininfo", "-name", name], env=env,
+        capture_output=True, text=True, timeout=TIMEOUT)
+    if r.returncode != 0:
+        return None
+    v = dict(re.findall(r"^\s*(Absolute upper-left [XY]|Width|Height):\s*(-?\d+)",
+        r.stdout, re.M))
+    return tuple(int(v[k]) for k in ("Absolute upper-left X",
+        "Absolute upper-left Y", "Width", "Height")) if len(v) == 4 else None
+
+
+@test()
+def xwayland(wm):
+    """An X11 app gets a frame and focus, knows where it is as it moves,
+    maximises, and closes when asked."""
+    if not all(shutil.which(p) for p in ("Xwayland", "xlogo", "xwininfo")):
+        print("      xwayland skipped: needs Xwayland, xlogo and xwininfo")
+        return
+    m = re.search(r"XWayland on DISPLAY=(:\d+)", wm.log())
+    check(m, "XWayland did not start")
+    env = dict(wm.env, DISPLAY=m.group(1))
+    x = subprocess.Popen(["xlogo", "-geometry", "200x150"], env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait_for("xlogo to open", lambda: "XLogo" in wm.windows())
+        wm.expect_focus("XLogo", "opened")
+        def agrees():
+            w = wm.windows()["XLogo"]
+            return x_box(env, "xlogo") == (w.x, w.y, w.w, w.h)
+        wait_for("X to know where it opened", agrees)
+        check(wm.windows()["XLogo"].w == 200, "not the size it asked for")
+        wm.action("ToggleMaximize")
+        wm.filled("XLogo")
+        wait_for("X to know it is maximised", agrees)
+        wm.action("ToggleMaximize")
+        wait_for("X to know it is back", lambda: agrees() and
+            wm.windows()["XLogo"].w == 200)
+        wm.open("one")
+        wm.action("ForEach app_id=XLogo { Focus; Raise }")
+        wm.expect_focus("XLogo", "focused by an action")
+        wm.action("Close")
+        check(x.wait(TIMEOUT) == 0, "xlogo did not quit when closed")
+        wait_for("it to go", lambda: "XLogo" not in wm.windows())
+    finally:
+        if x.poll() is None:
+            x.kill()
+            x.wait()
+    # A window that manages itself, like an X11 menu: no frame, no entry
+    # in the window list, and it comes and goes cleanly.
+    xc = subprocess.Popen([wm.build + "/test_xclient"], env=env,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        check(xc.stdout.readline() == "mapped\n", "test_xclient failed")
+        wait_for("it to be shown", lambda: x_box(env, "xclient") ==
+            (50, 60, 100, 80))
+        check("XClient" not in wm.windows(), "an override-redirect window "
+            "was managed")
+        for cmd in ("unmap", "map", "unmap"):
+            xc.stdin.write(cmd + "\n")
+            xc.stdin.flush()
+            check(xc.stdout.readline() == "did %s\n" % cmd, cmd + " failed")
+        xc.stdin.close()
+        check(xc.wait(TIMEOUT) == 0, "test_xclient failed")
+    finally:
+        if xc.poll() is None:
+            xc.kill()
+            xc.wait()
+    managed = subprocess.Popen([wm.build + "/test_xclient", "managed"],
+        env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        wait_for("an ordinary X window to be managed", lambda:
+            "XClient" in wm.windows())
+        managed.stdin.close()  # it quits without being asked
+        check(managed.wait(TIMEOUT) == 0, "test_xclient failed")
+        wait_for("it to go", lambda: "XClient" not in wm.windows())
+    finally:
+        if managed.poll() is None:
+            managed.kill()
+            managed.wait()
+
+
 # ---- Theme ------------------------------------------------------------------
 
 SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'

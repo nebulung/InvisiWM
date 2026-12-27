@@ -245,6 +245,11 @@ struct trinitywm_server {
 	struct wl_listener output_power_set_mode;
 	/* Set while the session is locked (lock.c). */
 	struct trinitywm_lock *lock;
+	struct wlr_compositor *compositor;
+	struct wlr_xwayland *xwayland;      /* NULL if off */
+	struct wl_listener xwayland_ready, xwayland_new_surface;
+	/* X11 menus and tooltips: over the windows, under overlay panels. */
+	struct wlr_scene_tree *unmanaged_tree;
 	struct wlr_session_lock_manager_v1 *lock_mgr;
 	struct wl_listener new_lock;
 	struct wlr_scene_tree *lock_tree;   /* over everything */
@@ -399,6 +404,11 @@ void show_desktop_end(struct trinitywm_server *server);
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
 void outputs_init(struct trinitywm_server *server);
+void view_map(struct view *view, bool want_fullscreen, bool want_maximized);
+void xwayland_init(struct trinitywm_server *server);
+void xwayland_finish(struct trinitywm_server *server);
+void view_unmap(struct view *view);
+void view_destroy(struct view *view);
 /* lock.c */
 void lock_init(struct trinitywm_server *server);
 void lock_finish(struct trinitywm_server *server);

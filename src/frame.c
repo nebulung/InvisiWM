@@ -806,6 +806,16 @@ static void apply_opacity(struct frame *frame) {
 		&opacity);
 }
 
+/* Tell windows that must know where they are on screen (X11's do). */
+static void notify_moved(struct frame *frame) {
+	struct view *view;
+	wl_list_for_each(view, &frame->views, tab_link) {
+		if (view->impl->moved) {
+			view->impl->moved(view);
+		}
+	}
+}
+
 void frame_update(struct frame *frame) {
 	if (!frame->view) {
 		return;
@@ -824,7 +834,7 @@ void frame_update(struct frame *frame) {
 			view == frame->view && !frame->shaded);
 	}
 	redraw(frame);
-	apply_opacity(frame);
+	apply_opacity(frame);	notify_moved(frame);
 }
 
 static void frame_set_decorated(struct frame *frame, bool decorated) {
@@ -890,4 +900,5 @@ void frame_get_position(const struct frame *frame, int *x, int *y) {
 
 void frame_set_position(struct frame *frame, int x, int y) {
 	wlr_scene_node_set_position(&frame->tree->node, x, y);
+	notify_moved(frame);
 }

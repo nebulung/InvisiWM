@@ -45,6 +45,8 @@ struct view_impl {
 	/* Decide again whether it gets TrinityWM's frame, as after its rule's
 	 * Decor changes. */
 	void (*update_decoration)(struct view *view);
+	/* Optional: the window moved on screen. X11 windows must be told. */
+	void (*moved)(struct view *view);
 };
 
 struct view {

@@ -186,6 +186,7 @@ static void show_desktop_trees(struct trinitywm_server *server, bool on) {
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND],
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM],
 		server->view_tree,    /* windows, and the top layer */
+		server->unmanaged_tree,
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY],
 		server->layer_popup_tree,
 		server->overlay_tree,

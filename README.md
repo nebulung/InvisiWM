@@ -103,6 +103,10 @@ Milestone S (running as your desktop), in progress:
   screen gets input until it unlocks. If the locker dies, the session
   stays locked; start a new one from another terminal with this session's
   `WAYLAND_DISPLAY`. The cover's colour is themeable (`Lock`).
+- X11 apps through XWayland, started when the first one connects: frames,
+  rules (app_id is the X11 class), focus, maximise, fullscreen and size
+  limits. X11 menus and tooltips show where they ask. `General XWayland =
+  "no"` turns it off.
 - Idle daemons (swayidle) see activity. Idle inhibitors (video players)
   count only while their window is shown, and never under the lock.
   `trinitywm-ctl session` shows the lock and inhibit state.

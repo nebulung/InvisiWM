@@ -411,7 +411,8 @@ int main(int argc, char *argv[]) {
 	 * to dig your fingers in and play with their behavior if you want. Note that
 	 * the clients cannot set the selection directly without compositor approval,
 	 * see the handling of the request_set_selection event below.*/
-	wlr_compositor_create(server.wl_display, 5, server.renderer);
+	server.compositor =
+		wlr_compositor_create(server.wl_display, 5, server.renderer);
 	wlr_subcompositor_create(server.wl_display);
 	wlr_data_device_manager_create(server.wl_display);
 	wlr_primary_selection_v1_device_manager_create(server.wl_display);
@@ -458,6 +459,7 @@ int main(int argc, char *argv[]) {
 	wlr_scene_node_place_below(
 		&server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_TOP]->node,
 		&server.layers[FRAME_LAYER_FULLSCREEN]->node);
+	server.unmanaged_tree = wlr_scene_tree_create(&server.scene->tree);
 	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] =
 		wlr_scene_tree_create(&server.scene->tree);
 	server.layer_popup_tree = wlr_scene_tree_create(&server.scene->tree);
@@ -570,6 +572,7 @@ int main(int argc, char *argv[]) {
 	wl_signal_add(&server.seat->events.pointer_grab_end,
 			&server.pointer_grab_end);
 	lock_watch_seat(&server);
+	xwayland_init(&server);
 
 	/* Add a Unix socket to the Wayland display. */
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
@@ -656,6 +659,7 @@ int main(int argc, char *argv[]) {
 
 	/* Once wl_display_run returns, we destroy all clients then shut down the
 	 * server. */
+	xwayland_finish(&server);
 	wl_display_destroy_clients(server.wl_display);
 	lock_finish(&server);
 	outputs_finish(&server);

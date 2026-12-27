@@ -88,7 +88,7 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
-   'src/popup.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', xdg_shell_header, layer_shell_header,
    output_power_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm,
     m],
@@ -158,6 +158,8 @@ foreach name, xml : {
       command: [wayland_scanner, kind, '@INPUT@', '@OUTPUT@'])
   endforeach
 endforeach
+test_xclient = executable('test_xclient', 'tests/wm/xclient.c',
+  dependencies: dependency('xcb'))
 test_client = executable('test_client', test_client_src,
   c_args: ['-Wno-missing-field-initializers', '-Wno-misleading-indentation'],
   dependencies: [dependency('wayland-client'), xkbcommon])
@@ -170,7 +172,7 @@ foreach name : run_command(python3, test_wm, '--list',
     check: true).stdout().split()
   test('wm ' + name, python3,
     args: [test_wm, meson.current_build_dir(), name],
-    depends: [trinitywm, trinitywm_ctl, test_client],
+    depends: [trinitywm, trinitywm_ctl, test_client, test_xclient],
     suite: 'wm')
 endforeach
 

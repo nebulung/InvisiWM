@@ -185,6 +185,7 @@ struct view *view_at(struct trinitywm_server *server, double lx,
 	struct wlr_scene_tree *const order[] = {
 		server->overlay_tree, server->layer_popup_tree,
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY],
+		server->unmanaged_tree,
 		server->view_tree,
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM],
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND],
