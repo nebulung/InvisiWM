@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# §19 of docs/feature-plan.md: the test suite under ASan and UBSan, and the
+# parsers fuzzed. Ubuntu 24.04 ships wlroots 0.17, as Linux Mint 22 does.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build \
+            pkg-config gcc libwlroots-dev libwayland-dev wayland-protocols \
+            libxkbcommon-dev libcairo2-dev libpango1.0-dev libdrm-dev \
+            libpixman-1-dev libxcb1-dev libxcb-icccm4-dev libjpeg-dev \
+            xwayland python3 fonts-dejavu-core
+      - name: Build with ASan and UBSan
+        run: |
+          meson setup build -Dbuildtype=debug -Db_sanitize=address,undefined \
+            -Dc_args=-fno-sanitize-recover=undefined
+          ninja -C build
+      - name: Test
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: meson test -C build --print-errorlogs --num-processes 2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-logs
+          path: build/meson-logs/
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build \
+            pkg-config clang libwlroots-dev libwayland-dev wayland-protocols \
+            libxkbcommon-dev libcairo2-dev libpango1.0-dev libdrm-dev \
+            libpixman-1-dev libxcb1-dev libxcb-icccm4-dev libjpeg-dev
+      - name: Build the fuzz targets with libFuzzer
+        env:
+          CC: clang
+        run: |
+          meson setup fuzzbuild -Dfuzz=libfuzzer -Dwerror=false \
+            -Dbuildtype=debugoptimized -Db_sanitize=address,undefined \
+            -Db_lundef=false -Dc_args=-fno-sanitize-recover=undefined
+          ninja -C fuzzbuild fuzz_conf fuzz_action fuzz_settings fuzz_menu \
+            fuzz_theme fuzz_image
+      - name: Fuzz each parser for two minutes
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+        run: |
+          set -e
+          mkdir -p crashes
+          # libFuzzer wants its seeds in one folder: the real files, and
+          # fuzz/corpus.
+          fuzz() {
+            name=$1; shift
+            mkdir -p "corpus-$name"
+            for seed in "$@"; do
+              find "$seed" -type f | while read -r f; do
+                cp "$f" "corpus-$name/$(echo "$f" | tr / _)"
+              done
+            done
+            ./fuzzbuild/fuzz_$name -max_total_time=120 -max_len=65536 \
+              -timeout=10 -rss_limit_mb=2048 -artifact_prefix=crashes/$name- \
+              "corpus-$name"
+          }
+          fuzz conf config/trinitywm.conf config/menu.conf config/quirks.conf
+          fuzz action fuzz/corpus/action
+          fuzz settings config/trinitywm.conf config/quirks.conf
+          fuzz menu config/menu.conf fuzz/corpus/menu
+          fuzz theme themes/smoke/theme.conf themes/nostromo/theme.conf \
+            fuzz/corpus/theme
+          fuzz image fuzz/corpus/image
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: crashes/

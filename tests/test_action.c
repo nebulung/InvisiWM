@@ -187,6 +187,15 @@ int main(void) {
 	RT("SetWallpaper a/b a.png", K, wp_err);
 	RT("SetWallpaper eDP-1 a b", K, wp_err);
 	RT("SetWallpaper eDP-1 \"a", K, "ERR: a quote is not closed");
+	/* Found by fuzzing: names that need quotes print with them, and
+	 * SetTheme takes a folder's name, never a path. */
+	RT("SetTheme \"My Theme\"", K, "SetTheme \"My Theme\"");
+	RT("ShowMenu \"a;b\"", K, "ShowMenu \"a;b\"");
+	const char *th_err = "ERR: SetTheme needs a theme's folder name after "
+		"it, in quotes if it has spaces";
+	RT("SetTheme \"~/S b.png\"", K, th_err);
+	RT("SetTheme ..", K, th_err);
+	RT("SetTheme .hidden", K, th_err);
 	/* SetOption: only the names and values options.h knows. */
 	RT("SetOption Focus", K, "SetOption Focus");
 	RT("SetOption Focus \"None\"", K, "SetOption Focus \"None\"");

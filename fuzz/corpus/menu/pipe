@@ -1,0 +1,4 @@
+Title = "Pipe"
+Entry = "_One" Actions = "Execute foo"
+Separator = "x"
+Submenu = "S" Menu = "Window"

@@ -21,6 +21,11 @@ if get_option('optimization') not in ['0'] and get_option('b_sanitize') == 'none
 endif
 add_project_link_arguments(cc.get_supported_link_arguments(
   '-Wl,-z,relro', '-Wl,-z,now'), language: 'c')
+# libFuzzer fuzz targets (-Dfuzz=libfuzzer, clang): every file is built for
+# coverage, so the fuzzer sees inside the parsers it calls.
+if get_option('fuzz') == 'libfuzzer'
+  add_project_arguments('-fsanitize=fuzzer-no-link', language: 'c')
+endif
 
 # Where themes are found besides ~/.config/trinitywm/themes: this source tree,
 # so a build runs without installing, then the installed copy.
@@ -225,3 +230,31 @@ endforeach
 # Stands in for a login session, so vt.sh can test Ctrl+Alt+F1 to F12 nested.
 shared_library('vt_shim', 'tests/wm/vt-shim.c',
   dependencies: wlroots.partial_dependency(compile_args: true, includes: true))
+
+# Fuzzing the parsers (§19): config, actions, settings, menus and pipe
+# menus, themes, pictures. The seeds are the real files, plus a few of
+# fuzz/corpus. With -Dfuzz=libfuzzer (clang) each is a libFuzzer program:
+# build/fuzz_conf -max_total_time=60 fuzz/corpus/... config/...
+src = meson.project_source_root()
+fuzz_libfuzzer = get_option('fuzz') == 'libfuzzer'
+fuzz_targets = {
+  'conf': [[conf_lib], [], [src / 'config/trinitywm.conf',
+    src / 'config/menu.conf', src / 'config/quirks.conf']],
+  'action': [[action_lib], [], [src / 'fuzz/corpus/action']],
+  'settings': [[settings_lib, action_lib, conf_lib], [xkbcommon, cairo],
+    [src / 'config/trinitywm.conf', src / 'config/quirks.conf']],
+  'menu': [[menu_lib, action_lib, conf_lib], [], [src / 'config/menu.conf',
+    src / 'fuzz/corpus/menu']],
+  'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',
+    src / 'themes/nostromo/theme.conf', src / 'fuzz/corpus/theme']],
+  'image': [[theme_lib], [cairo, jpeg], [src / 'fuzz/corpus/image']],
+}
+foreach name, t : fuzz_targets
+  exe = executable('fuzz_' + name,
+    ['fuzz/fuzz_' + name + '.c'] + (fuzz_libfuzzer ? [] : ['fuzz/driver.c']),
+    link_with: t[0], dependencies: t[1],
+    c_args: fuzz_libfuzzer ? ['-fsanitize=fuzzer'] : [],
+    link_args: fuzz_libfuzzer ? ['-fsanitize=fuzzer'] : [])
+  test('fuzz-' + name, exe,
+    args: (fuzz_libfuzzer ? ['-runs=0'] : []) + t[2], suite: 'fuzz')
+endforeach

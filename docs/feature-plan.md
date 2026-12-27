@@ -454,8 +454,17 @@ session.
   validated as hostile.
 - Pixmap decoding: a maintained decoder, capped dimensions, header fields
   never trusted.
-- ASan + UBSan builds in CI, with the test suite run under them.
+- ASan + UBSan builds in CI, with the test suite run under them. Done
+  Dec 27: .github/workflows/ci.yml, Ubuntu 24.04 (wlroots 0.17, as Mint
+  22), UBSan errors fatal.
 - Fuzz the config and theme parsers (libFuzzer or AFL++, through Meson).
+  Done Dec 27: fuzz/ has targets for the config parser, action lists
+  (with a print-and-parse-again check), settings, menus and pipe menus,
+  themes and pictures. CI fuzzes each for two minutes with libFuzzer
+  (clang, -Dfuzz=libfuzzer); without clang, fuzz/driver.c runs the seeds
+  as tests and has a crude mutator (-mutate SECONDS). First finds, both
+  fixed: names with spaces printed without quotes, and SetTheme took a
+  path where only a folder's name belongs.
 - Risky work (image decode, pipe-menu scripts) isolated where practical; a
   hanging or spewing script must not wedge the compositor.
 - No setuid or root, ever. Lock and idle (milestone S) are treated as

@@ -1,0 +1,1 @@
+If app_id=firefox { Focus; Raise } Else { Execute firefox }

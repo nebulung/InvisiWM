@@ -552,7 +552,15 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 				word = (unsigned char)*c >= 0x20 && *c != '"' &&
 					*c != '\'' && (a != arg || !isspace((unsigned char)*c));
 			}
-			if (!word || b - a > 255) {
+			if (actions[i].type == ACTION_SETTHEME) {
+				/* A folder's name, never a path: a menu (or a program
+				 * piping one) can't point it anywhere else. */
+				if (!word || b - a > 255 || *a == '.' ||
+						memchr(a, '/', b - a)) {
+					return fail(p, "%s needs a theme's folder name after "
+						"it, in quotes if it has spaces", actions[i].name);
+				}
+			} else if (!word || b - a > 255) {
 				return fail(p, "%s needs a menu's name after it, in quotes "
 					"if it has spaces", actions[i].name);
 			}
@@ -907,8 +915,9 @@ static void put_list(struct out *o, const struct action_list *list) {
 		if ((a->type == ACTION_SETWALLPAPER || a->type == ACTION_SETOPTION) &&
 				tab) {
 			put(o, " %.*s \"%s\"", (int)(tab - a->arg), a->arg, tab + 1);
-		} else if (a->arg && a->type == ACTION_SHOWMENU &&
-				strchr(a->arg, ' ')) {
+		} else if (a->arg && arg_kind(a->type) == ARG_NAME &&
+				strpbrk(a->arg, " \t;{}")) {
+			/* Quoted, or it wouldn't read back as one name. */
 			put(o, " \"%s\"", a->arg);
 		} else if (a->arg) {
 			put(o, " %s", a->arg);

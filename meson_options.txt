@@ -1,2 +1,7 @@
 option('jpeg', type: 'feature', value: 'auto',
   description: 'JPEG wallpapers through libjpeg')
+option('fuzz', type: 'combo', choices: ['driver', 'libfuzzer'],
+  value: 'driver',
+  description: 'Build the parser fuzz targets with our own replay driver ' +
+    '(any compiler; the seed corpus runs as tests) or as libFuzzer ' +
+    'programs (clang)')
