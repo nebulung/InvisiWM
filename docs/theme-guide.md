@@ -219,22 +219,23 @@ section out.
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `Radius` | number, 0–64 | `0` (no blur) | How soft the blur behind the glass is, in logical pixels. A value over 64 is lowered to 64. |
-| `Frost` | colour | none | Laid under the glass where a window, panel or anything but the desktop is behind it. Leave it out for clear glass there. |
+| `Frost` | colour | none | Without live blur only: laid under the glass where a window, panel or anything but the desktop is behind it. Leave it out for clear glass there. |
 | `Glass` | percent, 1–100 | `50` | How opaque a pixel must be to count as glass. Fainter pixels, such as a shadow painted into the frame, show the desktop sharp. |
 
 Glass is any pixel of a frame, titlebar, menu, popup or dialog picture that
-is at least `Glass` percent opaque but not fully opaque. Where only the
-desktop is behind it, the glass shows a blurred copy of the wallpaper; where
-anything else is (a window, a panel, a wallpaper another program draws), it
-shows the `Frost` instead, and never the wallpaper. Glass never shows a
-blurred copy of something that isn't there. A window's own area inside its
-frame is left alone: a see-through terminal stays the terminal's business.
+is at least `Glass` percent opaque but not fully opaque. Behind it shows a
+blurred copy of whatever is really there: the desktop, other windows,
+panels. It is drawn again only when something behind the glass changes, so
+an idle desktop costs nothing. A window's own area inside its frame is left
+alone: a see-through terminal stays the terminal's business.
 
-It works with every renderer, and costs nothing while windows move: the
-blurred wallpaper is made once per picture. If the user sets
-`General { Blur = "no" }`, or the theme has no Blur section, the glass is
-drawn plain. Live blur of the windows behind the glass is planned
-(milestone B, step 2); until then, glass over a window frosts.
+Where live blur can't run (`General { LiveBlur = "no" }`, or a renderer
+that can't read back what it draws), the glass blurs only the wallpaper:
+over the desktop it shows the wallpaper blurred, and over anything else
+(a window, a panel, a wallpaper another program draws) the `Frost` instead,
+never the wallpaper. Glass never shows a blurred copy of something that
+isn't there. If the user sets `General { Blur = "no" }`, or the theme has
+no Blur section, the glass is drawn plain.
 
 ### Lock — what covers the screen while the session is locked
 
@@ -503,7 +504,7 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a coloured copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
 | **Drop shadow** | Works today | §4. |
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
-| **Blur behind the glass** | Works today over the desktop; live blur over windows **NOT YET** | The `Blur` section in §3. Over the desktop the glass shows the wallpaper blurred; over a window, the theme's `Frost` (Stitch, Dec 27: never wallpaper showing through). Live blur of windows behind the glass is milestone B, step 2. |
+| **Blur behind the glass** | Works today | The `Blur` section in §3. The glass blurs whatever is behind it, windows included. Where live blur can't run it blurs only the wallpaper, with the theme's `Frost` over windows (Stitch, Dec 27: never wallpaper showing through). |
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |

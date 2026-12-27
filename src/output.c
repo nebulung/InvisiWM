@@ -49,7 +49,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	if (!scene_output) {
 		return; /* Switched off through output management. */
 	}
-	blur_update(output->server);
+	blur_update(output->server, output);
 
 	if (!output->gamma_changed) {
 		if (wlr_scene_output_commit(scene_output, NULL)) {

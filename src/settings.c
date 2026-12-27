@@ -619,7 +619,7 @@ static const char *const general_keys[] = {
 	"ChainTimeout", "ChainPopupDelay", "DoubleClickTime", "DragThreshold",
 	"Placement", "PlaceOn", "EdgeAttract", "EdgeResist", "WindowAttract",
 	"WindowResist", "FocusNew", "FocusNewChild", "FocusDelay",
-	"RaiseAfterClose", "CyclePopup", "Blur", "MonitorHook", "XWayland",
+	"RaiseAfterClose", "CyclePopup", "Blur", "LiveBlur", "MonitorHook", "XWayland",
 };
 
 static const char *const workspace_keys[] = {
@@ -792,6 +792,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		.workspace_popup_time = 1000,
 		.cycle_popup = true,
 		.blur = true,
+		.live_blur = true,
 	};
 	struct loader l = { s, name, warn, data };
 
@@ -820,6 +821,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	load_bool(&l, conf, "FocusNewChild", &s->focus_new_child);
 	load_bool(&l, conf, "CyclePopup", &s->cycle_popup);
 	load_bool(&l, conf, "Blur", &s->blur);
+	load_bool(&l, conf, "LiveBlur", &s->live_blur);
 	load_number(&l, conf, "FocusDelay", 10000, false, &s->focus_delay);
 	const struct conf_entry *pe = general(conf, "RaiseAfterClose");
 	if (pe) {

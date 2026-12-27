@@ -1717,59 +1717,104 @@ Blur { Radius = "8" Frost = "#ffffff30" }
 """
 
 
-@test('General { Theme = "glassy" }')
+@test('General { Theme = "glassy" LiveBlur = "no" }')
 def blur(wm):
-    """Glass over the desktop shows the wallpaper blurred; over a window,
-    the frost, never the wallpaper."""
+    """Step 1: glass over the desktop shows the wallpaper blurred; over a
+    window, the frost, never the wallpaper."""
     theme = os.path.join(wm.dir, "config", "trinitywm", "themes", "glassy")
     os.makedirs(theme)
     with open(os.path.join(theme, "theme.conf"), "w") as f:
         f.write(GLASS_THEME)
     wm.ctl("reload")
 
-    def glass():
-        lines = wm.ctl("glass").splitlines()[1:]
-        found = []
-        for l in lines[1:]:
-            at, size, wall, frost = l.split(" ")
-            found.append((size, int(wall.split("=")[1]),
-                int(frost.split("=")[1])))
-        return lines[0], found
-
-    state, _ = glass()
-    check(state == "blur on radius=8", "on: %s" % state)
+    state, _ = glass(wm)
+    check(state == "blur on radius=8 live=off", "on: %s" % state)
     wm.open("one")
-    _, found = glass()
+    _, found = glass(wm)
     check(len(found) == 1 and found[0][1] > 0 and found[0][2] == 0,
         "alone on the desktop, the wallpaper: %s" % found)
     wm.action("Maximize")
     wm.filled("one")
     wm.open("two")
-    _, found = glass()
+    _, found = glass(wm)
     big = "%dx%d" % SCREEN
     over = [f for f in found if f[0] != big]
     check(len(found) == 2 and len(over) == 1 and over[0][1] == 0 and
         over[0][2] > 0, "over a window, frost only: %s" % found)
     wm.action("ShowMenu Root")
-    _, found = glass()
+    _, found = glass(wm)
     check(len(found) == 3 and found[2][1] == 0 and found[2][2] > 0,
         "the menu, over the windows: %s" % found)
     wm.ctl("menukey", "Escape")
-    _, found = glass()
+    _, found = glass(wm)
     check(len(found) == 2, "the menu's glass gone with it: %s" % found)
     # Turned off by the user: plain glass, no pieces at all.
     wm.write_config('General { Theme = "glassy" Blur = "no" }')
     wm.ctl("reload")
-    state, found = glass()
-    check(state == "blur off radius=8" and
-        all(f[1] == 0 and f[2] == 0 for f in found), "off: %s %s" %
-        (state, found))
-    # And back on, with no redraw needed.
+    state, found = glass(wm)
+    check(state == "blur off radius=8 live=off" and
+        all(f[1] == 0 and f[2] == 0 and f[3] == 0 for f in found),
+        "off: %s %s" % (state, found))
+    # And back on, live this time, with no redraw needed: every piece
+    # shows the live blur, over the desktop and over windows alike.
     wm.write_config('General { Theme = "glassy" }')
     wm.ctl("reload")
-    state, found = glass()
-    check(state == "blur on radius=8" and any(f[2] > 0 for f in found),
-        "on again: %s %s" % (state, found))
+    state, found = glass(wm)
+    check(state == "blur on radius=8 live=yes" and len(found) == 2 and
+        all(f[3] > 0 and f[1] == 0 and f[2] == 0 for f in found),
+        "live: %s %s" % (state, found))
+
+
+def glass(wm):
+    """trinitywm-ctl glass: the state line, and each glass picture's size
+    and its pieces showing the wallpaper, the frost and live blur."""
+    lines = wm.ctl("glass").splitlines()[1:]
+    found = []
+    for l in lines[1:]:
+        at, size, *pieces = l.split(" ")
+        found.append((size,) + tuple(int(p.split("=")[1]) for p in pieces))
+    return lines[0].rsplit(" captures=", 1)[0], found
+
+
+def captures(wm):
+    return int(wm.ctl("glass").splitlines()[1].rsplit("=", 1)[1])
+
+
+@test('General { Theme = "glassy" }')
+def live_blur(wm):
+    """Step 2: what is behind the glass, windows too, blurred live; drawn
+    again only when something behind it changes."""
+    theme = os.path.join(wm.dir, "config", "trinitywm", "themes", "glassy")
+    os.makedirs(theme)
+    with open(os.path.join(theme, "theme.conf"), "w") as f:
+        f.write(GLASS_THEME)
+    wm.ctl("reload")
+    wm.open("one")
+    wm.open("two")
+    wm.action("ShowMenu Root")
+    state, found = glass(wm)
+    check(state == "blur on radius=8 live=yes", "live: %s" % state)
+    check(len(found) == 3 and all(f[3] > 0 for f in found),
+        "frames and menu live: %s" % found)
+    # Nothing changing: nothing drawn again, so an idle desktop is idle.
+    before = captures(wm)
+    time.sleep(0.5)
+    check(captures(wm) == before, "idle, yet drawn again: %d then %d" %
+        (before, captures(wm)))
+    # Something changing behind the menu: drawn again.
+    wm.clients[0].send("draw")
+    wait_for("the change behind the glass to be blurred again",
+        lambda: captures(wm) > before)
+    wm.ctl("menukey", "Escape")
+    # Moved and resized: drawn again at the new size, no leftovers.
+    wm.action("Maximize")
+    wm.filled("two")
+    _, found = glass(wm)
+    check(len(found) == 2 and all(f[3] > 0 for f in found),
+        "after a maximise: %s" % found)
+    wm.action("Iconify")
+    _, found = glass(wm)
+    check(len(found) == 1, "an iconified window's glass is gone: %s" % found)
 
 
 TEXTURE_THEME = """Theme { Name = "Textured" }

@@ -134,6 +134,8 @@ struct settings {
 	int workspace_popup_time; /* ms the popup shows on a switch; 0: never */
 	bool cycle_popup;         /* list the windows while NextWindow cycles */
 	bool blur;                /* blur behind glass, where the theme asks */
+	bool live_blur;           /* and blur windows behind it, not just the
+	                           * wallpaper */
 };
 
 /* Fill s from conf, which may be empty. nested picks NestedModifier over

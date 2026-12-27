@@ -371,7 +371,18 @@ B, blur:
    it; `General { Blur = "no" }` turns it off.
 2. Live blur: on the GLES2 renderer, what lies under the glass (windows
    included) is rendered off screen and blurred with our own shader.
-   Elsewhere step 1 stays.
+   Elsewhere step 1 stays. Done Dec 27, without a shader of our own: for
+   each glass picture, everything drawn before it (the walk's list, its
+   own backdrop left out) is drawn again at half size into buffers from
+   TrinityWM's allocator through wlroots' public render passes, then
+   halved and doubled with bilinear draws (about log2 of the radius
+   times), which blurs. So it runs on any renderer that can read back
+   what it draws, pixman (the tests) and GLES2 checked, likely Vulkan.
+   Drawn again only when the output's damage since its last frame reaches
+   the glass; our own redraw goes out with that frame, so an idle desktop
+   stays idle (tested). Not while locked. Any failure logs once and falls
+   back to step 1 for the session. `General { LiveBlur = "no" }` keeps
+   step 1.
 
 Stitch, Dec 27: until step 2 runs, glass over a window is plain frosted,
 never blurred wallpaper ("x-ray" glass reads as a bug: it shows what isn't

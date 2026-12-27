@@ -11,6 +11,13 @@
  * user's Blur setting can turn it off. Off, or with nothing to blur, the
  * glass is drawn plain.
  *
+ * Live blur (step 2), where the renderer can draw into a buffer and read
+ * it back: what lies behind each glass picture, windows included, is
+ * drawn again small into buffers of our own through wlroots' render
+ * passes, then halved and doubled a few times, which blurs, and shown in
+ * place of the wallpaper and frost. It is drawn again only when the
+ * output's damage reaches it. Where it can't run, step 1 stays.
+ *
  * Nothing in the scene is replaced: the pieces are ordinary scene buffers
  * of our own, so screencopy and the lock screen see them like any other
  * node. They take no input. */
@@ -31,9 +38,13 @@ struct wlr_box;
 void blur_glass_drawn(struct wlr_scene_buffer *node,
 	const struct wlr_box *hole);
 
-/* Lay the backdrops out for the scene as it is: run before each output
- * draws. Cheap when nothing moved, and then it changes nothing. */
-void blur_update(struct trinitywm_server *server);
+/* Lay the backdrops out for the scene as it is: run before output draws
+ * (NULL: no output's damage known). Live blur draws again what output's
+ * damage touches behind glass. Cheap when nothing moved, and then it
+ * changes nothing, so an idle desktop stays idle. */
+struct trinitywm_output;
+void blur_update(struct trinitywm_server *server,
+	struct trinitywm_output *output);
 
 /* For trinitywm-ctl glass: on or off, then each glass picture shown, its
  * place and size, and how many backdrop pieces show the wallpaper and how
