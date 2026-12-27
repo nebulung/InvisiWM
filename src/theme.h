@@ -196,6 +196,17 @@ struct theme {
 		int x, y;                 /* offset */
 	} shadow;
 
+	/* Blur behind the glass: where a picture is neither clear nor
+	 * opaque. Over the desktop, a blurred copy of the wallpaper Radius
+	 * logical pixels wide; over a window, Frost (alpha 0 for none), never
+	 * the wallpaper. Radius 0: no blur. Pixels fainter than Glass percent
+	 * (a painted shadow) are not glass. */
+	struct {
+		int radius;
+		struct theme_colour frost;
+		int glass;                /* percent opaque from which it is glass */
+	} blur;
+
 	/* What covers the screens while the session is locked, under the lock
 	 * screen's own surfaces: Colour, and Abandoned once the locker has
 	 * died without unlocking. Always opaque. */

@@ -32,6 +32,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include <glib.h>
+#include "blur.h"
 #include "choices.h"
 #include "server.h"
 
@@ -434,9 +435,12 @@ static void handle_ctl(void *data, const char *request,
 			wallpaper_describe(server, output, line, sizeof(line));
 			ctl_printf(reply, "%s\n", line);
 		}
+	} else if (verb_len == 5 && strncmp(request, "glass", 5) == 0) {
+		ctl_printf(reply, "ok\n");
+		blur_describe(server, reply);
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\npopups\n"
-			"wallpapers\n"
+			"wallpapers\nglass\n"
 			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",
@@ -593,6 +597,7 @@ int main(int argc, char *argv[]) {
 		wlr_scene_tree_create(&server.scene->tree);
 	server.layer_popup_tree = wlr_scene_tree_create(&server.scene->tree);
 	server.overlay_tree = wlr_scene_tree_create(&server.scene->tree);
+	blur_init(&server);
 	server.chain_popup = popup_create(server.overlay_tree);
 	server.workspace_popup = popup_create(server.overlay_tree);
 	server.cycle_popup = popup_create(server.overlay_tree);
@@ -803,6 +808,7 @@ int main(int argc, char *argv[]) {
 	wallpaper_finish(&server);
 	pending_choice_free(server.pending_choice);
 	wlr_scene_node_destroy(&server.scene->tree.node);
+	blur_finish();
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);
 	/* The backend takes its outputs with it, so it goes before the

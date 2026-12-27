@@ -9,6 +9,7 @@
 #include <wlr/types/wlr_scene.h>
 #include <wlr/util/edges.h>
 #include "cairo_buffer.h"
+#include "blur.h"
 #include "frame.h"
 #include "parts.h"
 
@@ -244,6 +245,10 @@ static void update_shadow(struct frame *frame, int width, int height) {
 static bool shadow_accepts_input(struct wlr_scene_buffer *buffer,
 		double *sx, double *sy) {
 	return false;
+}
+
+bool frame_buffer_is_shadow(const struct wlr_scene_buffer *buffer) {
+	return buffer->point_accepts_input == shadow_accepts_input;
 }
 
 /* ---- The frame ----------------------------------------------------------- */
@@ -515,6 +520,10 @@ static void redraw(struct frame *frame) {
 	wlr_scene_buffer_set_buffer(frame->image, buffer);
 	wlr_scene_buffer_set_dest_size(frame->image, width, height);
 	wlr_buffer_drop(buffer);
+	struct theme_box bd = frame_border(frame);
+	struct wlr_box hole = {bd.left, bd.top, width - bd.left - bd.right,
+		height - bd.top - bd.bottom};
+	blur_glass_drawn(frame->image, frame->shaded ? NULL : &hole);
 	set_drawn_parts_enabled(frame, true);
 
 	if (frame->drawn) {

@@ -108,6 +108,9 @@ struct frame *frame_create(struct wlr_scene_tree *parent, struct view *view,
 	const struct theme *theme);
 void frame_destroy(struct frame *frame);
 
+/* Whether buffer is one of a frame's soft shadow pieces. */
+bool frame_buffer_is_shadow(const struct wlr_scene_buffer *buffer);
+
 /* Draw the frame with another theme, such as after a reload. */
 void frame_set_theme(struct frame *frame, const struct theme *theme);
 

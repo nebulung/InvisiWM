@@ -122,7 +122,7 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
-   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
@@ -164,6 +164,8 @@ test('image', executable('test_image', 'tests/test_image.c',
     dependencies: [cairo, jpeg], link_with: theme_lib),
   args: [meson.current_build_dir()])
 
+test('blur', executable('test_blur', ['tests/test_blur.c', 'src/blur_math.c'],
+  dependencies: pixman))
 test('place', executable('test_place', ['tests/test_place.c', 'src/place.c']))
 test('snap', executable('test_snap', ['tests/test_snap.c', 'src/snap.c']))
 test('rules', executable('test_rules', ['tests/test_rules.c', 'src/rules.c', 'src/place.c'],

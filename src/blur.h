@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* Blur behind glass (milestone B, step 1).
+ *
+ * Glass is any part of a picture TrinityWM draws (frames, menus, popups,
+ * dialogs) that is neither clear nor opaque. Beneath each such picture sits
+ * a tree of backdrop pieces, cut to its glass. Where only the desktop is
+ * behind the glass, a piece shows a blurred copy of TrinityWM's wallpaper;
+ * where anything else is (a window, a panel, another program's wallpaper),
+ * it shows the theme's frost instead, never the wallpaper: glass must not
+ * show what isn't behind it. The theme's Blur section turns it on; the
+ * user's Blur setting can turn it off. Off, or with nothing to blur, the
+ * glass is drawn plain.
+ *
+ * Nothing in the scene is replaced: the pieces are ordinary scene buffers
+ * of our own, so screencopy and the lock screen see them like any other
+ * node. They take no input. */
+#ifndef TRINITYWM_BLUR_H
+#define TRINITYWM_BLUR_H
+
+struct trinitywm_server;
+struct wlr_scene_buffer;
+
+/* Once, at startup. */
+void blur_init(struct trinitywm_server *server);
+
+/* node has just been given a picture from buffer_from_cairo, and its
+ * destination size: find its glass again, leaving out hole (from node's
+ * corner; NULL or empty for none), where a window shows. The first call
+ * starts following node, until it is destroyed. */
+struct wlr_box;
+void blur_glass_drawn(struct wlr_scene_buffer *node,
+	const struct wlr_box *hole);
+
+/* Lay the backdrops out for the scene as it is: run before each output
+ * draws. Cheap when nothing moved, and then it changes nothing. */
+void blur_update(struct trinitywm_server *server);
+
+/* For trinitywm-ctl glass: on or off, then each glass picture shown, its
+ * place and size, and how many backdrop pieces show the wallpaper and how
+ * many the frost. */
+struct ctl_reply;
+void blur_describe(struct trinitywm_server *server, struct ctl_reply *reply);
+
+/* Every glass forgotten and its backdrop removed, at shutdown. */
+void blur_finish(void);
+
+#endif

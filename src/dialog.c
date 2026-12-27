@@ -24,6 +24,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "server.h"
+#include "blur.h"
 #include "cairo_buffer.h"
 #include "draw.h"
 
@@ -458,6 +459,7 @@ static void redraw(struct dialog *d) {
 	wlr_scene_buffer_set_buffer(d->buffer, buffer);
 	wlr_scene_buffer_set_dest_size(d->buffer, d->box.width, d->box.height);
 	wlr_buffer_drop(buffer);
+	blur_glass_drawn(d->buffer, NULL);
 	wlr_scene_node_set_position(&d->buffer->node, d->box.x, d->box.y);
 }
 

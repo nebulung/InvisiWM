@@ -360,7 +360,15 @@ W, wallpaper (whole list approved; all done Dec 27):
 B, blur:
 1. Wallpaper blur: each glass part gets a backdrop node beneath it showing
    a blurred copy of TrinityWM's own wallpaper, computed once per image on
-   the CPU. Works with every renderer.
+   the CPU. Works with every renderer. Done Dec 27 (src/blur.c): the
+   picture is shrunk and box-blurred three times each way, kept with the
+   drawn wallpaper; each glass picture's glass (pixels Glass% opaque or
+   more, not fully opaque, the window's own area left out) is cut into at
+   most 96 rectangles, each a scene buffer of ours that takes no input.
+   Before each output draws, one walk of the scene in drawing order tells,
+   per rectangle, desktop (blurred wallpaper) from anything else (theme
+   Frost). Unchanged scenes cause no damage. `trinitywm-ctl glass` shows
+   it; `General { Blur = "no" }` turns it off.
 2. Live blur: on the GLES2 renderer, what lies under the glass (windows
    included) is rendered off screen and blurred with our own shader.
    Elsewhere step 1 stays.

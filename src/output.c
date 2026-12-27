@@ -31,6 +31,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include "blur.h"
 #include "server.h"
 
 static void update_frame_scales(struct trinitywm_server *server);
@@ -48,6 +49,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
 	if (!scene_output) {
 		return; /* Switched off through output management. */
 	}
+	blur_update(output->server);
 
 	if (!output->gamma_changed) {
 		if (wlr_scene_output_commit(scene_output, NULL)) {

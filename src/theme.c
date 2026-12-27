@@ -576,6 +576,27 @@ static void get_shadow(struct loader *ld, struct theme *t) {
 	}
 }
 
+/* The Blur section: Radius and Frost. */
+static void get_blur(struct loader *ld, struct theme *t) {
+	if (get_ints(ld, "Blur", "Radius", &t->blur.radius, 1, 0) &&
+			t->blur.radius > 64) {
+		warnf(ld, find(ld, "Blur", "Radius"), "Blur Radius: at most 64; "
+			"using 64");
+		t->blur.radius = 64;
+	}
+	get_colour(ld, "Blur", "Frost", &t->blur.frost);
+	t->blur.glass = 50;
+	int v;
+	if (get_ints(ld, "Blur", "Glass", &v, 1, 1)) {
+		if (v > 100) {
+			warnf(ld, find(ld, "Blur", "Glass"), "Blur Glass: a percent "
+				"from 1 to 100; using 100");
+			v = 100;
+		}
+		t->blur.glass = v;
+	}
+}
+
 /* A PNG from the theme's folder, as ARGB32, or NULL with a warning. */
 static cairo_surface_t *get_image(struct loader *ld, const char *section,
 		const char *key) {
@@ -717,6 +738,7 @@ static const char *const known_keys[][16] = {
 	{"Title", "Left", "Right", "Middle", "Align", "Font", "Focused",
 		"Unfocused", "Attention", "Shadow"},
 	{"Shadow", "Radius", "Colour", "Color", "Offset"},
+	{"Blur", "Radius", "Frost", "Glass"},
 	{"Lock", "Colour", "Color", "Abandoned"},
 	{"Wallpaper", "Image", "Mode", "Focus", "Colour", "Color"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
@@ -1425,6 +1447,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	get_title_shadow(&ld, t);
 	t->shadow.colour = (struct theme_colour){0, 0, 0, 0.5};
 	get_shadow(&ld, t);
+	get_blur(&ld, t);
 	t->lock.colour = (struct theme_colour){0, 0, 0, 1};
 	t->lock.abandoned = (struct theme_colour){0.3, 0, 0, 1};
 	get_colour(&ld, "Lock", "Colour", &t->lock.colour);

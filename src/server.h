@@ -432,6 +432,11 @@ void wallpaper_arrange(struct trinitywm_server *server);
 void wallpaper_reload(struct trinitywm_server *server);
 void wallpaper_finish(struct trinitywm_server *server);
 void wallpaper_output_gone(struct trinitywm_output *output);
+/* A small blurred copy of what output shows, radius logical pixels wide,
+ * covering the output's whole box; NULL if it shows none. Kept with the
+ * picture: don't drop it. */
+struct wlr_buffer *wallpaper_blurred(struct trinitywm_output *output,
+	int radius);
 size_t wallpaper_describe(struct trinitywm_server *server,
 	struct trinitywm_output *output, char *out, size_t len);
 

@@ -1706,6 +1706,72 @@ def shadows(wm):
     wm.expect("two", "maximized", "after the reload")
 
 
+GLASS_THEME = """Theme { Name = "Glassy" }
+Frame {
+    Border = "4 24 4 4"
+    Focused { Background = "#33445580" }
+    Unfocused { Background = "#33445580" }
+}
+Menu { Background = "#203040c0" }
+Blur { Radius = "8" Frost = "#ffffff30" }
+"""
+
+
+@test('General { Theme = "glassy" }')
+def blur(wm):
+    """Glass over the desktop shows the wallpaper blurred; over a window,
+    the frost, never the wallpaper."""
+    theme = os.path.join(wm.dir, "config", "trinitywm", "themes", "glassy")
+    os.makedirs(theme)
+    with open(os.path.join(theme, "theme.conf"), "w") as f:
+        f.write(GLASS_THEME)
+    wm.ctl("reload")
+
+    def glass():
+        lines = wm.ctl("glass").splitlines()[1:]
+        found = []
+        for l in lines[1:]:
+            at, size, wall, frost = l.split(" ")
+            found.append((size, int(wall.split("=")[1]),
+                int(frost.split("=")[1])))
+        return lines[0], found
+
+    state, _ = glass()
+    check(state == "blur on radius=8", "on: %s" % state)
+    wm.open("one")
+    _, found = glass()
+    check(len(found) == 1 and found[0][1] > 0 and found[0][2] == 0,
+        "alone on the desktop, the wallpaper: %s" % found)
+    wm.action("Maximize")
+    wm.filled("one")
+    wm.open("two")
+    _, found = glass()
+    big = "%dx%d" % SCREEN
+    over = [f for f in found if f[0] != big]
+    check(len(found) == 2 and len(over) == 1 and over[0][1] == 0 and
+        over[0][2] > 0, "over a window, frost only: %s" % found)
+    wm.action("ShowMenu Root")
+    _, found = glass()
+    check(len(found) == 3 and found[2][1] == 0 and found[2][2] > 0,
+        "the menu, over the windows: %s" % found)
+    wm.ctl("menukey", "Escape")
+    _, found = glass()
+    check(len(found) == 2, "the menu's glass gone with it: %s" % found)
+    # Turned off by the user: plain glass, no pieces at all.
+    wm.write_config('General { Theme = "glassy" Blur = "no" }')
+    wm.ctl("reload")
+    state, found = glass()
+    check(state == "blur off radius=8" and
+        all(f[1] == 0 and f[2] == 0 for f in found), "off: %s %s" %
+        (state, found))
+    # And back on, with no redraw needed.
+    wm.write_config('General { Theme = "glassy" }')
+    wm.ctl("reload")
+    state, found = glass()
+    check(state == "blur on radius=8" and any(f[2] > 0 for f in found),
+        "on again: %s %s" % (state, found))
+
+
 TEXTURE_THEME = """Theme { Name = "Textured" }
 Frame {
     Border = "4 24 4 4"

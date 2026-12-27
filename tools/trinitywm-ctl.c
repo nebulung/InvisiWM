@@ -24,6 +24,8 @@ static const char usage[] =
 	"  layers          layer-shell surfaces: namespace, layer, box, state\n"
 	"  popups          what each shown popup holds, a part a line\n"
 	"  wallpapers      what each monitor shows as its wallpaper\n"
+	"  glass           blur behind glass: on or off, then each glass\n"
+	"                  picture's place, size and backdrop pieces\n"
 	"  session         lock state, who has the keyboard, idle inhibited\n"
 	"  reload          read the settings and theme again\n"
 	"  help            list the requests TrinityWM knows\n"

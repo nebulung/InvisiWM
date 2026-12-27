@@ -6,6 +6,7 @@
 #include <pango/pangocairo.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_scene.h>
+#include "blur.h"
 #include "cairo_buffer.h"
 #include "draw.h"
 #include "popup.h"
@@ -223,6 +224,7 @@ static void show(struct popup *popup, const struct theme *theme,
 	wlr_scene_buffer_set_buffer(popup->buffer, buffer);
 	wlr_scene_buffer_set_dest_size(popup->buffer, m.width, m.height);
 	wlr_buffer_drop(buffer);
+	blur_glass_drawn(popup->buffer, NULL);
 	if (centred) {
 		x = area.x + (area.width - m.width) / 2;
 		y = area.y + (area.height - m.height) / 2;

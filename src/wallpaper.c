@@ -22,6 +22,7 @@
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_scene.h>
 #include <wlr/util/log.h>
+#include "blur_math.h"
 #include "cairo_buffer.h"
 #include "image.h"
 #include "server.h"
@@ -37,6 +38,8 @@ struct wallpaper_drawn {
 	char key[4200];
 	struct wlr_buffer *buffer;
 	uint64_t used;
+	struct wlr_buffer *blurred;  /* a small blurred copy; NULL: none yet */
+	int blur_radius;             /* what it was blurred for */
 };
 
 struct wallpaper_output {
@@ -328,6 +331,9 @@ static void forget_drawn(struct wallpaper_output *wo) {
 		if (wo->drawn[i].buffer) {
 			wlr_buffer_drop(wo->drawn[i].buffer);
 		}
+		if (wo->drawn[i].blurred) {
+			wlr_buffer_drop(wo->drawn[i].blurred);
+		}
 		wo->drawn[i] = (struct wallpaper_drawn){0};
 	}
 }
@@ -355,6 +361,10 @@ static struct wlr_buffer *find_or_draw(struct trinitywm_server *server,
 	}
 	if (slot->buffer) {
 		wlr_buffer_drop(slot->buffer);
+	}
+	if (slot->blurred) {
+		wlr_buffer_drop(slot->blurred);
+		slot->blurred = NULL;
 	}
 	slot->buffer = draw(server, w, h, p);
 	snprintf(slot->key, sizeof(slot->key), "%s", key);
@@ -481,6 +491,69 @@ static void arrange(struct trinitywm_server *server, double fade) {
 		wlr_scene_node_set_enabled(&wo->node->node, true);
 	}
 	drop_images(server, false);
+}
+
+/* A copy of src shrunk by a whole factor and blurred, radius in src's
+ * pixels. Shrinking first keeps it cheap: the scene scales it back up,
+ * and a blur hides the lost detail. */
+static struct wlr_buffer *blur_copy(cairo_surface_t *src, int radius) {
+	int w = cairo_image_surface_get_width(src);
+	int h = cairo_image_surface_get_height(src);
+	int f = radius / 4 > 1 ? radius / 4 : 1;
+	if (f > 16) {
+		f = 16;
+	}
+	int sw = (w + f - 1) / f, sh = (h + f - 1) / f;
+	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+		sw, sh);
+	if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+		cairo_surface_destroy(s);
+		return NULL;
+	}
+	cairo_t *cr = cairo_create(s);
+	cairo_scale(cr, (double)sw / w, (double)sh / h);
+	cairo_set_source_surface(cr, src, 0, 0);
+	cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
+	cairo_pattern_set_extend(cairo_get_source(cr), CAIRO_EXTEND_PAD);
+	cairo_paint(cr);
+	cairo_destroy(cr);
+	cairo_surface_flush(s);
+	int r = (radius + f / 2) / f;
+	blur_pixels((uint32_t *)cairo_image_surface_get_data(s), sw, sh,
+		cairo_image_surface_get_stride(s), r < 1 ? 1 : r);
+	cairo_surface_mark_dirty(s);
+	struct wlr_buffer *b = buffer_from_cairo(s);
+	cairo_surface_destroy(s);
+	return b;
+}
+
+struct wlr_buffer *wallpaper_blurred(struct trinitywm_output *output,
+		int radius) {
+	struct wallpaper_output *wo = output->wallpaper;
+	if (!wo || radius < 1 || !wo->node->node.enabled || !wo->node->buffer) {
+		return NULL;
+	}
+	for (int i = 0; i < WALLPAPER_KEEP; i++) {
+		struct wallpaper_drawn *d = &wo->drawn[i];
+		if (d->buffer != wo->node->buffer) {
+			continue;
+		}
+		if (d->blurred && d->blur_radius == radius) {
+			return d->blurred;
+		}
+		if (d->blurred) {
+			wlr_buffer_drop(d->blurred);
+		}
+		cairo_surface_t *src = cairo_from_buffer(d->buffer);
+		/* The radius is in logical pixels; the picture is drawn in the
+		 * monitor's own. */
+		double scale = output->wlr_output->scale > 0 ?
+			output->wlr_output->scale : 1;
+		d->blurred = src ? blur_copy(src, (int)lround(radius * scale)) : NULL;
+		d->blur_radius = radius;
+		return d->blurred;
+	}
+	return NULL;
 }
 
 void wallpaper_arrange(struct trinitywm_server *server) {

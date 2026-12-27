@@ -23,6 +23,7 @@
 #include <math.h>
 #include <sys/stat.h>
 #include "server.h"
+#include "blur.h"
 #include "cairo_buffer.h"
 #include "choices.h"
 #include "draw.h"
@@ -952,6 +953,7 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 	wlr_scene_buffer_set_buffer(l->buffer, buffer);
 	wlr_scene_buffer_set_dest_size(l->buffer, l->box.width, l->box.height);
 	wlr_buffer_drop(buffer);
+	blur_glass_drawn(l->buffer, NULL);
 	wlr_scene_node_set_position(&l->buffer->node, l->box.x, l->box.y);
 }
 

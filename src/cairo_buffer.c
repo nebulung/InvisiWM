@@ -50,3 +50,11 @@ struct wlr_buffer *buffer_from_cairo(cairo_surface_t *surface) {
 		cairo_image_surface_get_height(surface));
 	return &buffer->base;
 }
+
+cairo_surface_t *cairo_from_buffer(struct wlr_buffer *wlr_buffer) {
+	if (!wlr_buffer || wlr_buffer->impl != &cairo_buffer_impl) {
+		return NULL;
+	}
+	struct cairo_buffer *buffer = wl_container_of(wlr_buffer, buffer, base);
+	return buffer->surface;
+}
