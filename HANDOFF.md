@@ -39,11 +39,23 @@ The fix list is finished: the TTY test passed on 2026-12-26.
    and theme step 5: `Shadow { Radius Colour Offset }` and `Title Shadow`
    (`src/frame.c`: eight cached pieces per look, stretched; no input).
    Shadows have not been looked at on a screen yet. M6 is otherwise done.
-   Then S (running
-   as a login session, with XWayland), 7 (menus, search and command
-   dialogs), then Stitch's own theme and systembar work. Theme loaders
-   for other WMs were cut (2026-12-26): own format only, never re-propose
-   them. Hardening rules are in `docs/feature-plan.md` §19.
+2. **Milestone S** (running as a login session), started 2026-12-27.
+   Done: screencopy, export-dmabuf, data-control, gamma, output
+   management and output power (`src/output.c`); session lock, idle
+   notify and idle inhibit (`src/lock.c`, built to §19: fails closed,
+   see its header comment); XWayland (`src/xwayland.c`, managed and
+   override-redirect windows; shared map/unmap/destroy now in
+   `windows.c`); the login entry, `start-trinitywm` and portals config
+   (`session/`). `trinitywm-ctl session` shows lock, keyboard and idle
+   state. Left in S: pointer-constraints and relative-pointer (games),
+   X11 window types in rules, size increments and aspect ratios, and a
+   full session tried on real hardware.
+3. Then 7 (menus, search and command dialogs), then Stitch's own theme
+   and systembar work. Theme loaders for other WMs were cut (2026-12-26):
+   own format only, never re-propose them. Hardening rules are in
+   `docs/feature-plan.md` §19; the rest of §19 waits: CI sanitizers and
+   parser fuzzing after S and 7, the ctl socket audit once the command
+   set stops growing, isolation alongside the systembar.
 
 ## Build, test and run nested
 
@@ -78,6 +90,9 @@ manager scripts and AddressSanitizer.
 | `src/rules.c` | Per-app rules |
 | `src/place.c`, `src/snap.c` | Placing new windows, and snapping |
 | `src/popup.c` | Themed popups: key chain, workspace, Alt-Tab list |
+| `src/lock.c` | Session lock, idle notify and idle inhibit |
+| `src/xwayland.c` | X11 windows: the second view implementation |
+| `session/` | Login entry, `start-trinitywm`, portals config |
 | `src/ctl.c` | The `trinitywm-ctl` control socket |
 
 ## Other files
