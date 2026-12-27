@@ -85,7 +85,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/frame.c`, `src/parts.c`, `src/draw.c` | Frames and drawing theme parts |
 | `src/theme.c`, `src/conf.c`, `src/settings.c` | Theme loader, shared parser, settings |
 | `src/menu.c`, `src/menu_ui.c`, `src/dialog.c`, `src/popup.c` | Menus, dialogs, popups |
-| `src/choices.c` | The Themes, Wallpapers and Settings menu entries |
+| `src/choices.c` | Picks made from the menus, kept in `choices.conf` |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
 | `src/png.c`, `src/image.c` | Image loading |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
