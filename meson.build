@@ -176,38 +176,53 @@ test('snap', executable('test_snap', ['tests/test_snap.c', 'src/snap.c']))
 test('rules', executable('test_rules', ['tests/test_rules.c', 'src/rules.c', 'src/place.c'],
   link_with: conf_lib))
 
-# A scripted Wayland client for the scripts in tests/wm. See tests/wm/README.md.
-test_client_src = ['tests/wm/client.c']
+# Client code for the protocols that the test client and the bar speak.
+client_protocols = {}
 foreach name, xml : {
-  'xdg-shell': 'stable/xdg-shell/xdg-shell.xml',
-  'xdg-decoration': 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',
-  'primary-selection': 'unstable/primary-selection/primary-selection-unstable-v1.xml',
-  'keyboard-shortcuts-inhibit': 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
-  'ext-session-lock': 'staging/ext-session-lock/ext-session-lock-v1.xml',
-  'idle-inhibit': 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
-  'pointer-constraints': 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
-}
-  test_client_src += custom_target(name + '-client-protocol.h',
-    input: wl_protocol_dir / xml,
-    output: name + '-client-protocol.h',
-    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
-  test_client_src += custom_target(name + '-client-protocol.c',
-    input: wl_protocol_dir / xml,
-    output: name + '-client-protocol.c',
-    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
-endforeach
-foreach name, xml : {
+  'xdg-shell': wl_protocol_dir / 'stable/xdg-shell/xdg-shell.xml',
+  'xdg-decoration': wl_protocol_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',
+  'primary-selection': wl_protocol_dir / 'unstable/primary-selection/primary-selection-unstable-v1.xml',
+  'keyboard-shortcuts-inhibit': wl_protocol_dir / 'unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml',
+  'ext-session-lock': wl_protocol_dir / 'staging/ext-session-lock/ext-session-lock-v1.xml',
+  'idle-inhibit': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
+  'pointer-constraints': wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
   'wlr-layer-shell': 'protocols/wlr-layer-shell-unstable-v1.xml',
   'wlr-foreign-toplevel': 'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
   'wlr-output-management': 'protocols/wlr-output-management-unstable-v1.xml',
 }
-  foreach kind : ['client-header', 'private-code']
-    test_client_src += custom_target(name + '-' + kind,
-      input: xml,
-      output: name + (kind == 'client-header' ? '-client-protocol.h' :
-        '-client-protocol.c'),
-      command: [wayland_scanner, kind, '@INPUT@', '@OUTPUT@'])
-  endforeach
+  client_protocols += {name: [
+    custom_target(name + '-client-protocol.h', input: xml,
+      output: name + '-client-protocol.h',
+      command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@']),
+    custom_target(name + '-client-protocol.c', input: xml,
+      output: name + '-client-protocol.c',
+      command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@']),
+  ]}
+endforeach
+
+# The systembar: a separate program, so a crash in it can't take the window
+# manager down. Its settings file is read like the window manager's.
+bar_src = ['bar/trinitywm-bar.c', 'src/draw.c']
+foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell']
+  bar_src += client_protocols[name]
+endforeach
+trinitywm_bar = executable('trinitywm-bar', bar_src,
+  include_directories: include_directories('src'),
+  c_args: [
+    '-DTRINITYWM_SOURCE_BAR="@0@"'.format(meson.project_source_root() / 'config/bar.conf'),
+    '-DTRINITYWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
+    '-Wno-missing-field-initializers'],
+  dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
+    cairo, pangocairo, m],
+  link_with: [theme_lib, parts_lib, conf_lib],
+  install: true,
+)
+install_data('config/bar.conf', install_dir: config_dir)
+
+# A scripted Wayland client for the scripts in tests/wm. See tests/wm/README.md.
+test_client_src = ['tests/wm/client.c']
+foreach name, files : client_protocols
+  test_client_src += files
 endforeach
 test_xclient = executable('test_xclient', 'tests/wm/xclient.c',
   dependencies: dependency('xcb'))
@@ -223,7 +238,7 @@ foreach name : run_command(python3, test_wm, '--list',
     check: true).stdout().split()
   test('wm ' + name, python3,
     args: [test_wm, meson.current_build_dir(), name],
-    depends: [trinitywm, trinitywm_ctl, test_client, test_xclient],
+    depends: [trinitywm, trinitywm_ctl, trinitywm_bar, test_client, test_xclient],
     suite: 'wm')
 endforeach
 

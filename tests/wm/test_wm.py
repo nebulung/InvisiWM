@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -1418,6 +1419,91 @@ def layer_keyboard(wm):
     bar.send("panel 30 2")
     wait_for("an on-demand panel", lambda: len(layers(wm)) == 1)
     check(layers(wm)[0][4] == "-", "on demand: no keyboard until clicked")
+
+
+@test('Workspaces { Count = "2" }')
+def watch(wm):
+    sock = socket.socket(socket.AF_UNIX)
+    sock.connect(os.path.join(wm.dir, "trinitywm.%s.sock" %
+        wm.env["WAYLAND_DISPLAY"]))
+    sock.settimeout(TIMEOUT)
+    sock.sendall(b"watch\n")
+    check(sock.recv(64) == b"ok\n", "watch answers ok and stays open")
+    wm.action("GoToDesktop 2")
+    check(sock.recv(64).startswith(b"changed\n"), "a switch says changed")
+    wm.ctl("reload")
+    got = b""
+    while b"reload\n" not in got:
+        got += sock.recv(64)
+    sock.close()
+    wm.ctl("help")  # still answers after the watcher has gone
+
+
+class Program:
+    """Something run alongside TrinityWM that must exit with it."""
+    def __init__(self, wm, name, args):
+        self.name = name
+        self.log = open(os.path.join(wm.dir, name + ".log"), "wb")
+        self.proc = subprocess.Popen(args, env=wm.env,
+            stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log)
+
+
+def start_bar(wm):
+    bar = Program(wm, "bar", [wm.build + "/trinitywm-bar"])
+    wm.clients.append(bar)
+    return bar
+
+
+def bar_layer(wm):
+    found = [l for l in layers(wm) if l[0] == "trinitywm-bar"]
+    if not found or found[0][3] != "mapped":
+        return None
+    w, h, x, y = map(int, re.fullmatch(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)",
+        found[0][2]).groups())
+    return (w, h, x, y)
+
+
+def write_bar_conf(wm, text):
+    os.makedirs(wm.dir + "/config/trinitywm", exist_ok=True)
+    with open(wm.dir + "/config/trinitywm/bar.conf", "w") as f:
+        f.write(text)
+
+
+@test()
+def systembar(wm):
+    check(wm.ctl("theme").startswith("ok\n"), "theme answers")
+    start_bar(wm)
+    w, h, x, y = wait_for("the bar to map", lambda: bar_layer(wm))
+    check(w == SCREEN[0] and 16 <= h <= 80 and y == SCREEN[1] - h,
+        "the bar runs along the bottom: %dx%d+%d+%d" % (w, h, x, y))
+    wm.open("one")
+    wm.action("Maximize")
+    wait_for("one to stop at the bar", lambda:
+        wm.windows()["one"].y + wm.windows()["one"].h <= SCREEN[1] - h and
+        wm.windows()["one"].y + wm.windows()["one"].h > SCREEN[1] - h - 60)
+    # A reload reads bar.conf again.
+    write_bar_conf(wm, 'Bar { Position = "Top"  Reserve = "no" }\n')
+    wm.ctl("reload")
+    wait_for("the bar to move to the top", lambda:
+        (bar_layer(wm) or (0, 0, 0, -1))[3] == 0)
+    wait_for("one to take the space back", lambda:
+        wm.windows()["one"].y + wm.windows()["one"].h > SCREEN[1] - 30)
+    wm.action("AddDesktop")
+    wm.action("GoToDesktop 2")
+    wm.open("two")
+    check(bar_layer(wm) is not None, "the bar lives through it all")
+    write_bar_conf(wm, 'Bar { Enabled = "no" }\n')
+    wm.ctl("reload")
+    bar = wm.clients[0]
+    check(bar.proc.wait(TIMEOUT) == 0, "turned off, the bar exits")
+    wait_for("the bar to go", lambda: bar_layer(wm) is None)
+    with open(os.path.join(wm.dir, "bar.log"), errors="replace") as f:
+        log = f.read()
+    check(log == "", "the bar had nothing to complain of: " + log)
+    write_bar_conf(wm, "")
+    start_bar(wm)
+    wait_for("the bar to map again", lambda: bar_layer(wm))
+    # finish() checks that it exits with TrinityWM.
 
 
 @test('Workspaces { Count = "2" }')

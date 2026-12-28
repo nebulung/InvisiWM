@@ -425,10 +425,39 @@ Variant Shaded    { Shadow { Radius = "4" } }
 
 ### Bar
 
-The loader skips a `Bar` section without any warning. It's set aside for the
-systembar, which will read it. The planned keys are in
-[theme-reference.conf](theme-reference.conf). **NOT YET:** see the systembar
-row in §6.
+The systembar, `trinitywm-bar`, draws itself from the `Bar` blocks. It
+holds a start button, the workspaces, a button for each window and a clock,
+in the order its own settings give (`bar.conf`). Each box takes the usual
+look keys: a `Picture` with `Slice` and `Fill`, or a texture (`Background`,
+`BorderColour` and the rest). A block the theme leaves out is drawn as
+shown in the last column, so a theme with no `Bar` block still gets a bar
+that matches its menus.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `Bar` | `Height` (0: fit the font), `Reserve` (what windows keep clear of; less than `Height` lets the art rise over the desktop), `Padding`, `Spacing`, `Font`, `Text` | `Popup` |
+| `Bar.Start` | `Label` (default `Menu`; `""` for a picture alone), `Width` (0: fit the label), `Padding`, `Text` | `Menu.Item` |
+| `Bar.Workspace` | `Padding`, `Text` | `Menu.Item` |
+| `Bar.Task`, a window's button | `Width` (the most one takes), `Padding`, `Text` | `Menu.Item` |
+| `Bar.Clock` | `Font`, `Padding`, `Text` | no box, the bar's `Text` |
+| `Bar.Workspace.Current`, `Bar.Task.Focused` | `Text` | `Menu.Selected` |
+| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Task.Hover` | `Text` | the block above it |
+| `Bar.Task.Iconified` | `Text` | `Bar.Task`, text half as strong |
+
+Blocks nest as everywhere else: `Bar { Task { Focused { ... } } }`.
+
+```
+Bar {
+    Picture = "bar.png"   Slice = "8 4 8 4"
+    Height  = "32"        Font  = "IBM Plex Mono 12px"   Text = "#7ee05c"
+    Start   { Picture = "start.png"  Label = ""  Width = "40" }
+    Task    { Picture = "pane.png"   Slice = "6 6 6 6"  Width = "220"
+              Focused { Picture = "pane-lit.png"  Text = "#0b1408" } }
+}
+```
+
+`trinitywm-bar --preview bar.png THEME` draws the bar with made-up windows
+into a PNG, to check a theme without logging in.
 
 ---
 
@@ -503,12 +532,12 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Different look when focused, unfocused or urgent** | Works today | `Focused`, `Unfocused` and `Attention` pictures, plus the `Urgent` variant. |
 | **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a coloured copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
 | **Drop shadow** | Works today | §4. |
-| **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). Only the title and popups have text today. |
+| **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). The title, popups, menus, dialogs and the bar have text. |
 | **Blur behind the glass** | Works today | The `Blur` section in §3. The glass blurs whatever is behind it, windows included. Where live blur can't run it blurs only the wallpaper, with the theme's `Frost` over windows (Stitch, Dec 27: never wallpaper showing through). |
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
-| **Systembar and its start menu** | **NOT YET**, no milestone set | The `Bar` section is set aside for it. The hardening plan puts the bar's isolation work alongside it. |
+| **Systembar** | Works today (basic) | The `Bar` blocks in §3: start button, workspaces, window buttons and clock. Its own advanced start menu is **NOT YET**; the start button opens the root menu. |
 | **Theme wallpaper** | Works today | The `Wallpaper` section in §3. The user's settings win over it. |
 | **Day and night variants** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
 

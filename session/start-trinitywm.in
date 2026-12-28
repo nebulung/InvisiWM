@@ -31,6 +31,10 @@ import_environment() {
 
 if [ "$1" = --ready ]; then
 	import_environment
+	# The systembar; Enabled = "no" in its bar.conf keeps it off.
+	if command -v trinitywm-bar >/dev/null 2>&1; then
+		trinitywm-bar &
+	fi
 	start=${XDG_CONFIG_HOME:-$HOME/.config}/trinitywm/start
 	if [ -x "$start" ]; then
 		"$start" &

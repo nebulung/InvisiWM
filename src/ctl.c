@@ -23,6 +23,7 @@ struct ctl {
 	char path[sizeof(((struct sockaddr_un *)0)->sun_path)];
 	ctl_handler handler;
 	void *data;
+	struct wl_list watchers; /* ctl_client.link */
 };
 
 struct ctl_client {
@@ -31,6 +32,8 @@ struct ctl_client {
 	int fd;
 	char buf[MAX_REQUEST];
 	size_t len;
+	bool watching;
+	struct wl_list link; /* ctl.watchers, when watching */
 };
 
 void ctl_printf(struct ctl_reply *reply, const char *fmt, ...) {
@@ -57,6 +60,9 @@ void ctl_printf(struct ctl_reply *reply, const char *fmt, ...) {
 }
 
 static void client_close(struct ctl_client *client) {
+	if (client->watching) {
+		wl_list_remove(&client->link);
+	}
 	wl_event_source_remove(client->source);
 	close(client->fd);
 	free(client);
@@ -80,6 +86,11 @@ static void client_answer(struct ctl_client *client) {
 		off += n;
 	}
 	free(reply.text);
+	if (reply.watch && off == reply.len) {
+		client->watching = true;
+		wl_list_insert(&client->ctl->watchers, &client->link);
+		return;
+	}
 	client_close(client);
 }
 
@@ -87,6 +98,15 @@ static int client_readable(int fd, uint32_t mask, void *data) {
 	struct ctl_client *client = data;
 	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) {
 		client_close(client);
+		return 0;
+	}
+	if (client->watching) {
+		/* It only listens: anything it says is ignored, until it goes. */
+		char junk[256];
+		ssize_t n = read(fd, junk, sizeof(junk));
+		if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) {
+			client_close(client);
+		}
 		return 0;
 	}
 	ssize_t n = read(fd, client->buf + client->len,
@@ -151,6 +171,7 @@ struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 		return NULL;
 	}
 	ctl->loop = loop;
+	wl_list_init(&ctl->watchers);
 	ctl->handler = handler;
 	ctl->data = data;
 	ctl->fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
@@ -183,9 +204,27 @@ const char *ctl_path(const struct ctl *ctl) {
 	return ctl->path;
 }
 
+void ctl_broadcast(struct ctl *ctl, const char *line) {
+	if (ctl == NULL) {
+		return;
+	}
+	size_t len = strlen(line);
+	struct ctl_client *client, *tmp;
+	wl_list_for_each_safe(client, tmp, &ctl->watchers, link) {
+		ssize_t n = send(client->fd, line, len, MSG_DONTWAIT | MSG_NOSIGNAL);
+		if (n != (ssize_t)len) {
+			client_close(client);
+		}
+	}
+}
+
 void ctl_destroy(struct ctl *ctl) {
 	if (ctl == NULL) {
 		return;
+	}
+	struct ctl_client *client, *tmp;
+	wl_list_for_each_safe(client, tmp, &ctl->watchers, link) {
+		client_close(client);
 	}
 	wl_event_source_remove(ctl->source);
 	close(ctl->fd);

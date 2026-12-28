@@ -242,6 +242,8 @@ static int reconfigure(struct trinitywm_server *server) {
 		unfocus_all(server);
 		focus_fallback(server);
 	}
+	foreign_sync(server);
+	ctl_broadcast(server->ctl, "reload\n");
 	return 0;
 }
 
@@ -442,9 +444,18 @@ static void handle_ctl(void *data, const char *request,
 	} else if (verb_len == 5 && strncmp(request, "glass", 5) == 0) {
 		ctl_printf(reply, "ok\n");
 		blur_describe(server, reply);
+	} else if (verb_len == 5 && strncmp(request, "watch", 5) == 0) {
+		/* For the bar: the connection stays open and gets "changed" when
+		 * windows or workspaces change, "reload" after a reload. */
+		ctl_printf(reply, "ok\n");
+		reply->watch = true;
+	} else if (verb_len == 5 && strncmp(request, "theme", 5) == 0) {
+		char name[256];
+		ctl_printf(reply, "ok\n%s\n", one_line(server->settings.theme ?
+			server->settings.theme : "", name, sizeof(name)));
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\npopups\n"
-			"wallpapers\nglass\n"
+			"wallpapers\nglass\ntheme\nwatch\n"
 			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",

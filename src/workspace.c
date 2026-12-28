@@ -124,6 +124,7 @@ int workspace_target(struct trinitywm_server *server, int value) {
 }
 
 void workspace_switch(struct trinitywm_server *server, int ws, bool refocus) {
+	foreign_sync(server); /* the bar shows the workspaces */
 	if (ws < 0 || ws >= server->workspace_count || ws == server->workspace) {
 		return;
 	}
@@ -213,6 +214,7 @@ void view_set_sticky(struct view *view, bool sticky) {
 }
 
 void workspaces_configure(struct trinitywm_server *server) {
+	foreign_sync(server); /* the bar shows the workspaces */
 	int n = server->settings.workspaces;
 	server->workspace_count = n;
 	if (server->last_workspace >= n) {
@@ -262,6 +264,7 @@ static void refocus_here(struct trinitywm_server *server) {
 /* A new, empty workspace: at the end, or where the one shown is, which
  * moves it and those after it one along. Until the next reload. */
 void workspace_add(struct trinitywm_server *server, bool current) {
+	foreign_sync(server); /* the bar shows the workspaces */
 	int n = server->workspace_count;
 	if (n >= SETTINGS_MAX_WORKSPACES) {
 		wlr_log(WLR_INFO, "AddDesktop: there are %d workspaces already", n);
@@ -286,6 +289,7 @@ void workspace_add(struct trinitywm_server *server, bool current) {
 /* Take a workspace away, the last or the one shown. Its windows go to
  * the one before it, or after it for the first. Until the next reload. */
 void workspace_remove(struct trinitywm_server *server, bool current) {
+	foreign_sync(server); /* the bar shows the workspaces */
 	int n = server->workspace_count;
 	if (n <= 1) {
 		return;

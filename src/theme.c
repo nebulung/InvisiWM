@@ -325,6 +325,7 @@ static void set_builtin_wallpaper(struct theme *t) {
 
 struct loader;
 static void load_wallpaper(struct loader *ld);
+static void load_bar(struct loader *ld, struct theme *t);
 
 struct theme *theme_builtin(void) {
 	struct theme *t = calloc(1, sizeof(*t));
@@ -339,6 +340,7 @@ struct theme *theme_builtin(void) {
 	t->dialog.title_font = strdup("Sans Bold 10");
 	use_builtin_frame(t);
 	set_builtin_wallpaper(t);
+	load_bar(NULL, t);
 	return t;
 }
 
@@ -357,7 +359,12 @@ void theme_destroy(struct theme *t) {
 		&t->menu.look, &t->menu.item.look, &t->menu.selected.look,
 		&t->menu.title.look, &t->menu.separator.look,
 		&t->dialog.look, &t->dialog.title.look, &t->dialog.input.look,
-		&t->dialog.item.look, &t->dialog.selected.look};
+		&t->dialog.item.look, &t->dialog.selected.look,
+		&t->bar.look, &t->bar.start.look, &t->bar.start_hover.look,
+		&t->bar.workspace.look, &t->bar.workspace_current.look,
+		&t->bar.workspace_hover.look, &t->bar.task.look,
+		&t->bar.task_focused.look, &t->bar.task_iconified.look,
+		&t->bar.task_hover.look, &t->bar.clock.look};
 	for (size_t i = 0; i < sizeof(looks) / sizeof(looks[0]); i++) {
 		if (looks[i]->picture) {
 			cairo_surface_destroy(looks[i]->picture);
@@ -372,6 +379,9 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.mark);
 	free(t->dialog.font);
 	free(t->dialog.title_font);
+	free(t->bar.font);
+	free(t->bar.clock_font);
+	free(t->bar.start_label);
 	free(t->wallpaper.image);
 	free(t);
 }
@@ -773,6 +783,28 @@ static const char *const known_keys[][16] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Dialog.Selected", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar", "Picture", "Slice", "Fill", "Padding", "Font", "Text", "Height",
+		"Reserve", "Spacing", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Start", "Picture", "Slice", "Fill", "Padding", "Text", "Label",
+		"Width", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Start.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Workspace", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Workspace.Current", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Workspace.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Task", "Picture", "Slice", "Fill", "Padding", "Text", "Width",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Task.Focused", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Task.Iconified", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Task.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Clock", "Picture", "Slice", "Fill", "Padding", "Text", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Frame.Focused", "Background", "BorderColour", "BorderColor",
 		"BorderWidth"},
 	{"Frame.Unfocused", "Background", "BorderColour", "BorderColor",
@@ -837,10 +869,6 @@ static int variant_kind(const char *name, size_t len) {
  * e's section, or the part after "Variant.Name." in a variant. */
 static void check_entry(struct loader *ld, const struct conf_entry *e,
 		const char *section) {
-	/* The bar program will read these; the window manager skips them. */
-	if (in_section(section, "Bar")) {
-		return;
-	}
 	if (strncasecmp(section, "Buttons.", 8) == 0) {
 		if (button_kind(section + 8) < 0) {
 			warnf(ld, e, "unknown button \"%s\"; use Close, Maximize, "
@@ -1481,10 +1509,98 @@ static struct theme *load_theme(struct loader *ld_) {
 	get_look(&ld, "Popup.CurrentCell", &t->popup.current_cell);
 	load_menu(&ld);
 	load_dialog(&ld);
+	load_bar(&ld, t);
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
 	return t;
+}
+
+/* One part of the bar, from section if the theme has it, else a copy of
+ * base (look, padding and text). state: no Padding key of its own. */
+static void get_bar_item(struct loader *ld, const char *section, bool state,
+		const struct theme_bar_item *base, struct theme_bar_item *out) {
+	*out = *base;
+	out->look = share_look(&base->look);
+	if (!ld || !conf_has_section(ld->conf, section)) {
+		return;
+	}
+	if (out->look.picture) {
+		cairo_surface_destroy(out->look.picture);
+	}
+	out->look = (struct theme_look){0};
+	get_look(ld, section, &out->look);
+	if (!state) {
+		get_box(ld, section, "Padding", &out->padding);
+	}
+	get_colour(ld, section, "Text", &out->text);
+}
+
+/* After load_menu. ld is NULL for the built-in theme. */
+static void load_bar(struct loader *ld, struct theme *t) {
+	const struct conf_entry *e = ld ? find(ld, "Bar", "Font") : NULL;
+	t->bar.font = strdup(e ? e->value : t->menu.font);
+	e = ld ? find(ld, "Bar.Clock", "Font") : NULL;
+	t->bar.clock_font = strdup(e ? e->value : t->bar.font);
+	e = ld ? find(ld, "Bar.Start", "Label") : NULL;
+	t->bar.start_label = strdup(e && strlen(e->value) <= 64 ? e->value :
+		"Menu");
+	if (e && strlen(e->value) > 64) {
+		warnf(ld, e, "Bar.Start Label: at most 64 bytes; skipped");
+	}
+	t->bar.padding = (struct theme_box){2, 2, 2, 2};
+	t->bar.spacing = 4;
+	t->bar.reserve = -1;
+	t->bar.task_width = 220;
+	t->bar.text = t->popup.text;
+	if (ld && conf_has_section(ld->conf, "Bar")) {
+		get_look(ld, "Bar", &t->bar.look);
+	} else {
+		t->bar.look = share_look(&t->popup.look);
+	}
+	if (ld) {
+		get_box(ld, "Bar", "Padding", &t->bar.padding);
+		get_colour(ld, "Bar", "Text", &t->bar.text);
+		get_ints(ld, "Bar", "Height", &t->bar.height, 1, 0);
+		get_ints(ld, "Bar", "Spacing", &t->bar.spacing, 1, 0);
+		get_ints(ld, "Bar", "Reserve", &t->bar.reserve, 1, 0);
+		get_ints(ld, "Bar.Start", "Width", &t->bar.start_width, 1, 0);
+		get_ints(ld, "Bar.Task", "Width", &t->bar.task_width, 1, 0);
+	}
+	if (t->bar.height > 512) {
+		warnf(ld, find(ld, "Bar", "Height"), "Bar Height: at most 512; "
+			"512 used");
+		t->bar.height = 512;
+	}
+	if (t->bar.task_width < 16) {
+		t->bar.task_width = 16;
+	}
+	const struct theme_bar_item item = {t->menu.item.look,
+		t->menu.item_padding, t->menu.item.text};
+	const struct theme_bar_item selected = {t->menu.selected.look,
+		t->menu.item_padding, t->menu.selected.text};
+	struct theme_bar_item base;
+	get_bar_item(ld, "Bar.Start", false, &item, &t->bar.start);
+	get_bar_item(ld, "Bar.Start.Hover", true, &t->bar.start,
+		&t->bar.start_hover);
+	get_bar_item(ld, "Bar.Workspace", false, &item, &t->bar.workspace);
+	base = selected;
+	base.padding = t->bar.workspace.padding;
+	get_bar_item(ld, "Bar.Workspace.Current", true, &base,
+		&t->bar.workspace_current);
+	get_bar_item(ld, "Bar.Workspace.Hover", true, &t->bar.workspace,
+		&t->bar.workspace_hover);
+	get_bar_item(ld, "Bar.Task", false, &item, &t->bar.task);
+	base.padding = t->bar.task.padding;
+	get_bar_item(ld, "Bar.Task.Focused", true, &base, &t->bar.task_focused);
+	base = t->bar.task;
+	base.text.a /= 2;
+	get_bar_item(ld, "Bar.Task.Iconified", true, &base,
+		&t->bar.task_iconified);
+	get_bar_item(ld, "Bar.Task.Hover", true, &t->bar.task,
+		&t->bar.task_hover);
+	base = (struct theme_bar_item){{0}, t->menu.item_padding, t->bar.text};
+	get_bar_item(ld, "Bar.Clock", false, &base, &t->bar.clock);
 }
 
 static void load_wallpaper(struct loader *ld) {

@@ -18,6 +18,9 @@ struct ctl;
 struct ctl_reply {
 	char *text;
 	size_t len, size;
+	/* Set by the handler: after the reply the connection stays open, and
+	 * gets each line ctl_broadcast sends until the client hangs up. */
+	bool watch;
 };
 
 void ctl_printf(struct ctl_reply *reply, const char *fmt, ...)
@@ -32,6 +35,9 @@ typedef void (*ctl_handler)(void *data, const char *request,
 struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 	ctl_handler handler, void *data);
 const char *ctl_path(const struct ctl *ctl);
+/* Send line (with its newline) to every watching client. One whose socket
+ * is full is dropped rather than stalling the compositor. */
+void ctl_broadcast(struct ctl *ctl, const char *line);
 void ctl_destroy(struct ctl *ctl);
 
 #endif

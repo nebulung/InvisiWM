@@ -52,10 +52,14 @@ Done and green in CI on `46431b2`:
   run one on a file, or `-mutate SECONDS DIR`. CI finds bugs these miss. To
   reproduce a CI crash: `gh run download <id> -n fuzz-crashes -D dir`, then
   run the driver on the file.
-- **Still ahead:** the systembar, with its own advanced start menu
+- **Systembar, basic (Y), done Dec 28:** `bar/trinitywm-bar.c`, a
+  layer-shell client. Windows come from foreign-toplevel; workspaces, the
+  theme name and actions come from the ctl socket, whose `watch` request
+  pushes `changed` and `reload` lines. The theme's `Bar` blocks are parsed
+  by theme.c (`load_bar`), with fallbacks to Popup and Menu.
+- **Still ahead:** the bar's own advanced start menu
   (`docs/feature-plan.md`, around line 300); the rest of §19 (ctl socket
-  audit once the command set stops growing, isolation alongside the
-  systembar); the S remainder, a full session on real hardware.
+  audit once the command set stops growing); the S remainder, a full session on real hardware.
 
 ## Build, test and run nested
 

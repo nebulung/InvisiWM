@@ -181,8 +181,8 @@ static void test_broken_conf(void) {
 		"Bar { Image = \"bar.png\" }\n");
 	struct theme *t = load(tmp);
 	/* Border, Slice, Wibble, Align, Focused colour, Maximize, Close's
-	 * missing Normal picture. The Bar section is quietly skipped. */
-	CHECK(warnings == 7);
+	 * missing Normal picture, and Bar's Image (it's Picture). */
+	CHECK(warnings == 8);
 	CHECK(strcmp(t->name, "Broken") == 0);
 	CHECK(t->title.align == THEME_ALIGN_LEFT);
 	CHECK(t->frame.slice.left == 36); /* cut in half: 72 / 2 */
@@ -581,6 +581,45 @@ static void test_variants(void) {
 	theme_destroy(t);
 }
 
+static void test_bar(void) {
+	fresh_copy();
+	write_conf(
+		"Menu { Item { Padding = \"5 6 7 8\"  Text = \"#ff0000\" }\n"
+		"       Selected { Background = \"#00ff00\"  Text = \"#0000ff\" } }\n"
+		"Bar { Height = \"30\"  Spacing = \"2\"  Font = \"Mono 9\"\n"
+		"      Background = \"#101010\"\n"
+		"      Start { Label = \"Go\"  Width = \"40\"  Text = \"#ffffff\" }\n"
+		"      Task { Width = \"150\"  Padding = \"1 1 1 1\"\n"
+		"             Hover { Background = \"#202020\" } } }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->bar.height == 30 && t->bar.spacing == 2 && t->bar.reserve == -1);
+	CHECK(strcmp(t->bar.font, "Mono 9") == 0 &&
+		strcmp(t->bar.clock_font, "Mono 9") == 0);
+	CHECK(t->bar.look.background.r > 0.06 && t->bar.look.background.r < 0.07);
+	CHECK(strcmp(t->bar.start_label, "Go") == 0 && t->bar.start_width == 40);
+	/* Start has its own block: its padding is its own, not Menu.Item's. */
+	CHECK(t->bar.start.text.r == 1 && t->bar.start.text.b == 1);
+	CHECK(t->bar.start_hover.text.b == 1); /* Hover: the normal look */
+	/* No Bar.Workspace: Menu.Item; no Current: Menu.Selected. */
+	CHECK(t->bar.workspace.padding.left == 5 &&
+		t->bar.workspace.text.r == 1);
+	CHECK(t->bar.workspace_current.look.background.g == 1 &&
+		t->bar.workspace_current.text.b == 1 &&
+		t->bar.workspace_current.padding.left == 5);
+	CHECK(t->bar.task_width == 150 && t->bar.task.padding.left == 1);
+	CHECK(t->bar.task_focused.padding.left == 1 &&
+		t->bar.task_focused.look.background.g == 1);
+	CHECK(t->bar.task_hover.look.background.r > 0.12 &&
+		t->bar.task_hover.padding.left == 1);
+	CHECK(t->bar.task_iconified.text.a == 0.5);
+	theme_destroy(t);
+
+	struct theme *b = theme_builtin();
+	CHECK(b->bar.font && strcmp(b->bar.start_label, "Menu") == 0);
+	theme_destroy(b);
+}
+
 int main(int argc, char *argv[]) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: test_theme SMOKE_DIR\n");
@@ -607,6 +646,7 @@ int main(int argc, char *argv[]) {
 	test_search();
 	test_buttons();
 	test_variants();
+	test_bar();
 	for (int i = 0; files[i]; i++) {
 		char path[512];
 		snprintf(path, sizeof(path), "%s/%s", tmp, files[i]);

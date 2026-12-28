@@ -141,6 +141,14 @@ struct theme_item {
 	struct theme_colour text;
 };
 
+/* A button or label on the bar: its box, the room around its text, and
+ * the text's colour. */
+struct theme_bar_item {
+	struct theme_look look;
+	struct theme_box padding;
+	struct theme_colour text;
+};
+
 struct theme_button {
 	bool shown;
 	bool from_right;  /* x is measured from the frame's right edge */
@@ -280,6 +288,29 @@ struct theme {
 		struct theme_box item_padding;
 		struct theme_item item, selected;
 	} dialog;
+
+	/* The systembar, drawn by trinitywm-bar: a box (Bar) holding the
+	 * start button, the workspaces, a button for each window and the
+	 * clock, Spacing apart. A part the theme leaves out is drawn as its
+	 * Popup (the bar) or Menu.Item counterpart; Current and Focused left
+	 * out as Menu.Selected; Hover and Iconified as the part's normal look,
+	 * Iconified with fainter text. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font, *clock_font;
+		struct theme_colour text;
+		int height;               /* 0: fit the font */
+		int reserve;              /* kept clear of windows; -1: Height */
+		int spacing;
+		char *start_label;
+		int start_width;          /* 0: fit the label */
+		int task_width;           /* the most one window's button takes */
+		struct theme_bar_item start, start_hover;
+		struct theme_bar_item workspace, workspace_current, workspace_hover;
+		struct theme_bar_item task, task_focused, task_iconified, task_hover;
+		struct theme_bar_item clock;
+	} bar;
 
 	/* The wallpaper the theme suggests: a picture in its folder (a full
 	 * path, or NULL), how it is fitted, and the colour under it. The

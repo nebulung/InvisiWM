@@ -111,6 +111,17 @@ Milestone S (running as your desktop), in progress:
   count only while their window is shown, and never under the lock.
   `trinitywm-ctl session` shows the lock and inhibit state.
 
+Milestone Y (the systembar), basic:
+- `trinitywm-bar`, a separate program, runs along each monitor with a start
+  button (the root menu), the workspaces, a button for each window and a
+  clock. The login session starts it. Click a window's button to focus it,
+  again to iconify it; middle-click closes it. Scroll over the workspaces to
+  switch.
+- Its settings are `config/bar.conf` (copy the lines you change to
+  `~/.config/trinitywm/bar.conf`); its look is the theme's `Bar` blocks.
+  `trinitywm-ctl reload` reloads both. Its own advanced start menu comes
+  later.
+
 ## Dependencies
 
 Linux Mint 22 / Ubuntu 24.04, with wlroots 0.17.1 from the distribution:
