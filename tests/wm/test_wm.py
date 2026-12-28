@@ -471,7 +471,9 @@ def wallpaper_lines(wm):
     return wm.ctl("wallpapers").splitlines()[1:]
 
 
-@test('Workspaces { Count = "3" PopupTime = "0" }')
+# Smoke suggests no wallpaper; the default theme may.
+@test('General { Theme = "smoke" }\n'
+    'Workspaces { Count = "3" PopupTime = "0" }')
 def wallpaper(wm):
     lines = wallpaper_lines(wm)
     check(len(lines) == 1 and lines[0].startswith("HEADLESS-1 ") and
