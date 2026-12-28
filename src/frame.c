@@ -73,6 +73,7 @@ static double draw_title(cairo_t *cr, const struct theme *theme,
  * which are stretched along the frame's edges. */
 struct shadow_art {
 	int radius;
+	int x, y;                         /* the theme's offset */
 	struct theme_colour colour;
 	double scale;
 	struct wlr_buffer *parts[8];
@@ -101,7 +102,12 @@ static void blur_line(float *v, float *tmp, int n, int stride, int r) {
 	}
 }
 
-static struct shadow_art *make_shadow_art(int radius,
+static double overlap(double a0, double a1, double b0, double b1) {
+	double o = fmin(a1, b1) - fmax(a0, b0);
+	return o > 0 ? o : 0;
+}
+
+static struct shadow_art *make_shadow_art(int radius, int ox, int oy,
 		const struct theme_colour *colour, double scale) {
 	int r = (int)ceil(radius * scale);
 	int side = 4 * r;
@@ -125,6 +131,17 @@ static struct shadow_art *make_shadow_art(int radius,
 	}
 	for (int x = 0; x < side; x++) {
 		blur_line(a + x, tmp, side, side, br);
+	}
+	/* None under the frame itself: it would show through a see-through
+	 * titlebar or border. The frame sits where the shadow's square is,
+	 * less the offset. */
+	double fx0 = r - ox * scale, fx1 = 3 * r - ox * scale;
+	double fy0 = r - oy * scale, fy1 = 3 * r - oy * scale;
+	for (int y = 0; y < side; y++) {
+		double cy = overlap(y, y + 1, fy0, fy1);
+		for (int x = 0; cy > 0 && x < side; x++) {
+			a[y * side + x] *= 1 - cy * overlap(x, x + 1, fx0, fx1);
+		}
 	}
 	/* Where each piece is cut from: x, y, width, height. */
 	const int cut[8][4] = {
@@ -158,6 +175,8 @@ static struct shadow_art *make_shadow_art(int radius,
 	free(a);
 	free(tmp);
 	art->radius = radius;
+	art->x = ox;
+	art->y = oy;
 	art->colour = *colour;
 	art->scale = scale;
 	return art;
@@ -165,17 +184,18 @@ static struct shadow_art *make_shadow_art(int radius,
 
 /* The pictures for this look, made the first time it is asked for. A
  * look pushed out of the cache stays alive in the frames showing it. */
-static struct shadow_art *shadow_art_for(int radius,
+static struct shadow_art *shadow_art_for(int radius, int ox, int oy,
 		const struct theme_colour *c, double scale) {
 	size_t n = sizeof(shadow_cache) / sizeof(shadow_cache[0]);
 	for (size_t i = 0; i < n && shadow_cache[i]; i++) {
 		struct shadow_art *art = shadow_cache[i];
 		if (art->radius == radius && art->scale == scale &&
+				art->x == ox && art->y == oy &&
 				memcmp(&art->colour, c, sizeof(*c)) == 0) {
 			return art;
 		}
 	}
-	struct shadow_art *art = make_shadow_art(radius, c, scale);
+	struct shadow_art *art = make_shadow_art(radius, ox, oy, c, scale);
 	if (!art) {
 		return NULL;
 	}
@@ -209,8 +229,8 @@ static void update_shadow(struct frame *frame, int width, int height) {
 		hide_shadow(frame);
 		return;
 	}
-	struct shadow_art *art = shadow_art_for(r, &theme->shadow.colour,
-		frame->scale);
+	struct shadow_art *art = shadow_art_for(r, theme->shadow.x,
+		theme->shadow.y, &theme->shadow.colour, frame->scale);
 	if (!art) {
 		hide_shadow(frame);
 		return;
