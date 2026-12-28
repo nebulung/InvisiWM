@@ -1833,6 +1833,83 @@ def xwayland(wm):
             managed.wait()
 
 
+def screenshot(wm):
+    """The screen as (width, height, pixel(x, y) -> (r, g, b))."""
+    r = subprocess.run(["grim", "-t", "ppm", "-"], env=wm.env,
+        capture_output=True, timeout=TIMEOUT)
+    check(r.returncode == 0, "grim failed")
+    m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", r.stdout)
+    width, height = int(m.group(1)), int(m.group(2))
+    data = r.stdout[m.end():]
+    return width, height, lambda x, y: data[3 * (y * width + x):
+        3 * (y * width + x) + 3]
+
+
+def frame_margins(wm, name, back):
+    """How far the drawn frame reaches past the window: left, right, the top
+    over the left and right of the window, and bottom. It ends at the first
+    pixel of the background, or at the edge of the screen."""
+    w = wm.windows()[name]
+    width, height, pixel = screenshot(wm)
+    def reach(x, y, dx, dy):
+        n = 0
+        while 0 <= x < width and 0 <= y < height and pixel(x, y) != back:
+            x, y, n = x + dx, y + dy, n + 1
+        return n
+    my = w.y + w.h // 2
+    return (reach(w.x - 1, my, -1, 0), reach(w.x + w.w, my, 1, 0),
+        reach(w.x + w.w // 8, w.y - 1, 0, -1),
+        reach(w.x + w.w * 7 // 8, w.y - 1, 0, -1),
+        reach(w.x + w.w // 2, w.y + w.h, 0, 1))
+
+
+@test('''Wallpaper { Image = "nothing-here.png" Colour = "#ff00ff" }''')
+def xwayland_frame(wm):
+    """An X11 window's frame is redrawn to its new size when it maximises,
+    is restored, and resizes itself."""
+    if not all(shutil.which(p) for p in ("Xwayland", "xlogo", "grim",
+            "xdotool")):
+        print("      xwayland_frame skipped: needs Xwayland, xlogo, grim and "
+            "xdotool")
+        return
+    m = re.search(r"XWayland on DISPLAY=(:\d+)", wm.log())
+    check(m, "XWayland did not start")
+    env = dict(wm.env, DISPLAY=m.group(1))
+    back = b"\xff\x00\xff"
+    x = subprocess.Popen(["xlogo", "-geometry", "200x150+300+200"], env=env,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait_for("xlogo to open", lambda: "XLogo" in wm.windows())
+        def margins():
+            return frame_margins(wm, "XLogo", back)
+        first = wait_for("its frame", lambda: margins()[2] and margins())
+        check(first[2] == first[3] and all(first), "a frame all round: %s" %
+            (first,))
+        def fits(what, want):
+            try:
+                wait_for("the frame to fit", lambda: want(margins()))
+            except Failure:
+                raise Failure("the frame doesn't fit when %s: %s, was %s, "
+                    "around %s" % (what, margins(), first,
+                    wm.windows()["XLogo"]))
+        wm.action("ForEach app_id=XLogo { ToggleMaximize }")
+        wm.filled("XLogo")
+        # Maximised, only the titlebar is left, the whole width.
+        fits("maximised", lambda m: m[2:4] == first[2:4])
+        wm.action("ForEach app_id=XLogo { ToggleMaximize }")
+        wait_for("it to be restored", lambda: wm.windows()["XLogo"].w == 200)
+        fits("restored", lambda m: m == first)
+        subprocess.run(["xdotool", "search", "--name", "xlogo",
+            "windowsize", "%@", "320", "240"], env=env, check=True,
+            capture_output=True, timeout=TIMEOUT)
+        wait_for("it to resize itself", lambda:
+            wm.windows()["XLogo"].w == 320)
+        fits("it resized itself", lambda m: m == first)
+    finally:
+        x.kill()
+        x.wait()
+
+
 @test('''Rules {
   "type=splash"  { Geometry = "300x200+10+20" }
   "type=utility" { Geometry = "500x400+0+0" }

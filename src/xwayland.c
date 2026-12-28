@@ -101,7 +101,15 @@ static void configure(struct xwl_view *xv) {
 	};
 	if (!wlr_box_equal(&b, &xv->sent)) {
 		xv->sent = b;
+		int old_w = xv->xs->width, old_h = xv->xs->height;
 		wlr_xwayland_surface_configure(xv->xs, b.x, b.y, b.width, b.height);
+		/* X11 has no commit to hang this on, as Wayland windows do: the
+		 * frame follows the size here. Its own call back lands above with
+		 * the same box, so this doesn't recurse. */
+		if (xv->view.frame && (xv->xs->width != old_w ||
+				xv->xs->height != old_h)) {
+			frame_update(xv->view.frame);
+		}
 	}
 }
 

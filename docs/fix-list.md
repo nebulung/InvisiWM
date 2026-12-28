@@ -200,6 +200,10 @@ the user from typing their password.
 - **Done when:** both cases are in `test_wm.py` and pass.
 
 #### 3. X11 frames don't follow a resize
+**Done.** Reproduced on maximise. `configure()` in `src/xwayland.c` now calls
+`frame_update()` whenever the size it sends changes, which covers every path.
+The `xwayland_frame` test measures the drawn frame from a `grim` screenshot,
+on a flat wallpaper, after maximise, restore and an `xdotool` resize.
 - **Where:** `xwl_set_size()` and `handle_request_configure()` in
   `src/xwayland.c`.
 - **Cause:** nothing calls `frame_update()` after the size changes. Wayland
