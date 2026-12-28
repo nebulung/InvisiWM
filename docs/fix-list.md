@@ -170,3 +170,123 @@ comment in `xdg_toplevel_request_maximize()`.
    from milestone 7.
 
 The message to start the next chat with is at the end of `HANDOFF.md`.
+
+## G. Review of 2026-12-28
+
+Found by reading the code, first at 13c6dbd, then checked again at 4afcb7f.
+**Nothing was built or run**, so the rules at the top apply: reproduce each
+one first, and strike it out if it isn't real. Start with 2, which can keep
+the user from typing their password.
+
+### Fix first
+
+#### 1. Closing an X11 window can free its scene tree twice
+**Already fixed** in 5b171ac, by the `content_destroy` listener in
+`src/xwayland.c`. Nothing to do.
+
+#### 2. The lock screen can lose the keyboard
+- **Where:** `focus_fallback()` in `src/windows.c`, `layer_unfocus()` in
+  `src/layer.c`; check `unfocus_all()` too.
+- **Cause:** they clear the keyboard focus without asking `session_locked()`.
+  It stays locked, but no key reaches the lock screen until it is clicked.
+- **Reproduce:** as in the `session_lock` test, but with no other window open.
+  Lock, then close the only window; `trinitywm-ctl session` should still say
+  `keyboard lock`. Again with only an exclusive panel (`panel 0 1`), then
+  `unpanel`. The test misses it because a window is always open.
+- **Fix:** while locked, leave the keyboard alone.
+- **Done when:** both cases are in `test_wm.py` and pass.
+
+#### 3. X11 frames don't follow a resize
+- **Where:** `xwl_set_size()` and `handle_request_configure()` in
+  `src/xwayland.c`.
+- **Cause:** nothing calls `frame_update()` after the size changes. Wayland
+  windows get it on commit. The frame stays the old size until something else,
+  such as a new title, redraws it.
+- **Reproduce:** open `xlogo`, run `ToggleMaximize`, and take a screenshot with
+  `grim`. `trinitywm-ctl windows` gives the window's size, not the frame's, so
+  it looks right there.
+- **Fix:** update the frame whenever the size changes.
+- **Done when:** a test compares the drawn frame's size with the window's after
+  maximise, restore and the app resizing itself.
+
+#### 4. Dropping a dragged tab does nothing
+- **Where:** the `grab_button` branch of `server_cursor_button()` in
+  `src/input.c`.
+- **Cause:** `end_grab()` resets the cursor mode, so `end_press()` no longer
+  sees `TINYWL_CURSOR_GROUP` and never calls `drop_tab()`.
+- **Reproduce:** nested, drag a title with the middle button onto another
+  window's frame. They should become tabs.
+- **Fix:** drop the tab before ending the grab.
+- **Done when:** a script in `tests/wm/` does this with `xdotool`. Headless has
+  no pointer, which is how it got through.
+
+### Fix next
+
+#### 5. Sending mixed tabs to another workspace can crash
+- **Where:** `view_send_to_workspace()` in `src/workspace.c`.
+- **Cause:** it calls `view->impl->set_activated(f->view, false)`: one tab's
+  functions on another tab. It must be `f->view->impl`.
+- **Reproduce:** two workspaces, under AddressSanitizer. Tab `xlogo` with a
+  Wayland window, show the Wayland one, then run
+  `ForEach app_id=XLogo { SendToDesktop 2 }`.
+- **Done when:** that is a test and runs clean.
+
+#### 6. Rules from one template merge
+- **Where:** `use_template()` in `src/conf.c`, `rules_load()` in `src/rules.c`.
+- **Cause:** pasted entries all get the block number of the place they are
+  pasted, and `rules_load()` starts a rule only when that number changes.
+- **Reproduce:** in `tests/test_rules.c`, a `Define` holding two rules, pasted
+  into `Rules`. Expect two rules, not one with both sets of settings.
+- **Fix:** give each block in a template its own new number when pasted.
+
+#### 7. A file can hang TrinityWM or use up its memory
+Breaks "no file may crash TrinityWM".
+- **Where:** `use_template()` and `read_file()` in `src/conf.c`.
+- **Cause:** (a) templates that paste templates double at each step, with no
+  limit on entries. Pipe menu output can do this too: `untrusted` stops only
+  `INCLUDE` and `$_` names. (b) `INCLUDE` reads anything, so `/dev/zero` never
+  ends and a FIFO waits for ever. Settings and themes can do this.
+- **Reproduce:** under `ulimit -v` and `timeout`: (a) 30 templates, each pasting
+  the one before it twice; (b) `INCLUDE "/dev/zero"`, then a FIFO.
+- **Fix:** cap the entries in a conf. In `read_file()`, open without blocking,
+  accept only regular files, and cap the size.
+- **Why fuzzing missed it:** (a) it needs a long chain of templates in the right
+  order. Only one seed (`menu/template-top-level`) has a `Define`, and a longer
+  chain reaches little new code, so nothing steers the fuzzer there in two
+  minutes. (b) `fuzz_conf`, `fuzz_settings` and `fuzz_menu` set `untrusted`,
+  which turns `INCLUDE` off. Only `fuzz_theme` allows it, no seed there uses
+  it, and it would have to guess a path like `/dev/zero`.
+- **Done when:** `tests/test_conf.c` covers all three, and `fuzz/corpus/` has
+  seeds with nested templates (a new `conf` folder, also added to `ci.yml` and
+  `meson.build`) and an `INCLUDE` for `fuzz_theme`.
+
+#### 8. Theme borders have no upper limit
+- **Where:** `get_box()` and `parse_ints()` in `src/theme.c`, which allow 100000.
+- **Cause:** windows can be given negative sizes, and frame pictures can need
+  gigabytes. `fuzz_theme` loads themes but never draws them, so it can't see this.
+- **Reproduce:** a theme with `Border = "100000 100000 100000 100000"`; open a
+  window and maximise it.
+- **Fix:** cap theme sizes with a warning, as `THEME_MAX_BEVEL` does, and never
+  ask a window for a size below 1.
+
+### Minor
+
+#### 9. A panel's submenus can open off the screen
+- **Where:** `popup_unconstrain()` in `src/xdg.c` gives up when the top parent
+  isn't a window.
+- **Reproduce:** a panel menu with a submenu, near the right or bottom edge.
+
+#### 10. An exclusive panel doesn't get the keyboard back
+- **Where:** `layer_unfocus()` in `src/layer.c` never looks for another panel.
+- **Reproduce:** two test clients each send `panel 0 1`; the one with the
+  keyboard sends `unpanel`. `trinitywm-ctl layers` should show `keyboard` on the
+  other.
+
+#### 11. A theme with no frame picture loses its title colours
+- **Where:** `use_builtin_frame()` in `src/theme.c` calls `set_builtin_layout()`,
+  which overwrites the Title colours already read.
+- **Reproduce:** in `tests/test_theme.c`, a theme with only
+  `Title { Focused = "#ff0000" }`.
+
+#### 12. `trinitywm-ctl help` leaves out `layers` and `session`
+- **Where:** the `help` reply in `src/trinitywm.c`.

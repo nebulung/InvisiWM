@@ -1,6 +1,6 @@
 # TrinityWM handoff
 
-Updated 2026-12-27. Read this first; it is for a fresh Claude chat, or anyone,
+Updated 2026-12-28. Read this first; it is for a fresh Claude chat, or anyone,
 with no memory of the earlier work. `TrinityWM.md` is the original brief;
 `docs/feature-plan.md` and `docs/feature-plan-decisions.md` are the approved
 plan and the user's decisions. Where they disagree with this file, this file
@@ -8,12 +8,14 @@ is newer.
 
 ## Where things stand
 
-The project is paused at a stable, secure point. Stitch is stress-testing it on
-real hardware; that is the next step, and its findings decide what follows.
+Stitch runs TrinityWM on the Mint laptop. The wallpaper, the menu and the
+systembar all work there, and so do `grim` screenshots. Next is section G of
+`docs/fix-list.md`: bugs found by a code review on 2026-12-28, none of them
+reproduced yet. Start with G2, the lock screen losing the keyboard.
 
 Done and green in CI on `46431b2`:
 
-- **Milestones 1 to 6**, and the fix list (`docs/fix-list.md`).
+- **Milestones 1 to 6**, and sections A to F of `docs/fix-list.md`.
 - **Milestone S** (login session): screencopy, export-dmabuf, data-control,
   gamma, output management and power, session lock, idle notify and inhibit
   (`src/lock.c`, fails closed), XWayland, pointer constraints and relative
@@ -39,7 +41,7 @@ Done and green in CI on `46431b2`:
 - Pointer constraints and relative pointer (headless has no pointer).
 - Focus-follows-mouse with a real pointer.
 - Blur: so far seen only nested in Xephyr.
-- Shadows, and a full session beyond the first login.
+- Shadows.
 
 ## Open items
 
@@ -59,7 +61,23 @@ Done and green in CI on `46431b2`:
   by theme.c (`load_bar`), with fallbacks to Popup and Menu.
 - **Still ahead:** the bar's own advanced start menu
   (`docs/feature-plan.md`, around line 300); the rest of §19 (ctl socket
-  audit once the command set stops growing); the S remainder, a full session on real hardware.
+  audit once the command set stops growing).
+- **Bar problems seen on the laptop:** the Menu button is clipped (padding),
+  the workspace buttons stretch over half the bar, and the task button shows
+  "foot".
+
+## Theme direction
+
+Stitch makes the art by hand. Claude does the engine and the metrics only.
+
+- The current bevel and gradient art is going away. The target is flat,
+  weathered hull metal and green plexiglass.
+- Glass has a border of its own colour, but brighter, and brightest on the
+  side the light comes from (right). No metal frame or inner bevel on glass.
+- The menu's spine: narrower than the mockup, no rivets, and no logos or
+  lettering for now.
+- Fonts, proposed but not confirmed by Stitch: Inter for menu and bar items,
+  letter-spaced small caps for titles. Mono leaves the menus.
 
 ## Build, test and run nested
 
@@ -121,5 +139,6 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull. Read HANDOFF.md. Stitch has stress-tested on real hardware;
-> here are his findings: …
+> Run git pull. Read HANDOFF.md and section G of docs/fix-list.md. Reproduce
+> the next unfinished item, starting with G2, then fix it, test it, mark it
+> done in the fix list, and stop.
