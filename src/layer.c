@@ -123,7 +123,9 @@ static void layer_unfocus(struct trinitywm_server *server) {
 	if (view && frame_on_screen(server, view->frame)) {
 		keyboard_enter(server, view->impl->surface(view));
 	} else {
-		wlr_seat_keyboard_notify_clear_focus(server->seat);
+		if (!session_locked(server)) { /* the lock screen keeps it */
+			wlr_seat_keyboard_notify_clear_focus(server->seat);
+		}
 		focus_fallback(server);
 	}
 }

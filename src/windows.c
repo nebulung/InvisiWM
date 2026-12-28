@@ -304,7 +304,9 @@ void unfocus_all(struct trinitywm_server *server) {
 		view->impl->set_activated(view, false);
 		frame_set_focused(view->frame, false);
 	}
-	wlr_seat_keyboard_notify_clear_focus(server->seat);
+	if (!session_locked(server)) { /* the lock screen keeps it */
+		wlr_seat_keyboard_notify_clear_focus(server->seat);
+	}
 	foreign_sync(server);
 	restack_fullscreen(server);
 }
@@ -560,7 +562,9 @@ void focus_fallback(struct trinitywm_server *server) {
 		next = next_focus(server);
 	}
 	if (!next) {
-		wlr_seat_keyboard_notify_clear_focus(server->seat);
+		if (!session_locked(server)) { /* the lock screen keeps it */
+			wlr_seat_keyboard_notify_clear_focus(server->seat);
+		}
 		return;
 	}
 	enum settings_raise_after_close r = server->settings.raise_after_close;

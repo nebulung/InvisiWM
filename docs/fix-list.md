@@ -185,6 +185,9 @@ the user from typing their password.
 `src/xwayland.c`. Nothing to do.
 
 #### 2. The lock screen can lose the keyboard
+**Done.** Reproduced, both cases. `unfocus_all()`, `focus_fallback()` and
+`layer_unfocus()` now leave the keyboard alone while locked; the
+`session_lock_alone` test covers it.
 - **Where:** `focus_fallback()` in `src/windows.c`, `layer_unfocus()` in
   `src/layer.c`; check `unfocus_all()` too.
 - **Cause:** they clear the keyboard focus without asking `session_locked()`.

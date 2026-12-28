@@ -1642,6 +1642,34 @@ def session_lock(wm):
 
 
 @test()
+def session_lock_alone(wm):
+    """The lock screen keeps the keyboard when the only window closes, and
+    when the only panel lets go of it."""
+    def keyboard():
+        return session_state(wm)["keyboard"]
+    one = wm.open("one")
+    locker = wm.client("locker")
+    locker.send("lock")
+    wait_for("the lock", lambda: "lock locked" in locker.lines())
+    wait_for("the lock screen to get the keyboard", lambda:
+        keyboard() == "lock")
+    one.quit()
+    wait_for("one to close", lambda: "one" not in wm.windows())
+    check(keyboard() == "lock", "closing the only window took the keyboard")
+    locker.send("unlock")
+    wait_for("the unlock", lambda: session_state(wm)["lock"] == "unlocked")
+    panel = wm.client("panel")
+    panel.send("panel 0 1")
+    wait_for("the panel to take the keyboard", lambda: keyboard() == "panel")
+    locker.send("lock")
+    wait_for("the second lock", lambda: session_state(wm)["lock"] == "locked")
+    wait_for("the lock screen to get the keyboard again", lambda:
+        keyboard() == "lock")
+    panel.send("unpanel")
+    check(keyboard() == "lock", "unpanel took the keyboard from the lock")
+
+
+@test()
 def idle_inhibit(wm):
     """An idle inhibitor counts only while its window is shown and the
     session is unlocked."""
