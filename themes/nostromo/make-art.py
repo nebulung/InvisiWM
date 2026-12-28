@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Nostromo theme art for TrinityWM. Needs Pillow and numpy.
 
-The metal, plate edges, rivets, button glyphs and glass wear come from the
-pictures in source/, which ComfyUI redrew from the hull in wallpaper.png and
-from an earlier version of this art. Drop one on ComfyUI for its workflow.
-knot.png, the emblem, is cut from one of the theme's idea pictures.
+All the metal and its worn edges come from source/slab.png: dark, scratched,
+rust-patched plate, cut from one of the theme's idea pictures. knot.png, the
+emblem, is cut from another. The button glyphs and glass wear are pictures
+ComfyUI drew; drop one on ComfyUI for its workflow.
 
 All art is 2x (ImageScale = "2"). Sizes here are logical pixels, and must
 match theme.conf. How the pieces fit together:
@@ -18,7 +18,8 @@ match theme.conf. How the pieces fit together:
                   its right end is cut on a slant, with a lit edge.
   *-shaded-*      The frame of a rolled-up window (its own bottom rim).
   *-max-*         The frame of a maximised window (square, titlebar only).
-  popup.png       Hull plate spine with rivets, green seam, lit green glass.
+  menu.png        The slab as a wide spine, then green glass in one thin line.
+  popup.png       A narrow spine, then lit glass, for hints and lists.
 """
 import os
 import numpy as np
@@ -32,7 +33,8 @@ END, SLANT = 30, 18       # titlebar slice right, and the slant inside it
 CELL, RIGHT = 48, 24      # frame slice left and right
 HULL_W, HULL_H = 256, 160 # the hull plate repeats every 256 x 160 logical px,
                           # and the wear on the glass every 256
-HULL_LIGHT = 47           # the metal's average brightness
+HULL_LIGHT = 40           # the metal's average brightness
+ROUND = 7.5               # corner radius of menus and popups, as on the slab
 
 LED = (126, 224, 92)
 AMBER = (255, 176, 64)
@@ -41,6 +43,7 @@ EDGE = (91, 90, 84)
 GLASS = (17, 23, 16)
 TINT = {LED: (44, 176, 58), AMBER: (176, 96, 22)}   # their light in the glass
 POPUP_GLASS = (19, 50, 23)
+MENU_GLASS = (22, 82, 34)
 OUT = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -74,35 +77,83 @@ def wrap(a, n, axis):
     return np.moveaxis(a[:n], 0, axis)
 
 
-def painted(a):
-    """Bring ComfyUI's bluer metal back to the colour of the wallpaper's."""
-    a = a * np.array([1.028, 1.031, 0.941]) * a.mean() / a.mean((0, 1))
-    grey = a.mean(2, keepdims=True)
-    return grey + (a - grey) * 0.75
+def make_slab():
+    """slab.png with its light evened out from top to bottom."""
+    a = pixels(source("slab.png"))
+    rows = np.pad(a[4:-4, 16:76].mean((1, 2)), 24, mode="reflect")
+    rows = np.convolve(rows, np.ones(41) / 41, "valid")
+    a *= (HULL_LIGHT / rows)[:, None, None]
+    return a
 
 
-def make_hull():
-    """The hull plate, at the wallpaper's own scale, tiling both ways."""
-    im = source("hull.png").resize((320 * S, 200 * S), Image.LANCZOS)
-    a = painted(flatten(pixels(im), 70))
-    a = wrap(wrap(a, HULL_H * S, 0), HULL_W * S, 1)
-    return a * HULL_LIGHT / a.mean()
+def seam(cost):
+    """The cheapest top-to-bottom path through cost: one column per row."""
+    total = cost.copy()
+    for i in range(1, len(total)):
+        p = np.pad(total[i - 1], 1, constant_values=np.inf)
+        total[i] += np.minimum(np.minimum(p[:-2], p[1:-1]), p[2:])
+    path = [int(total[-1].argmin())]
+    for i in range(len(total) - 2, -1, -1):
+        lo = max(path[-1] - 1, 0)
+        path.append(lo + int(total[i, lo:path[-1] + 2].argmin()))
+    return np.array(path[::-1])
 
 
-def make_lip(y0, y1, thick, length):
-    """A chipped plate edge from rows y0 to y1 of plate.png, tiling along."""
-    im = source("plate.png").crop((280, y0, 1830, y1))
-    m = length + 32
-    a = pixels(im.resize((max(m, 520) * S, round(thick * S)), Image.LANCZOS))
-    return wrap(painted(a)[:, :m * S], length * S, 1) * 0.62
+def make_hull(n=56, lap=16, tries=1500):
+    """Metal that tiles both ways, quilted from pieces of the slab: each new
+    piece is one that fits its neighbours, joined along the least visible
+    line. It keeps the slab's own scratches at their own size."""
+    rng = np.random.default_rng(79)
+    slab = SLAB[8:-8, 5:87]
+    views = [slab, slab[::-1], slab[:, ::-1], slab[::-1, ::-1]]
+    step = n - lap
+    rows = -(-(HULL_H * S + lap) // step)
+    cols = -(-(HULL_W * S + lap) // step)
+    out = np.zeros((rows * step + lap, cols * step + lap, 3))
+    for r in range(rows):
+        for c in range(cols):
+            y, x = r * step, c * step
+            old = out[y:y + n, x:x + n]
+            known = np.zeros((n, n))
+            if r:
+                known[:lap] = 1
+            if c:
+                known[:, :lap] = 1
+            picks = []
+            for _ in range(tries if r or c else 1):
+                v = views[rng.integers(4)]
+                i = rng.integers(v.shape[0] - n + 1)
+                j = rng.integers(v.shape[1] - n + 1)
+                new = v[i:i + n, j:j + n]
+                picks.append((((new - old) ** 2).sum(2)[known > 0].sum(), new))
+            picks.sort(key=lambda p: p[0])
+            new = picks[rng.integers(min(4, len(picks)))][1]
+            diff = ((new - old) ** 2).sum(2)
+            m = np.ones((n, n))
+            if c:
+                m *= np.arange(n) >= seam(diff[:, :lap])[:, None]
+            if r:
+                m *= np.arange(n)[:, None] >= seam(diff[:lap].T)[None]
+            m = m[..., None]
+            out[y:y + n, x:x + n] = old * (1 - m) + new * m
+    out = out[:HULL_H * S + lap, :HULL_W * S + lap]
+    out = wrap(wrap(out, HULL_H * S, 0), HULL_W * S, 1)
+    return out * HULL_LIGHT / out.mean()
 
 
+def make_edge(x0, x1, length):
+    """A worn edge from columns x0 to x1 of the slab, tiling along."""
+    a = SLAB[28:28 + length * S + 24, x0:x1].transpose(1, 0, 2)
+    return wrap(a, length * S, 1)
+
+
+SLAB = make_slab()
 HULL = make_hull()
-LIP_TOP = make_lip(0, 42, 5, HULL_W)
-LIP_BOTTOM = make_lip(244, 274, 4.5, HULL_W)
-LIP_SPINE = make_lip(244, 274, 4.5, HULL_H)
+LIP_TOP = make_edge(0, 2, HULL_W)        # the thin bright line
+LIP_SIDE = make_edge(0, 2, HULL_H)
+LIP_BOTTOM = make_edge(89, 92, HULL_W)   # the ragged, rusty one
+LIP_SPINE = make_edge(89, 92, HULL_H)
 KNOT = source("knot.png")
-EMBLEM = pixels(source("emblem.png").resize((CELL * S, CELL * S), Image.LANCZOS))
 
 
 def hull(w, h, x0=0, y0=0):
@@ -112,17 +163,6 @@ def hull(w, h, x0=0, y0=0):
         :, (np.arange(w) + x0) % HULL.shape[1]]
     out[..., 3] = 255
     return out
-
-
-def rivet(a, x, y):
-    """A rivet in its seat, cut from the emblem picture, centred on x, y."""
-    n = 8                     # raw pixels each way
-    cut = EMBLEM[16 - n:16 + n, 16 - n:16 + n] * 0.85
-    yy, xx = np.mgrid[-n:n, -n:n] + 0.5
-    m = np.clip(3.3 * S - np.hypot(xx, yy), 0, 1)[..., None]
-    x, y = round(x * S), round(y * S)
-    view = a[y - n:y + n, x - n:x + n, :3]
-    view[:] = view * (1 - m) + cut * m
 
 
 def make_wear():
@@ -170,11 +210,18 @@ def cut_box(d, q, w, h, inset, fill):
 
 
 def outline(im, lw, lh, k=1.0):
-    """Give a picture its cut corners and thin metal outline."""
+    """Give a picture its cut corners and thin worn outline."""
     w, h = im.size
     line = shape(w, h, lambda d, q: (cut_box(d, q, lw, lh, 0, 255),
                                      cut_box(d, q, lw, lh, 1, 0)))
-    paint(im, line, tuple(int(v * k) for v in EDGE), 0.95)
+    # The wear follows the strips, so that it tiles as they do.
+    worn = np.empty((h, w, 4))
+    worn[..., :3] = LIP_TOP[0][(np.arange(w) - CELL * S) % (HULL_W * S)]
+    side = LIP_SIDE[0][(np.arange(h) - TOP * S) % (HULL_H * S)][:, None]
+    worn[4:h - 4, :4, :3] = worn[4:h - 4, w - 4:, :3] = side[4:h - 4]
+    worn[..., :3] *= k
+    worn[..., 3] = np.asarray(line)
+    im.alpha_composite(to_image(worn))
     return clip(im, shape(w, h, lambda d, q: cut_box(d, q, lw, lh, 0, 255)))
 
 
@@ -206,7 +253,7 @@ def dim(a, k):
 
 
 def bevel(a, x0=0):
-    """Give a hull plate its chipped top lip, groove and bottom lip."""
+    """Give a hull plate its thin worn top edge and ragged bottom one."""
     h, w = a.shape[:2]
     across = (np.arange(w) + x0) % LIP_TOP.shape[1]
     y = np.linspace(0, 1, h)[:, None, None]
@@ -247,12 +294,12 @@ def rim(a, k, led, power, lit):
     top, side, bot, arm = TOP * S, SIDE * S, BOTTOM * S, 24 * S
     metal = hull(w, h - top, x0=-CELL * S)
     metal[..., :3] *= 0.95
-    heavy = metal[..., :3] * 1.75 + 8
+    heavy = metal[..., :3] * 1.3
     n = metal.shape[0]
     if lit:                               # the brackets
         for x in (slice(0, side), slice(w - side, w)):
             metal[n - arm:, x, :3] = heavy[n - arm:, x]
-            metal[n - arm - 2:n - arm, x, :3] *= 0.2
+            metal[n - arm:n - arm + 2, x, :3] *= 0.2
     for x in (slice(0, arm), slice(w - arm, w)):
         metal[n - bot:, x, :3] = heavy[n - bot:, x]
     metal[:, side - 2:side, :3] *= 0.3    # the groove round the app
@@ -260,8 +307,6 @@ def rim(a, k, led, power, lit):
     metal[n - bot:n - bot + 2, side:w - side, :3] *= 0.3
     metal[n - bot:, arm - 2:arm, :3] *= 0.2
     metal[n - bot:, w - arm:w - arm + 2, :3] *= 0.2
-    for x in (17, w / S - 17):
-        rivet(metal, x, n / S - BOTTOM / 2)
     a[top:] = dim(metal, k)
     if lit:                               # the light: a line and its glow
         for i in range(bot - 2):
@@ -294,7 +339,6 @@ def frame(state, kind):
     # The hull plate in the corner.
     c = CELL * S
     cell = bevel(hull(c, top, x0=-c), -c)    # runs on into the title panel
-    cell[:, 2:4, :3] *= 1.35
     a[:top, :c] = dim(cell, k)
     im = to_image(a)
     emblem(im, state)
@@ -316,8 +360,6 @@ def titlebar(state):
     led, power, k = STATES[state]
     w, h = (4 + HULL_W + END) * S, TOP * S
     a = bevel(hull(w, h))
-    rivet(a, w / S - 25, 36)
-    a[:S, :, :3] = np.array(EDGE)         # carries on the frame's outline
     a = dim(a, k)
 
     # How far each pixel is to the right of the slant.
@@ -399,43 +441,103 @@ def button(kind, state):
 
 # ---- Popup ----------------------------------------------------------------
 
-SPINE = 28
+POPUP_SPINE, MENU_SPINE = 28, 46
+SLAB_H = 331              # the slab between its end caps, which tiles
 
 
-def popup():
-    """Slice 34 14 14 14 (the spine, then 6 of glow, which must not stretch).
-    The spine tiles downwards every 160."""
-    lw, lh = SPINE + 32 + 14, 14 + HULL_H + 14
-    w, h = lw * S, lh * S
+def slab(wide):
+    """The slab, wide raw pixels across, with its own edges and corners. A
+    narrow one loses its middle. The part between the 14px end caps tiles."""
+    a = SLAB
+    lost = a.shape[1] - wide
+    if lost:
+        t = np.clip((np.arange(wide) - wide / 2) / 12 + 0.5, 0, 1)[:, None]
+        a = a[:, :wide] * (1 - t) + a[:, lost:] * t
+    cap, m = 14 * S, 14
+    a = a.copy()
+    end = a.shape[0] - cap                # runs on into its own start
+    t = np.linspace(0, 1, m)[:, None, None]
+    a[end - m:end] = a[end - m:end] * (1 - t) + a[cap - m:cap] * t
+    return a
+
+
+def popup(spine):
+    """Slice spine + 2, 14 14 14. The spine tiles downwards; the glass is
+    flat in the middle, where it is stretched."""
+    lw, lh = spine + 2 + 32 + 14, 14 + SLAB_H + 14
+    w, h, sp = lw * S, lh * S, spine * S
     a = np.empty((h, w, 4))
-    a[..., :3] = POPUP_GLASS              # flat: the middle is stretched
+    a[..., :3] = POPUP_GLASS
     a[..., 3] = 236
     # Light in from the glass's edges, brightest along the bottom.
     yy, xx = np.mgrid[0:h, 0:w] + 0.5
     right, low = w - xx, h - yy
-    near = np.minimum(np.minimum(right, yy), np.minimum(
-        low, (right + np.minimum(yy, low) - CUT * S) / 2 ** 0.5)) - S
+    ends = np.minimum(yy, low)
+    r = ROUND * S
+    near = np.where((right < r) & (ends < r), r - np.hypot(r - right, r - ends),
+                    np.minimum(right, ends)) - S
     s = np.where(near < 2, 0.8, 0.42 * np.exp(-np.maximum(near - 2, 0) / 5))
     s = np.maximum(s, np.where(low - S < 4, 1.0,
                                0.6 * np.exp(-np.maximum(low - S - 4, 0) / 5)))
     s = (s * (near < 13 * S - 4))[..., None]
     a[..., :3] = a[..., :3] * (1 - s) + np.array(LED) * s
-    sp = SPINE * S
-    spine = hull(sp, h, x0=40 * S, y0=-14 * S)
-    spine[:, 2:4, :3] *= 1.35
-    # Rivets, 32 logical px apart so that they tile.
-    for y in range(30, h // S - 4, 32):
-        rivet(spine, 11, y)
-    n = LIP_SPINE.shape[0]
-    down = (np.arange(h) - 14 * S) % LIP_SPINE.shape[1]
-    spine[:, sp - 5 - n:sp - 5, :3] = LIP_SPINE[:, down].transpose(1, 0, 2)
-    spine[:, sp - 5:sp - 2, :3] *= 0.25
-    a[:, :sp] = spine
-    a[:, sp - 2:sp, :3] = LED             # the seam
-    for i in range(12):                   # its light on the glass
-        s = 0.42 * np.exp(-i / 4)
-        a[:, sp + i, :3] = a[:, sp + i, :3] * (1 - s) + np.array(LED) * s
-    return outline(to_image(a), lw, lh)
+    a[:, sp:sp + 2, :3] *= 0.6            # the slab's shadow on the glass
+    im = to_image(a)
+
+    def box(d, q, inset, fill):
+        d.rounded_rectangle([inset * q, inset * q, (lw - inset) * q - 1,
+                             (lh - inset) * q - 1], (ROUND - inset) * q, fill)
+    paint(im, shape(w, h, lambda d, q: (box(d, q, 0, 255), box(d, q, 1, 0))),
+          EDGE, 0.95)
+    a = pixels(im)
+    a[:, :sp, :3] = slab(sp)              # it has its own worn outline
+    a[:, :sp, 3] = 255
+    return clip(to_image(a), shape(w, h, lambda d, q: box(d, q, 0, 255)))
+
+
+def menu():
+    """The slab, then clear glass with one hairline round it, brightest where
+    the glass meets the slab.
+    Slice spine + 14, 14 14 14: the faint light inside the edges fits there."""
+    lw, lh = MENU_SPINE + 14 + 32 + 14, 14 + SLAB_H + 14
+    w, h, sp = lw * S, lh * S, MENU_SPINE * S
+
+    def pane(d, q, inset, fill):          # square where it meets the slab
+        d.rounded_rectangle([(MENU_SPINE + inset) * q, inset * q,
+                             (lw - inset) * q - 1, (lh - inset) * q - 1],
+                            (ROUND - inset) * q, fill,
+                            corners=(False, True, True, False))
+    a = np.empty((h, w, 4))
+    yy, xx = np.mgrid[0:h, 0:w] + 0.5
+    left, right, ends = xx - sp, w - xx, np.minimum(yy, h - yy)
+    r = 14 * S
+    near = np.where((right < r) & (ends < r), r - np.hypot(r - right, r - ends),
+                    np.minimum(np.minimum(left, right), ends))
+    s = (np.clip(1 - near / r, 0, 1) ** 2)[..., None]   # 0 where it stretches
+    a[..., :3] = np.array(MENU_GLASS) * (1 - 0.22 * s) + np.array(LED) * 0.22 * s
+    a[..., 3:] = 158 + 24 * s
+    im = to_image(a)
+    paint(im, shape(w, h, lambda d, q: (pane(d, q, 0, 255),
+                                        pane(d, q, 1 / S, 0))),
+          [round(v * 0.72) for v in LED])
+    a = pixels(im)
+    a[:, sp] = LED + (255,)
+    a[:, :sp, :3] = slab(sp)              # it has its own worn outline
+    a[:, :sp, 3] = 255
+    return clip(to_image(a), shape(w, h, lambda d, q: d.rounded_rectangle(
+        [0, 0, lw * q - 1, lh * q - 1], ROUND * q, 255)))
+
+
+def menu_selected():
+    """The menu's chosen row: lit glass, fading to the right. Slices as
+    selected()."""
+    w, h = 64 * S, 16 * S
+    a = np.zeros((h, w, 4))
+    a[..., :3] = (84, 176, 66)
+    a[..., 3] = np.linspace(150, 70, w)
+    a[:1] = a[-1:] = a[:, -1:] = LED + (170,)
+    a[:, :3 * S - 1] = LED + (255,)
+    return to_image(a)
 
 
 def selected():
@@ -465,6 +567,8 @@ if __name__ == "__main__":
                                "hover", "pressed")):
         strip.paste(button("restore", state), (i * n, 0))
     save(strip, "restore-strip.png")
-    save(popup(), "popup.png")
+    save(popup(POPUP_SPINE), "popup.png")
+    save(menu(), "menu.png")
+    save(menu_selected(), "menu-selected.png")
     save(selected(), "popup-selected.png")
     print("art done")
