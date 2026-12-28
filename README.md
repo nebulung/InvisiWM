@@ -62,7 +62,7 @@ Milestone two:
   `trinitywm-ctl action "Close"`, `trinitywm-ctl windows`,
   `trinitywm-ctl popups`.
 
-Milestone three, in progress:
+Milestone three:
 - Keys written the Openbox way (`W-S-a`), as `Mod+Shift+A`, or PekWM's
   `"Mod4 Shift a"`.
 - Key chains such as `C-x` then `b`, nested without limit. A chroot chain
@@ -76,7 +76,7 @@ Milestone three, in progress:
 - Maximise (both ways or one), iconify, shade, fullscreen, and layers
   for always on top or below. Double-click a titlebar to maximise.
 
-Milestone six, in progress:
+Milestone six:
 - Workspaces shared by every monitor, in a grid, with names. Go to one by
   number, next or previous, by direction in the grid, or back to the last.
   Send a window to one, or take it along. Sticky windows show on all of
@@ -95,7 +95,7 @@ Milestone six, in progress:
 - `MonitorHook` runs a command when monitors come, go or change.
 - Themes can add a soft shadow around the frame, and under the title.
 
-Milestone S (running as your desktop), in progress:
+Milestone S (running as your desktop):
 - Screenshots and screen sharing (grim, xdg-desktop-portal-wlr), clipboard
   managers, night light (gamma), monitor set-up (wlr-randr, kanshi) and
   monitor power (wlopm).
@@ -110,6 +110,25 @@ Milestone S (running as your desktop), in progress:
 - Idle daemons (swayidle) see activity. Idle inhibitors (video players)
   count only while their window is shown, and never under the lock.
   `trinitywm-ctl session` shows the lock and inhibit state.
+
+Milestone seven:
+- Menus drawn by the theme: the root menu (right-click the desktop, or tap
+  Super), the window menu, the window list, and your own menus in
+  `menu.conf`, including pipe menus that run a command for their lines.
+  Menu lines can carry icons; number keys pick a line.
+- Search and command dialogs (Mod+F and Mod+R), drawn by the theme.
+- Texture parts: gradients, bevels and borders where a theme has no
+  picture, so a theme can be all numbers if it wants.
+- Wallpaper drawn by TrinityWM itself, per monitor and per workspace,
+  with a slideshow and crossfade. A theme may suggest one; your own
+  setting wins. The Wallpapers and Themes menus pick from the desktop.
+- Blur behind the glass: what shows through a frame, menu or popup is a
+  blurred copy of what is really behind it, degrading to frost where a
+  live blur can't run.
+- A Settings menu: focus, placement, snapping and more, set from the
+  menu and kept in `choices.conf`. The menu is the settings app.
+- Nostromo, the default theme: gunmetal and green glass. Everything
+  TrinityWM draws is skinnable, menus, dialogs, popups and bar included.
 
 Milestone Y (the systembar), basic:
 - `trinitywm-bar`, a separate program, runs along each monitor with a start
