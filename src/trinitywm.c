@@ -303,7 +303,13 @@ static void handle_ctl(void *data, const char *request,
 	const char *arg = strchr(request, ' ');
 	size_t verb_len = arg ? (size_t)(arg - request) : strlen(request);
 	arg = arg ? arg + 1 : "";
-	if (verb_len == 6 && strncmp(request, "action", 6) == 0) {
+	if (session_locked(server) &&
+			((verb_len == 6 && strncmp(request, "action", 6) == 0) ||
+			(verb_len == 4 && strncmp(request, "type", 4) == 0) ||
+			(verb_len == 7 && strncmp(request, "menukey", 7) == 0))) {
+		/* As with keys: nothing acts on the session behind the lock. */
+		ctl_printf(reply, "error: the session is locked\n");
+	} else if (verb_len == 6 && strncmp(request, "action", 6) == 0) {
 		struct action_list list;
 		char err[200];
 		if (!action_list_parse(&list, arg, ACTION_IN_CTL, err, sizeof(err))) {

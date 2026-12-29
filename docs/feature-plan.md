@@ -458,7 +458,8 @@ session.
 - Parsers (config, theme, menu) are the attack surface: bounds-checked, no
   unbounded string functions, oversized input rejected early.
 - Control socket: same user only, tight permissions, every command
-  validated as hostile.
+  validated as hostile. Audited Dec 29: whole requests only, limits on
+  clients and time, SO_PEERCRED, and no actions while locked.
 - Pixmap decoding: a maintained decoder, capped dimensions, header fields
   never trusted.
 - ASan + UBSan builds in CI, with the test suite run under them. Done

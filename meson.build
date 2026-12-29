@@ -128,6 +128,7 @@ icons_lib = static_library('icons', 'bar/icons.c',
 # The installed apps, for the systembar's start menu.
 apps_lib = static_library('apps', 'src/apps.c')
 action_lib = static_library('action', 'src/action.c')
+ctl_request_lib = static_library('ctl_request', 'src/ctl_request.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
 settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c',
     'src/wallpaper_conf.c', 'src/choices.c'],
@@ -140,7 +141,7 @@ trinitywm = executable('trinitywm',
    output_power_header, pointer_constraints_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
-  link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib, menu_lib],
+  link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib, menu_lib, ctl_request_lib],
   install: true,
 )
 
@@ -196,6 +197,8 @@ test('image', executable('test_image', 'tests/test_image.c',
 test('blur', executable('test_blur', ['tests/test_blur.c', 'src/blur_math.c'],
   dependencies: pixman))
 test('place', executable('test_place', ['tests/test_place.c', 'src/place.c']))
+test('ctl', executable('test_ctl', ['tests/test_ctl.c', 'src/ctl.c'],
+  dependencies: [wlroots, wayland_server], link_with: ctl_request_lib))
 test('snap', executable('test_snap', ['tests/test_snap.c', 'src/snap.c']))
 test('rules', executable('test_rules', ['tests/test_rules.c', 'src/rules.c', 'src/place.c'],
   link_with: conf_lib))
@@ -270,7 +273,7 @@ endforeach
 shared_library('vt_shim', 'tests/wm/vt-shim.c',
   dependencies: wlroots.partial_dependency(compile_args: true, includes: true))
 
-# Fuzzing the parsers (§19): config, actions, settings, menus and pipe
+# Fuzzing the parsers (§19): config, actions, control requests, settings, menus and pipe
 # menus, themes, pictures, apps' .desktop files, icon themes. The seeds are the real
 # files, plus a few of fuzz/corpus. With -Dfuzz=libfuzzer (clang) each is a libFuzzer program:
 # build/fuzz_conf -max_total_time=60 fuzz/corpus/... config/...
@@ -281,6 +284,7 @@ fuzz_targets = {
     src / 'config/menu.conf', src / 'config/quirks.conf',
     src / 'fuzz/corpus/conf']],
   'action': [[action_lib], [], [src / 'fuzz/corpus/action']],
+  'ctl': [[ctl_request_lib], [], [src / 'fuzz/corpus/ctl']],
   'settings': [[settings_lib, action_lib, conf_lib], [xkbcommon, cairo],
     [src / 'config/trinitywm.conf', src / 'config/quirks.conf']],
   'menu': [[menu_lib, action_lib, conf_lib], [], [src / 'config/menu.conf',

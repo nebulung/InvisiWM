@@ -110,6 +110,7 @@ Milestone S (running as your desktop):
 - Idle daemons (swayidle) see activity. Idle inhibitors (video players)
   count only while their window is shown, and never under the lock.
   `trinitywm-ctl session` shows the lock and inhibit state.
+- While locked, `trinitywm-ctl` refuses `action`, `type` and `menukey`.
 
 Milestone seven:
 - Menus drawn by the theme: the root menu (right-click the desktop, or tap

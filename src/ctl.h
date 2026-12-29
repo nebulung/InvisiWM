@@ -5,6 +5,10 @@
  * socket closes. The reply's first line is "ok" or "error: why"; more lines
  * may follow. The socket lives in $XDG_RUNTIME_DIR, which only the user can
  * open, and TRINITYWM_SOCK names it for programs TrinityWM starts.
+ *
+ * Every client is treated as hostile: another user's is refused, a request
+ * runs only if it arrived whole (ctl_request.h), and there is a limit on how
+ * many connect and how long each may take.
  */
 #ifndef TRINITYWM_CTL_H
 #define TRINITYWM_CTL_H

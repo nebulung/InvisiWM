@@ -64,7 +64,7 @@ jobs:
             -Db_lundef=false -Dc_args=-fno-sanitize-recover=undefined
           ninja -C fuzzbuild fuzz_conf fuzz_action fuzz_settings fuzz_menu \
             fuzz_theme fuzz_image fuzz_apps \
-            fuzz_icons
+            fuzz_icons fuzz_ctl
       - name: Fuzz each parser for two minutes
         env:
           ASAN_OPTIONS: detect_leaks=1
@@ -88,6 +88,7 @@ jobs:
           fuzz conf config/trinitywm.conf config/menu.conf config/quirks.conf \
             fuzz/corpus/conf
           fuzz action fuzz/corpus/action
+          fuzz ctl fuzz/corpus/ctl
           fuzz settings config/trinitywm.conf config/quirks.conf
           fuzz menu config/menu.conf fuzz/corpus/menu
           fuzz theme themes/smoke/theme.conf themes/nostromo/theme.conf \

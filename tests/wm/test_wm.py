@@ -1575,6 +1575,100 @@ def ctl_help(wm):
             wm.ctl(name)  # fails if it is unknown
 
 
+def ctl_connect(wm):
+    sock = socket.socket(socket.AF_UNIX)
+    sock.settimeout(TIMEOUT)
+    sock.connect(os.path.join(wm.dir, wm.find_socket()))
+    return sock
+
+
+def ctl_rest(sock):
+    """All that comes until the connection closes."""
+    got = b""
+    try:
+        while True:
+            data = sock.recv(65536)
+            if not data:
+                break
+            got += data
+    except ConnectionResetError:
+        pass  # closed with some of what we sent unread
+    sock.close()
+    return got
+
+
+@test('Workspaces { Count = "2" }')
+def ctl_hostile_requests(wm):
+    """A request runs only if it arrives whole: one that is too long, cut
+    off or holds a NUL is refused, not run up to there."""
+    def send(data, end=False):
+        sock = ctl_connect(wm)
+        try:
+            sock.sendall(data)
+            if end:
+                sock.shutdown(socket.SHUT_WR)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # refused before it was all sent
+        return ctl_rest(sock)
+    def shown():
+        return [l.split("\t")[0] for l in
+            wm.ctl("workspaces").splitlines()[1:] if "\tshown" in l]
+    goto = b"action GoToDesktop 2"
+    check(b"too long" in send(goto + b" " * 5000 + b"\n"), "too long")
+    check(b"too long" in send(b"x" * 200000), "far too long")
+    check(b"no newline" in send(goto, end=True), "cut off")
+    check(b"NUL" in send(goto + b"\0\n"), "with a NUL")
+    check(send(b"", end=True) == b"", "nothing at all")
+    check(send(b"\n").startswith(b"error: "), "an empty line")
+    check(shown() == ["1"], "a refused request ran")
+    # In pieces, or as long as may be, it is as good as any.
+    sock = ctl_connect(wm)
+    for c in goto + b"\n":
+        sock.sendall(bytes([c]))
+    check(ctl_rest(sock) == b"ok\n", "sent a byte at a time")
+    check(shown() == ["2"], "the whole request didn't run")
+    check(send(b"help" + b" " * 4091 + b"\n").startswith(b"ok\n"),
+        "the longest request")
+    # Gone without waiting for the answer.
+    for _ in range(50):
+        sock = ctl_connect(wm)
+        sock.sendall(b"windows\n")
+        sock.close()
+    wm.ctl("help")
+
+
+@test()
+def ctl_too_many(wm):
+    """Silent connections are limited in number, and closed after a while;
+    one that watches stays."""
+    watcher = ctl_connect(wm)
+    watcher.sendall(b"watch\n")
+    check(watcher.recv(64) == b"ok\n", "watch")
+    silent = []
+    refused = b""
+    while not refused and len(silent) < 100:
+        sock = ctl_connect(wm)
+        sock.settimeout(0.05)
+        try:
+            refused = sock.recv(256)
+            sock.close()
+        except socket.timeout:
+            sock.sendall(b"hel")  # never the rest
+            silent.append(sock)
+    check(refused == b"error: too many connections\n",
+        "%d silent connections, then %r" % (len(silent), refused))
+    for sock in silent:
+        sock.settimeout(TIMEOUT)
+        check(ctl_rest(sock) == b"", "a silent connection got an answer")
+    wm.ctl("reload")
+    got = b""
+    while b"reload\n" not in got:
+        data = watcher.recv(256)
+        check(data, "the watcher was dropped")
+        got += data
+    watcher.close()
+
+
 @test('Workspaces { Count = "2" }')
 def watch(wm):
     sock = socket.socket(socket.AF_UNIX)
@@ -1807,7 +1901,10 @@ def session_lock(wm):
     wait_for("the lock screen to get the keyboard", lambda:
         keyboard() == "lock")
     # Nothing can take it while locked.
-    wm.action("ForEach title=one { Focus }")
+    for request in (("action", "ForEach title=one { Focus }"),
+            ("type", "x"), ("menukey", "Down")):
+        check("session is locked" in wm.ctl(*request, fails=True),
+            "ctl %s ran while locked" % request[0])
     wm.open("two")
     panel.send("unpanel")
     panel.send("panel 0 1")
@@ -1829,7 +1926,7 @@ def session_lock(wm):
     wait_for("the lock to be abandoned", lambda:
         session_state(wm)["lock"] == "abandoned")
     check(keyboard() == "none", "the keyboard went somewhere when abandoned")
-    wm.action("ForEach title=one { Focus }")
+    wm.ctl("action", "ForEach title=one { Focus }", fails=True)
     check(keyboard() == "none", "Focus gave the keyboard away when abandoned")
     second = wm.client("second")
     second.send("lock")
@@ -1841,6 +1938,7 @@ def session_lock(wm):
     wait_for("the panel to get the keyboard back", lambda:
         keyboard() == "panel")
     check(layers(wm)[0][4] == "keyboard", "ctl layers disagrees")
+    wm.action("ForEach title=one { Focus }")  # allowed again
 
 
 @test()

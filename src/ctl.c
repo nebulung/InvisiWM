@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #define _GNU_SOURCE
 #include "ctl.h"
+#include "ctl_request.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -14,26 +15,42 @@
 #include <unistd.h>
 #include <wlr/util/log.h>
 
-#define MAX_REQUEST 4096
+/* Connections open at once, the watching ones too. */
+#define MAX_CLIENTS 32
+/* How long a client may take to send its request, and again to read the
+ * reply, in ms. */
+#define CLIENT_TIMEOUT 5000
+/* And then once more, in ms: see client_timeout. */
+#define CLIENT_GRACE 100
+/* How long to leave new connections waiting when one can't be accepted, such
+ * as with no file descriptors left, in ms. */
+#define ACCEPT_PAUSE 1000
 
 struct ctl {
 	struct wl_event_loop *loop;
 	struct wl_event_source *source;
+	struct wl_event_source *resume; /* the timer that ends an ACCEPT_PAUSE */
 	int fd;
 	char path[sizeof(((struct sockaddr_un *)0)->sun_path)];
 	ctl_handler handler;
 	void *data;
-	struct wl_list watchers; /* ctl_client.link */
+	struct wl_list clients; /* ctl_client.link */
+	int nclients;
 };
 
 struct ctl_client {
 	struct ctl *ctl;
 	struct wl_event_source *source;
+	struct wl_event_source *timer; /* NULL once watching */
 	int fd;
-	char buf[MAX_REQUEST];
+	char buf[CTL_MAX_REQUEST];
 	size_t len;
+	struct ctl_reply reply; /* what is left to send starts at sent */
+	size_t sent;
+	bool answered; /* the request is done; only the reply is left */
 	bool watching;
-	struct wl_list link; /* ctl.watchers, when watching */
+	bool late; /* in its CLIENT_GRACE */
+	struct wl_list link; /* ctl.clients */
 };
 
 void ctl_printf(struct ctl_reply *reply, const char *fmt, ...) {
@@ -60,41 +77,80 @@ void ctl_printf(struct ctl_reply *reply, const char *fmt, ...) {
 }
 
 static void client_close(struct ctl_client *client) {
-	if (client->watching) {
-		wl_list_remove(&client->link);
+	wl_list_remove(&client->link);
+	client->ctl->nclients--;
+	if (client->source) {
+		wl_event_source_remove(client->source);
 	}
-	wl_event_source_remove(client->source);
+	if (client->timer) {
+		wl_event_source_remove(client->timer);
+	}
 	close(client->fd);
+	free(client->reply.text);
 	free(client);
 }
 
-static void client_answer(struct ctl_client *client) {
-	struct ctl_reply reply = {0};
-	client->ctl->handler(client->ctl->data, client->buf, &reply);
-	if (reply.len == 0) {
-		ctl_printf(&reply, "ok\n");
-	}
-	/* Replies are small; the socket buffer takes them whole. A client that
-	 * never reads loses the rest rather than stalling the compositor. */
-	size_t off = 0;
-	while (off < reply.len) {
-		ssize_t n = send(client->fd, reply.text + off, reply.len - off,
-			MSG_DONTWAIT | MSG_NOSIGNAL);
-		if (n <= 0) {
-			break;
+/* Send what the socket takes now, and the rest when it takes more, so a slow
+ * reader neither stalls the compositor nor loses the end of a long reply. */
+static void client_send(struct ctl_client *client) {
+	while (client->sent < client->reply.len) {
+		ssize_t n = send(client->fd, client->reply.text + client->sent,
+			client->reply.len - client->sent, MSG_DONTWAIT | MSG_NOSIGNAL);
+		if (n < 0 && errno == EINTR) {
+			continue;
 		}
-		off += n;
+		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+			wl_event_source_fd_update(client->source, WL_EVENT_WRITABLE);
+			return;
+		}
+		if (n <= 0) {
+			client_close(client);
+			return;
+		}
+		client->sent += n;
 	}
-	free(reply.text);
-	if (reply.watch && off == reply.len) {
-		client->watching = true;
-		wl_list_insert(&client->ctl->watchers, &client->link);
+	if (!client->reply.watch) {
+		client_close(client);
 		return;
 	}
-	client_close(client);
+	client->watching = true;
+	wl_event_source_remove(client->timer);
+	client->timer = NULL;
+	wl_event_source_fd_update(client->source, WL_EVENT_READABLE);
 }
 
-static int client_readable(int fd, uint32_t mask, void *data) {
+/* Answer the request in buf, or refuse it as err says. */
+static void client_answer(struct ctl_client *client, const char *err) {
+	client->answered = true;
+	client->late = false;
+	if (err) {
+		ctl_printf(&client->reply, "error: %s\n", err);
+	} else {
+		client->ctl->handler(client->ctl->data, client->buf, &client->reply);
+		if (client->reply.len == 0) {
+			ctl_printf(&client->reply, "ok\n");
+		}
+	}
+	wl_event_source_timer_update(client->timer, CLIENT_TIMEOUT);
+	client_send(client);
+}
+
+static int client_timeout(void *data) {
+	struct ctl_client *client = data;
+	if (!client->late) {
+		/* If it was us that hung, its request may have been here all along:
+		 * timers run before sockets are read. */
+		client->late = true;
+		wl_event_source_timer_update(client->timer, CLIENT_GRACE);
+		return 0;
+	}
+	wlr_log(WLR_INFO, "Closed a trinitywm-ctl connection that did nothing for "
+		"%d ms", CLIENT_TIMEOUT);
+	client_close(client);
+	return 0;
+}
+
+static int client_ready(int fd, uint32_t mask, void *data) {
 	struct ctl_client *client = data;
 	if (mask & (WL_EVENT_HANGUP | WL_EVENT_ERROR)) {
 		client_close(client);
@@ -109,24 +165,44 @@ static int client_readable(int fd, uint32_t mask, void *data) {
 		}
 		return 0;
 	}
+	if (client->answered) {
+		client_send(client);
+		return 0;
+	}
 	ssize_t n = read(fd, client->buf + client->len,
-		sizeof(client->buf) - 1 - client->len);
+		sizeof(client->buf) - client->len);
 	if (n < 0 && (errno == EAGAIN || errno == EINTR)) {
 		return 0;
 	}
-	if (n <= 0 && client->len == 0) {
+	if (n < 0 || (n == 0 && client->len == 0)) {
 		client_close(client);
 		return 0;
 	}
-	client->len += n > 0 ? n : 0;
-	client->buf[client->len] = '\0';
-	char *nl = strchr(client->buf, '\n');
-	if (nl) {
-		*nl = '\0';
-	} else if (n > 0 && client->len < sizeof(client->buf) - 1) {
-		return 0; /* wait for the rest of the line */
+	client->len += n;
+	const char *err = NULL;
+	switch (ctl_request_check(client->buf, client->len, n == 0, &err)) {
+	case CTL_REQUEST_MORE:
+		break;
+	case CTL_REQUEST_READY:
+	case CTL_REQUEST_BAD:
+		client_answer(client, err);
+		break;
 	}
-	client_answer(client);
+	return 0;
+}
+
+/* The socket's file is ours alone and so is its folder, normally. This holds
+ * even where they aren't. */
+static bool same_user(int fd) {
+	struct ucred peer;
+	socklen_t len = sizeof(peer);
+	return getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &peer, &len) == 0 &&
+		len == sizeof(peer) && peer.uid == geteuid();
+}
+
+static int ctl_resume(void *data) {
+	struct ctl *ctl = data;
+	wl_event_source_fd_update(ctl->source, WL_EVENT_READABLE);
 	return 0;
 }
 
@@ -134,6 +210,27 @@ static int ctl_acceptable(int fd, uint32_t mask, void *data) {
 	struct ctl *ctl = data;
 	int cfd = accept4(fd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC);
 	if (cfd < 0) {
+		if (errno != EAGAIN && errno != EINTR && errno != ECONNABORTED) {
+			/* The connection still waits, so the socket stays readable:
+			 * without a pause this would run again at once, for ever. */
+			wlr_log_errno(WLR_ERROR, "trinitywm-ctl can't connect");
+			wl_event_source_fd_update(ctl->source, 0);
+			wl_event_source_timer_update(ctl->resume, ACCEPT_PAUSE);
+		}
+		return 0;
+	}
+	if (!same_user(cfd)) {
+		wlr_log(WLR_ERROR, "Refused another user on the control socket");
+		close(cfd);
+		return 0;
+	}
+	if (ctl->nclients >= MAX_CLIENTS) {
+		static const char full[] = "error: too many connections\n";
+		if (send(cfd, full, sizeof(full) - 1,
+				MSG_DONTWAIT | MSG_NOSIGNAL) < 0) {
+			wlr_log_errno(WLR_DEBUG, "trinitywm-ctl left");
+		}
+		close(cfd);
 		return 0;
 	}
 	struct ctl_client *client = calloc(1, sizeof(*client));
@@ -143,12 +240,17 @@ static int ctl_acceptable(int fd, uint32_t mask, void *data) {
 	}
 	client->ctl = ctl;
 	client->fd = cfd;
+	wl_list_insert(&ctl->clients, &client->link);
+	ctl->nclients++;
 	client->source = wl_event_loop_add_fd(ctl->loop, cfd, WL_EVENT_READABLE,
-		client_readable, client);
-	if (client->source == NULL) {
-		close(cfd);
-		free(client);
+		client_ready, client);
+	client->timer = wl_event_loop_add_timer(ctl->loop, client_timeout,
+		client);
+	if (client->source == NULL || client->timer == NULL) {
+		client_close(client);
+		return 0;
 	}
+	wl_event_source_timer_update(client->timer, CLIENT_TIMEOUT);
 	return 0;
 }
 
@@ -171,7 +273,7 @@ struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 		return NULL;
 	}
 	ctl->loop = loop;
-	wl_list_init(&ctl->watchers);
+	wl_list_init(&ctl->clients);
 	ctl->handler = handler;
 	ctl->data = data;
 	ctl->fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
@@ -188,9 +290,16 @@ struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 	if (ok) {
 		ctl->source = wl_event_loop_add_fd(loop, ctl->fd, WL_EVENT_READABLE,
 			ctl_acceptable, ctl);
+		ctl->resume = wl_event_loop_add_timer(loop, ctl_resume, ctl);
 	}
-	if (!ok || ctl->source == NULL) {
+	if (!ok || ctl->source == NULL || ctl->resume == NULL) {
 		wlr_log_errno(WLR_ERROR, "Can't open %s; no trinitywm-ctl", ctl->path);
+		if (ctl->source) {
+			wl_event_source_remove(ctl->source);
+		}
+		if (ctl->resume) {
+			wl_event_source_remove(ctl->resume);
+		}
 		if (ctl->fd >= 0) {
 			close(ctl->fd);
 		}
@@ -211,7 +320,10 @@ bool ctl_broadcast(struct ctl *ctl, const char *line) {
 	}
 	size_t len = strlen(line);
 	struct ctl_client *client, *tmp;
-	wl_list_for_each_safe(client, tmp, &ctl->watchers, link) {
+	wl_list_for_each_safe(client, tmp, &ctl->clients, link) {
+		if (!client->watching) {
+			continue;
+		}
 		ssize_t n = send(client->fd, line, len, MSG_DONTWAIT | MSG_NOSIGNAL);
 		if (n != (ssize_t)len) {
 			client_close(client);
@@ -227,10 +339,11 @@ void ctl_destroy(struct ctl *ctl) {
 		return;
 	}
 	struct ctl_client *client, *tmp;
-	wl_list_for_each_safe(client, tmp, &ctl->watchers, link) {
+	wl_list_for_each_safe(client, tmp, &ctl->clients, link) {
 		client_close(client);
 	}
 	wl_event_source_remove(ctl->source);
+	wl_event_source_remove(ctl->resume);
 	close(ctl->fd);
 	unlink(ctl->path);
 	free(ctl);

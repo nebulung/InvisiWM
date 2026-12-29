@@ -33,7 +33,7 @@ Done and green in CI on `46431b2`:
   The menu is the settings app.
 - **§19 CI and fuzzing** (`.github/workflows/ci.yml`): every push runs the
   tests under ASan and UBSan, and about 120 s of libFuzzer on each parser
-  (`fuzz/`: action, conf, image, menu, settings, theme; corpora in
+  (`fuzz/`: action, ctl, conf, image, menu, settings, theme; corpora in
   `fuzz/corpus/`). A crash uploads its input as the `fuzz-crashes` artifact.
   Fuzzing found and fixed nine parser bugs, each with a regression test.
 
@@ -94,7 +94,19 @@ Done and green in CI on `46431b2`:
 - **Tests on a GPU:** change `WLR_RENDERER` in `tests/wm/test_wm.py` to
   `gles2`; all pass on a VMware virtual GPU with `XWAYLAND_NO_GLAMOR=1`,
   which that GPU's driver needs.
-- **Still ahead:** the rest of §19 (ctl socket audit, milestone H).
+- **Control socket (H, step 1), done Dec 29:** `src/ctl_request.c` decides
+  when a request is whole; `src/ctl.c` limits clients (32, 5 s each), refuses
+  other users, and sends long replies as the client reads them. While locked,
+  `action`, `type` and `menukey` are refused (Stitch, Dec 29).
+- **Milestone H, still ahead:** step 2, check that tests cover pipe menus that
+  hang, print without end or crash (`src/menu_ui.c` already runs them without
+  waiting, kills them after 5 s and caps the output). Step 3, the main work:
+  decode pictures in a small helper program with memory and CPU limits and a
+  deadline, handing back pixels in shared memory; wallpapers in the
+  background, theme pictures and menu icons with a short wait; never decode in
+  the compositor instead. The bar is its own process and stays as it is.
+- **The Mint VM freezes** for 4 to 5 s now and then (seen Dec 29, VirtualBox).
+  A test there that counts wall time can fail for that alone.
 - **Bar problems seen on the laptop** (clipped Menu button, wide workspace
   buttons, task button showing "foot"): fixed, Stitch says (2026-12-29).
 
@@ -130,7 +142,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 |---|---|
 | `src/server.h` | The server's state, and the functions the files share |
 | `src/trinitywm.c` | Startup, loading and reloading files |
-| `src/ctl.c` | The `trinitywm-ctl` control socket |
+| `src/ctl.c`, `src/ctl_request.c` | The `trinitywm-ctl` control socket, and reading its requests |
 | `src/windows.c` | Focus, stacking, window states, tabs, rules, placement |
 | `src/run.c`, `src/action.c` | Action lists: parsing and running |
 | `src/keyboard.c`, `src/input.c`, `src/pointer.c` | Keys, pointer and seat, pointer constraints |
@@ -175,5 +187,5 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 ## Message to start the next chat with
 
 > Run git pull. Read HANDOFF.md, and milestone H and §19 in
-> docs/feature-plan.md. Show me a short plan for the control socket audit
-> before you change anything.
+> docs/feature-plan.md. Do step 2 of milestone H, then show me a short design
+> for the picture helper (step 3) before you build it.
