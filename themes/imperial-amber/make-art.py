@@ -25,7 +25,7 @@ BAR = 40                # titlebar height
 FOOT = 6                # bottom edge, as tall as its corners are round
 CELL = 40               # the logo's cell at the titlebar's left
 SYSBAR, STEP = 56, 6    # systembar height, and how far its left part rises
-LIP = 420               # where the raised part ends, just past four workspaces
+LIP = 292               # where the raised part ends, just past four workspaces
 
 
 def canvas(w, h):
@@ -224,7 +224,7 @@ def pane(fill, line, underline=False):
 
 def thumb(line, wide, dark):
     """The wallpaper, small, for a workspace. Its number is drawn on it."""
-    w, h = 62, 40
+    w, h = 30, 40
     wall = Image.open(HERE / "wallpaper.jpg").convert("RGB")
     cut = round(wall.height * w / h)
     x = (wall.width - cut) // 2
