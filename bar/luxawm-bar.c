@@ -237,6 +237,18 @@ static void run_action(const char *action) {
 	free(ctl(request));
 }
 
+/* What a workspace's button says: its name, or just its number if it has
+ * none of its own ("Workspace 3"). */
+static void label_workspace(struct workspace *w, int number, const char *name) {
+	char unnamed[32];
+	snprintf(unnamed, sizeof(unnamed), "Workspace %d", number);
+	if (strcmp(name, unnamed) == 0) {
+		snprintf(w->name, sizeof(w->name), "%d", number);
+	} else {
+		snprintf(w->name, sizeof(w->name), "%s", name);
+	}
+}
+
 static void read_workspaces(void) {
 	char *reply = ctl("workspaces");
 	if (!reply) {
@@ -254,7 +266,7 @@ static void read_workspaces(void) {
 		}
 		struct workspace *w = &app.workspaces[app.nworkspaces++];
 		w->shown = strncmp(shown + 1, "shown", 5) == 0;
-		snprintf(w->name, sizeof(w->name), "%s", name + 1);
+		label_workspace(w, atoi(line), name + 1);
 	}
 	free(reply);
 	app.redraw = true;
@@ -1918,11 +1930,11 @@ static int preview(const char *file, const char *theme_name, bool start) {
 		return write_preview(s, file);
 	}
 	wl_list_init(&app.tasks);
-	static const char *const names[] = {"1", "2", "3", "4"};
 	app.nworkspaces = 4;
 	for (int i = 0; i < 4; i++) {
-		snprintf(app.workspaces[i].name, sizeof(app.workspaces[i].name),
-			"%s", names[i]);
+		char name[32];
+		snprintf(name, sizeof(name), "Workspace %d", i + 1);
+		label_workspace(&app.workspaces[i], i + 1, name);
 		app.workspaces[i].shown = i == 0;
 	}
 	static const char *const titles[] = {"Terminal", "Files - Home",

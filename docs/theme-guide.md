@@ -431,7 +431,8 @@ in the order its own settings give (`bar.conf`). Each box takes the usual
 look keys: a `Picture` with `Slice` and `Fill`, or a texture (`Background`,
 `BorderColour` and the rest). A block the theme leaves out is drawn as
 shown in the last column, so a theme with no `Bar` block still gets a bar
-that matches its menus.
+that matches its menus. A workspace's button shows its name, or just its
+number if the user gave it none.
 
 | Block | Keys besides the look | Left out: drawn as |
 |---|---|---|

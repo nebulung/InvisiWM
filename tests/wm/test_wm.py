@@ -2721,6 +2721,43 @@ StartMenu { Background = "#203040c0" Width = "300" Height = "200" }
 """
 
 
+@test('General { Theme = "plain" }')
+def bar_workspaces(wm):
+    """A workspace's button says its name, or only its number if it has none:
+    four times "Workspace N" would fill half the bar."""
+    if not shutil.which("grim"):
+        print("      bar_workspaces skipped: needs grim")
+        return
+    theme = os.path.join(wm.dir, "config", "luxawm", "themes", "plain")
+    os.makedirs(theme)
+    with open(os.path.join(theme, "theme.conf"), "w") as f:
+        f.write('''Theme { Name = "Plain" Format = "2" }
+Frame { Border = "2 20 2 2" Focused { Background = "#405060" } }
+Bar { Background = "#0000ff" Height = "30" Padding = "0 0 0 0"
+    Spacing = "0" Font = "Sans 12px"
+    Workspace { Background = "#ff0000" Padding = "10 0 10 0"
+        Current { Background = "#00ff00" } } }
+''')
+    write_bar_conf(wm, 'Bar { Items = "Workspaces" }\n')
+    wm.ctl("reload")
+    start_bar(wm)
+    w, h, x, y = wait_for("the bar to map", lambda: bar_layer(wm))
+
+    def buttons():
+        """How far the four buttons reach, along their top row of pixels."""
+        width, _, pixel = screenshot(wm)
+        row = [pixel(i, y + 1) for i in range(width)]
+        if row[0] != b"\x00\xff\x00" or row[-1] != b"\x00\x00\xff":
+            return 0  # not drawn yet
+        return row.index(b"\x00\x00\xff")
+    wide = wait_for("the buttons", buttons)
+    check(wide <= 4 * 40, "four numbers take %d px" % wide)
+    wm.write_config('General { Theme = "plain" }\n'
+        'Workspaces { Names = "A name of its own" }')
+    wm.ctl("reload")
+    wait_for("the first one's name in full", lambda: buttons() > wide + 50)
+
+
 @test('General { Theme = "glassy" LiveBlur = "no" }')
 def bar_blur(wm):
     """The systembar and its start menu are another program's pictures, but
