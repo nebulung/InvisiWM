@@ -146,8 +146,8 @@ All are code-drawn with cairo paths, rounded_rectangle and linear/radial gradien
 - Space outside the frame: half = size/2 (≈radius+1); left = border + half − off_x, right = border + half + off_x, top = border + half − off_y, bottom = border + half + off_y, each at least the border (main:5236-5250). Corner slices use corner spaces (half±offset−3).
 - The shadow is painted first as a 9-slice (main:879-1085), engine on top. Shadow pixels lie outside the input extents, so they are click-through.
 
-## Mapping to TrinityWM (themes/reliquary/theme.conf, src/theme.c)
-| Emerald pixmap concept | TrinityWM concept |
+## Mapping to LuxaWM (themes/reliquary/theme.conf, src/theme.c)
+| Emerald pixmap concept | LuxaWM concept |
 |---|---|
 | active_/inactive_ image sets | Frame Focused/Unfocused |
 | inactive_use_active_pixmaps | omit Unfocused |
@@ -172,7 +172,7 @@ All are code-drawn with cairo paths, rounded_rectangle and linear/radial gradien
 | (no equivalent) | Frame MinimumSize, ImageScale |
 | procedural engines | missing |
 
-Importer note: TrinityWM's PNG alpha decides click-through, so a baked-in shadow needs ClickThrough above the shadow's peak alpha.
+Importer note: LuxaWM's PNG alpha decides click-through, so a baked-in shadow needs ClickThrough above the shadow's peak alpha.
 
 ## Licences
 - engines/{legacy,line,vrunner,oxygen,truglass,zootreeves,pixmap}.c: GPL v2 **or later** (header of each file).

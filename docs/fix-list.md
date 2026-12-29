@@ -1,7 +1,7 @@
 # Fix list: before milestone 6
 
 Written 2026-12-26 from reading the code at 77185b3. **Nothing here has been
-reproduced:** the review PC can't build TrinityWM. For each bug, reproduce it
+reproduced:** the review PC can't build LuxaWM. For each bug, reproduce it
 first, then fix it. If one turns out not to be real, say so and strike it out.
 
 One commit per item. Each must build, pass `meson test -C build` and run
@@ -15,11 +15,11 @@ fixed. `NextWindow` and `PreviousWindow` are on Alt+Tab and Alt+Shift+Tab, and
 on Mod+N and Mod+P, which also work nested (the user's choice). Two bugs not
 listed here were found and fixed on the way:
 
-- A fullscreen window getting focus back crashed TrinityWM.
+- A fullscreen window getting focus back crashed LuxaWM.
 - After Detach or AttachClientInNextFrame, no window counted as focused.
 
 ### 1. Reload can use a freed theme
-- **Where:** `reconfigure()` in `src/trinitywm.c`.
+- **Where:** `reconfigure()` in `src/luxawm.c`.
 - **Cause:** it calls `frame_set_theme()` only for windows in
   `server->views`, which holds mapped windows, then destroys the old theme. A
   window that is still opening, or was unmapped, keeps `frame->base` and
@@ -84,10 +84,10 @@ listed here were found and fixed on the way:
 
 - Ctrl+Alt+F-key really switches away, and switching back brings the picture,
   keyboard and mouse back.
-- No key or modifier is stuck after coming back, in TrinityWM or in an app.
+- No key or modifier is stuck after coming back, in LuxaWM or in an app.
 - It works during a drag, in a key chain and with a frozen app focused.
 
-**Item 2 done 2026-12-25** (`tests/wm/drag.sh`). Mouse only: TrinityWM has no
+**Item 2 done 2026-12-25** (`tests/wm/drag.sh`). Mouse only: LuxaWM has no
 touch input yet.
 
 **Item 3 done 2026-12-25** (`tests/wm/primary.sh`). A press now runs its own
@@ -126,9 +126,9 @@ window), A4 (monitor changes), holding Alt while cycling windows, focus after
 Detach, and all of section B. One bug was found and fixed on the way: a reload
 on a real terminal changed Mod from Super to Ctrl+Alt.
 
-No test covered `src/trinitywm.c`. Add one that starts TrinityWM with
+No test covered `src/luxawm.c`. Add one that starts LuxaWM with
 `WLR_BACKENDS=headless WLR_RENDERER=pixman`, opens test clients, drives it
-with `trinitywm-ctl` and checks `trinitywm-ctl windows`.
+with `luxawm-ctl` and checks `luxawm-ctl windows`.
 
 - Start from `tests/wm/`: a scripted Wayland client and the scripts used to
   reproduce section A. They print results but don't pass or fail yet.
@@ -137,13 +137,13 @@ with `trinitywm-ctl` and checks `trinitywm-ctl windows`.
 - Add a regression test for each bug in A that can be reached this way.
 - Run it with AddressSanitizer as well.
 
-## D. Split `src/trinitywm.c` (about 4,800 lines)
+## D. Split `src/luxawm.c` (about 4,800 lines)
 
 **Done 2026-12-25**, in two commits that change no behaviour. First,
 `view_impl` gained `is_dialog`, `get_parent` and `update_decoration`, so
 nothing outside `src/xdg.c` reaches into `struct xdg_view`. Then the code
 moved into `windows.c`, `run.c`, `keyboard.c`, `input.c`, `output.c` and
-`xdg.c`, sharing `server.h`; startup stayed in `trinitywm.c`. Each split file
+`xdg.c`, sharing `server.h`; startup stayed in `luxawm.c`. Each split file
 keeps tinywl's notice.
 
 Do it after C, so the tests catch mistakes. Move code only, with no behaviour
@@ -164,7 +164,7 @@ comment in `xdg_toplevel_request_maximize()`.
    passed: start and quit, switching to Cinnamon and back, no stuck keys,
    switching during a drag and with a frozen app, two layouts with Alt+Shift,
    Caps Lock kept over a reload, and the same look as nested. foot warns that
-   TrinityWM lacks cursor-shape, text-input and fractional-scale; these are
+   LuxaWM lacks cursor-shape, text-input and fractional-scale; these are
    missing features, not bugs.
 2. Milestone 6. Suggested, for the user to decide: move the Alt-Tab popup up
    from milestone 7.
@@ -193,7 +193,7 @@ the user from typing their password.
 - **Cause:** they clear the keyboard focus without asking `session_locked()`.
   It stays locked, but no key reaches the lock screen until it is clicked.
 - **Reproduce:** as in the `session_lock` test, but with no other window open.
-  Lock, then close the only window; `trinitywm-ctl session` should still say
+  Lock, then close the only window; `luxawm-ctl session` should still say
   `keyboard lock`. Again with only an exclusive panel (`panel 0 1`), then
   `unpanel`. The test misses it because a window is always open.
 - **Fix:** while locked, leave the keyboard alone.
@@ -210,7 +210,7 @@ on a flat wallpaper, after maximise, restore and an `xdotool` resize.
   windows get it on commit. The frame stays the old size until something else,
   such as a new title, redraws it.
 - **Reproduce:** open `xlogo`, run `ToggleMaximize`, and take a screenshot with
-  `grim`. `trinitywm-ctl windows` gives the window's size, not the frame's, so
+  `grim`. `luxawm-ctl windows` gives the window's size, not the frame's, so
   it looks right there.
 - **Fix:** update the frame whenever the size changes.
 - **Done when:** a test compares the drawn frame's size with the window's after
@@ -259,7 +259,7 @@ it does when written out.
   into `Rules`. Expect two rules, not one with both sets of settings.
 - **Fix:** give each block in a template its own new number when pasted.
 
-#### 7. A file can hang TrinityWM or use up its memory
+#### 7. A file can hang LuxaWM or use up its memory
 **Done.** What one file reads, stores and pastes is counted, and reading stops
 at about 20,000 entries or 16 MB with a warning. That also covers `INCLUDE`s
 that double, which this item missed. Only regular files of up to 1 MB are read;
@@ -267,7 +267,7 @@ that double, which this item missed. Only regular files of up to 1 MB are read;
 was searched to its end again for each of its lines; that is fixed too. The
 entry limit is that low because the theme, menu and rule loaders search every
 entry for each entry: the slowest theme found takes about 1.3 seconds.
-Breaks "no file may crash TrinityWM".
+Breaks "no file may crash LuxaWM".
 - **Where:** `use_template()` and `read_file()` in `src/conf.c`.
 - **Cause:** (a) templates that paste templates double at each step, with no
   limit on entries. Pipe menu output can do this too: `untrusted` stops only
@@ -316,7 +316,7 @@ the highest layer, the newest if there are several, before any window. The
 `layer_keyboard_next` test covers it.
 - **Where:** `layer_unfocus()` in `src/layer.c` never looks for another panel.
 - **Reproduce:** two test clients each send `panel 0 1`; the one with the
-  keyboard sends `unpanel`. `trinitywm-ctl layers` should show `keyboard` on the
+  keyboard sends `unpanel`. `luxawm-ctl layers` should show `keyboard` on the
   other.
 
 #### 11. A theme with no frame picture loses its title colours
@@ -328,9 +328,9 @@ be seen; it now looks like a focused one's.
 - **Reproduce:** in `tests/test_theme.c`, a theme with only
   `Title { Focused = "#ff0000" }`.
 
-#### 12. `trinitywm-ctl help` leaves out `layers` and `session`
+#### 12. `luxawm-ctl help` leaves out `layers` and `session`
 **Done.** The `ctl_help` test checks that every request is listed.
-- **Where:** the `help` reply in `src/trinitywm.c`.
+- **Where:** the `help` reply in `src/luxawm.c`.
 
 #### 13. A theme section pasted from a template is taken as missing
 **Done.** Reproduced on a loaded theme: pasted `Menu`, `Dialog` and `Bar` blocks

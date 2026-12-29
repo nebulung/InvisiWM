@@ -176,7 +176,7 @@ cairo_surface_t *image_load(const char *path, int max_side, char *err,
 		fclose(f);
 		return s;
 #else
-		snprintf(err, err_len, "a JPEG file, and this TrinityWM was built "
+		snprintf(err, err_len, "a JPEG file, and this LuxaWM was built "
 			"without JPEG support; use a PNG");
 		close(fd);
 		return NULL;

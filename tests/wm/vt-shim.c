@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Preloaded by vt.sh: TrinityWM gets a session although it runs nested, and
+/* Preloaded by vt.sh: LuxaWM gets a session although it runs nested, and
  * VT switches are logged instead of made. */
 #define _GNU_SOURCE
 #include <dlfcn.h>

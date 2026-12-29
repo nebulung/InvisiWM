@@ -138,7 +138,7 @@ static void test_no_fds(struct wl_event_loop *loop, struct ctl *ctl) {
 }
 
 int main(void) {
-	char dir[] = "/tmp/trinitywm-test-ctl.XXXXXX";
+	char dir[] = "/tmp/luxawm-test-ctl.XXXXXX";
 	if (!mkdtemp(dir)) {
 		perror(dir);
 		return 1;

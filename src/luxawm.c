@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * TrinityWM: a minimal compositor, adapted from tinywl (wlroots 0.17.1).
+ * LuxaWM: a minimal compositor, adapted from tinywl (wlroots 0.17.1).
  *
- * TrinityWM is free software under the GNU General Public License, version 2
+ * LuxaWM is free software under the GNU General Public License, version 2
  * or (at your option) any later version. See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -57,20 +57,20 @@ static void log_conf_warning(void *data, const char *name, int line,
 	}
 }
 
-/* Load the theme named in the settings: from ~/.config/trinitywm/themes/
+/* Load the theme named in the settings: from ~/.config/luxawm/themes/
  * first, then the themes in this source tree, then the installed ones. */
 void theme_dirs(char user[4096], const char *dirs[4]) {
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (xdg && xdg[0]) {
-		snprintf(user, 4096, "%s/trinitywm/themes", xdg);
+		snprintf(user, 4096, "%s/luxawm/themes", xdg);
 	} else {
-		snprintf(user, 4096, "%s/.config/trinitywm/themes",
+		snprintf(user, 4096, "%s/.config/luxawm/themes",
 			home ? home : "");
 	}
 	dirs[0] = user;
-	dirs[1] = TRINITYWM_SOURCE_THEMES;
-	dirs[2] = TRINITYWM_INSTALLED_THEMES;
+	dirs[1] = LUXAWM_SOURCE_THEMES;
+	dirs[2] = LUXAWM_INSTALLED_THEMES;
 	dirs[3] = NULL;
 }
 
@@ -84,7 +84,7 @@ static struct theme *load_theme(const char *name, int *problems) {
 }
 
 /* Read the system settings, then the user's on top: path, or
- * ~/.config/trinitywm/trinitywm.conf, then the quirks file's rules. The user's file holds only what they
+ * ~/.config/luxawm/luxawm.conf, then the quirks file's rules. The user's file holds only what they
  * change. Missing files mean the built-in defaults. */
 static void load_settings(struct settings *settings, const char *path,
 		bool nested, int *problems) {
@@ -93,17 +93,17 @@ static void load_settings(struct settings *settings, const char *path,
 		const char *xdg = getenv("XDG_CONFIG_HOME");
 		const char *home = getenv("HOME");
 		if (xdg && xdg[0]) {
-			snprintf(buf, sizeof(buf), "%s/trinitywm/trinitywm.conf", xdg);
+			snprintf(buf, sizeof(buf), "%s/luxawm/luxawm.conf", xdg);
 		} else {
-			snprintf(buf, sizeof(buf), "%s/.config/trinitywm/trinitywm.conf",
+			snprintf(buf, sizeof(buf), "%s/.config/luxawm/luxawm.conf",
 				home ? home : "");
 		}
 		path = buf;
 	}
 	struct conf conf;
 	conf_init(&conf);
-	const char *system[] = {TRINITYWM_SOURCE_CONFIG,
-		TRINITYWM_INSTALLED_CONFIG};
+	const char *system[] = {LUXAWM_SOURCE_CONFIG,
+		LUXAWM_INSTALLED_CONFIG};
 	for (size_t i = 0; i < 2; i++) {
 		if (conf_add_file(&conf, system[i], log_conf_warning, problems)) {
 			wlr_log(WLR_INFO, "System settings from %s", system[i]);
@@ -122,8 +122,8 @@ static void load_settings(struct settings *settings, const char *path,
 		wlr_log(WLR_INFO, "Menu choices from %s", choices);
 	}
 	/* Rules for apps that misbehave, after the user's own. */
-	const char *quirks[] = {TRINITYWM_SOURCE_QUIRKS,
-		TRINITYWM_INSTALLED_QUIRKS};
+	const char *quirks[] = {LUXAWM_SOURCE_QUIRKS,
+		LUXAWM_INSTALLED_QUIRKS};
 	for (size_t i = 0; i < 2; i++) {
 		if (conf_add_file(&conf, quirks[i], log_conf_warning, problems)) {
 			wlr_log(WLR_INFO, "Quirks from %s", quirks[i]);
@@ -139,21 +139,21 @@ static void load_settings(struct settings *settings, const char *path,
 		nested ? "nested: NestedModifier" : "Modifier");
 }
 
-/* Read the system menus, then the user's ~/.config/trinitywm/menu.conf;
+/* Read the system menus, then the user's ~/.config/luxawm/menu.conf;
  * a menu in the user's file replaces the system one of that name. */
 static void load_menus(struct menu_set *menus, int *problems) {
 	char user[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (xdg && xdg[0]) {
-		snprintf(user, sizeof(user), "%s/trinitywm/menu.conf", xdg);
+		snprintf(user, sizeof(user), "%s/luxawm/menu.conf", xdg);
 	} else {
-		snprintf(user, sizeof(user), "%s/.config/trinitywm/menu.conf",
+		snprintf(user, sizeof(user), "%s/.config/luxawm/menu.conf",
 			home ? home : "");
 	}
 	struct conf conf;
 	conf_init(&conf);
-	const char *system[] = {TRINITYWM_SOURCE_MENU, TRINITYWM_INSTALLED_MENU};
+	const char *system[] = {LUXAWM_SOURCE_MENU, LUXAWM_INSTALLED_MENU};
 	for (size_t i = 0; i < 2; i++) {
 		if (conf_add_file(&conf, system[i], log_conf_warning, problems)) {
 			wlr_log(WLR_INFO, "System menus from %s", system[i]);
@@ -169,7 +169,7 @@ static void load_menus(struct menu_set *menus, int *problems) {
 
 /* Read the settings and theme again. If either file has a mistake, nothing
  * changes: the old settings and theme stay, and the log says why. */
-static int reconfigure(struct trinitywm_server *server) {
+static int reconfigure(struct luxawm_server *server) {
 	wlr_log(WLR_INFO, "Reconfigure");
 	int problems = 0;
 	struct settings settings;
@@ -199,7 +199,7 @@ static int reconfigure(struct trinitywm_server *server) {
 	server->theme = theme;
 	workspaces_configure(server);
 	wallpaper_reload(server);
-	struct trinitywm_keyboard *keyboard;
+	struct luxawm_keyboard *keyboard;
 	wl_list_for_each(keyboard, &server->keyboards, link) {
 		configure_keyboard(server, keyboard->wlr_keyboard);
 	}
@@ -258,7 +258,7 @@ void pending_choice_free(struct pending_choice *c) {
 }
 
 void idle_reconfigure(void *data) {
-	struct trinitywm_server *server = data;
+	struct luxawm_server *server = data;
 	server->reconfigure_pending = false;
 	struct pending_choice *c = server->pending_choice;
 	server->pending_choice = NULL;
@@ -293,10 +293,10 @@ static const char *one_line(const char *text, char *buf, size_t size) {
 	return buf;
 }
 
-/* A request from trinitywm-ctl. */
+/* A request from luxawm-ctl. */
 static void handle_ctl(void *data, const char *request,
 		struct ctl_reply *reply) {
-	struct trinitywm_server *server = data;
+	struct luxawm_server *server = data;
 	while (*request == ' ') {
 		request++;
 	}
@@ -323,7 +323,7 @@ static void handle_ctl(void *data, const char *request,
 		int problems = reconfigure(server);
 		if (problems) {
 			ctl_printf(reply, "error: %d mistake%s in the settings or theme; "
-				"nothing changed (see TrinityWM's log)\n", problems,
+				"nothing changed (see LuxaWM's log)\n", problems,
 				problems == 1 ? "" : "s");
 		}
 	} else if (verb_len == 7 && strncmp(request, "windows", 7) == 0) {
@@ -442,7 +442,7 @@ static void handle_ctl(void *data, const char *request,
 		}
 	} else if (verb_len == 10 && strncmp(request, "wallpapers", 10) == 0) {
 		ctl_printf(reply, "ok\n");
-		struct trinitywm_output *output;
+		struct luxawm_output *output;
 		wl_list_for_each_reverse(output, &server->outputs, link) {
 			char line[4600];
 			wallpaper_describe(server, output, line, sizeof(line));
@@ -479,7 +479,7 @@ static void handle_ctl(void *data, const char *request,
 
 /* SIGTERM and SIGINT: leave cleanly, as the Exit action does. */
 static int handle_exit_signal(int signal, void *data) {
-	struct trinitywm_server *server = data;
+	struct luxawm_server *server = data;
 	wl_display_terminate(server->wl_display);
 	return 0;
 }
@@ -490,7 +490,7 @@ static int handle_sighup(int signal, void *data) {
 }
 
 /* wlroots aborts if anything still listens to what it destroys. */
-static void stop_listening(struct trinitywm_server *server) {
+static void stop_listening(struct luxawm_server *server) {
 	struct wl_listener *listeners[] = {
 		&server->layout_change, &server->new_output, &server->new_input,
 		&server->new_layer_surface, &server->new_xdg_toplevel,
@@ -508,7 +508,7 @@ static void stop_listening(struct trinitywm_server *server) {
 }
 
 /* Everything main() set up goes, whether or not the backend started. */
-static void shut_down(struct trinitywm_server *server) {
+static void shut_down(struct luxawm_server *server) {
 	ctl_destroy(server->ctl);
 	menu_finish_all(server);
 	dialog_finish_all(server);
@@ -548,7 +548,7 @@ static void shut_down(struct trinitywm_server *server) {
 }
 
 int main(int argc, char *argv[]) {
-	wlr_log_init(getenv("TRINITYWM_DEBUG") ? WLR_DEBUG : WLR_INFO, NULL);
+	wlr_log_init(getenv("LUXAWM_DEBUG") ? WLR_DEBUG : WLR_INFO, NULL);
 	char *startup_cmd = NULL;
 	char *config_path = NULL;
 	const char *usage = "Usage: %s [-c settings file] [-s startup command]\n";
@@ -572,11 +572,11 @@ int main(int argc, char *argv[]) {
 		return 0;
 	}
 
-	struct trinitywm_server server = {0};
+	struct luxawm_server server = {0};
 	server.chain = -1;
 	server.config_path = config_path;
 	/* Nested in another desktop if wlroots will open a window in it. Only
-	 * asked here: WAYLAND_DISPLAY is TrinityWM's own socket later on. */
+	 * asked here: WAYLAND_DISPLAY is LuxaWM's own socket later on. */
 	server.nested = getenv("WAYLAND_DISPLAY") || getenv("DISPLAY");
 	load_settings(&server.settings, config_path, server.nested, NULL);
 	if (!server.settings.keymap) {
@@ -822,7 +822,7 @@ int main(int argc, char *argv[]) {
 	server.ctl = ctl_create(wl_display_get_event_loop(server.wl_display),
 		socket, handle_ctl, &server);
 	if (server.ctl) {
-		setenv("TRINITYWM_SOCK", ctl_path(server.ctl), true);
+		setenv("LUXAWM_SOCK", ctl_path(server.ctl), true);
 	}
 	if (startup_cmd) {
 		spawn(startup_cmd);

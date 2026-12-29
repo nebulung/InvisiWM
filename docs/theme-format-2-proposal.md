@@ -101,7 +101,7 @@ parts exist; each code-drawn engine (line, legacy, oxygen, truglass, vrunner,
 zootreeves) needs its own port. The plan below stands for when it starts.
 
 - **Finding themes:** themes are folders in `~/.emerald/themes/<name>/`, plus
-  `.emerald` files placed in `~/.config/trinitywm/themes/`.
+  `.emerald` files placed in `~/.config/luxawm/themes/`.
 - **Archives:** a `.emerald` file is unpacked into a cache folder. The unpacker
   is our own, using libarchive. It only takes plain files with simple names,
   with no folders, links, `..` or absolute paths, and limits on size and file

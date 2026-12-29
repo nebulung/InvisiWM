@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<protocol name="trinitywm_glass_v1">
+<protocol name="luxawm_glass_v1">
   <copyright>
     SPDX-License-Identifier: GPL-2.0-or-later
   </copyright>
 
-  <description summary="blur behind TrinityWM's own panels">
-    How the systembar tells TrinityWM where its pictures are glass, so what
-    is behind them can be blurred. Private to TrinityWM's own programs: the
+  <description summary="blur behind LuxaWM's own panels">
+    How the systembar tells LuxaWM where its pictures are glass, so what
+    is behind them can be blurred. Private to LuxaWM's own programs: the
     standard ext-background-effect protocol would promise every app a blur,
-    and TrinityWM blurs only behind what it draws itself.
+    and LuxaWM blurs only behind what it draws itself.
   </description>
 
-  <interface name="trinitywm_glass_manager_v1" version="1">
+  <interface name="luxawm_glass_manager_v1" version="1">
     <request name="destroy" type="destructor">
       <description summary="done with it; glass already set stays"/>
     </request>

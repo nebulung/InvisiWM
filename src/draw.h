@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Drawing shared by popups and menus: theme boxes and lines of text. */
-#ifndef TRINITYWM_DRAW_H
-#define TRINITYWM_DRAW_H
+#ifndef LUXAWM_DRAW_H
+#define LUXAWM_DRAW_H
 
 #include <cairo.h>
 #include <pango/pangocairo.h>

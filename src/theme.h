@@ -9,8 +9,8 @@
  * All sizes are logical pixels (pixels on a normal screen). Pictures are
  * Cairo image surfaces, ImageScale times bigger than they are drawn.
  */
-#ifndef TRINITYWM_THEME_H
-#define TRINITYWM_THEME_H
+#ifndef LUXAWM_THEME_H
+#define LUXAWM_THEME_H
 
 #include <stdbool.h>
 #include <cairo.h>
@@ -289,7 +289,7 @@ struct theme {
 		struct theme_item item, selected;
 	} dialog;
 
-	/* The systembar, drawn by trinitywm-bar: a box (Bar) holding the
+	/* The systembar, drawn by luxawm-bar: a box (Bar) holding the
 	 * start button, the workspaces, a button for each window and the
 	 * clock, Spacing apart. A part the theme leaves out is drawn as its
 	 * Popup (the bar) or Menu.Item counterpart; Current and Focused left

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * TrinityWM. Windows: focus, stacking, states, tabs, rules and placement.
+ * LuxaWM. Windows: focus, stacking, states, tabs, rules and placement.
  *
- * Split from trinitywm.c, which was adapted from tinywl (wlroots 0.17.1).
+ * Split from luxawm.c, which was adapted from tinywl (wlroots 0.17.1).
  * See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -89,7 +89,7 @@ static void show_tab(struct view *view) {
 
 /* The window to focus when the focused one goes: the first in focus order
  * that is a shown tab and not iconified. */
-struct view *next_focus(struct trinitywm_server *server) {
+struct view *next_focus(struct luxawm_server *server) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
 		if (view == view->frame->view &&
@@ -100,14 +100,14 @@ struct view *next_focus(struct trinitywm_server *server) {
 	return NULL;
 }
 
-static void restack_fullscreen(struct trinitywm_server *server);
+static void restack_fullscreen(struct luxawm_server *server);
 
 void focus_view(struct view *view) {
 	/* Note: this function only deals with keyboard focus. */
 	if (view == NULL) {
 		return;
 	}
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	if (!server->cycle.stepping) {
 		cycle_end(server);
 	}
@@ -249,7 +249,7 @@ void lower_view(struct view *view) {
  * away from a game shows the window you went to. */
 
 static struct wlr_scene_tree *frame_layer_tree(struct view *view) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct frame *f = view->frame;
 	if (f->fullscreen) {
 		struct view *focus = focused_view(server);
@@ -261,7 +261,7 @@ static struct wlr_scene_tree *frame_layer_tree(struct view *view) {
 }
 
 /* Move fullscreen windows in or out of the top layer as focus changes. */
-static void restack_fullscreen(struct trinitywm_server *server) {
+static void restack_fullscreen(struct luxawm_server *server) {
 	struct view *v, *focus = focused_view(server);
 	wl_list_for_each(v, &server->views, link) {
 		if (v != v->frame->view || !v->frame->fullscreen) {
@@ -289,7 +289,7 @@ void focus_raise(struct view *view) {
 
 /* The focused view, which is always at the front of the list, or NULL:
  * none, or Unfocus took focus away. */
-struct view *focused_view(struct trinitywm_server *server) {
+struct view *focused_view(struct luxawm_server *server) {
 	if (wl_list_empty(&server->views)) {
 		return NULL;
 	}
@@ -298,7 +298,7 @@ struct view *focused_view(struct trinitywm_server *server) {
 }
 
 /* No window has the keyboard. */
-void unfocus_all(struct trinitywm_server *server) {
+void unfocus_all(struct luxawm_server *server) {
 	struct view *view = focused_view(server);
 	if (view) {
 		view->impl->set_activated(view, false);
@@ -353,7 +353,7 @@ bool view_is_covered(struct view *view) {
 }
 
 /* Whether a window's Enter focuses it: sloppy focus. */
-static bool focus_follows_mouse(struct trinitywm_server *server) {
+static bool focus_follows_mouse(struct luxawm_server *server) {
 	const struct mouse_binding *b = settings_find_mouse(&server->settings,
 		MOUSE_FRAME, MOUSE_ENTER, 0, 0);
 	for (size_t i = 0; b && i < b->actions.len; i++) {
@@ -381,7 +381,7 @@ static uint32_t context_edges(int context) {
 
 /* Start dragging view with the pointer: move it, or resize it from the
  * edge or corner clicked, or else the corner nearest the pointer. */
-void drag_view(struct trinitywm_server *server, struct view *view,
+void drag_view(struct luxawm_server *server, struct view *view,
 		bool resize, int context) {
 	if (!resize) {
 		start_grab(view, TINYWL_CURSOR_MOVE, 0);
@@ -404,7 +404,7 @@ void drag_view(struct trinitywm_server *server, struct view *view,
 
 /* The monitor a window is on: the one under its middle, or the nearest. */
 static struct wlr_output *view_output(struct view *view) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct wlr_box box = view_box(view);
 	double x, y;
 	wlr_output_layout_closest_point(server->output_layout, NULL,
@@ -443,7 +443,7 @@ static void save_geometry(struct view *view) {
 	}
 }
 
-/* A size TrinityWM picks (maximise, a rule's Geometry) rounded down to the
+/* A size LuxaWM picks (maximise, a rule's Geometry) rounded down to the
  * app's resize steps and aspect ratio, as a drag is: a terminal gets whole
  * character cells. Not for fullscreen, which covers the monitor. */
 static void fit_steps(struct view *view, int *width, int *height) {
@@ -556,7 +556,7 @@ void view_set_shaded(struct view *view, bool shaded) {
 /* After the focused window closes or is iconified: with sloppy focus the
  * window under the pointer, else the last one focused. RaiseAfterClose
  * says whether it is raised too. */
-void focus_fallback(struct trinitywm_server *server) {
+void focus_fallback(struct luxawm_server *server) {
 	struct view *next = NULL;
 	if (focus_follows_mouse(server)) {
 		double sx, sy;
@@ -588,7 +588,7 @@ void focus_fallback(struct trinitywm_server *server) {
 void view_iconify(struct view *view) {
 	foreign_sync(view->server);
 	view = view->frame->view;
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct frame *f = view->frame;
 	if (f->iconified || !view->mapped) {
 		return;
@@ -621,7 +621,7 @@ void view_iconify(struct view *view) {
  * steps follow is the one from the start: otherwise the second step would
  * lead back to the first window. Windows passed over go back to where they
  * were in the stacking, or to being iconified. */
-static void cycle_start(struct trinitywm_server *server) {
+static void cycle_start(struct luxawm_server *server) {
 	int n = 0;
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
@@ -643,7 +643,7 @@ static void cycle_start(struct trinitywm_server *server) {
 	server->cycle.active = true;
 }
 
-static struct view *cycle_view(struct trinitywm_server *server, int order) {
+static struct view *cycle_view(struct luxawm_server *server, int order) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
 		if (view->cycle_order == order) {
@@ -654,7 +654,7 @@ static struct view *cycle_view(struct trinitywm_server *server, int order) {
 }
 
 /* Every frame back to its place in the stacking at the start. */
-static void cycle_restack(struct trinitywm_server *server) {
+static void cycle_restack(struct luxawm_server *server) {
 	int n = wl_list_length(&server->frames);
 	for (int z = 1; z <= n; z++) {
 		struct frame *f;
@@ -668,7 +668,7 @@ static void cycle_restack(struct trinitywm_server *server) {
 
 /* Keep the window reached. It goes to the front of the focus order, and
  * the rest stay in the order they had. */
-void cycle_end(struct trinitywm_server *server) {
+void cycle_end(struct luxawm_server *server) {
 	if (!server->cycle.active) {
 		return;
 	}
@@ -690,7 +690,7 @@ void cycle_end(struct trinitywm_server *server) {
 
 /* Whether NextWindow can reach view: a frame counts once, as its shown
  * tab, and only on the workspace shown. */
-static bool cycle_reaches(struct trinitywm_server *server, struct view *view) {
+static bool cycle_reaches(struct luxawm_server *server, struct view *view) {
 	return view && view->mapped && view == view->frame->view &&
 		frame_here(server, view->frame);
 }
@@ -698,7 +698,7 @@ static bool cycle_reaches(struct trinitywm_server *server, struct view *view) {
 /* List the windows NextWindow steps through, in its order, picking out the
  * focused one. Shown only while the modifiers are held. Iconified windows
  * are in brackets, as in Openbox. */
-void cycle_popup_update(struct trinitywm_server *server) {
+void cycle_popup_update(struct luxawm_server *server) {
 	if (!server->cycle.active || !server->cycle.mods ||
 			!server->settings.cycle_popup) {
 		popup_hide(server->cycle_popup);
@@ -744,7 +744,7 @@ void cycle_popup_update(struct trinitywm_server *server) {
 /* Go to the next window in the focus order (step 1), or the previous one
  * (-1), iconified ones too. A frame counts once, as its shown tab. Returns
  * the window reached, or NULL if there is none. */
-struct view *cycle_step(struct trinitywm_server *server, int step) {
+struct view *cycle_step(struct luxawm_server *server, int step) {
 	if (!server->cycle.active) {
 		cycle_start(server);
 	}
@@ -771,7 +771,7 @@ struct view *cycle_step(struct trinitywm_server *server, int step) {
 		raise_view(to);
 	}
 	if (!server->cycle.mods) {
-		/* No modifier to wait for, as from trinitywm-ctl or a chain. */
+		/* No modifier to wait for, as from luxawm-ctl or a chain. */
 		cycle_end(server);
 	} else {
 		cycle_popup_update(server);
@@ -783,7 +783,7 @@ struct view *cycle_step(struct trinitywm_server *server, int step) {
 
 /* Every frame is made here and goes in destroy_frame(), so that a reload
  * can reach them all. */
-struct frame *new_frame(struct trinitywm_server *server,
+struct frame *new_frame(struct luxawm_server *server,
 		enum frame_layer layer, struct view *view, const struct theme *theme) {
 	struct frame *f = frame_create(server->layers[layer], view, theme);
 	f->workspace = server->workspace;
@@ -791,7 +791,7 @@ struct frame *new_frame(struct trinitywm_server *server,
 	return f;
 }
 
-void destroy_frame(struct trinitywm_server *server, struct frame *f) {
+void destroy_frame(struct luxawm_server *server, struct frame *f) {
 	forget_buttons(server, f);
 	wl_list_remove(&f->link);
 	if (server->tagged == f) {
@@ -815,7 +815,7 @@ void take_tab_out(struct view *view) {
  * frame's size and state. Its old frame goes if left empty. */
 void move_to_frame(struct view *view, struct frame *to,
 		struct view *after) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct frame *from = view->frame;
 	if (from == to) {
 		return;
@@ -948,7 +948,7 @@ struct place_box *other_frames(struct view *view, size_t *count) {
 	return others;
 }
 
-struct wlr_box output_box(struct trinitywm_server *server,
+struct wlr_box output_box(struct luxawm_server *server,
 		struct wlr_output *output) {
 	struct wlr_box area = {0};
 	if (output) {
@@ -960,7 +960,7 @@ struct wlr_box output_box(struct trinitywm_server *server,
 /* The active monitor, for popups and new panels: the one with the window
  * being moved, else the focused window's, else the pointer's, else the
  * first. */
-struct wlr_box active_output_box(struct trinitywm_server *server) {
+struct wlr_box active_output_box(struct luxawm_server *server) {
 	struct view *view = server->grabbed_view;
 	if (!view || server->cursor_mode == TINYWL_CURSOR_PASSTHROUGH) {
 		view = focused_view(server);
@@ -977,7 +977,7 @@ struct wlr_box active_output_box(struct trinitywm_server *server) {
 	struct wlr_output *output = wlr_output_layout_output_at(
 		server->output_layout, server->cursor->x, server->cursor->y);
 	if (!output && !wl_list_empty(&server->outputs)) {
-		struct trinitywm_output *o =
+		struct luxawm_output *o =
 			wl_container_of(server->outputs.prev, o, link);
 		output = o->wlr_output;
 	}
@@ -985,7 +985,7 @@ struct wlr_box active_output_box(struct trinitywm_server *server) {
 }
 
 /* Its name, or "" with no monitor. */
-const char *active_output_name(struct trinitywm_server *server) {
+const char *active_output_name(struct luxawm_server *server) {
 	struct wlr_box box = active_output_box(server);
 	struct wlr_output *output = wlr_output_layout_output_at(
 		server->output_layout, box.x + box.width / 2, box.y + box.height / 2);
@@ -994,12 +994,12 @@ const char *active_output_name(struct trinitywm_server *server) {
 
 /* The output a rule's Monitor names: a number from 1, in the order the
  * outputs came, or an output's name such as HDMI-A-1. */
-static struct wlr_output *find_monitor(struct trinitywm_server *server,
+static struct wlr_output *find_monitor(struct luxawm_server *server,
 		const char *spec) {
 	char *end;
 	long n = strtol(spec, &end, 10);
 	bool number = end != spec && *end == '\0';
-	struct trinitywm_output *o;
+	struct luxawm_output *o;
 	wl_list_for_each_reverse(o, &server->outputs, link) {
 		if (!wlr_output_layout_get(server->output_layout, o->wlr_output)) {
 			continue; /* Switched off. */
@@ -1014,7 +1014,7 @@ static struct wlr_output *find_monitor(struct trinitywm_server *server,
 /* Open a new window where the Placement list says (the rule's, else the
  * one in General): on its parent's screen, else the one PlaceOn picks. */
 void place_new_view(struct view *view, const struct rule_props *rp) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct view *parent = view_parent(view);
 
 	struct wlr_box area;
@@ -1030,7 +1030,7 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 		area = output_area(focused);
 	} else if (server->settings.place_on == SETTINGS_PLACE_ON_PRIMARY &&
 			!wl_list_empty(&server->outputs)) {
-		struct trinitywm_output *o =
+		struct luxawm_output *o =
 			wl_container_of(server->outputs.prev, o, link);
 		area = output_usable(server, o->wlr_output);
 	} else {
@@ -1086,7 +1086,7 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 /* Move a window to the monitor a rule names, at the same place relative
  * to it, unless it is there already. */
 static void move_to_monitor(struct view *view, const char *spec) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct wlr_output *output = find_monitor(server, spec);
 	if (!output) {
 		return; /* not plugged in: stay put */
@@ -1202,7 +1202,7 @@ static struct wlr_box outer_box(struct view *view) {
 
 /* Give a tab a frame of its own with these outside edges. */
 static void detach_to(struct view *view, struct wlr_box o) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct frame *from = view->frame;
 	struct frame *f = new_frame(server, from->layer, NULL, from->base);
 	f->layer = from->layer;
@@ -1252,7 +1252,7 @@ void view_detach(struct view *view, int split) {
 }
 
 /* The frame dir places on from in focus order, wrapping round. */
-struct frame *frame_rel(struct trinitywm_server *server,
+struct frame *frame_rel(struct luxawm_server *server,
 		struct frame *from, int dir) {
 	struct frame *frames[256];
 	int n = 0, cur = -1;
@@ -1275,7 +1275,7 @@ struct frame *frame_rel(struct trinitywm_server *server,
 /* A dragged tab let go: onto another frame it joins it, before the tab
  * under the pointer; onto its own titlebar it moves there; elsewhere it
  * gets a frame of its own. */
-void drop_tab(struct trinitywm_server *server) {
+void drop_tab(struct luxawm_server *server) {
 	struct view *view = server->grabbed_view;
 	if (!view || !view->mapped) {
 		return;
@@ -1323,7 +1323,7 @@ static bool new_takes_focus(struct view *view, const struct rule_props *rp) {
  * frame and focus. want_fullscreen and want_maximized are the states the
  * app asked for before it was shown. */
 void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	cycle_end(server);
 	/* A new window ends ToggleShowDesktop. */
 	show_desktop_end(server);
@@ -1414,7 +1414,7 @@ void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
 
 /* A window is hidden by its app. */
 void view_unmap(struct view *view) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 
 	cycle_end(server);
 	/* Reset the cursor mode if the grabbed view was unmapped. */

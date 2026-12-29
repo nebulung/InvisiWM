@@ -219,7 +219,7 @@ static void hide_shadow(struct frame *frame) {
 }
 
 /* Lay the shadow around a frame of this size. Not under a fullscreen or
- * fully maximised window, nor a window without TrinityWM's frame. */
+ * fully maximised window, nor a window without LuxaWM's frame. */
 static void update_shadow(struct frame *frame, int width, int height) {
 	const struct theme *theme = frame->theme;
 	int r = theme->shadow.radius;

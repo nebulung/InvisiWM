@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* PNG files, read with a size check first, for themes and menu icons. */
-#ifndef TRINITYWM_PNG_H
-#define TRINITYWM_PNG_H
+#ifndef LUXAWM_PNG_H
+#define LUXAWM_PNG_H
 
 #include <stddef.h>
 #include <cairo.h>

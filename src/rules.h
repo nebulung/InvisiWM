@@ -25,8 +25,8 @@
  *
  * Knows nothing about wlroots, so it can be tested alone.
  */
-#ifndef TRINITYWM_RULES_H
-#define TRINITYWM_RULES_H
+#ifndef LUXAWM_RULES_H
+#define LUXAWM_RULES_H
 
 #include <stdbool.h>
 #include "conf.h"

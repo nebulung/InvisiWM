@@ -85,11 +85,11 @@ jobs:
               -timeout=10 -rss_limit_mb=2048 -artifact_prefix=crashes/$name- \
               "corpus-$name"
           }
-          fuzz conf config/trinitywm.conf config/menu.conf config/quirks.conf \
+          fuzz conf config/luxawm.conf config/menu.conf config/quirks.conf \
             fuzz/corpus/conf
           fuzz action fuzz/corpus/action
           fuzz ctl fuzz/corpus/ctl
-          fuzz settings config/trinitywm.conf config/quirks.conf
+          fuzz settings config/luxawm.conf config/quirks.conf
           fuzz menu config/menu.conf fuzz/corpus/menu
           fuzz theme themes/smoke/theme.conf themes/nostromo/theme.conf \
             fuzz/corpus/theme

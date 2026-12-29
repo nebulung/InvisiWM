@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* trinitywm-ctl: send one request to a running TrinityWM and print the
- * reply. Exits 1 if the reply is an error, 2 if TrinityWM can't be reached.
+/* luxawm-ctl: send one request to a running LuxaWM and print the
+ * reply. Exits 1 if the reply is an error, 2 if LuxaWM can't be reached.
  */
 #define _DEFAULT_SOURCE
 #include <dirent.h>
@@ -13,10 +13,10 @@
 #include <unistd.h>
 
 static const char usage[] =
-	"Usage: trinitywm-ctl REQUEST...\n"
+	"Usage: luxawm-ctl REQUEST...\n"
 	"\n"
 	"  action \"LIST\"   run actions on the focused window, such as\n"
-	"                  trinitywm-ctl action \"Raise; Execute foot\"\n"
+	"                  luxawm-ctl action \"Raise; Execute foot\"\n"
 	"  windows         list the windows: id, focused, size and place,\n"
 	"                  states, app id, title. A window on a workspace\n"
 	"                  not shown has the state workspace=N\n"
@@ -28,26 +28,26 @@ static const char usage[] =
 	"                  picture's place, size and backdrop pieces\n"
 	"  session         lock state, who has the keyboard, idle inhibited\n"
 	"  reload          read the settings and theme again\n"
-	"  help            list the requests TrinityWM knows\n"
+	"  help            list the requests LuxaWM knows\n"
 	"\n"
-	"The socket is $TRINITYWM_SOCK, else the one for $WAYLAND_DISPLAY,\n"
-	"else the only trinitywm.*.sock in $XDG_RUNTIME_DIR.\n";
+	"The socket is $LUXAWM_SOCK, else the one for $WAYLAND_DISPLAY,\n"
+	"else the only luxawm.*.sock in $XDG_RUNTIME_DIR.\n";
 
 /* Find the socket. Returns false with a message printed if it can't. */
 static bool find_socket(char *path, size_t size) {
-	const char *env = getenv("TRINITYWM_SOCK");
+	const char *env = getenv("LUXAWM_SOCK");
 	if (env && env[0]) {
 		snprintf(path, size, "%s", env);
 		return true;
 	}
 	const char *dir = getenv("XDG_RUNTIME_DIR");
 	if (!dir || !dir[0]) {
-		fprintf(stderr, "trinitywm-ctl: XDG_RUNTIME_DIR is not set\n");
+		fprintf(stderr, "luxawm-ctl: XDG_RUNTIME_DIR is not set\n");
 		return false;
 	}
 	const char *display = getenv("WAYLAND_DISPLAY");
 	if (display && display[0] && !strchr(display, '/')) {
-		snprintf(path, size, "%s/trinitywm.%s.sock", dir, display);
+		snprintf(path, size, "%s/luxawm.%s.sock", dir, display);
 		if (access(path, F_OK) == 0) {
 			return true;
 		}
@@ -58,7 +58,7 @@ static bool find_socket(char *path, size_t size) {
 		struct dirent *e;
 		while ((e = readdir(d)) != NULL) {
 			size_t len = strlen(e->d_name);
-			if (strncmp(e->d_name, "trinitywm.", 10) == 0 && len > 15 &&
+			if (strncmp(e->d_name, "luxawm.", 10) == 0 && len > 15 &&
 					strcmp(e->d_name + len - 5, ".sock") == 0) {
 				if (found++ == 0) {
 					snprintf(path, size, "%s/%s", dir, e->d_name);
@@ -70,8 +70,8 @@ static bool find_socket(char *path, size_t size) {
 	if (found == 1) {
 		return true;
 	}
-	fprintf(stderr, found ? "trinitywm-ctl: several TrinityWMs are "
-		"running; set TRINITYWM_SOCK\n" : "trinitywm-ctl: TrinityWM is "
+	fprintf(stderr, found ? "luxawm-ctl: several LuxaWMs are "
+		"running; set LUXAWM_SOCK\n" : "luxawm-ctl: LuxaWM is "
 		"not running\n");
 	return false;
 }
@@ -88,13 +88,13 @@ int main(int argc, char **argv) {
 		int n = snprintf(request + len, sizeof(request) - len, "%s%s",
 			i > 1 ? " " : "", argv[i]);
 		if (n < 0 || (size_t)n >= sizeof(request) - len - 1) {
-			fprintf(stderr, "trinitywm-ctl: request too long\n");
+			fprintf(stderr, "luxawm-ctl: request too long\n");
 			return 2;
 		}
 		len += n;
 	}
 	if (strchr(request, '\n')) {
-		fprintf(stderr, "trinitywm-ctl: a request is one line\n");
+		fprintf(stderr, "luxawm-ctl: a request is one line\n");
 		return 2;
 	}
 	request[len++] = '\n';
@@ -105,11 +105,11 @@ int main(int argc, char **argv) {
 	}
 	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (fd < 0 || connect(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-		perror("trinitywm-ctl: can't connect");
+		perror("luxawm-ctl: can't connect");
 		return 2;
 	}
 	if (write(fd, request, len) != (ssize_t)len) {
-		perror("trinitywm-ctl: can't send");
+		perror("luxawm-ctl: can't send");
 		return 2;
 	}
 	char reply[4096];
@@ -124,7 +124,7 @@ int main(int argc, char **argv) {
 	}
 	close(fd);
 	if (first) {
-		fprintf(stderr, "trinitywm-ctl: no reply\n");
+		fprintf(stderr, "luxawm-ctl: no reply\n");
 		return 2;
 	}
 	return error ? 1 : 0;

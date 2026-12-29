@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * TrinityWM. Pointer constraints (locking or confining the pointer) and
+ * LuxaWM. Pointer constraints (locking or confining the pointer) and
  * relative pointer motion, for games and 3D apps.
  *
  * A constraint is live only while its surface has the keyboard and the
  * session is not locked, so switching windows by key, or a lock, frees the
  * pointer at once. It starts only once the pointer is over its surface and
- * inside its region. TrinityWM's own grabs (move, resize, key grabs) move
+ * inside its region. LuxaWM's own grabs (move, resize, key grabs) move
  * the pointer freely.
  */
 
@@ -16,13 +16,13 @@
 #include "server.h"
 
 struct constraint {
-	struct trinitywm_server *server;
+	struct luxawm_server *server;
 	struct wlr_pointer_constraint_v1 *wlr;
 	struct wl_listener set_region, destroy;
 };
 
 /* A locked pointer may say where the cursor should be when it is freed. */
-static void warp_to_hint(struct trinitywm_server *server,
+static void warp_to_hint(struct luxawm_server *server,
 		struct wlr_pointer_constraint_v1 *c) {
 	struct wlr_seat_pointer_state *ps = &server->seat->pointer_state;
 	if (c->type != WLR_POINTER_CONSTRAINT_V1_LOCKED ||
@@ -37,7 +37,7 @@ static void warp_to_hint(struct trinitywm_server *server,
 	wlr_seat_pointer_warp(server->seat, x, y);
 }
 
-static void deactivate(struct trinitywm_server *server) {
+static void deactivate(struct luxawm_server *server) {
 	struct wlr_pointer_constraint_v1 *c = server->active_constraint;
 	if (!c) {
 		return;
@@ -47,7 +47,7 @@ static void deactivate(struct trinitywm_server *server) {
 	wlr_pointer_constraint_v1_send_deactivated(c);   /* may destroy c */
 }
 
-static bool may_start(struct trinitywm_server *server,
+static bool may_start(struct luxawm_server *server,
 		struct wlr_pointer_constraint_v1 *c) {
 	struct wlr_seat_pointer_state *ps = &server->seat->pointer_state;
 	return ps->focused_surface == c->surface &&
@@ -55,7 +55,7 @@ static bool may_start(struct trinitywm_server *server,
 			(int)floor(ps->sx), (int)floor(ps->sy), NULL);
 }
 
-void pointer_constraint_update(struct trinitywm_server *server) {
+void pointer_constraint_update(struct luxawm_server *server) {
 	struct wlr_surface *focus = server->seat->keyboard_state.focused_surface;
 	struct wlr_pointer_constraint_v1 *c = NULL;
 	if (focus && !session_locked(server)) {
@@ -72,7 +72,7 @@ void pointer_constraint_update(struct trinitywm_server *server) {
 	}
 }
 
-void pointer_motion(struct trinitywm_server *server,
+void pointer_motion(struct luxawm_server *server,
 		struct wlr_input_device *device, uint32_t time_msec,
 		double dx, double dy, double dx_raw, double dy_raw) {
 	wlr_relative_pointer_manager_v1_send_relative_motion(
@@ -96,7 +96,7 @@ void pointer_motion(struct trinitywm_server *server,
 	wlr_cursor_move(server->cursor, device, dx, dy);
 }
 
-const char *pointer_state(struct trinitywm_server *server) {
+const char *pointer_state(struct luxawm_server *server) {
 	struct wlr_pointer_constraint_v1 *c = server->active_constraint;
 	return !c ? "free" :
 		c->type == WLR_POINTER_CONSTRAINT_V1_LOCKED ? "locked" : "confined";
@@ -121,7 +121,7 @@ static void constraint_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void new_constraint(struct wl_listener *listener, void *data) {
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, new_constraint);
 	struct wlr_pointer_constraint_v1 *wlr = data;
 	struct constraint *k = calloc(1, sizeof(*k));
@@ -138,13 +138,13 @@ static void new_constraint(struct wl_listener *listener, void *data) {
 }
 
 static void keyboard_focus_change(struct wl_listener *listener, void *data) {
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, constraint_focus_change);
 	(void)data;
 	pointer_constraint_update(server);
 }
 
-void pointer_init(struct trinitywm_server *server) {
+void pointer_init(struct luxawm_server *server) {
 	struct wl_display *d = server->wl_display;
 	server->relative_pointer_mgr = wlr_relative_pointer_manager_v1_create(d);
 	server->pointer_constraints = wlr_pointer_constraints_v1_create(d);
@@ -157,7 +157,7 @@ void pointer_init(struct trinitywm_server *server) {
 }
 
 /* At exit, after the clients are gone. */
-void pointer_finish(struct trinitywm_server *server) {
+void pointer_finish(struct luxawm_server *server) {
 	wl_list_remove(&server->new_constraint.link);
 	wl_list_remove(&server->constraint_focus_change.link);
 }

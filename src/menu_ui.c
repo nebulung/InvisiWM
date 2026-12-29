@@ -81,7 +81,7 @@ struct pipe_job {
 };
 
 struct menu_ui {
-	struct trinitywm_server *server;
+	struct luxawm_server *server;
 	struct level levels[MENU_DEPTH];
 	int depth;
 	unsigned view_id;           /* the window it was opened for, or 0 */
@@ -104,7 +104,7 @@ static bool never_accepts_input(struct wlr_scene_buffer *buffer,
 	return false;
 }
 
-static struct view *view_by_id(struct trinitywm_server *server,
+static struct view *view_by_id(struct luxawm_server *server,
 		unsigned id) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
@@ -152,7 +152,7 @@ static struct row *add_row(struct level *l, enum menu_item_kind kind,
 	return r;
 }
 
-/* A line of TrinityWM's own: text with its _ before the key letter, or
+/* A line of LuxaWM's own: text with its _ before the key letter, or
  * taken as it is if plain. */
 static void add_own(struct level *l, enum menu_item_kind kind,
 		const char *text, bool plain, const char *actions,
@@ -248,7 +248,7 @@ static void fill_windows(struct menu_ui *ui, struct level *l,
 }
 
 static void fill_send_to(struct menu_ui *ui, struct level *l) {
-	struct trinitywm_server *server = ui->server;
+	struct luxawm_server *server = ui->server;
 	for (int i = 0; i < server->workspace_count; i++) {
 		char buf[32], text[300], actions[32];
 		const char *name = workspace_name(server, i, buf, sizeof(buf));
@@ -301,7 +301,7 @@ static char *theme_title(const char *path) {
 	return name;
 }
 
-/* Every theme where TrinityWM looks for one, by name; a folder name found
+/* Every theme where LuxaWM looks for one, by name; a folder name found
  * twice is the first, as the theme loader takes it. Choosing one applies
  * it and keeps it. */
 static void fill_themes(struct menu_ui *ui, struct level *l) {
@@ -421,7 +421,7 @@ static void fill_settings(struct menu_ui *ui, struct level *l,
 		}
 		return;
 	}
-	const struct trinity_option *o = option_find(name + strlen(OPTION_MENU));
+	const struct luxa_option *o = option_find(name + strlen(OPTION_MENU));
 	if (!o) {
 		add_own(l, MENU_SEPARATOR, "No such setting", true, NULL, NULL, 0);
 		return;
@@ -521,9 +521,9 @@ static void fill_wallpaper_top(struct menu_ui *ui, struct level *l,
 	const char *config = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (config && config[0] == '/') {
-		snprintf(user, sizeof(user), "%s/trinitywm/wallpapers", config);
+		snprintf(user, sizeof(user), "%s/luxawm/wallpapers", config);
 	} else {
-		snprintf(user, sizeof(user), "%s/.config/trinitywm/wallpapers",
+		snprintf(user, sizeof(user), "%s/.config/luxawm/wallpapers",
 			home ? home : "");
 	}
 	struct wallpaper_props p = wallpaper_resolve(
@@ -625,7 +625,7 @@ static void fill_wallpaper_folder(struct level *l, const char *monitor,
  * each; and the menus under them. */
 static void fill_wallpapers(struct menu_ui *ui, struct level *l,
 		const char *name) {
-	struct trinitywm_server *server = ui->server;
+	struct luxawm_server *server = ui->server;
 	char monitor[128] = "", dir[4096] = "";
 	if (strncmp(name, WALLPAPER_MENU, strlen(WALLPAPER_MENU)) == 0) {
 		name += strlen(WALLPAPER_MENU);
@@ -635,7 +635,7 @@ static void fill_wallpapers(struct menu_ui *ui, struct level *l,
 		snprintf(dir, sizeof(dir), "%s", tab ? tab + 1 : "");
 	} else {
 		int count = wl_list_length(&server->outputs);
-		struct trinitywm_output *o;
+		struct luxawm_output *o;
 		if (count > 1) {
 			l->title = strdup("Wallpaper");
 			wl_list_for_each(o, &server->outputs, link) {
@@ -711,7 +711,7 @@ static void level_ready(struct level *l) {
 /* Fill l with the menu called name. False if there is none. */
 static bool fill_level(struct menu_ui *ui, struct level *l,
 		const char *name) {
-	struct trinitywm_server *server = ui->server;
+	struct luxawm_server *server = ui->server;
 	if (strcasecmp(name, "Window") == 0) {
 		fill_window(ui, l, view_by_id(server, ui->view_id));
 	} else if (strcasecmp(name, "Windows") == 0) {
@@ -1089,7 +1089,7 @@ static void close_from(struct menu_ui *ui, int index) {
 	}
 }
 
-static void destroy_ui(struct trinitywm_server *server) {
+static void destroy_ui(struct luxawm_server *server) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
 		return;
@@ -1103,7 +1103,7 @@ static void destroy_ui(struct trinitywm_server *server) {
 	server->menu = NULL;
 }
 
-void menu_close(struct trinitywm_server *server) {
+void menu_close(struct luxawm_server *server) {
 	if (server->menu) {
 		destroy_ui(server);
 		pointer_refresh_later(server);
@@ -1314,7 +1314,7 @@ static void open_submenu(struct menu_ui *ui, int index, int row,
 
 /* Do what line row of level index does. */
 /* Whether Ctrl is held: a line chosen with it leaves the menu open. */
-static bool ctrl_held(struct trinitywm_server *server) {
+static bool ctrl_held(struct luxawm_server *server) {
 	struct wlr_keyboard *kb = wlr_seat_get_keyboard(server->seat);
 	return kb && (wlr_keyboard_get_modifiers(kb) & WLR_MODIFIER_CTRL);
 }
@@ -1333,7 +1333,7 @@ static void activate(struct menu_ui *ui, int index, int row, bool keep) {
 		}
 		return;
 	}
-	struct trinitywm_server *server = ui->server;
+	struct luxawm_server *server = ui->server;
 	struct view *view = view_by_id(server,
 		r->view_id ? r->view_id : ui->view_id);
 	struct action_list actions;
@@ -1361,7 +1361,7 @@ static int submenu_timeout(void *data) {
 	return 0;
 }
 
-bool menu_show(struct trinitywm_server *server, const char *name,
+bool menu_show(struct luxawm_server *server, const char *name,
 		struct view *view) {
 	if (session_locked(server)) {
 		return false;
@@ -1417,7 +1417,7 @@ void menu_view_gone(struct view *view) {
 	}
 }
 
-void menu_finish_all(struct trinitywm_server *server) {
+void menu_finish_all(struct luxawm_server *server) {
 	destroy_ui(server);
 	menu_set_finish(&server->menus);
 }
@@ -1453,7 +1453,7 @@ static int find_mnemonic(const struct level *l, gunichar c, int *count) {
 	return found;
 }
 
-bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym,
+bool menu_key(struct luxawm_server *server, xkb_keysym_t sym,
 		bool ctrl) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
@@ -1554,7 +1554,7 @@ static int level_at(struct menu_ui *ui, double x, double y, int *row) {
 	return -1;
 }
 
-void menu_motion(struct trinitywm_server *server) {
+void menu_motion(struct luxawm_server *server) {
 	struct menu_ui *ui = server->menu;
 	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
 	if (index < 0) {
@@ -1580,7 +1580,7 @@ void menu_motion(struct trinitywm_server *server) {
 	}
 }
 
-bool menu_button(struct trinitywm_server *server,
+bool menu_button(struct luxawm_server *server,
 		struct wlr_pointer_button_event *event) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
@@ -1618,7 +1618,7 @@ bool menu_button(struct trinitywm_server *server,
 	return true;
 }
 
-void menu_scroll(struct trinitywm_server *server, int steps) {
+void menu_scroll(struct luxawm_server *server, int steps) {
 	struct menu_ui *ui = server->menu;
 	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
 	if (index < 0) {
@@ -1637,9 +1637,9 @@ void menu_scroll(struct trinitywm_server *server, int steps) {
 	redraw(ui, index);
 }
 
-/* ---- trinitywm-ctl ------------------------------------------------------ */
+/* ---- luxawm-ctl ------------------------------------------------------ */
 
-void menu_describe(struct trinitywm_server *server, struct ctl_reply *reply) {
+void menu_describe(struct luxawm_server *server, struct ctl_reply *reply) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
 		return;

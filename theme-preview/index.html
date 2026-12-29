@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TrinityWM: two looks</title>
+<title>LuxaWM: two looks</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -112,7 +112,7 @@ function draw(v){
  Object.assign(v.client.style,{left:L.m.l+"px",top:L.m.t+"px",width:v.w+"px",height:v.h+"px"});
 }
 function stack(){wins.forEach((v,i)=>{v.el.style.zIndex=i+1;draw(v)})}
-const TERM='<span class="dim">nebulung@mint</span> <span class="hi">~/trinitywm</span>\n$ ninja -C build\n[14/14] Linking target trinitywm\n$ ./build/trinitywm\n<span class="dim">theme loaded, 9 pieces</span>\n$ _';
+const TERM='<span class="dim">nebulung@mint</span> <span class="hi">~/luxawm</span>\n$ ninja -C build\n[14/14] Linking target luxawm\n$ ./build/luxawm\n<span class="dim">theme loaded, 9 pieces</span>\n$ _';
 const FILES='<span class="hi">themes</span>\nframe-top.png\nframe-left.png\nclose-normal.png\nclose-hover.png\ntheme.conf';
 function add(look,title,x,y,w,h,kind){const el=document.createElement("div");el.className="win";const cv=document.createElement("canvas"),client=document.createElement("div");client.className="client "+kind;client.innerHTML=kind=="files"?FILES:TERM;el.append(client,cv);desk.append(el);
  wins.push({look,title,x:Math.round(x),y:Math.round(y),w:Math.max(look.min[0],Math.round(w)),h:Math.max(look.min[1],Math.round(h)),el,cv,c:cv.getContext("2d"),client,kind,id:nextId++})}

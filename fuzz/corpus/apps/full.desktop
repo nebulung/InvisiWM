@@ -1,4 +1,4 @@
-# A made-up app with every key TrinityWM reads.
+# A made-up app with every key LuxaWM reads.
 [Desktop Entry]
 Type=Application
 Name=Hull Editor
@@ -12,7 +12,7 @@ Icon=hull-editor
 Path=/tmp
 Terminal=false
 Categories=GTK;Utility;TextEditor;
-OnlyShowIn=TrinityWM;
+OnlyShowIn=LuxaWM;
 NotShowIn=KDE;
 Actions=new;
 

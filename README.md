@@ -1,6 +1,6 @@
-# TrinityWM
+# LuxaWM
 
-> **Warning: unfinished.** TrinityWM is under active development and is not
+> **Warning: unfinished.** LuxaWM is under active development and is not
 > ready for daily use. Expect missing features, rough edges and breaking
 > changes. Don't rely on it as your only window manager yet.
 
@@ -11,7 +11,7 @@ PekWM's soul, Emerald's glass, Openbox's wisdom.
 Built on wlroots, GPL-2.0-or-later. PekWM, Emerald and Openbox source may
 be studied freely. Code is adapted only from files whose licence header
 allows "or later", keeping their notices and marking changes. See
-`TrinityWM.md` (the brief) and `HANDOFF.md` (current state).
+`LuxaWM.md` (the brief) and `HANDOFF.md` (current state).
 
 ## What works (milestone one)
 
@@ -20,7 +20,7 @@ allows "or later", keeping their notices and marking changes. See
   respected.
 - Server-side frames through xdg-decoration and KDE's older
   server-decoration protocol. An app that draws its own titlebar gets no
-  frame from TrinityWM, so it never has two.
+  frame from LuxaWM, so it never has two.
 - Frames are PNG pictures with real transparency, cut nine-slice style so
   corners never stretch, with separate focused and unfocused looks.
 - Title text in the theme's font, shortened with "..." and updated live.
@@ -47,20 +47,20 @@ allows "or later", keeping their notices and marking changes. See
 - Keyboard layout, variant, options and repeat, in the `Keyboard` section.
   A layout key left out uses its `XKB_DEFAULT_*` variable.
 - Shortcuts, Mod+drag, the terminal and the theme are set in
-  `~/.config/trinitywm/trinitywm.conf` (see `config/trinitywm.conf`).
+  `~/.config/luxawm/luxawm.conf` (see `config/luxawm.conf`).
 - Themes are folders with a `theme.conf` and PNGs. A missing or broken
-  file logs a warning and falls back; it never crashes TrinityWM.
+  file logs a warning and falls back; it never crashes LuxaWM.
 
 Milestone two:
 - Config files gain `//` and `/* */` comments, `$variables`, `INCLUDE`,
-  and `Define`/`@name` templates. The system `trinitywm.conf` is read
+  and `Define`/`@name` templates. The system `luxawm.conf` is read
   first, so your own file holds only your changes.
 - Bindings run action lists, such as `"Raise; Execute foot"`.
 - Reload with the Reconfigure action, `kill -HUP`, or
-  `trinitywm-ctl reload`. A file with a mistake changes nothing.
-- `trinitywm-ctl` runs actions, lists windows and reloads:
-  `trinitywm-ctl action "Close"`, `trinitywm-ctl windows`,
-  `trinitywm-ctl popups`.
+  `luxawm-ctl reload`. A file with a mistake changes nothing.
+- `luxawm-ctl` runs actions, lists windows and reloads:
+  `luxawm-ctl action "Close"`, `luxawm-ctl windows`,
+  `luxawm-ctl popups`.
 
 Milestone three:
 - Keys written the Openbox way (`W-S-a`), as `Mod+Shift+A`, or PekWM's
@@ -109,8 +109,8 @@ Milestone S (running as your desktop):
   "no"` turns it off.
 - Idle daemons (swayidle) see activity. Idle inhibitors (video players)
   count only while their window is shown, and never under the lock.
-  `trinitywm-ctl session` shows the lock and inhibit state.
-- While locked, `trinitywm-ctl` refuses `action`, `type` and `menukey`.
+  `luxawm-ctl session` shows the lock and inhibit state.
+- While locked, `luxawm-ctl` refuses `action`, `type` and `menukey`.
 
 Milestone seven:
 - Menus drawn by the theme: the root menu (right-click the desktop, or tap
@@ -120,7 +120,7 @@ Milestone seven:
 - Search and command dialogs (Mod+F and Mod+R), drawn by the theme.
 - Texture parts: gradients, bevels and borders where a theme has no
   picture, so a theme can be all numbers if it wants.
-- Wallpaper drawn by TrinityWM itself, per monitor and per workspace,
+- Wallpaper drawn by LuxaWM itself, per monitor and per workspace,
   with a slideshow and crossfade. A theme may suggest one; your own
   setting wins. The Wallpapers and Themes menus pick from the desktop.
 - Blur behind the glass: what shows through a frame, menu, popup, the
@@ -130,22 +130,22 @@ Milestone seven:
 - A Settings menu: focus, placement, snapping and more, set from the
   menu and kept in `choices.conf`. The menu is the settings app.
 - Nostromo, the default theme: gunmetal and green glass. Everything
-  TrinityWM draws is skinnable, menus, dialogs, popups and bar included.
+  LuxaWM draws is skinnable, menus, dialogs, popups and bar included.
 
 Milestone Y (the systembar), basic:
-- `trinitywm-bar`, a separate program, runs along each monitor with a start
+- `luxawm-bar`, a separate program, runs along each monitor with a start
   button, the workspaces, a button for each window and a
   clock. The login session starts it. Click a window's button to focus it,
   again to iconify it; middle-click closes it. Scroll over the workspaces to
   switch.
 - Its settings are `config/bar.conf` (copy the lines you change to
-  `~/.config/trinitywm/bar.conf`); its look is the theme's `Bar` blocks.
-  `trinitywm-ctl reload` reloads both.
+  `~/.config/luxawm/bar.conf`); its look is the theme's `Bar` blocks.
+  `luxawm-ctl reload` reloads both.
 - The start button, or the `ShowStartMenu` action on a key, opens the start
   menu: the installed apps by category. Type to search them; arrows, Tab,
   Enter and Esc work, and a click outside closes it. Right-click an app (or
   press the Menu key) to pin it; pins are kept in
-  `~/.config/trinitywm/pinned-apps`. The buttons along its bottom are set in
+  `~/.config/luxawm/pinned-apps`. The buttons along its bottom are set in
   `bar.conf`; its look is the theme's `StartMenu` blocks.
 
 ## Dependencies
@@ -157,7 +157,7 @@ Linux Mint 27 / Ubuntu 26.04, with wlroots 0.19 from the distribution:
         libcairo2-dev libpango1.0-dev libdrm-dev
 
 Tested with wlroots 0.19.2, Cairo 1.18.4, Pango 1.57.0 and Meson 1.10.1.
-TrinityWM needs wlroots 0.19 exactly: the wlroots API changes between
+LuxaWM needs wlroots 0.19 exactly: the wlroots API changes between
 releases. Linux Mint 22 and Ubuntu 24.04 have only wlroots 0.17; the last
 commit that builds with it is `1aa0c74`.
 
@@ -174,7 +174,7 @@ Redrawing the example theme's pictures needs Pillow (`python3-pil`).
     meson setup build
     ninja -C build
     meson test -C build
-    ./build/trinitywm -s foot
+    ./build/luxawm -s foot
 
 Inside an X11 or Wayland session this opens in a window. Click into it
 first. Run it from its own terminal rather than an editor's.
@@ -185,7 +185,7 @@ Nested, Mod is Ctrl+Alt, because Cinnamon takes Alt+drag and Super:
 |---|---|
 | Mod+Return | open a terminal |
 | Mod+Q | close the focused window |
-| Mod+Shift+E | quit TrinityWM |
+| Mod+Shift+E | quit LuxaWM |
 | Mod+1 to Mod+4, Mod+Left/Right | go to a workspace |
 | Mod+Shift+1 to Mod+Shift+4 | send the window to a workspace |
 | Alt+Tab or Mod+N | next window, minimised ones included; add Shift to Alt+Tab, or use Mod+P, to go back |
@@ -199,12 +199,12 @@ Or drag a window by its titlebar, resize it from its edges, and close it
 with its Close button. Closing the nested window also quits.
 
 Options: `-c FILE` reads another settings file, `-s COMMAND` runs a
-command at startup. Set `TRINITYWM_DEBUG=1` for wlroots' debug log.
+command at startup. Set `LUXAWM_DEBUG=1` for wlroots' debug log.
 
-`build/trinitywm-ctl help` lists what it can do. From outside the nested
-window it finds TrinityWM by itself when only one is running.
+`build/luxawm-ctl help` lists what it can do. From outside the nested
+window it finds LuxaWM by itself when only one is running.
 
-`ninja -C build install` installs the program, `trinitywm-ctl`, the
+`ninja -C build install` installs the program, `luxawm-ctl`, the
 system settings file, the Smoke theme and the session files below,
 under the Meson prefix (`/usr/local` by default).
 
@@ -216,19 +216,19 @@ log back into.
     meson setup build --prefix=/usr --wipe
     ninja -C build && sudo ninja -C build install
 
-Then pick TrinityWM on the login screen. Display managers look for
+Then pick LuxaWM on the login screen. Display managers look for
 sessions in `/usr/share/wayland-sessions`, which is why the prefix is
-`/usr`; with `/usr/local`, copy `trinitywm.desktop` there yourself. From a
-text console, run `start-trinitywm`.
+`/usr`; with `/usr/local`, copy `luxawm.desktop` there yourself. From a
+text console, run `start-luxawm`.
 
-`start-trinitywm` sets `XDG_CURRENT_DESKTOP=TrinityWM:wlroots` and the
+`start-luxawm` sets `XDG_CURRENT_DESKTOP=LuxaWM:wlroots` and the
 other session variables, hands `WAYLAND_DISPLAY` and `DISPLAY` to systemd
-and D-Bus so portals find the session, runs `~/.config/trinitywm/start` if
+and D-Bus so portals find the session, runs `~/.config/luxawm/start` if
 it is executable (put your panel, wallpaper and idle daemon there), then
 the XDG autostart entries.
 
 For screenshots and screen sharing install `xdg-desktop-portal-wlr`;
-`trinitywm-portals.conf` routes them to it and everything else to the GTK
+`luxawm-portals.conf` routes them to it and everything else to the GTK
 portal. A typical `start`:
 
     #!/bin/sh
@@ -244,11 +244,11 @@ is in `/run/user/$UID`) to unlock it.
 
 ## Themes
 
-TrinityWM looks for the theme named in the settings (`Theme = "..."`) in
-`~/.config/trinitywm/themes/<name>/`, then in this source tree's `themes/`
+LuxaWM looks for the theme named in the settings (`Theme = "..."`) in
+`~/.config/luxawm/themes/<name>/`, then in this source tree's `themes/`
 folder, then in the installed themes. `docs/theme-reference.conf`
 explains every key. Copy that folder, rename it, change its pictures or
-numbers, and restart TrinityWM to see the change.
+numbers, and restart LuxaWM to see the change.
 
 One theme is included: Smoke, a plain sheet of dark glass and the default.
 Its pictures are drawn by the `make-art.py` in its folder.
@@ -256,9 +256,10 @@ Its pictures are drawn by the `make-art.py` in its folder.
 ## Credits
 
 The compositor started from tinywl (wlroots 0.17.1), whose MIT notice is
-kept at the top of `src/trinitywm.c` and of the files split from it.
+kept at the top of `src/luxawm.c` and of the files split from it.
 The protocol files in `protocols/` come from wlroots 0.17.1 and keep
 their own notices.
 
-Credits and inspiration: PekWM, Emerald, and Openbox. TrinityWM is not
-affiliated with the Trinity Desktop Environment.
+Credits and inspiration: PekWM, Emerald, and Openbox. LuxaWM was
+called TrinityWM until December 2026; it was never affiliated with the
+Trinity Desktop Environment.

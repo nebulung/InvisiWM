@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Pictures for wallpapers: PNG always, JPEG when TrinityWM was built with
+/* Pictures for wallpapers: PNG always, JPEG when LuxaWM was built with
  * libjpeg. */
-#ifndef TRINITYWM_IMAGE_H
-#define TRINITYWM_IMAGE_H
+#ifndef LUXAWM_IMAGE_H
+#define LUXAWM_IMAGE_H
 
 #include <stdbool.h>
 #include <stddef.h>

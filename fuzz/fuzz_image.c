@@ -13,7 +13,7 @@
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 	static char path[64];
 	if (!path[0]) {
-		snprintf(path, sizeof(path), "/tmp/trinitywm-fuzz-image-XXXXXX");
+		snprintf(path, sizeof(path), "/tmp/luxawm-fuzz-image-XXXXXX");
 		int fd = mkstemp(path);
 		if (fd < 0) {
 			path[0] = '\0';

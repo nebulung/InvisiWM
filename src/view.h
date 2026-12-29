@@ -4,8 +4,8 @@
  * Window management and frames only use these functions, never xdg-shell
  * directly, so XWayland windows can be added later as a second set of them.
  */
-#ifndef TRINITYWM_VIEW_H
-#define TRINITYWM_VIEW_H
+#ifndef LUXAWM_VIEW_H
+#define LUXAWM_VIEW_H
 
 #include <stdbool.h>
 #include <wayland-server-core.h>
@@ -48,7 +48,7 @@ struct view_impl {
 	void (*constrain_size)(struct view *view, int *width, int *height);
 	/* Its parent, if that is mapped; otherwise NULL. */
 	struct view *(*get_parent)(struct view *view);
-	/* Decide again whether it gets TrinityWM's frame, as after its rule's
+	/* Decide again whether it gets LuxaWM's frame, as after its rule's
 	 * Decor changes. */
 	void (*update_decoration)(struct view *view);
 	/* Optional: the window moved on screen. X11 windows must be told. */
@@ -57,8 +57,8 @@ struct view_impl {
 
 struct view {
 	const struct view_impl *impl;
-	struct trinitywm_server *server;
-	unsigned int id;                   /* for trinitywm-ctl; never reused */
+	struct luxawm_server *server;
+	unsigned int id;                   /* for luxawm-ctl; never reused */
 	struct wl_list link;               /* server->views, front first */
 	int cycle_order;                   /* its place in the focus order when
 	                                    * NextWindow started, from 0 */
@@ -66,7 +66,7 @@ struct view {
 	struct wl_list tab_link;           /* frame->views, in tab order */
 	struct wlr_scene_tree *content;    /* the app's own surfaces */
 	bool mapped;
-	bool decorated;                    /* the app wants TrinityWM's frame */
+	bool decorated;                    /* the app wants LuxaWM's frame */
 	bool marked;                       /* for AttachMarked */
 	int rule_decor;                    /* -1, or a rule's Decor: 0 or 1 */
 	char *group;                       /* a rule's Group, or NULL */

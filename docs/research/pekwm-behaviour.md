@@ -1,7 +1,7 @@
 # PekWM non-theme survey (behaviour)
 
 Source: HEAD 2026-01-03. Read only, nothing built or run. Paths: `src/` unless they start `data/`, `doc/`, `test/`. Licence: headers say "GNU GPL", see LICENSE (v2); none say "or later", so study only, do not copy.
-Marks: **[T]** take into TrinityWM · **[A]** adapt (idea ports, mechanism changes) · **[X]** X11-only, skip.
+Marks: **[T]** take into LuxaWM · **[A]** adapt (idea ports, mechanism changes) · **[X]** X11-only, skip.
 "Not verified" = bugs below come from reading code, not from running it.
 
 ## 0. Licences
@@ -215,7 +215,7 @@ File `data/autoproperties`; code `wm/AutoProperties.cc`.
 - [T] Scale factor for all WM UI, runtime-adjustable (`WmSet Scale`). Wayland: per-output scale plus this.
 - [T] Tests: system tests in Plux drive a real WM (`test/system/*.plux`); unit tests for parser/geometry/autoprops (`test/test_*.hh`).
 
-## Suggested priority for TrinityWM
+## Suggested priority for LuxaWM
 1. Frame/client split with tabs; action list + single parser shared by keys, mouse, menus, CLI.
 2. Context-based mouse bindings; key chains.
 3. Autoprops (app_id/title), placement fallback list, attract/resist snapping.

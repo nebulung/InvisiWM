@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Wallpapers: TrinityWM's own, one per monitor and workspace.
+/* Wallpapers: LuxaWM's own, one per monitor and workspace.
  *
- * In trinitywm.conf:
+ * In luxawm.conf:
  *
  *   Wallpaper {                  # every monitor, every workspace
  *       Image  = "~/Pictures/hull.jpg"
@@ -23,8 +23,8 @@
  * just the colour. A theme may suggest a wallpaper in its own Wallpaper
  * section; the user's settings win over it. A picture that can't be read
  * leaves the colour, never black and never a crash. */
-#ifndef TRINITYWM_WALLPAPER_H
-#define TRINITYWM_WALLPAPER_H
+#ifndef LUXAWM_WALLPAPER_H
+#define LUXAWM_WALLPAPER_H
 
 #include <stdbool.h>
 #include <stdlib.h>

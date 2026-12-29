@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The start menu: what it holds, where each part is, how it is drawn and
  * what keys do in it. No Wayland here, so it can be tested and previewed
- * without a display; trinitywm-bar.c gives it a window. All lengths are in
+ * without a display; luxawm-bar.c gives it a window. All lengths are in
  * logical pixels. */
-#ifndef TRINITYWM_START_MENU_H
-#define TRINITYWM_START_MENU_H
+#ifndef LUXAWM_START_MENU_H
+#define LUXAWM_START_MENU_H
 
 #include <cairo.h>
 #include <stdbool.h>

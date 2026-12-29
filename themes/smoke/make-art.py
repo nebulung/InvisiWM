@@ -4,7 +4,7 @@
 
 Run it with:  python3 make-art.py
 It needs only Pillow (on Mint or Ubuntu: the python3-pil package) and writes
-the PNGs next to itself, replacing older ones. Original TrinityWM artwork.
+the PNGs next to itself, replacing older ones. Original LuxaWM artwork.
 """
 
 from pathlib import Path

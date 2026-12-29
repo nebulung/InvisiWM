@@ -49,7 +49,7 @@ static void handle_close(struct wl_listener *listener, void *data) {
 }
 
 static struct foreign_toplevel *foreign_create(struct view *view) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	struct foreign_toplevel *ft = calloc(1, sizeof(*ft));
 	if (!ft) {
 		return NULL;
@@ -90,7 +90,7 @@ void foreign_view_gone(struct view *view) {
 }
 
 static void update(struct view *view, struct view *focused) {
-	struct trinitywm_server *server = view->server;
+	struct luxawm_server *server = view->server;
 	if (!view->foreign) {
 		view->foreign = foreign_create(view);
 		if (!view->foreign) {
@@ -137,7 +137,7 @@ static void update(struct view *view, struct view *focused) {
 }
 
 static void sync_idle(void *data) {
-	struct trinitywm_server *server = data;
+	struct luxawm_server *server = data;
 	server->foreign_idle = NULL;
 	/* The bar, and anything else watching the control socket. */
 	ctl_broadcast(server->ctl, "changed\n");
@@ -157,7 +157,7 @@ static void sync_idle(void *data) {
 }
 
 /* Something about the windows changed: tell taskbars soon. */
-void foreign_sync(struct trinitywm_server *server) {
+void foreign_sync(struct luxawm_server *server) {
 	if (!server->foreign_mgr || server->foreign_idle) {
 		return;
 	}
@@ -166,7 +166,7 @@ void foreign_sync(struct trinitywm_server *server) {
 }
 
 /* A monitor is going: forget it, so it is never named again. */
-void foreign_output_gone(struct trinitywm_server *server,
+void foreign_output_gone(struct luxawm_server *server,
 		struct wlr_output *output) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
@@ -179,7 +179,7 @@ void foreign_output_gone(struct trinitywm_server *server,
 	foreign_sync(server);
 }
 
-void foreign_init(struct trinitywm_server *server) {
+void foreign_init(struct luxawm_server *server) {
 	server->foreign_mgr =
 		wlr_foreign_toplevel_manager_v1_create(server->wl_display);
 }

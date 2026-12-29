@@ -7,11 +7,11 @@
 
 #include "server.h"
 #include "blur.h"
-#include "trinitywm-glass-v1-protocol.h"
+#include "luxawm-glass-v1-protocol.h"
 
 struct layer_surface {
 	struct wl_list link; /* server->layer_surfaces */
-	struct trinitywm_server *server;
+	struct luxawm_server *server;
 	struct wlr_layer_surface_v1 *wlr;
 	struct wlr_scene_layer_surface_v1 *scene;
 	/* Its popups, such as a panel's menus: above the windows whatever
@@ -25,9 +25,9 @@ struct layer_surface {
 	struct wl_listener map, unmap, commit, destroy, new_popup;
 };
 
-static struct trinitywm_output *find_output(struct trinitywm_server *server,
+static struct luxawm_output *find_output(struct luxawm_server *server,
 		struct wlr_output *wlr_output) {
-	struct trinitywm_output *o;
+	struct luxawm_output *o;
 	wl_list_for_each(o, &server->outputs, link) {
 		if (o->wlr_output == wlr_output) {
 			return o;
@@ -39,8 +39,8 @@ static struct trinitywm_output *find_output(struct trinitywm_server *server,
 /* Lay out one monitor's surfaces: those with an exclusive zone first, from
  * the top layer down, each taking its edge, then the rest in what is left.
  * A zone that would leave less than half the monitor is ignored. */
-static bool arrange_output(struct trinitywm_server *server,
-		struct trinitywm_output *o) {
+static bool arrange_output(struct luxawm_server *server,
+		struct luxawm_output *o) {
 	struct wlr_box full = output_box(server, o->wlr_output);
 	struct wlr_box usable = full;
 	if (full.width <= 0 || full.height <= 0) {
@@ -77,9 +77,9 @@ static bool arrange_output(struct trinitywm_server *server,
 	return true;
 }
 
-void layers_arrange(struct trinitywm_server *server) {
+void layers_arrange(struct luxawm_server *server) {
 	bool changed = false;
-	struct trinitywm_output *o;
+	struct luxawm_output *o;
 	wl_list_for_each(o, &server->outputs, link) {
 		changed |= arrange_output(server, o);
 	}
@@ -89,9 +89,9 @@ void layers_arrange(struct trinitywm_server *server) {
 	}
 }
 
-struct wlr_box output_usable(struct trinitywm_server *server,
+struct wlr_box output_usable(struct luxawm_server *server,
 		struct wlr_output *wlr_output) {
-	struct trinitywm_output *o = find_output(server, wlr_output);
+	struct luxawm_output *o = find_output(server, wlr_output);
 	struct wlr_box full = output_box(server, wlr_output);
 	if (!o || o->usable.width <= 0 || o->usable.height <= 0 ||
 			!wlr_box_intersection(&(struct wlr_box){0}, &full,
@@ -103,7 +103,7 @@ struct wlr_box output_usable(struct trinitywm_server *server,
 
 /* ---- Keyboard ------------------------------------------------------------ */
 
-static void keyboard_enter(struct trinitywm_server *server,
+static void keyboard_enter(struct luxawm_server *server,
 		struct wlr_surface *surface) {
 	if (session_locked(server)) {
 		return; /* Only lock surfaces get it. */
@@ -119,7 +119,7 @@ static void keyboard_enter(struct trinitywm_server *server,
 }
 
 static void layer_focus(struct layer_surface *ls) {
-	struct trinitywm_server *server = ls->server;
+	struct luxawm_server *server = ls->server;
 	server->focused_layer = ls;
 	keyboard_enter(server, ls->wlr->surface);
 }
@@ -135,7 +135,7 @@ static bool wants_keyboard(struct layer_surface *ls) {
 
 /* The keyboard goes to the next panel that takes it, the one in the highest
  * layer and then the newest, else back to the focused window. */
-static void layer_unfocus(struct trinitywm_server *server) {
+static void layer_unfocus(struct luxawm_server *server) {
 	server->focused_layer = NULL;
 	struct layer_surface *ls, *next = NULL;
 	wl_list_for_each(ls, &server->layer_surfaces, link) {
@@ -158,7 +158,7 @@ static void layer_unfocus(struct trinitywm_server *server) {
 	}
 }
 
-void keyboard_refocus(struct trinitywm_server *server) {
+void keyboard_refocus(struct luxawm_server *server) {
 	struct layer_surface *ls = server->focused_layer;
 	if (ls && ls->wlr->surface->mapped) {
 		keyboard_enter(server, ls->wlr->surface);
@@ -167,13 +167,13 @@ void keyboard_refocus(struct trinitywm_server *server) {
 	}
 }
 
-bool layer_holds_keyboard(struct trinitywm_server *server) {
+bool layer_holds_keyboard(struct luxawm_server *server) {
 	struct layer_surface *ls = server->focused_layer;
 	return ls && ls->wlr->current.keyboard_interactive ==
 		ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE;
 }
 
-void layer_focus_lost(struct trinitywm_server *server) {
+void layer_focus_lost(struct luxawm_server *server) {
 	server->focused_layer = NULL;
 }
 
@@ -187,7 +187,7 @@ static struct layer_surface *layer_from_surface(struct wlr_surface *surface) {
 }
 
 /* A click on a surface that takes the keyboard gives it the keyboard. */
-void layer_clicked(struct trinitywm_server *server,
+void layer_clicked(struct luxawm_server *server,
 		struct wlr_surface *surface) {
 	struct layer_surface *ls = layer_from_surface(surface);
 	if (ls && ls != server->focused_layer && ls->wlr->current.keyboard_interactive !=
@@ -218,7 +218,7 @@ static void handle_map(struct wl_listener *listener, void *data) {
 
 static void handle_unmap(struct wl_listener *listener, void *data) {
 	struct layer_surface *ls = wl_container_of(listener, ls, unmap);
-	struct trinitywm_server *server = ls->server;
+	struct luxawm_server *server = ls->server;
 	if (server->focused_layer == ls) {
 		layer_unfocus(server);
 	}
@@ -266,7 +266,7 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	if (!w->initialized || !w->output) {
 		return;
 	}
-	struct trinitywm_server *server = ls->server;
+	struct luxawm_server *server = ls->server;
 	if (w->current.layer != ls->layer) {
 		ls->layer = w->current.layer;
 		wlr_scene_node_reparent(&ls->scene->tree->node,
@@ -382,7 +382,7 @@ static void handle_new_popup(struct wl_listener *listener, void *data) {
 
 static void handle_destroy(struct wl_listener *listener, void *data) {
 	struct layer_surface *ls = wl_container_of(listener, ls, destroy);
-	struct trinitywm_server *server = ls->server;
+	struct luxawm_server *server = ls->server;
 	wl_list_remove(&ls->new_popup.link);
 	wl_list_remove(&ls->map.link);
 	wl_list_remove(&ls->unmap.link);
@@ -400,7 +400,7 @@ static void handle_destroy(struct wl_listener *listener, void *data) {
 }
 
 void server_new_layer_surface(struct wl_listener *listener, void *data) {
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, new_layer_surface);
 	struct wlr_layer_surface_v1 *w = data;
 	if (!w->output) {
@@ -450,7 +450,7 @@ static bool has_namespace(const struct layer_surface *ls, const char *name) {
 bool layer_buffer_is_clear(struct wlr_scene_buffer *b) {
 	struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(b);
 	struct layer_surface *ls = s ? layer_from_surface(s->surface) : NULL;
-	return ls && has_namespace(ls, "trinitywm-start-shield");
+	return ls && has_namespace(ls, "luxawm-start-shield");
 }
 
 static void glass_destroy(struct wl_client *client,
@@ -464,9 +464,9 @@ static void glass_set(struct wl_client *client, struct wl_resource *resource,
 	(void)client, (void)resource;
 	struct wlr_surface *s = wlr_surface_from_resource(surface);
 	struct layer_surface *ls = layer_from_surface(s);
-	/* Blur touches only what TrinityWM draws. */
-	if (!ls || ls->wlr->surface != s || (!has_namespace(ls, "trinitywm-bar") &&
-			!has_namespace(ls, "trinitywm-start-menu"))) {
+	/* Blur touches only what LuxaWM draws. */
+	if (!ls || ls->wlr->surface != s || (!has_namespace(ls, "luxawm-bar") &&
+			!has_namespace(ls, "luxawm-start-menu"))) {
 		return;
 	}
 	if (region) {
@@ -477,7 +477,7 @@ static void glass_set(struct wl_client *client, struct wl_resource *resource,
 	ls->glass_pending = true;
 }
 
-static const struct trinitywm_glass_manager_v1_interface glass_impl = {
+static const struct luxawm_glass_manager_v1_interface glass_impl = {
 	.destroy = glass_destroy,
 	.set_glass = glass_set,
 };
@@ -485,7 +485,7 @@ static const struct trinitywm_glass_manager_v1_interface glass_impl = {
 static void glass_bind(struct wl_client *client, void *data,
 		uint32_t version, uint32_t id) {
 	struct wl_resource *r = wl_resource_create(client,
-		&trinitywm_glass_manager_v1_interface, (int)version, id);
+		&luxawm_glass_manager_v1_interface, (int)version, id);
 	if (!r) {
 		wl_client_post_no_memory(client);
 		return;
@@ -494,16 +494,16 @@ static void glass_bind(struct wl_client *client, void *data,
 }
 
 /* The global goes with the display. */
-void glass_protocol_init(struct trinitywm_server *server) {
+void glass_protocol_init(struct luxawm_server *server) {
 	if (!wl_global_create(server->wl_display,
-			&trinitywm_glass_manager_v1_interface, 1, server, glass_bind)) {
+			&luxawm_glass_manager_v1_interface, 1, server, glass_bind)) {
 		wlr_log(WLR_ERROR, "Can't offer the glass protocol; the systembar's "
 			"glass won't be blurred");
 	}
 }
 
 /* A monitor is going: close what is on it. */
-void layers_output_gone(struct trinitywm_server *server,
+void layers_output_gone(struct luxawm_server *server,
 		struct wlr_output *wlr_output) {
 	struct layer_surface *ls, *tmp;
 	wl_list_for_each_safe(ls, tmp, &server->layer_surfaces, link) {
@@ -514,8 +514,8 @@ void layers_output_gone(struct trinitywm_server *server,
 	}
 }
 
-/* For trinitywm-ctl: one line each. */
-void layers_list(struct trinitywm_server *server, struct ctl_reply *reply) {
+/* For luxawm-ctl: one line each. */
+void layers_list(struct luxawm_server *server, struct ctl_reply *reply) {
 	static const char *const names[] = {
 		"background", "bottom", "top", "overlay",
 	};

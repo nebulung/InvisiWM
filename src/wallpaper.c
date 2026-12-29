@@ -50,7 +50,7 @@ struct wallpaper_output {
 };
 
 struct wallpaper_show {
-	struct trinitywm_server *server;
+	struct luxawm_server *server;
 	char *dir;
 	double interval, fade;
 	enum wallpaper_order order;
@@ -89,7 +89,7 @@ static bool is_folder(const char *path) {
 	return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-static cairo_surface_t *get_image(struct trinitywm_server *server,
+static cairo_surface_t *get_image(struct luxawm_server *server,
 		const char *path) {
 	for (size_t i = 0; i < server->nwallpaper_images; i++) {
 		if (strcmp(server->wallpaper_images[i].path, path) == 0) {
@@ -111,7 +111,7 @@ static cairo_surface_t *get_image(struct trinitywm_server *server,
 }
 
 /* Let go of the pictures decoded, keeping the ones that failed. */
-static void drop_images(struct trinitywm_server *server, bool failed_too) {
+static void drop_images(struct luxawm_server *server, bool failed_too) {
 	size_t kept = 0;
 	for (size_t i = 0; i < server->nwallpaper_images; i++) {
 		struct wallpaper_image *im = &server->wallpaper_images[i];
@@ -131,7 +131,7 @@ static void drop_images(struct trinitywm_server *server, bool failed_too) {
 	}
 }
 
-static bool failed(struct trinitywm_server *server, const char *path) {
+static bool failed(struct luxawm_server *server, const char *path) {
 	for (size_t i = 0; i < server->nwallpaper_images; i++) {
 		if (strcmp(server->wallpaper_images[i].path, path) == 0) {
 			return !server->wallpaper_images[i].surface;
@@ -216,7 +216,7 @@ static void show_advance(struct wallpaper_show *sh) {
 	free(files);
 }
 
-static void arrange(struct trinitywm_server *server, double fade);
+static void arrange(struct luxawm_server *server, double fade);
 
 static int show_tick(void *data) {
 	struct wallpaper_show *sh = data;
@@ -227,7 +227,7 @@ static int show_tick(void *data) {
 }
 
 /* The slideshow for a folder and its timing, started if it isn't. */
-static struct wallpaper_show *get_show(struct trinitywm_server *server,
+static struct wallpaper_show *get_show(struct luxawm_server *server,
 		const struct wallpaper_props *p) {
 	for (size_t i = 0; i < server->nwallpaper_shows; i++) {
 		struct wallpaper_show *sh = server->wallpaper_shows[i];
@@ -249,7 +249,7 @@ static struct wallpaper_show *get_show(struct trinitywm_server *server,
 	return sh;
 }
 
-static void drop_shows(struct trinitywm_server *server) {
+static void drop_shows(struct luxawm_server *server) {
 	for (size_t i = 0; i < server->nwallpaper_shows; i++) {
 		struct wallpaper_show *sh = server->wallpaper_shows[i];
 		wl_event_source_remove(sh->timer);
@@ -309,7 +309,7 @@ static void paint_image(cairo_t *cr, cairo_surface_t *img, int w, int h,
 	cairo_pattern_destroy(pat);
 }
 
-static struct wlr_buffer *draw(struct trinitywm_server *server, int w, int h,
+static struct wlr_buffer *draw(struct luxawm_server *server, int w, int h,
 		const struct wallpaper_props *p) {
 	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
 		w, h);
@@ -338,7 +338,7 @@ static void forget_drawn(struct wallpaper_output *wo) {
 	}
 }
 
-static struct wlr_buffer *find_or_draw(struct trinitywm_server *server,
+static struct wlr_buffer *find_or_draw(struct luxawm_server *server,
 		struct wallpaper_output *wo, int w, int h,
 		const struct wallpaper_props *p) {
 	char key[sizeof(wo->drawn[0].key)];
@@ -382,10 +382,10 @@ static void end_fade(struct wallpaper_output *wo) {
 }
 
 static int fade_tick(void *data) {
-	struct trinitywm_server *server = data;
+	struct luxawm_server *server = data;
 	int64_t now = now_ms();
 	bool running = false;
-	struct trinitywm_output *output;
+	struct luxawm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wallpaper_output *wo = output->wallpaper;
 		if (!wo || !wo->fade_ms) {
@@ -409,7 +409,7 @@ static int fade_tick(void *data) {
 }
 
 /* Show b, crossfading from what's shown over fade seconds. */
-static void show_buffer(struct trinitywm_server *server,
+static void show_buffer(struct luxawm_server *server,
 		struct wallpaper_output *wo, struct wlr_buffer *b, double fade,
 		const struct wlr_box *box) {
 	struct wlr_buffer *was = wo->node->buffer;
@@ -441,7 +441,7 @@ static void show_buffer(struct trinitywm_server *server,
 }
 
 /* The picture to draw: the Image, or a slideshow's current one. */
-static const char *picture(struct trinitywm_server *server,
+static const char *picture(struct luxawm_server *server,
 		const struct wallpaper_props *p, struct wallpaper_show **show) {
 	*show = NULL;
 	if (!p->image || !is_folder(p->image)) {
@@ -451,8 +451,8 @@ static const char *picture(struct trinitywm_server *server,
 	return (*show)->current;
 }
 
-static void arrange(struct trinitywm_server *server, double fade) {
-	struct trinitywm_output *output;
+static void arrange(struct luxawm_server *server, double fade) {
+	struct luxawm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wlr_box box;
 		wlr_output_layout_get_box(server->output_layout, output->wlr_output,
@@ -527,7 +527,7 @@ static struct wlr_buffer *blur_copy(cairo_surface_t *src, int radius) {
 	return b;
 }
 
-struct wlr_buffer *wallpaper_blurred(struct trinitywm_output *output,
+struct wlr_buffer *wallpaper_blurred(struct luxawm_output *output,
 		int radius) {
 	struct wallpaper_output *wo = output->wallpaper;
 	if (!wo || radius < 1 || !wo->node->node.enabled || !wo->node->buffer) {
@@ -556,14 +556,14 @@ struct wlr_buffer *wallpaper_blurred(struct trinitywm_output *output,
 	return NULL;
 }
 
-void wallpaper_arrange(struct trinitywm_server *server) {
+void wallpaper_arrange(struct luxawm_server *server) {
 	arrange(server, 0);
 }
 
-void wallpaper_reload(struct trinitywm_server *server) {
+void wallpaper_reload(struct luxawm_server *server) {
 	drop_images(server, true);
 	drop_shows(server);
-	struct trinitywm_output *output;
+	struct luxawm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wallpaper) {
 			forget_drawn(output->wallpaper);
@@ -572,8 +572,8 @@ void wallpaper_reload(struct trinitywm_server *server) {
 	wallpaper_arrange(server);
 }
 
-void wallpaper_finish(struct trinitywm_server *server) {
-	struct trinitywm_output *output;
+void wallpaper_finish(struct luxawm_server *server) {
+	struct luxawm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		wallpaper_output_gone(output);
 	}
@@ -585,7 +585,7 @@ void wallpaper_finish(struct trinitywm_server *server) {
 	}
 }
 
-void wallpaper_output_gone(struct trinitywm_output *output) {
+void wallpaper_output_gone(struct luxawm_output *output) {
 	struct wallpaper_output *wo = output->wallpaper;
 	if (!wo) {
 		return;
@@ -599,8 +599,8 @@ void wallpaper_output_gone(struct trinitywm_output *output) {
 	output->wallpaper = NULL;
 }
 
-size_t wallpaper_describe(struct trinitywm_server *server,
-		struct trinitywm_output *output, char *out, size_t len) {
+size_t wallpaper_describe(struct luxawm_server *server,
+		struct luxawm_output *output, char *out, size_t len) {
 	struct wallpaper_props p = wallpaper_resolve(&server->settings.wallpaper,
 		server->theme, output->wlr_output->name, server->workspace);
 	struct wallpaper_show *show;

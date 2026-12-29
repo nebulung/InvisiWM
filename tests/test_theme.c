@@ -782,7 +782,7 @@ static void test_start_menu(void) {
 
 	struct theme *b = theme_builtin();
 	CHECK(b->start_menu.font &&
-		strcmp(b->start_menu.header_label, "TrinityWM") == 0);
+		strcmp(b->start_menu.header_label, "LuxaWM") == 0);
 	theme_destroy(b);
 }
 
@@ -793,7 +793,7 @@ int main(int argc, char *argv[]) {
 	}
 	alarm(60);
 	smoke = argv[1];
-	snprintf(tmp, sizeof(tmp), "%s/trinitywm-theme-XXXXXX",
+	snprintf(tmp, sizeof(tmp), "%s/luxawm-theme-XXXXXX",
 		getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
 	if (!mkdtemp(tmp)) {
 		perror("mkdtemp");

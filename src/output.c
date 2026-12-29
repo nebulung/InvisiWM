@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * TrinityWM. Monitors: drawing frames, and windows when the layout changes.
+ * LuxaWM. Monitors: drawing frames, and windows when the layout changes.
  *
- * Split from trinitywm.c, which was adapted from tinywl (wlroots 0.17.1).
+ * Split from luxawm.c, which was adapted from tinywl (wlroots 0.17.1).
  * See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -34,14 +34,14 @@
 #include "blur.h"
 #include "server.h"
 
-static void update_frame_scales(struct trinitywm_server *server);
-static void output_place(struct trinitywm_output *output, bool at,
+static void update_frame_scales(struct luxawm_server *server);
+static void output_place(struct luxawm_output *output, bool at,
 	int x, int y);
 
 static void output_frame(struct wl_listener *listener, void *data) {
 	/* This function is called every time an output is ready to display a frame,
 	 * generally at the output's refresh rate (e.g. 60Hz). */
-	struct trinitywm_output *output = wl_container_of(listener, output, frame);
+	struct luxawm_output *output = wl_container_of(listener, output, frame);
 	struct wlr_scene *scene = output->server->scene;
 
 	struct wlr_scene_output *scene_output = wlr_scene_get_scene_output(
@@ -88,7 +88,7 @@ static void output_request_state(struct wl_listener *listener, void *data) {
 	/* This function is called when the backend requests a new state for
 	 * the output. For example, Wayland and X11 backends request a new mode
 	 * when the output window is resized. */
-	struct trinitywm_output *output = wl_container_of(listener, output, request_state);
+	struct luxawm_output *output = wl_container_of(listener, output, request_state);
 	const struct wlr_output_event_request_state *event = data;
 	wlr_output_commit_state(output->wlr_output, event->state);
 }
@@ -104,7 +104,7 @@ static bool on_a_screen(struct wlr_output_layout *layout, struct place_box b) {
 /* After a monitor goes away, moves or changes size, bring back windows left
  * off every screen, or with their titlebar off it, and refit maximised and
  * fullscreen ones. Iconified windows too, so they come back in reach. */
-void views_refit(struct trinitywm_server *server) {
+void views_refit(struct luxawm_server *server) {
 	struct wlr_output_layout *layout = server->output_layout;
 	if (wl_list_empty(&layout->outputs)) {
 		return;
@@ -141,16 +141,16 @@ void views_refit(struct trinitywm_server *server) {
 }
 
 /* Run MonitorHook in the background, with the monitors in
- * TRINITYWM_MONITORS: "NAME WxH+X+Y" for each, a line each. */
+ * LUXAWM_MONITORS: "NAME WxH+X+Y" for each, a line each. */
 int monitor_hook_run(void *data) {
-	struct trinitywm_server *server = data;
+	struct luxawm_server *server = data;
 	const char *hook = server->settings.monitor_hook;
 	if (!hook) {
 		return 0;
 	}
 	char list[2048] = "";
 	size_t n = 0;
-	struct trinitywm_output *o;
+	struct luxawm_output *o;
 	wl_list_for_each_reverse(o, &server->outputs, link) {
 		if (!wlr_output_layout_get(server->output_layout, o->wlr_output)) {
 			continue; /* Switched off. */
@@ -163,14 +163,14 @@ int monitor_hook_run(void *data) {
 		}
 		n += (size_t)k;
 	}
-	setenv("TRINITYWM_MONITORS", list, 1);
+	setenv("LUXAWM_MONITORS", list, 1);
 	spawn(hook);
-	unsetenv("TRINITYWM_MONITORS");
+	unsetenv("LUXAWM_MONITORS");
 	return 0;
 }
 
 void layout_change(struct wl_listener *listener, void *data) {
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, layout_change);
 	output_manager_update(server);
 	lock_arrange(server);
@@ -183,7 +183,7 @@ void layout_change(struct wl_listener *listener, void *data) {
 }
 
 static void output_destroy(struct wl_listener *listener, void *data) {
-	struct trinitywm_output *output = wl_container_of(listener, output, destroy);
+	struct luxawm_output *output = wl_container_of(listener, output, destroy);
 	output->wlr_output->data = NULL;
 	layers_output_gone(output->server, output->wlr_output);
 	wallpaper_output_gone(output);
@@ -193,7 +193,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
 	wl_list_remove(&output->link);
-	struct trinitywm_server *server = output->server;
+	struct luxawm_server *server = output->server;
 	free(output);
 	update_frame_scales(server);
 	output_manager_update(server);
@@ -203,7 +203,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 void server_new_output(struct wl_listener *listener, void *data) {
 	/* This event is raised by the backend when a new output (aka a display or
 	 * monitor) becomes available. */
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, new_output);
 	struct wlr_output *wlr_output = data;
 
@@ -231,7 +231,7 @@ void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_output_state_finish(&state);
 
 	/* Allocates and configures our state for this output */
-	struct trinitywm_output *output = calloc(1, sizeof(*output));
+	struct luxawm_output *output = calloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
 	wlr_output->data = output;
@@ -265,9 +265,9 @@ void server_new_output(struct wl_listener *listener, void *data) {
 
 /* Put a monitor in the layout, at x,y or to the right of the others, and
  * give it a place in the scene if it has none. */
-static void output_place(struct trinitywm_output *output, bool at,
+static void output_place(struct luxawm_output *output, bool at,
 		int x, int y) {
-	struct trinitywm_server *server = output->server;
+	struct luxawm_server *server = output->server;
 	struct wlr_output *wo = output->wlr_output;
 	struct wlr_output_layout_output *lo = at ?
 		wlr_output_layout_add(server->output_layout, wo, x, y) :
@@ -280,7 +280,7 @@ static void output_place(struct trinitywm_output *output, bool at,
 
 /* Tell output-management clients (wlr-randr, kanshi) how the monitors are
  * set up now. */
-void output_manager_update(struct trinitywm_server *server) {
+void output_manager_update(struct luxawm_server *server) {
 	if (!server->output_mgr) {
 		return;
 	}
@@ -289,7 +289,7 @@ void output_manager_update(struct trinitywm_server *server) {
 	if (!config) {
 		return;
 	}
-	struct trinitywm_output *o;
+	struct luxawm_output *o;
 	wl_list_for_each(o, &server->outputs, link) {
 		struct wlr_output_configuration_head_v1 *head =
 			wlr_output_configuration_head_v1_create(config, o->wlr_output);
@@ -311,7 +311,7 @@ void output_manager_update(struct trinitywm_server *server) {
  * Every monitor is tested first, so a bad request changes nothing. Applying
  * then commits each in turn: a monitor that refuses then is reported as a
  * failure, and the ones before it keep their new state. */
-static bool output_config_run(struct trinitywm_server *server,
+static bool output_config_run(struct luxawm_server *server,
 		struct wlr_output_configuration_v1 *config, bool apply) {
 	struct wlr_output_configuration_head_v1 *head;
 	bool ok = true;
@@ -336,7 +336,7 @@ static bool output_config_run(struct trinitywm_server *server,
 			ok = false;
 			continue;
 		}
-		struct trinitywm_output *o = wo->data;
+		struct luxawm_output *o = wo->data;
 		if (!o) {
 			continue;
 		}
@@ -355,7 +355,7 @@ static bool output_config_run(struct trinitywm_server *server,
 }
 
 static void output_mgr_apply(struct wl_listener *listener, void *data) {
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, output_mgr_apply);
 	struct wlr_output_configuration_v1 *config = data;
 	if (output_config_run(server, config, true)) {
@@ -368,7 +368,7 @@ static void output_mgr_apply(struct wl_listener *listener, void *data) {
 }
 
 static void output_mgr_test(struct wl_listener *listener, void *data) {
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, output_mgr_test);
 	struct wlr_output_configuration_v1 *config = data;
 	if (output_config_run(server, config, false)) {
@@ -380,10 +380,10 @@ static void output_mgr_test(struct wl_listener *listener, void *data) {
 }
 
 static void set_gamma(struct wl_listener *listener, void *data) {
-	struct trinitywm_server *server =
+	struct luxawm_server *server =
 		wl_container_of(listener, server, set_gamma);
 	const struct wlr_gamma_control_manager_v1_set_gamma_event *event = data;
-	struct trinitywm_output *o = event->output->data;
+	struct luxawm_output *o = event->output->data;
 	if (o) {
 		o->gamma_changed = true;
 		wlr_output_schedule_frame(event->output);
@@ -400,7 +400,7 @@ static void output_power_set_mode(struct wl_listener *listener, void *data) {
 	wlr_output_state_finish(&state);
 }
 
-void outputs_finish(struct trinitywm_server *server) {
+void outputs_finish(struct luxawm_server *server) {
 	wl_list_remove(&server->set_gamma.link);
 	wl_list_remove(&server->output_mgr_apply.link);
 	wl_list_remove(&server->output_mgr_test.link);
@@ -409,7 +409,7 @@ void outputs_finish(struct trinitywm_server *server) {
 
 /* The globals for screenshots, screen sharing, night light, monitor
  * set-up and monitor power. */
-void outputs_init(struct trinitywm_server *server) {
+void outputs_init(struct luxawm_server *server) {
 	struct wl_display *d = server->wl_display;
 	wlr_xdg_output_manager_v1_create(d, server->output_layout);
 	wlr_screencopy_manager_v1_create(d);
@@ -432,9 +432,9 @@ void outputs_init(struct trinitywm_server *server) {
 }
 
 /* The largest scale of any output, so frames stay sharp on all of them. */
-double frame_scale(struct trinitywm_server *server) {
+double frame_scale(struct luxawm_server *server) {
 	double scale = 1;
-	struct trinitywm_output *output;
+	struct luxawm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wlr_output->scale > scale) {
 			scale = output->wlr_output->scale;
@@ -443,7 +443,7 @@ double frame_scale(struct trinitywm_server *server) {
 	return scale;
 }
 
-static void update_frame_scales(struct trinitywm_server *server) {
+static void update_frame_scales(struct luxawm_server *server) {
 	double scale = frame_scale(server);
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {

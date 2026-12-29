@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Fuzz targets for TrinityWM's parsers (§19): everything a config, theme,
+/* Fuzz targets for LuxaWM's parsers (§19): everything a config, theme,
  * menu, pipe menu or picture file can feed in. Each defines
  * LLVMFuzzerTestOneInput. Built with clang and -Dfuzz=libfuzzer they are
  * libFuzzer programs; otherwise driver.c runs them on files, which is how
  * the seed corpus runs as tests. */
-#ifndef TRINITYWM_FUZZ_H
-#define TRINITYWM_FUZZ_H
+#ifndef LUXAWM_FUZZ_H
+#define LUXAWM_FUZZ_H
 
 #include <stddef.h>
 #include <stdint.h>

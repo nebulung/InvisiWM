@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-/* Snapping, written for TrinityWM from the ideas in PekWM (attract and
+/* Snapping, written for LuxaWM from the ideas in PekWM (attract and
  * resist, for edges and windows) and Openbox (two-tier screen edges). */
 #include <stdlib.h>
 #include "snap.h"

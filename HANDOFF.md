@@ -1,14 +1,14 @@
-# TrinityWM handoff
+# LuxaWM handoff
 
 Updated 2026-12-29. Read this first; it is for a fresh Claude chat, or anyone,
-with no memory of the earlier work. `TrinityWM.md` is the original brief;
+with no memory of the earlier work. `LuxaWM.md` is the original brief;
 `docs/feature-plan.md` and `docs/feature-plan-decisions.md` are the approved
 plan and the user's decisions. Where they disagree with this file, this file
 is newer.
 
 ## Where things stand
 
-Stitch runs TrinityWM on the Mint laptop. The wallpaper, the menu and the
+Stitch runs LuxaWM on the Mint laptop. The wallpaper, the menu and the
 systembar all work there, and so do `grim` screenshots. Section G of
 `docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done, and so
 is milestone Y, the systembar's start menu, and milestone P, the port to
@@ -21,7 +21,7 @@ Done and green in CI on `46431b2`:
   gamma, output management and power, session lock, idle notify and inhibit
   (`src/lock.c`, fails closed), XWayland, pointer constraints and relative
   pointer (`src/pointer.c`), X11 window types in rules, X11 size steps and
-  aspect ratio, the login entry and `start-trinitywm` (`session/`).
+  aspect ratio, the login entry and `start-luxawm` (`session/`).
 - **Milestone 7**: menus (a Super tap opens the root menu, a second closes
   it), pipe menus, search and command dialogs, texture parts, menu icons.
 - **Wallpaper**: per monitor and workspace, slideshow with crossfade, the
@@ -59,19 +59,19 @@ Done and green in CI on `46431b2`:
   run one on a file, or `-mutate SECONDS DIR`. CI finds bugs these miss. To
   reproduce a CI crash: `gh run download <id> -n fuzz-crashes -D dir`, then
   run the driver on the file.
-- **Systembar, basic (Y), done Dec 28:** `bar/trinitywm-bar.c`, a
+- **Systembar, basic (Y), done Dec 28:** `bar/luxawm-bar.c`, a
   layer-shell client. Windows come from foreign-toplevel; workspaces, the
   theme name and actions come from the ctl socket, whose `watch` request
   pushes `changed` and `reload` lines. The theme's `Bar` blocks are parsed
   by theme.c (`load_bar`), with fallbacks to Popup and Menu.
-- **Start menu (Y), done Dec 29:** a second panel of `trinitywm-bar`.
+- **Start menu (Y), done Dec 29:** a second panel of `luxawm-bar`.
   `bar/start_menu.c` is the model, layout, drawing and keys, with no Wayland
   in it; `src/apps.c` reads `.desktop` files and starts apps without a shell;
   `bar/icons.c` finds icons in icon themes (SVG only with librsvg). The
   `ShowStartMenu` action reaches the bar as a `start MONITOR` line on its
   `watch` connection; a `menu` line closes it. Theme keys: `StartMenu` in
   `docs/theme-guide.md`. The bar tells the compositor where its glass and
-  the start menu's is through `protocols/trinitywm-glass-v1.xml`, private to
+  the start menu's is through `protocols/luxawm-glass-v1.xml`, private to
   them, and `src/blur.c` blurs behind it as for a menu (`wm bar_blur`).
   Nostromo's `bar.png` is fully opaque, so its bar shows no blur until
   Stitch's art lets something through.
@@ -89,7 +89,7 @@ Done and green in CI on `46431b2`:
   - Windows and popups get their first configure from us, and one sent before
     the first commit, or while unmapped, aborts the compositor.
   - A listener left on anything that is destroyed aborts too:
-    `stop_listening` in `src/trinitywm.c`.
+    `stop_listening` in `src/luxawm.c`.
   - wlroots before 0.19.3 corrupts memory with its shared-memory buffers and
     the pixman renderer (no GPU). `src/shm_allocator.c` replaces them.
   - Not ours, and not fixed as of 0.20.2: an app that repositions a popup
@@ -131,7 +131,7 @@ Stitch makes the art by hand. Claude does the engine and the metrics only.
     meson setup build
     ninja -C build
     meson test -C build
-    ./build/trinitywm -s foot
+    ./build/luxawm -s foot
 
 `build-asan` is the sanitizer build (debug, `werror=false`). `README.md` has
 the packages to install. Run nested from its own terminal, not VS Code's;
@@ -144,8 +144,8 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | File | What it holds |
 |---|---|
 | `src/server.h` | The server's state, and the functions the files share |
-| `src/trinitywm.c` | Startup, loading and reloading files |
-| `src/ctl.c`, `src/ctl_request.c` | The `trinitywm-ctl` control socket, and reading its requests |
+| `src/luxawm.c` | Startup, loading and reloading files |
+| `src/ctl.c`, `src/ctl_request.c` | The `luxawm-ctl` control socket, and reading its requests |
 | `src/windows.c` | Focus, stacking, window states, tabs, rules, placement |
 | `src/run.c`, `src/action.c` | Action lists: parsing and running |
 | `src/keyboard.c`, `src/input.c`, `src/pointer.c` | Keys, pointer and seat, pointer constraints |
@@ -160,26 +160,27 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
-| `bar/trinitywm-bar.c`, `bar/start_menu.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu, icons, and the installed apps |
-| `session/` | Login entry, `start-trinitywm`, portals config |
+| `bar/luxawm-bar.c`, `bar/start_menu.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu, icons, and the installed apps |
+| `session/` | Login entry, `start-luxawm`, portals config |
 | `fuzz/` | Fuzz targets, the plain driver, corpora |
 
 ## Decided
 
-- **Name:** always "TrinityWM", never "Trinity". A new name is coming
-  (Trinity Desktop Environment exists); Stitch hasn't picked it yet.
+- **Name:** LuxaWM, still a working name. It was TrinityWM until 2026-12-29,
+  which was too close to the Trinity Desktop Environment. The GitHub repo and
+  the checkout folder keep the old name until Stitch renames them.
 - **Formats:** settings and themes use `Section { Key = "value" }`, one parser.
   Theme format 2 is approved; key names are Claude's to choose.
 - **Errors:** a bad file logs a warning and falls back; on reload it changes
   nothing. No file, and no malicious theme, may crash or own the session.
-- **Everything TrinityWM draws must be skinnable.**
+- **Everything LuxaWM draws must be skinnable.**
 - **No theme loaders for other WMs.** Don't re-propose them; if a feature
   seems to need one, flag it to Stitch instead.
 - **Security (§19):** no setuid or root, ever. Lock and idle are
   security-sensitive. Report what the sanitizers find before fixing anything
   non-trivial.
 - **Licence:** GPL-2.0-or-later. PekWM: ideas only, never code. Keep tinywl's
-  MIT notice in `src/trinitywm.c` and files split from it. Emerald theme art
+  MIT notice in `src/luxawm.c` and files split from it. Emerald theme art
   has no licence: never commit it. Never commit
   `themes/trinitywm-nostromo-theme/` or `tests/wm/__pycache__/`; stage named
   files only.

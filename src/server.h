@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The compositor's own state, and the functions its files share. */
-#ifndef TRINITYWM_SERVER_H
-#define TRINITYWM_SERVER_H
+#ifndef LUXAWM_SERVER_H
+#define LUXAWM_SERVER_H
 
 #include <assert.h>
 #include <getopt.h>
@@ -66,14 +66,14 @@
 #include "view.h"
 
 /* For brevity's sake, struct members are annotated where they are used. */
-enum trinitywm_cursor_mode {
+enum luxawm_cursor_mode {
 	TINYWL_CURSOR_PASSTHROUGH,
 	TINYWL_CURSOR_MOVE,
 	TINYWL_CURSOR_RESIZE,
 	TINYWL_CURSOR_GROUP,  /* GroupingDrag: a tab is being dragged */
 };
 
-struct trinitywm_server {
+struct luxawm_server {
 	struct wl_display *wl_display;
 	const char *config_path; /* -c, or NULL for the usual place */
 	bool nested; /* in another desktop's window: Mod is NestedModifier */
@@ -109,10 +109,10 @@ struct trinitywm_server {
 	uint32_t menu_swallow_button;
 	/* Layer-shell's layers, by enum zwlr_layer_shell_v1_layer: background
 	 * and bottom under the windows, top over them but under a focused
-	 * fullscreen window, overlay over everything but TrinityWM's popups.
+	 * fullscreen window, overlay over everything but LuxaWM's popups.
 	 * Their popups go above the windows. */
 	struct wlr_scene_tree *shell_layers[4];
-	/* TrinityWM's own wallpapers, under all of those (wallpaper.c), and
+	/* LuxaWM's own wallpapers, under all of those (wallpaper.c), and
 	 * the pictures it read: those that failed, until the next reload. */
 	struct wlr_scene_tree *wallpaper_tree;
 	struct wallpaper_image *wallpaper_images;
@@ -178,7 +178,7 @@ struct trinitywm_server {
 	bool pointer_stale;
 	struct wl_event_source *pointer_idle;
 	struct wl_list keyboards;
-	enum trinitywm_cursor_mode cursor_mode;
+	enum luxawm_cursor_mode cursor_mode;
 	struct view *grabbed_view;
 	struct frame *tagged;   /* the frame new windows join, or NULL */
 	double grab_x, grab_y;
@@ -196,7 +196,7 @@ struct trinitywm_server {
 	} grab_orig;
 	/* Holding an arrow during a keyboard grab repeats it. */
 	struct wl_event_source *repeat_timer;
-	struct trinitywm_keyboard *repeat_keyboard;
+	struct luxawm_keyboard *repeat_keyboard;
 	uint32_t repeat_keycode;
 	/* The button of a Mod+drag grab, which the client never saw pressed;
 	 * 0 for a move or resize the client asked for. */
@@ -280,7 +280,7 @@ struct trinitywm_server {
 	struct wlr_output_power_manager_v1 *output_power_mgr;
 	struct wl_listener output_power_set_mode;
 	/* Set while the session is locked (lock.c). */
-	struct trinitywm_lock *lock;
+	struct luxawm_lock *lock;
 	struct wlr_compositor *compositor;
 	struct wlr_xwayland *xwayland;      /* NULL if off */
 	struct wl_listener xwayland_ready, xwayland_new_surface;
@@ -304,9 +304,9 @@ struct trinitywm_server {
 	struct wl_listener new_output;
 };
 
-struct trinitywm_output {
+struct luxawm_output {
 	struct wl_list link;
-	struct trinitywm_server *server;
+	struct luxawm_server *server;
 	struct wlr_output *wlr_output;
 	struct wl_listener frame;
 	struct wl_listener request_state;
@@ -320,9 +320,9 @@ struct trinitywm_output {
 	struct wallpaper_output *wallpaper; /* NULL until it shows one */
 };
 
-struct trinitywm_keyboard {
+struct luxawm_keyboard {
 	struct wl_list link;
-	struct trinitywm_server *server;
+	struct luxawm_server *server;
 	struct wlr_keyboard *wlr_keyboard;
 
 	struct wl_listener modifiers;
@@ -333,16 +333,16 @@ struct trinitywm_keyboard {
 /* windows.c */
 void frame_set_dialog(struct view *view);
 void update_shown_title(struct view *view);
-struct view *next_focus(struct trinitywm_server *server);
+struct view *next_focus(struct luxawm_server *server);
 void focus_view(struct view *view);
 struct view *view_root(struct view *view);
 void raise_view(struct view *view);
 void lower_view(struct view *view);
 void focus_raise(struct view *view);
-struct view *focused_view(struct trinitywm_server *server);
-void unfocus_all(struct trinitywm_server *server);
+struct view *focused_view(struct luxawm_server *server);
+void unfocus_all(struct luxawm_server *server);
 bool view_is_covered(struct view *view);
-void drag_view(struct trinitywm_server *server, struct view *view,
+void drag_view(struct luxawm_server *server, struct view *view,
 		bool resize, int context);
 struct wlr_box output_area(struct view *view);
 struct wlr_box output_full(struct view *view);
@@ -351,45 +351,45 @@ void view_set_layer(struct view *view, enum frame_layer layer);
 void view_maximize(struct view *view, unsigned ways);
 void view_set_fullscreen(struct view *view, bool fullscreen);
 void view_set_shaded(struct view *view, bool shaded);
-void focus_fallback(struct trinitywm_server *server);
+void focus_fallback(struct luxawm_server *server);
 void view_iconify(struct view *view);
-void cycle_end(struct trinitywm_server *server);
-struct view *cycle_step(struct trinitywm_server *server, int step);
-void cycle_popup_update(struct trinitywm_server *server);
-struct frame *new_frame(struct trinitywm_server *server,
+void cycle_end(struct luxawm_server *server);
+struct view *cycle_step(struct luxawm_server *server, int step);
+void cycle_popup_update(struct luxawm_server *server);
+struct frame *new_frame(struct luxawm_server *server,
 		enum frame_layer layer, struct view *view, const struct theme *theme);
-void destroy_frame(struct trinitywm_server *server, struct frame *f);
+void destroy_frame(struct luxawm_server *server, struct frame *f);
 void take_tab_out(struct view *view);
 void move_to_frame(struct view *view, struct frame *to,
 		struct view *after);
 struct view *group_member(struct view *view, const char *group);
 struct place_box frame_place_box(struct view *view);
 struct place_box *other_frames(struct view *view, size_t *count);
-struct wlr_box output_box(struct trinitywm_server *server,
+struct wlr_box output_box(struct luxawm_server *server,
 		struct wlr_output *output);
-struct wlr_box active_output_box(struct trinitywm_server *server);
-const char *active_output_name(struct trinitywm_server *server);
+struct wlr_box active_output_box(struct luxawm_server *server);
+const char *active_output_name(struct luxawm_server *server);
 void place_new_view(struct view *view, const struct rule_props *rp);
 void apply_window_rules(struct view *view, const struct rule_props *p);
 bool apply_rules(struct view *view, const struct rule_props *p);
 void view_detach(struct view *view, int split);
-struct frame *frame_rel(struct trinitywm_server *server,
+struct frame *frame_rel(struct luxawm_server *server,
 		struct frame *from, int dir);
-void drop_tab(struct trinitywm_server *server);
+void drop_tab(struct luxawm_server *server);
 
 /* run.c */
 void spawn(const char *command);
-void run_actions(struct trinitywm_server *server,
+void run_actions(struct luxawm_server *server,
 		const struct action_list *list, struct view *view, int context);
 
 /* keyboard.c */
-bool is_modifier_key(struct trinitywm_keyboard *keyboard,
+bool is_modifier_key(struct luxawm_keyboard *keyboard,
 		uint32_t keycode);
 int chain_popup_timeout(void *data);
-void reset_chains(struct trinitywm_server *server, int break_chroots);
+void reset_chains(struct luxawm_server *server, int break_chroots);
 int chain_timeout(void *data);
 void handle_new_inhibitor(struct wl_listener *listener, void *data);
-void configure_keyboard(struct trinitywm_server *server,
+void configure_keyboard(struct luxawm_server *server,
 		struct wlr_keyboard *keyboard);
 void server_new_input(struct wl_listener *listener, void *data);
 
@@ -402,20 +402,20 @@ void seat_start_drag(struct wl_listener *listener, void *data);
 void seat_drag_destroy(struct wl_listener *listener, void *data);
 void pointer_idle(void *data);
 void seat_pointer_grab_end(struct wl_listener *listener, void *data);
-void pointer_refresh_later(struct trinitywm_server *server);
-struct view *view_at(struct trinitywm_server *server, double lx,
+void pointer_refresh_later(struct luxawm_server *server);
+struct view *view_at(struct luxawm_server *server, double lx,
 		double ly, struct wlr_scene_node **node_out,
 		struct wlr_surface **surface, double *sx, double *sy);
-void reset_cursor_mode(struct trinitywm_server *server);
+void reset_cursor_mode(struct luxawm_server *server);
 struct wlr_box view_box(struct view *view);
-void stop_repeat(struct trinitywm_server *server);
+void stop_repeat(struct luxawm_server *server);
 int repeat_key(void *data);
 /* Hold keycode, and after the keyboard's delay it repeats. */
-void start_repeat(struct trinitywm_keyboard *keyboard, uint32_t keycode);
-bool grab_key(struct trinitywm_keyboard *keyboard, uint32_t keycode);
-void forget_buttons(struct trinitywm_server *server,
+void start_repeat(struct luxawm_keyboard *keyboard, uint32_t keycode);
+bool grab_key(struct luxawm_keyboard *keyboard, uint32_t keycode);
+void forget_buttons(struct luxawm_server *server,
 		struct frame *frame);
-uint32_t keyboard_mods(struct trinitywm_server *server);
+uint32_t keyboard_mods(struct luxawm_server *server);
 int enter_timeout(void *data);
 void server_cursor_motion(struct wl_listener *listener, void *data);
 void server_cursor_motion_absolute(
@@ -424,110 +424,110 @@ void server_cursor_button(struct wl_listener *listener, void *data);
 void server_cursor_axis(struct wl_listener *listener, void *data);
 void server_cursor_frame(struct wl_listener *listener, void *data);
 void begin_interactive(struct view *view,
-		enum trinitywm_cursor_mode mode, uint32_t edges);
-void start_grab(struct view *view, enum trinitywm_cursor_mode mode,
+		enum luxawm_cursor_mode mode, uint32_t edges);
+void start_grab(struct view *view, enum luxawm_cursor_mode mode,
 		uint32_t edges);
 
 /* wallpaper.c. Each monitor keeps the last WALLPAPER_KEEP pictures drawn. */
 #define WALLPAPER_KEEP 4
-void wallpaper_arrange(struct trinitywm_server *server);
-void wallpaper_reload(struct trinitywm_server *server);
-void wallpaper_finish(struct trinitywm_server *server);
-void wallpaper_output_gone(struct trinitywm_output *output);
+void wallpaper_arrange(struct luxawm_server *server);
+void wallpaper_reload(struct luxawm_server *server);
+void wallpaper_finish(struct luxawm_server *server);
+void wallpaper_output_gone(struct luxawm_output *output);
 /* A small blurred copy of what output shows, radius logical pixels wide,
  * covering the output's whole box; NULL if it shows none. Kept with the
  * picture: don't drop it. */
-struct wlr_buffer *wallpaper_blurred(struct trinitywm_output *output,
+struct wlr_buffer *wallpaper_blurred(struct luxawm_output *output,
 	int radius);
-size_t wallpaper_describe(struct trinitywm_server *server,
-	struct trinitywm_output *output, char *out, size_t len);
+size_t wallpaper_describe(struct luxawm_server *server,
+	struct luxawm_output *output, char *out, size_t len);
 
 /* workspace.c */
-bool frame_here(struct trinitywm_server *server, const struct frame *f);
-bool frame_on_screen(struct trinitywm_server *server, const struct frame *f);
-void frame_update_shown(struct trinitywm_server *server, struct frame *f);
-const char *workspace_name(struct trinitywm_server *server, int ws,
+bool frame_here(struct luxawm_server *server, const struct frame *f);
+bool frame_on_screen(struct luxawm_server *server, const struct frame *f);
+void frame_update_shown(struct luxawm_server *server, struct frame *f);
+const char *workspace_name(struct luxawm_server *server, int ws,
 		char *buf, size_t size);
-int workspace_target(struct trinitywm_server *server, int value);
-void workspace_switch(struct trinitywm_server *server, int ws, bool refocus);
+int workspace_target(struct luxawm_server *server, int value);
+void workspace_switch(struct luxawm_server *server, int ws, bool refocus);
 void view_send_to_workspace(struct view *view, int ws, bool follow);
 void view_set_sticky(struct view *view, bool sticky);
-void workspaces_configure(struct trinitywm_server *server);
+void workspaces_configure(struct luxawm_server *server);
 int workspace_popup_timeout(void *data);
-void workspace_add(struct trinitywm_server *server, bool current);
-void workspace_remove(struct trinitywm_server *server, bool current);
-void show_desktop(struct trinitywm_server *server, bool on);
-void show_desktop_end(struct trinitywm_server *server);
+void workspace_add(struct luxawm_server *server, bool current);
+void workspace_remove(struct luxawm_server *server, bool current);
+void show_desktop(struct luxawm_server *server, bool on);
+void show_desktop_end(struct luxawm_server *server);
 
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
-void outputs_init(struct trinitywm_server *server);
+void outputs_init(struct luxawm_server *server);
 void view_map(struct view *view, bool want_fullscreen, bool want_maximized);
-void xwayland_init(struct trinitywm_server *server);
-void xwayland_finish(struct trinitywm_server *server);
+void xwayland_init(struct luxawm_server *server);
+void xwayland_finish(struct luxawm_server *server);
 void view_unmap(struct view *view);
 void view_destroy(struct view *view);
 /* lock.c */
-void lock_init(struct trinitywm_server *server);
-void lock_finish(struct trinitywm_server *server);
-void lock_watch_seat(struct trinitywm_server *server);
-void outputs_finish(struct trinitywm_server *server);
-bool session_locked(struct trinitywm_server *server);
-void lock_arrange(struct trinitywm_server *server);
-void lock_output_drawn(struct trinitywm_output *output);
-void lock_output_gone(struct trinitywm_server *server);
-void lock_cursor_motion(struct trinitywm_server *server, uint32_t time);
-void lock_cursor_button(struct trinitywm_server *server,
+void lock_init(struct luxawm_server *server);
+void lock_finish(struct luxawm_server *server);
+void lock_watch_seat(struct luxawm_server *server);
+void outputs_finish(struct luxawm_server *server);
+bool session_locked(struct luxawm_server *server);
+void lock_arrange(struct luxawm_server *server);
+void lock_output_drawn(struct luxawm_output *output);
+void lock_output_gone(struct luxawm_server *server);
+void lock_cursor_motion(struct luxawm_server *server, uint32_t time);
+void lock_cursor_button(struct luxawm_server *server,
 	struct wlr_pointer_button_event *event);
-void lock_status(struct trinitywm_server *server, struct ctl_reply *reply);
-void idle_activity(struct trinitywm_server *server);
+void lock_status(struct luxawm_server *server, struct ctl_reply *reply);
+void idle_activity(struct luxawm_server *server);
 
 /* pointer.c */
-void pointer_init(struct trinitywm_server *server);
-void pointer_finish(struct trinitywm_server *server);
-void pointer_constraint_update(struct trinitywm_server *server);
-void pointer_motion(struct trinitywm_server *server,
+void pointer_init(struct luxawm_server *server);
+void pointer_finish(struct luxawm_server *server);
+void pointer_constraint_update(struct luxawm_server *server);
+void pointer_motion(struct luxawm_server *server,
 	struct wlr_input_device *device, uint32_t time_msec,
 	double dx, double dy, double dx_raw, double dy_raw);
-const char *pointer_state(struct trinitywm_server *server);
-void idle_update(struct trinitywm_server *server);
+const char *pointer_state(struct luxawm_server *server);
+void idle_update(struct luxawm_server *server);
 /* Stop any move, resize, drag, menu grab, key chain or Alt-Tab. */
-void input_cancel(struct trinitywm_server *server);
-void pointer_refresh(struct trinitywm_server *server);
+void input_cancel(struct luxawm_server *server);
+void pointer_refresh(struct luxawm_server *server);
 /* The keyboard back to the panel or window that should have it. */
-void keyboard_refocus(struct trinitywm_server *server);
-void output_manager_update(struct trinitywm_server *server);
-void views_refit(struct trinitywm_server *server);
+void keyboard_refocus(struct luxawm_server *server);
+void output_manager_update(struct luxawm_server *server);
+void views_refit(struct luxawm_server *server);
 int monitor_hook_run(void *data);
 
 /* foreign.c */
-void foreign_init(struct trinitywm_server *server);
-void foreign_sync(struct trinitywm_server *server);
+void foreign_init(struct luxawm_server *server);
+void foreign_sync(struct luxawm_server *server);
 void foreign_view_gone(struct view *view);
-void foreign_output_gone(struct trinitywm_server *server,
+void foreign_output_gone(struct luxawm_server *server,
 	struct wlr_output *output);
 
 /* layer.c */
 void server_new_layer_surface(struct wl_listener *listener, void *data);
-void layers_arrange(struct trinitywm_server *server);
-struct wlr_box output_usable(struct trinitywm_server *server,
+void layers_arrange(struct luxawm_server *server);
+struct wlr_box output_usable(struct luxawm_server *server,
 	struct wlr_output *wlr_output);
-bool layer_holds_keyboard(struct trinitywm_server *server);
-void layer_focus_lost(struct trinitywm_server *server);
-void layer_clicked(struct trinitywm_server *server,
+bool layer_holds_keyboard(struct luxawm_server *server);
+void layer_focus_lost(struct luxawm_server *server);
+void layer_clicked(struct luxawm_server *server,
 	struct wlr_surface *surface);
 bool surface_is_background(struct wlr_surface *surface);
 bool surface_is_layer(struct wlr_surface *surface);
 bool layer_popup_area(struct wlr_surface *surface, struct wlr_box *area);
-void layers_output_gone(struct trinitywm_server *server,
+void layers_output_gone(struct luxawm_server *server,
 	struct wlr_output *wlr_output);
-void layers_list(struct trinitywm_server *server, struct ctl_reply *reply);
+void layers_list(struct luxawm_server *server, struct ctl_reply *reply);
 /* The protocol the systembar says where its glass is through, for blur. */
-void glass_protocol_init(struct trinitywm_server *server);
+void glass_protocol_init(struct luxawm_server *server);
 /* Whether b is a panel's see-through shield, which hides nothing. */
 bool layer_buffer_is_clear(struct wlr_scene_buffer *b);
 void server_new_output(struct wl_listener *listener, void *data);
-double frame_scale(struct trinitywm_server *server);
+double frame_scale(struct luxawm_server *server);
 
 /* xdg.c */
 void server_new_xdg_decoration(struct wl_listener *listener, void *data);
@@ -540,36 +540,36 @@ void server_new_xdg_popup(struct wl_listener *listener, void *data);
 /* menu_ui.c */
 /* Open the menu called name at the pointer, for view (may be NULL). False,
  * with a message in the log, if there is no such menu. */
-bool menu_show(struct trinitywm_server *server, const char *name,
+bool menu_show(struct luxawm_server *server, const char *name,
 	struct view *view);
-void menu_close(struct trinitywm_server *server);
+void menu_close(struct luxawm_server *server);
 /* An open menu takes every key but modifiers, and every button. */
 /* ctrl: Ctrl is held, so a line chosen leaves the menu open. */
-bool menu_key(struct trinitywm_server *server, xkb_keysym_t sym, bool ctrl);
-void menu_motion(struct trinitywm_server *server);
-bool menu_button(struct trinitywm_server *server,
+bool menu_key(struct luxawm_server *server, xkb_keysym_t sym, bool ctrl);
+void menu_motion(struct luxawm_server *server);
+bool menu_button(struct luxawm_server *server,
 	struct wlr_pointer_button_event *event);
-void menu_scroll(struct trinitywm_server *server, int steps);
+void menu_scroll(struct luxawm_server *server, int steps);
 void menu_view_gone(struct view *view);
-void menu_describe(struct trinitywm_server *server, struct ctl_reply *reply);
-void menu_finish_all(struct trinitywm_server *server);
+void menu_describe(struct luxawm_server *server, struct ctl_reply *reply);
+void menu_finish_all(struct luxawm_server *server);
 /* dialog.c */
 enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND };
 /* Open a dialog centred near the top of the monitor with the pointer.
  * Closes any menu or other dialog. */
-void dialog_show(struct trinitywm_server *server, enum dialog_kind kind);
-void dialog_close(struct trinitywm_server *server);
+void dialog_show(struct luxawm_server *server, enum dialog_kind kind);
+void dialog_close(struct luxawm_server *server);
 /* An open dialog takes every key but modifiers. mods: WLR_MODIFIER_*. */
-bool dialog_key(struct trinitywm_server *server, xkb_keysym_t sym,
+bool dialog_key(struct luxawm_server *server, xkb_keysym_t sym,
 	uint32_t mods);
 /* A press on a row picks it; one outside closes the dialog. Both, and
  * their releases, go no further. */
-bool dialog_button(struct trinitywm_server *server,
+bool dialog_button(struct luxawm_server *server,
 	struct wlr_pointer_button_event *event);
-void dialog_describe(struct trinitywm_server *server,
+void dialog_describe(struct luxawm_server *server,
 	struct ctl_reply *reply);
-void dialog_finish_all(struct trinitywm_server *server);
-/* trinitywm.c */
+void dialog_finish_all(struct luxawm_server *server);
+/* luxawm.c */
 void idle_reconfigure(void *data);
 void pending_choice_free(struct pending_choice *c);
 /* The folders themes are looked for in, in order: the user's, this source

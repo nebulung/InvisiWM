@@ -165,7 +165,7 @@ static uint32_t parse_modifier(const char *text) {
 }
 
 /* A key or button with modifiers, written one of three ways:
- *   Mod+Shift+E    TrinityWM's, in any order
+ *   Mod+Shift+E    LuxaWM's, in any order
  *   W-S-e          Openbox's: modifiers first, short names allowed
  *   Mod4 Shift e   PekWM's
  * Mod means the Modifier setting in all three. Puts the key or button's
@@ -483,8 +483,8 @@ static void load_mouse(struct loader *l, const struct conf_entry *c) {
 	put_mouse(l->s, b);
 }
 
-/* Built in, so TrinityWM works with no file at all. The shipped
- * trinitywm.conf repeats them. */
+/* Built in, so LuxaWM works with no file at all. The shipped
+ * luxawm.conf repeats them. */
 static const char defaults[] =
 	"Keys {\n"
 	"  Super_L     = \"ShowMenu Root\"\n"

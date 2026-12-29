@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The settings the Settings menu changes (bbLean's way: configured from the
  * menu, no file editing). SetOption NAME "VALUE" writes one of these to
- * choices.conf, which is read after trinitywm.conf; SetOption NAME alone
+ * choices.conf, which is read after luxawm.conf; SetOption NAME alone
  * takes the choice back out. Only the names and values here are accepted,
  * so no menu, or program piping one, can write anything else there. */
-#ifndef TRINITYWM_OPTIONS_H
-#define TRINITYWM_OPTIONS_H
+#ifndef LUXAWM_OPTIONS_H
+#define LUXAWM_OPTIONS_H
 
 #include <stddef.h>
 #include <string.h>
 
 #define OPTION_MAX_VALUES 10
 
-struct trinity_option_value {
+struct luxa_option_value {
 	const char *label;  /* the menu line, _ before its key */
 	const char *value;  /* what is written */
 };
 
-struct trinity_option {
+struct luxa_option {
 	const char *name;   /* SetOption's word */
 	const char *label;  /* the Settings menu line */
 	const char *section, *key;
-	struct trinity_option_value values[OPTION_MAX_VALUES];
+	struct luxa_option_value values[OPTION_MAX_VALUES];
 };
 
-static const struct trinity_option options[] = {
+static const struct luxa_option options[] = {
 	{"Focus", "_Focus", "Mouse.Frame.Enter", "Any", {
 		{"_Click to focus", "None"},
 		{"Focus _follows the mouse", "Focus"},
@@ -57,7 +57,7 @@ static const struct trinity_option options[] = {
 
 #define OPTIONS (sizeof(options) / sizeof(options[0]))
 
-static inline const struct trinity_option *option_find(const char *name) {
+static inline const struct luxa_option *option_find(const char *name) {
 	for (size_t i = 0; i < OPTIONS; i++) {
 		if (strcmp(options[i].name, name) == 0) {
 			return &options[i];
@@ -67,8 +67,8 @@ static inline const struct trinity_option *option_find(const char *name) {
 }
 
 /* value as one of o's, or NULL. */
-static inline const struct trinity_option_value *option_value_find(
-		const struct trinity_option *o, const char *value) {
+static inline const struct luxa_option_value *option_value_find(
+		const struct luxa_option *o, const char *value) {
 	for (int i = 0; i < OPTION_MAX_VALUES && o->values[i].value; i++) {
 		if (strcmp(o->values[i].value, value) == 0) {
 			return &o->values[i];

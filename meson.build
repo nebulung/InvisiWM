@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-project('trinitywm', 'c',
+project('luxawm', 'c',
   version: '0.1.0',
   meson_version: '>=1.0',
   default_options: ['c_std=c11', 'buildtype=debugoptimized', 'warning_level=2', 'werror=true',
@@ -27,12 +27,12 @@ if get_option('fuzz') == 'libfuzzer'
   add_project_arguments('-fsanitize=fuzzer-no-link', language: 'c')
 endif
 
-# Where themes are found besides ~/.config/trinitywm/themes: this source tree,
+# Where themes are found besides ~/.config/luxawm/themes: this source tree,
 # so a build runs without installing, then the installed copy.
-theme_dir = get_option('prefix') / get_option('datadir') / 'trinitywm/themes'
+theme_dir = get_option('prefix') / get_option('datadir') / 'luxawm/themes'
 add_project_arguments(
-  '-DTRINITYWM_SOURCE_THEMES="@0@"'.format(meson.project_source_root() / 'themes'),
-  '-DTRINITYWM_INSTALLED_THEMES="@0@"'.format(theme_dir),
+  '-DLUXAWM_SOURCE_THEMES="@0@"'.format(meson.project_source_root() / 'themes'),
+  '-DLUXAWM_INSTALLED_THEMES="@0@"'.format(theme_dir),
   language: 'c')
 install_subdir('themes/smoke', install_dir: theme_dir)
 # The art's sources and the script that makes it stay in the tree.
@@ -40,32 +40,32 @@ install_subdir('themes/nostromo', install_dir: theme_dir,
   exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
 
 # The system settings file, read before the user's own.
-config_dir = get_option('prefix') / get_option('datadir') / 'trinitywm'
+config_dir = get_option('prefix') / get_option('datadir') / 'luxawm'
 add_project_arguments(
-  '-DTRINITYWM_SOURCE_CONFIG="@0@"'.format(
-    meson.project_source_root() / 'config/trinitywm.conf'),
-  '-DTRINITYWM_INSTALLED_CONFIG="@0@"'.format(config_dir / 'trinitywm.conf'),
-  '-DTRINITYWM_SOURCE_QUIRKS="@0@"'.format(
+  '-DLUXAWM_SOURCE_CONFIG="@0@"'.format(
+    meson.project_source_root() / 'config/luxawm.conf'),
+  '-DLUXAWM_INSTALLED_CONFIG="@0@"'.format(config_dir / 'luxawm.conf'),
+  '-DLUXAWM_SOURCE_QUIRKS="@0@"'.format(
     meson.project_source_root() / 'config/quirks.conf'),
-  '-DTRINITYWM_INSTALLED_QUIRKS="@0@"'.format(config_dir / 'quirks.conf'),
-  '-DTRINITYWM_SOURCE_MENU="@0@"'.format(
+  '-DLUXAWM_INSTALLED_QUIRKS="@0@"'.format(config_dir / 'quirks.conf'),
+  '-DLUXAWM_SOURCE_MENU="@0@"'.format(
     meson.project_source_root() / 'config/menu.conf'),
-  '-DTRINITYWM_INSTALLED_MENU="@0@"'.format(config_dir / 'menu.conf'),
+  '-DLUXAWM_INSTALLED_MENU="@0@"'.format(config_dir / 'menu.conf'),
   language: 'c')
-install_data('config/trinitywm.conf', 'config/quirks.conf', 'config/menu.conf',
+install_data('config/luxawm.conf', 'config/quirks.conf', 'config/menu.conf',
   install_dir: config_dir)
 
 # Running as a login session: the display manager's entry, the start
 # script, and which portal backends to use.
 session_conf = configuration_data()
 session_conf.set('BINDIR', get_option('prefix') / get_option('bindir'))
-configure_file(input: 'session/start-trinitywm.in', output: 'start-trinitywm',
+configure_file(input: 'session/start-luxawm.in', output: 'start-luxawm',
   configuration: session_conf, install: true,
   install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
-configure_file(input: 'session/trinitywm.desktop.in',
-  output: 'trinitywm.desktop', configuration: session_conf, install: true,
+configure_file(input: 'session/luxawm.desktop.in',
+  output: 'luxawm.desktop', configuration: session_conf, install: true,
   install_dir: get_option('datadir') / 'wayland-sessions')
-install_data('session/trinitywm-portals.conf',
+install_data('session/luxawm-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
 
 wlroots = dependency('wlroots-0.19')
@@ -110,16 +110,16 @@ layer_shell_header = custom_target('wlr-layer-shell-unstable-v1-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
-glass_header = custom_target('trinitywm-glass-v1-protocol.h',
-  input: 'protocols/trinitywm-glass-v1.xml',
-  output: 'trinitywm-glass-v1-protocol.h',
+glass_header = custom_target('luxawm-glass-v1-protocol.h',
+  input: 'protocols/luxawm-glass-v1.xml',
+  output: 'luxawm-glass-v1-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
 # wlroots brings the code of the protocols it speaks; this one is ours.
-glass_code = custom_target('trinitywm-glass-v1-protocol.c',
-  input: 'protocols/trinitywm-glass-v1.xml',
-  output: 'trinitywm-glass-v1-protocol.c',
+glass_code = custom_target('luxawm-glass-v1-protocol.c',
+  input: 'protocols/luxawm-glass-v1.xml',
+  output: 'luxawm-glass-v1-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
@@ -147,8 +147,8 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
     'src/wallpaper_conf.c', 'src/choices.c'],
   dependencies: [xkbcommon, cairo], link_with: [conf_lib, action_lib])
 
-trinitywm = executable('trinitywm',
-  ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
+luxawm = executable('luxawm',
+  ['src/luxawm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
    'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header, glass_header, glass_code],
@@ -158,10 +158,10 @@ trinitywm = executable('trinitywm',
   install: true,
 )
 
-trinitywm_ctl = executable('trinitywm-ctl', 'tools/trinitywm-ctl.c', install: true)
+luxawm_ctl = executable('luxawm-ctl', 'tools/luxawm-ctl.c', install: true)
 
 test('conf', executable('test_conf', 'tests/test_conf.c', link_with: conf_lib),
-  args: [meson.project_source_root() / 'config/trinitywm.conf',
+  args: [meson.project_source_root() / 'config/luxawm.conf',
          meson.project_source_root() / 'themes/smoke/theme.conf'],
 )
 
@@ -180,7 +180,7 @@ test('action', executable('test_action', 'tests/test_action.c',
 
 test('settings', executable('test_settings', 'tests/test_settings.c',
     dependencies: [xkbcommon, cairo], link_with: [settings_lib, action_lib, conf_lib]),
-  args: [meson.project_source_root() / 'config/trinitywm.conf'],
+  args: [meson.project_source_root() / 'config/luxawm.conf'],
 )
 
 test('menu', executable('test_menu', 'tests/test_menu.c',
@@ -229,7 +229,7 @@ foreach name, xml : {
   'wlr-layer-shell': 'protocols/wlr-layer-shell-unstable-v1.xml',
   'wlr-foreign-toplevel': 'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
   'wlr-output-management': 'protocols/wlr-output-management-unstable-v1.xml',
-  'trinitywm-glass': 'protocols/trinitywm-glass-v1.xml',
+  'luxawm-glass': 'protocols/luxawm-glass-v1.xml',
 }
   client_protocols += {name: [
     custom_target(name + '-client-protocol.h', input: xml,
@@ -243,17 +243,17 @@ endforeach
 
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
-bar_src = ['bar/trinitywm-bar.c', 'bar/start_menu.c', 'src/draw.c',
+bar_src = ['bar/luxawm-bar.c', 'bar/start_menu.c', 'src/draw.c',
   'src/blur_math.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',
-    'trinitywm-glass']
+    'luxawm-glass']
   bar_src += client_protocols[name]
 endforeach
-trinitywm_bar = executable('trinitywm-bar', bar_src,
+luxawm_bar = executable('luxawm-bar', bar_src,
   include_directories: include_directories('src'),
   c_args: [
-    '-DTRINITYWM_SOURCE_BAR="@0@"'.format(meson.project_source_root() / 'config/bar.conf'),
-    '-DTRINITYWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
+    '-DLUXAWM_SOURCE_BAR="@0@"'.format(meson.project_source_root() / 'config/bar.conf'),
+    '-DLUXAWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
     '-Wno-missing-field-initializers'],
   dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
     cairo, pangocairo, pixman, xkbcommon, m],
@@ -281,7 +281,7 @@ foreach name : run_command(python3, test_wm, '--list',
     check: true).stdout().split()
   test('wm ' + name, python3,
     args: [test_wm, meson.current_build_dir(), name],
-    depends: [trinitywm, trinitywm_ctl, trinitywm_bar, test_client, test_xclient],
+    depends: [luxawm, luxawm_ctl, luxawm_bar, test_client, test_xclient],
     suite: 'wm')
 endforeach
 
@@ -296,13 +296,13 @@ shared_library('vt_shim', 'tests/wm/vt-shim.c',
 src = meson.project_source_root()
 fuzz_libfuzzer = get_option('fuzz') == 'libfuzzer'
 fuzz_targets = {
-  'conf': [[conf_lib], [], [src / 'config/trinitywm.conf',
+  'conf': [[conf_lib], [], [src / 'config/luxawm.conf',
     src / 'config/menu.conf', src / 'config/quirks.conf',
     src / 'fuzz/corpus/conf']],
   'action': [[action_lib], [], [src / 'fuzz/corpus/action']],
   'ctl': [[ctl_request_lib], [], [src / 'fuzz/corpus/ctl']],
   'settings': [[settings_lib, action_lib, conf_lib], [xkbcommon, cairo],
-    [src / 'config/trinitywm.conf', src / 'config/quirks.conf']],
+    [src / 'config/luxawm.conf', src / 'config/quirks.conf']],
   'menu': [[menu_lib, action_lib, conf_lib], [], [src / 'config/menu.conf',
     src / 'fuzz/corpus/menu']],
   'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',

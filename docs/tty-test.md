@@ -1,11 +1,11 @@
 # TTY smoke test (fix list F1)
 
-The first run of TrinityWM straight on a text terminal (TTY), not inside
+The first run of LuxaWM straight on a text terminal (TTY), not inside
 another desktop. You run it at the laptop. The steps were agreed with the user
 on 2026-12-25 and rewritten in more detail on 2026-12-26 because the laptop is
 slow.
 
-The test is split into three short rounds. Each round is one run of TrinityWM.
+The test is split into three short rounds. Each round is one run of LuxaWM.
 Do them on different days if you like. Every round **quits by itself after 10
 minutes**, so even if the screen freezes, waiting brings you back to the text
 prompt. For a longer or shorter limit, put `MINUTES=15` (or another number) in
@@ -13,13 +13,13 @@ front of the command.
 
 ## Tips for a slow laptop
 
-- Wait. Starting TrinityWM, opening foot and switching terminals can each take
+- Wait. Starting LuxaWM, opening foot and switching terminals can each take
   10 to 30 seconds. Before deciding something is broken, count to 30.
 - Press each key combination once, firmly, then wait. Pressing again while it is
   still busy queues up extra presses.
 - Close Firefox and other big apps in Cinnamon before you start.
 - Keep this page open on your phone or on paper. You can't see it while
-  TrinityWM is on the screen.
+  LuxaWM is on the screen.
 - Write down what you see as you go. Afterwards, tell me the round number, the
   step and what happened.
 
@@ -29,11 +29,11 @@ front of the command.
 | --- | --- |
 | Ctrl+Alt+F3 | go to text terminal 3, where the test runs |
 | Ctrl+Alt+F7 | go back to Cinnamon (it runs on terminal 7) |
-| Super+Return | open a foot terminal inside TrinityWM |
-| Super+Shift+E | quit TrinityWM |
+| Super+Return | open a foot terminal inside LuxaWM |
+| Super+Shift+E | quit LuxaWM |
 | Super+Q | close the focused window |
 
-Super is the Windows key. On a TTY, TrinityWM's "Mod" is Super.
+Super is the Windows key. On a TTY, LuxaWM's "Mod" is Super.
 
 ## Before the first round (in Cinnamon)
 
@@ -61,7 +61,7 @@ Super is the Windows key. On a TTY, TrinityWM's "Mod" is Super.
        cd ~/Projects/TrinityWM && tests/tty/run.sh 1
 
 4. It prints `Round 1. Quits by itself after 10 minutes.`, and after a moment
-   the screen switches to TrinityWM with a foot terminal open. Allow up to 30
+   the screen switches to LuxaWM with a foot terminal open. Allow up to 30
    seconds.
 5. When the round ends, you are back at the text prompt with a line saying how
    it ended. **Write that line down.**
@@ -72,23 +72,23 @@ Super is the Windows key. On a TTY, TrinityWM's "Mod" is Super.
 
 Try these in order and stop at the first one that works:
 
-1. **Super+Shift+E** to quit TrinityWM.
+1. **Super+Shift+E** to quit LuxaWM.
 2. **Wait** until the 10-minute limit runs out. You'll be back at the text
    prompt.
 3. **Ctrl+Alt+F7** to get back to Cinnamon.
-4. If you set up SSH: from the other device, run `pkill -x trinitywm`. If you
-   still see the TrinityWM screen after 30 seconds, run `sudo chvt 7`.
+4. If you set up SSH: from the other device, run `pkill -x luxawm`. If you
+   still see the LuxaWM screen after 30 seconds, run `sudo chvt 7`.
 5. Last resort: hold the power button until the laptop turns off, then start it
    again.
 
-Whatever happens, the log is kept in `~/trinitywm-tty/round1.log` (with that
+Whatever happens, the log is kept in `~/luxawm-tty/round1.log` (with that
 round's number in place of `1`). Tell me about it, and I'll read it.
 
 ## Round 1: does it work at all, and does switching away work?
 
 Start with `tests/tty/run.sh 1`.
 
-1. [ ] TrinityWM appears, with a foot window that has a frame and a title bar.
+1. [ ] LuxaWM appears, with a foot window that has a frame and a title bar.
       The mouse pointer moves.
 2. [ ] Click into foot and type `echo hello`, then Enter. The letters appear as
       you type and `hello` is printed.
@@ -96,13 +96,13 @@ Start with `tests/tty/run.sh 1`.
 4. [ ] Drag a window by its title bar. It moves.
 5. [ ] Press **Ctrl+Alt+F7**. Cinnamon comes back. Wait until it responds to
       the mouse.
-6. [ ] Press **Ctrl+Alt+F3**. TrinityWM's picture comes back, with both
+6. [ ] Press **Ctrl+Alt+F3**. LuxaWM's picture comes back, with both
       windows. The mouse moves again.
 7. [ ] Type `echo back` in foot. Every letter appears once. No letter repeats
       on its own, and nothing acts as if Ctrl or Alt were still held down.
 8. [ ] Press **Super+Return** once. Exactly one new window opens.
 9. [ ] Press **Super+Shift+E**. You're back at the text prompt, and it says
-      `TrinityWM quit normally.`
+      `LuxaWM quit normally.`
 10. [ ] Type `ls` and press Enter. The text prompt still works.
 
 If step 5 or 6 fails, stop here and wait for the 10-minute limit.
@@ -150,11 +150,11 @@ swap places, which makes it easy to tell which layout is active.
 ## Also note, in any round
 
 - [ ] The screen fills the whole monitor, at the right size and not blurry.
-- [ ] Frames, title bars and colours look the same as when TrinityWM runs
+- [ ] Frames, title bars and colours look the same as when LuxaWM runs
       nested in Cinnamon.
 
 ## When you're done
 
 Tell me which steps failed, and what you saw. I'll read the logs in
-`~/trinitywm-tty/` and add each failure to `docs/fix-list.md`. F1 is marked
+`~/luxawm-tty/` and add each failure to `docs/fix-list.md`. F1 is marked
 done once all three rounds pass.
