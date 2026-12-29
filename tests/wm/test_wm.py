@@ -1578,7 +1578,15 @@ def ctl_help(wm):
 def ctl_connect(wm):
     sock = socket.socket(socket.AF_UNIX)
     sock.settimeout(TIMEOUT)
-    sock.connect(os.path.join(wm.dir, wm.find_socket()))
+    path = os.path.join(wm.dir, wm.find_socket())
+    deadline = time.monotonic() + TIMEOUT
+    while True:
+        try:
+            sock.connect(path)
+            break
+        except BlockingIOError:  # its queue is full for now
+            check(time.monotonic() < deadline, "the socket's queue stays full")
+            time.sleep(0.01)
     return sock
 
 
