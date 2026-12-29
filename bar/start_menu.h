@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* The start menu: what it holds, where each part is, how it is drawn and
+ * what keys do in it. No Wayland here, so it can be tested and previewed
+ * without a display; trinitywm-bar.c gives it a window. All lengths are in
+ * logical pixels. */
+#ifndef TRINITYWM_START_MENU_H
+#define TRINITYWM_START_MENU_H
+
+#include <cairo.h>
+#include <stdbool.h>
+#include "apps.h"
+#include "theme.h"
+
+#define START_MAX_BUTTONS 12
+#define START_MAX_PINNED 256
+#define START_PINNED (-2)  /* categories that aren't an app_category */
+#define START_ALL (-1)
+
+enum start_kind {
+	START_NONE, START_CATEGORY, START_APP, START_BUTTON, START_SCROLLBAR
+};
+
+/* A place in the menu. index: into categories, shown or buttons. */
+struct start_hit {
+	enum start_kind kind;
+	int index;
+};
+
+struct start_rect {
+	int x, y, w, h;
+};
+
+struct start_menu {
+	struct app_list apps;
+	char *pinned[START_MAX_PINNED];  /* ids, in the order pinned */
+	int npinned;
+	struct {
+		char *label, *actions;
+	} buttons[START_MAX_BUTTONS];
+	int nbuttons;
+
+	/* START_PINNED, START_ALL, then each app_category with an app. */
+	int categories[APP_CATEGORIES + 2];
+	int ncategories;
+	int category;      /* index into categories */
+	char query[256];   /* searches every app while it isn't empty */
+	int *shown;        /* the apps listed: indices into apps */
+	int nshown;
+
+	/* What the arrows move in: START_CATEGORY, START_APP or START_BUTTON,
+	 * and which app and button are selected. */
+	enum start_kind focus;
+	int selected, button;
+	struct start_hit hover;
+
+	/* An app's icon, px pixels square, or NULL; borrowed. */
+	cairo_surface_t *(*icon)(void *data, const struct app *app, int px);
+	void *icon_data;
+
+	/* From start_menu_layout. */
+	const struct theme *theme;
+	int width, height;
+	struct start_rect header, search, categories_box, categories_in,
+		apps_box, apps_in, footer, bar;
+	struct start_rect button_at[START_MAX_BUTTONS];
+	int category_h, cell_w, cell_h, text_h;
+	int scroll, categories_scroll;
+};
+
+/* Reads nothing itself: fill apps, pinned and buttons, then open. */
+void start_menu_finish(struct start_menu *m);
+/* Back to how it opens: no search, Pinned if anything is, the first app. */
+void start_menu_open(struct start_menu *m);
+
+void start_menu_layout(struct start_menu *m, const struct theme *theme,
+	int width, int height);
+/* After start_menu_layout; cr is already scaled by scale. */
+void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale);
+
+struct start_hit start_menu_hit(const struct start_menu *m, double x,
+	double y);
+/* True if it changed, so the menu needs drawing. */
+bool start_menu_set_hover(struct start_menu *m, struct start_hit hit);
+/* The wheel, over what is at x, y. */
+void start_menu_wheel(struct start_menu *m, double x, double y, int pixels);
+/* The scroll bar pressed or dragged to y. */
+void start_menu_drag(struct start_menu *m, double y);
+void start_menu_choose_category(struct start_menu *m, int index);
+
+enum start_key {
+	START_KEY_UP, START_KEY_DOWN, START_KEY_LEFT, START_KEY_RIGHT,
+	START_KEY_PAGE_UP, START_KEY_PAGE_DOWN, START_KEY_HOME, START_KEY_END,
+	START_KEY_TAB, START_KEY_BACK_TAB, START_KEY_BACKSPACE, START_KEY_CLEAR,
+};
+void start_menu_key(struct start_menu *m, enum start_key key);
+/* UTF-8 typed into the search. */
+void start_menu_type(struct start_menu *m, const char *text);
+/* What Enter chooses: an app, a button, or nothing. */
+struct start_hit start_menu_chosen(const struct start_menu *m);
+
+const struct app *start_menu_app(const struct start_menu *m, int shown);
+bool start_menu_is_pinned(const struct start_menu *m, const struct app *app);
+/* False if there are too many. */
+bool start_menu_toggle_pin(struct start_menu *m, const struct app *app);
+
+#endif

@@ -459,6 +459,46 @@ Bar {
 `trinitywm-bar --preview bar.png THEME` draws the bar with made-up windows
 into a PNG, to check a theme without logging in.
 
+### StartMenu
+
+The systembar's start menu: a header line, a line to search in, the
+categories beside the apps, and a row of buttons. Every block takes the usual
+look keys. A block the theme leaves out is drawn as shown in the last
+column, so a theme with no `StartMenu` block still gets one that matches its
+menus. A `StartMenu` block of your own starts with no look, so give it its
+`Picture` or `Background` too, even if you only want to change `Width`.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `StartMenu` | `Width`, `Height` (both 480), `Gap` (from the bar), `Padding`, `Spacing`, `Font`, `Text` | `Menu` |
+| `StartMenu.Header` | `Label` (default `TrinityWM`; `""` for none), `Height` (0: fit the font), `Padding`, `Font`, `Text` | `Menu.Title` |
+| `StartMenu.Search` | `Hint` (shown while it's empty), `HintText`, `Padding`, `Text`, `Cursor` | `Dialog.Input`, the hint half as strong |
+| `StartMenu.Categories` | `Width` (0: no categories), `Padding` | no box |
+| `StartMenu.Category` | `Padding`, `Text` | `Menu.Item` |
+| `StartMenu.Apps` | `Columns` (1: a list; up to 16: a grid, the names under the icons), `Padding` | no box |
+| `StartMenu.App` | `IconSize` (0: no icons), `Padding`, `Text` | `Menu.Item` |
+| `StartMenu.Footer` | `Height` (0: fit the font), `Padding`, `Spacing` | no box |
+| `StartMenu.Button` | `Padding`, `Text` | `Menu.Item` |
+| `StartMenu.Category.Selected`, `StartMenu.App.Selected`, `StartMenu.Button.Hover` | `Text` | `Menu.Selected` |
+| `StartMenu.Category.Hover`, `StartMenu.App.Hover` | `Text` | their `Selected` |
+| `StartMenu.Scrollbar` | `Width` (0: none) | no box |
+| `StartMenu.Scrollbar.Thumb` | | `StartMenu`'s `Text`, half as strong |
+
+```
+StartMenu {
+    Picture = "start-menu.png"   Slice = "40 8 8 8"
+    Width   = "560"   Height = "520"   Gap = "4"   Padding = "44 10 10 10"
+    Header     { Label = "" }
+    Apps       { Columns = "4" }
+    App        { IconSize = "48"   Padding = "6 6 6 6"
+                 Selected { Picture = "pane-lit.png"   Slice = "6 6 6 6" } }
+}
+```
+
+Its glass isn't blurred, as it belongs to another program: art that text is
+read on should be near-opaque. `trinitywm-bar --preview-start menu.png THEME`
+draws it, with the apps installed here, into a PNG.
+
 ---
 
 ## 4. Pictures: format, size, cutting, stretching

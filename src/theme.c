@@ -328,6 +328,7 @@ static void set_builtin_wallpaper(struct theme *t) {
 struct loader;
 static void load_wallpaper(struct loader *ld);
 static void load_bar(struct loader *ld, struct theme *t);
+static void load_start_menu(struct loader *ld, struct theme *t);
 
 struct theme *theme_builtin(void) {
 	struct theme *t = calloc(1, sizeof(*t));
@@ -343,6 +344,7 @@ struct theme *theme_builtin(void) {
 	use_builtin_frame(t);
 	set_builtin_wallpaper(t);
 	load_bar(NULL, t);
+	load_start_menu(NULL, t);
 	return t;
 }
 
@@ -366,7 +368,15 @@ void theme_destroy(struct theme *t) {
 		&t->bar.workspace.look, &t->bar.workspace_current.look,
 		&t->bar.workspace_hover.look, &t->bar.task.look,
 		&t->bar.task_focused.look, &t->bar.task_iconified.look,
-		&t->bar.task_hover.look, &t->bar.clock.look};
+		&t->bar.task_hover.look, &t->bar.clock.look,
+		&t->start_menu.look, &t->start_menu.header.look,
+		&t->start_menu.search.look, &t->start_menu.categories.look,
+		&t->start_menu.apps.look, &t->start_menu.footer.look,
+		&t->start_menu.category.look, &t->start_menu.category_selected.look,
+		&t->start_menu.category_hover.look, &t->start_menu.app.look,
+		&t->start_menu.app_selected.look, &t->start_menu.app_hover.look,
+		&t->start_menu.button.look, &t->start_menu.button_hover.look,
+		&t->start_menu.scrollbar, &t->start_menu.thumb};
 	for (size_t i = 0; i < sizeof(looks) / sizeof(looks[0]); i++) {
 		if (looks[i]->picture) {
 			cairo_surface_destroy(looks[i]->picture);
@@ -384,6 +394,10 @@ void theme_destroy(struct theme *t) {
 	free(t->bar.font);
 	free(t->bar.clock_font);
 	free(t->bar.start_label);
+	free(t->start_menu.font);
+	free(t->start_menu.header_font);
+	free(t->start_menu.header_label);
+	free(t->start_menu.search_hint);
 	free(t->wallpaper.image);
 	free(t);
 }
@@ -826,6 +840,41 @@ static const char *const known_keys[][16] = {
 	{"Bar.Task.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Clock", "Picture", "Slice", "Fill", "Padding", "Text", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu", "Picture", "Slice", "Fill", "Padding", "Font", "Text", "Width",
+		"Height", "Spacing", "Gap",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Header", "Picture", "Slice", "Fill", "Padding", "Font", "Text", "Label",
+		"Height",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Search", "Picture", "Slice", "Fill", "Padding", "Text", "Hint",
+		"HintText", "Cursor",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Categories", "Picture", "Slice", "Fill", "Padding", "Width",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Category", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Category.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Category.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Apps", "Picture", "Slice", "Fill", "Padding", "Columns",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.App", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.App.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.App.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Footer", "Picture", "Slice", "Fill", "Padding", "Height", "Spacing",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Button", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Button.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Scrollbar", "Picture", "Slice", "Fill", "Width",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Scrollbar.Thumb", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Frame.Focused", "Background", "BorderColour", "BorderColor",
 		"BorderWidth"},
@@ -1528,6 +1577,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_menu(&ld);
 	load_dialog(&ld);
 	load_bar(&ld, t);
+	load_start_menu(&ld, t);
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
@@ -1554,18 +1604,24 @@ static void get_bar_item(struct loader *ld, const char *section, bool state,
 	get_colour(ld, section, "Text", &out->text);
 }
 
+/* A few words to show, or otherwise if the theme doesn't say. */
+static char *get_label(struct loader *ld, const char *section,
+		const char *key, const char *otherwise) {
+	const struct conf_entry *e = ld ? find(ld, section, key) : NULL;
+	if (e && strlen(e->value) > 64) {
+		warnf(ld, e, "%s %s: at most 64 bytes; skipped", section, key);
+		e = NULL;
+	}
+	return strdup(e ? e->value : otherwise);
+}
+
 /* After load_menu. ld is NULL for the built-in theme. */
 static void load_bar(struct loader *ld, struct theme *t) {
 	t->bar.font = ld ? get_font(ld, "Bar", t->menu.font) :
 		strdup(t->menu.font);
 	t->bar.clock_font = ld ? get_font(ld, "Bar.Clock", t->bar.font) :
 		strdup(t->bar.font);
-	const struct conf_entry *e = ld ? find(ld, "Bar.Start", "Label") : NULL;
-	t->bar.start_label = strdup(e && strlen(e->value) <= 64 ? e->value :
-		"Menu");
-	if (e && strlen(e->value) > 64) {
-		warnf(ld, e, "Bar.Start Label: at most 64 bytes; skipped");
-	}
+	t->bar.start_label = get_label(ld, "Bar.Start", "Label", "Menu");
 	t->bar.padding = (struct theme_box){2, 2, 2, 2};
 	t->bar.spacing = 4;
 	t->bar.reserve = -1;
@@ -1616,6 +1672,118 @@ static void load_bar(struct loader *ld, struct theme *t) {
 		&t->bar.task_hover);
 	base = (struct theme_bar_item){{0}, t->menu.item_padding, t->bar.text};
 	get_bar_item(ld, "Bar.Clock", false, &base, &t->bar.clock);
+}
+
+/* After load_menu and load_dialog. ld is NULL for the built-in theme. */
+static void load_start_menu(struct loader *ld, struct theme *t) {
+	t->start_menu.font = ld ? get_font(ld, "StartMenu", t->menu.font) :
+		strdup(t->menu.font);
+	t->start_menu.header_font = ld ? get_font(ld, "StartMenu.Header",
+		t->menu.title_font) : strdup(t->menu.title_font);
+	t->start_menu.header_label = get_label(ld, "StartMenu.Header", "Label",
+		"TrinityWM");
+	t->start_menu.search_hint = get_label(ld, "StartMenu.Search", "Hint",
+		"Type to search");
+	t->start_menu.padding = t->menu.padding;
+	t->start_menu.text = t->menu.item.text;
+	t->start_menu.width = 480;
+	t->start_menu.height = 480;
+	t->start_menu.spacing = 4;
+	t->start_menu.categories_width = 130;
+	t->start_menu.columns = 1;
+	t->start_menu.icon_size = 24;
+	t->start_menu.footer_spacing = 4;
+	t->start_menu.scrollbar_width = 6;
+	if (ld && conf_has_section(ld->conf, "StartMenu")) {
+		get_look(ld, "StartMenu", &t->start_menu.look);
+	} else {
+		t->start_menu.look = share_look(&t->menu.look);
+	}
+	if (ld) {
+		get_box(ld, "StartMenu", "Padding", &t->start_menu.padding,
+			THEME_MAX_THICK);
+		get_colour(ld, "StartMenu", "Text", &t->start_menu.text);
+		get_ints(ld, "StartMenu", "Width", &t->start_menu.width, 1, 160,
+			4000);
+		get_ints(ld, "StartMenu", "Height", &t->start_menu.height, 1, 120,
+			4000);
+		get_ints(ld, "StartMenu", "Spacing", &t->start_menu.spacing, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "StartMenu", "Gap", &t->start_menu.gap, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "StartMenu.Header", "Height",
+			&t->start_menu.header_height, 1, 0, 512);
+		get_ints(ld, "StartMenu.Categories", "Width",
+			&t->start_menu.categories_width, 1, 0, 2000);
+		get_ints(ld, "StartMenu.Apps", "Columns", &t->start_menu.columns, 1,
+			1, 16);
+		get_ints(ld, "StartMenu.App", "IconSize", &t->start_menu.icon_size,
+			1, 0, 256);
+		get_ints(ld, "StartMenu.Footer", "Height",
+			&t->start_menu.footer_height, 1, 0, 512);
+		get_ints(ld, "StartMenu.Footer", "Spacing",
+			&t->start_menu.footer_spacing, 1, 0, THEME_MAX_THICK);
+		get_ints(ld, "StartMenu.Scrollbar", "Width",
+			&t->start_menu.scrollbar_width, 1, 0, 64);
+	}
+	const struct theme_colour text = t->start_menu.text;
+	const struct theme_bar_item none = {.text = text};
+	const struct theme_bar_item title = {t->menu.title.look,
+		t->menu.title_padding, t->menu.title.text};
+	const struct theme_bar_item input = {t->dialog.input.look,
+		t->dialog.input_padding, t->dialog.input.text};
+	const struct theme_bar_item item = {t->menu.item.look,
+		t->menu.item_padding, text};
+	const struct theme_bar_item selected = {t->menu.selected.look,
+		t->menu.item_padding, t->menu.selected.text};
+	get_bar_item(ld, "StartMenu.Header", false, &title,
+		&t->start_menu.header);
+	get_bar_item(ld, "StartMenu.Search", false, &input,
+		&t->start_menu.search);
+	t->start_menu.search_cursor = t->start_menu.search.text;
+	t->start_menu.search_hint_text = t->start_menu.search.text;
+	t->start_menu.search_hint_text.a /= 2;
+	if (ld) {
+		get_colour(ld, "StartMenu.Search", "Cursor",
+			&t->start_menu.search_cursor);
+		get_colour(ld, "StartMenu.Search", "HintText",
+			&t->start_menu.search_hint_text);
+	}
+	get_bar_item(ld, "StartMenu.Categories", false, &none,
+		&t->start_menu.categories);
+	get_bar_item(ld, "StartMenu.Apps", false, &none, &t->start_menu.apps);
+	get_bar_item(ld, "StartMenu.Footer", false, &none,
+		&t->start_menu.footer);
+
+	struct theme_bar_item base = selected;
+	get_bar_item(ld, "StartMenu.Category", false, &item,
+		&t->start_menu.category);
+	base.padding = t->start_menu.category.padding;
+	get_bar_item(ld, "StartMenu.Category.Selected", true, &base,
+		&t->start_menu.category_selected);
+	get_bar_item(ld, "StartMenu.Category.Hover", true,
+		&t->start_menu.category_selected, &t->start_menu.category_hover);
+	get_bar_item(ld, "StartMenu.App", false, &item, &t->start_menu.app);
+	base.padding = t->start_menu.app.padding;
+	get_bar_item(ld, "StartMenu.App.Selected", true, &base,
+		&t->start_menu.app_selected);
+	get_bar_item(ld, "StartMenu.App.Hover", true,
+		&t->start_menu.app_selected, &t->start_menu.app_hover);
+	get_bar_item(ld, "StartMenu.Button", false, &item,
+		&t->start_menu.button);
+	base.padding = t->start_menu.button.padding;
+	get_bar_item(ld, "StartMenu.Button.Hover", true, &base,
+		&t->start_menu.button_hover);
+
+	if (ld && conf_has_section(ld->conf, "StartMenu.Scrollbar")) {
+		get_look(ld, "StartMenu.Scrollbar", &t->start_menu.scrollbar);
+	}
+	if (ld && conf_has_section(ld->conf, "StartMenu.Scrollbar.Thumb")) {
+		get_look(ld, "StartMenu.Scrollbar.Thumb", &t->start_menu.thumb);
+	} else {
+		t->start_menu.thumb.background = text;
+		t->start_menu.thumb.background.a /= 2;
+	}
 }
 
 static void load_wallpaper(struct loader *ld) {

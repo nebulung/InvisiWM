@@ -171,6 +171,12 @@ test('apps', executable('test_apps', 'tests/test_apps.c',
     link_with: apps_lib),
   args: [meson.current_build_dir()])
 
+test('start-menu', executable('test_start_menu',
+    ['tests/test_start_menu.c', 'bar/start_menu.c', 'src/draw.c'],
+    include_directories: include_directories('src'),
+    dependencies: [cairo, pangocairo, m],
+    link_with: [apps_lib, theme_lib, parts_lib, conf_lib]))
+
 test('image', executable('test_image', 'tests/test_image.c',
     dependencies: [cairo, jpeg], link_with: theme_lib),
   args: [meson.current_build_dir()])
@@ -208,7 +214,7 @@ endforeach
 
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
-bar_src = ['bar/trinitywm-bar.c', 'src/draw.c']
+bar_src = ['bar/trinitywm-bar.c', 'bar/start_menu.c', 'src/draw.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell']
   bar_src += client_protocols[name]
 endforeach
@@ -220,7 +226,7 @@ trinitywm_bar = executable('trinitywm-bar', bar_src,
     '-Wno-missing-field-initializers'],
   dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
     cairo, pangocairo, m],
-  link_with: [theme_lib, parts_lib, conf_lib],
+  link_with: [theme_lib, parts_lib, conf_lib, apps_lib],
   install: true,
 )
 install_data('config/bar.conf', install_dir: config_dir)

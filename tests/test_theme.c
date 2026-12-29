@@ -729,6 +729,63 @@ static void test_bar(void) {
 	theme_destroy(b);
 }
 
+static void test_start_menu(void) {
+	fresh_copy();
+	write_conf(
+		"Menu { Background = \"#0000ff\"\n"
+		"       Item { Padding = \"5 6 7 8\"  Text = \"#ff0000\" }\n"
+		"       Selected { Background = \"#00ff00\"  Text = \"#0000ff\" } }\n"
+		"StartMenu { Width = \"500\"  Height = \"400\"  Gap = \"3\"\n"
+		"    Background = \"#101010\"  Text = \"#ffffff\"\n"
+		"    Header { Label = \"\" }\n"
+		"    Search { Hint = \"Find\"  Cursor = \"#ff0000\"\n"
+		"             Text = \"#00ff00\" }\n"
+		"    Categories { Width = \"90\" }\n"
+		"    Apps { Columns = \"4\" }\n"
+		"    App { IconSize = \"48\"  Padding = \"1 1 1 1\"\n"
+		"          Selected { Background = \"#ff0000\" } }\n"
+		"    Button { Hover { Text = \"#ff0000\" } }\n"
+		"    Scrollbar { Width = \"9\"  Thumb { Background = \"#00ff00\" } }\n"
+		"}\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->start_menu.width == 500 && t->start_menu.height == 400 &&
+		t->start_menu.gap == 3);
+	CHECK(t->start_menu.look.background.b < 0.07);
+	CHECK(t->start_menu.header_label[0] == '\0');
+	CHECK(strcmp(t->start_menu.search_hint, "Find") == 0);
+	CHECK(t->start_menu.search_cursor.r == 1 &&
+		t->start_menu.search_hint_text.g == 1 &&
+		t->start_menu.search_hint_text.a == 0.5);
+	CHECK(t->start_menu.categories_width == 90 && t->start_menu.columns == 4);
+	CHECK(t->start_menu.icon_size == 48);
+	/* No Category: Menu.Item in StartMenu's Text; its Selected Menu's. */
+	CHECK(t->start_menu.category.padding.left == 5 &&
+		t->start_menu.category.text.b == 1);
+	CHECK(t->start_menu.category_selected.look.background.g == 1 &&
+		t->start_menu.category_selected.text.r == 0);
+	/* App.Hover left out: App.Selected, with App's padding. */
+	CHECK(t->start_menu.app_hover.look.background.r == 1 &&
+		t->start_menu.app_hover.padding.left == 1);
+	CHECK(t->start_menu.button_hover.text.r == 1);
+	CHECK(t->start_menu.scrollbar_width == 9 &&
+		t->start_menu.thumb.background.g == 1);
+	theme_destroy(t);
+
+	/* None of it: the menu's look. */
+	fresh_copy();
+	write_conf("Menu { Background = \"#0000ff\" }\n");
+	t = load(tmp);
+	CHECK(t->start_menu.look.background.b == 1 &&
+		t->start_menu.columns == 1);
+	theme_destroy(t);
+
+	struct theme *b = theme_builtin();
+	CHECK(b->start_menu.font &&
+		strcmp(b->start_menu.header_label, "TrinityWM") == 0);
+	theme_destroy(b);
+}
+
 int main(int argc, char *argv[]) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: test_theme SMOKE_DIR\n");
@@ -761,6 +818,7 @@ int main(int argc, char *argv[]) {
 	test_template_blocks();
 	test_many_blocks();
 	test_bar();
+	test_start_menu();
 	for (int i = 0; files[i]; i++) {
 		char path[512];
 		snprintf(path, sizeof(path), "%s/%s", tmp, files[i]);

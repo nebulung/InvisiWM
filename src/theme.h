@@ -312,6 +312,37 @@ struct theme {
 		struct theme_bar_item clock;
 	} bar;
 
+	/* The systembar's start menu: a box (StartMenu) with a header line, a
+	 * line to search in, the categories beside the apps, and a row of
+	 * buttons (Footer), Spacing apart. A part left out is drawn as its Menu
+	 * counterpart, Search as Dialog.Input; the boxes that only hold others
+	 * (Categories, Apps, Footer) then have no look. Hover left out is drawn
+	 * as Selected. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font;
+		struct theme_colour text;
+		int width, height, spacing;
+		int gap;                  /* between it and the bar */
+		struct theme_bar_item header;
+		char *header_label, *header_font;
+		int header_height;        /* 0: fit the font */
+		struct theme_bar_item search;
+		char *search_hint;
+		struct theme_colour search_hint_text, search_cursor;
+		struct theme_bar_item categories, apps, footer;
+		int categories_width;
+		int columns;              /* 1: a list; more: a grid */
+		int footer_height, footer_spacing;
+		struct theme_bar_item category, category_selected, category_hover;
+		struct theme_bar_item app, app_selected, app_hover;
+		int icon_size;            /* 0: none */
+		struct theme_bar_item button, button_hover;
+		struct theme_look scrollbar, thumb;
+		int scrollbar_width;
+	} start_menu;
+
 	/* The wallpaper the theme suggests: a picture in its folder (a full
 	 * path, or NULL), how it is fitted, and the colour under it. The
 	 * user's Wallpaper settings win over each. */

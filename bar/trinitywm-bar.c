@@ -35,6 +35,7 @@
 
 #include "conf.h"
 #include "draw.h"
+#include "start_menu.h"
 #include "theme.h"
 #include "wlr-foreign-toplevel-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
@@ -114,6 +115,8 @@ static struct {
 	char start_action[1024];
 	enum item_kind items[8];
 	int nitems;
+
+	struct start_menu menu;
 
 	struct workspace workspaces[MAX_WORKSPACES];
 	int nworkspaces;
@@ -241,6 +244,49 @@ static void copy(char *out, size_t size, const char *v, const char *otherwise) {
 
 /* The system bar.conf, then the user's on top. Returns false if the bar
  * is turned off. */
+/* The start menu's buttons: each Button and the Actions after it. If the
+ * user's file, whose entries start at system, has any, it has all. */
+static void load_buttons(const struct conf *conf, size_t system) {
+	struct start_menu *m = &app.menu;
+	for (int i = 0; i < m->nbuttons; i++) {
+		free(m->buttons[i].label);
+		free(m->buttons[i].actions);
+	}
+	m->nbuttons = 0;
+	size_t from = 0;
+	for (size_t i = system; i < conf->len; i++) {
+		if (strcasecmp(conf->entries[i].section, "StartMenu") == 0 &&
+				strcasecmp(conf->entries[i].key, "Button") == 0) {
+			from = system;
+		}
+	}
+	bool open = false;  /* the last Button has no Actions yet */
+	for (size_t i = from; i < conf->len; i++) {
+		const struct conf_entry *e = &conf->entries[i];
+		if (strcasecmp(e->section, "StartMenu") != 0) {
+			continue;
+		}
+		if (strcasecmp(e->key, "Button") == 0) {
+			if (!e->value[0]) {
+				open = false;  /* none at all */
+			} else if (m->nbuttons == START_MAX_BUTTONS ||
+					strlen(e->value) > 64) {
+				warn(NULL, e->file, e->line, "StartMenu Button: at most 12, "
+					"each of at most 64 bytes; skipped");
+				open = false;
+			} else {
+				m->buttons[m->nbuttons].label = strdup(e->value);
+				m->buttons[m->nbuttons++].actions = strdup("");
+				open = true;
+			}
+		} else if (strcasecmp(e->key, "Actions") == 0 && open) {
+			free(m->buttons[m->nbuttons - 1].actions);
+			m->buttons[m->nbuttons - 1].actions = strdup(e->value);
+			open = false;
+		}
+	}
+}
+
 static bool load_settings(void) {
 	struct conf conf;
 	conf_init(&conf);
@@ -260,9 +306,11 @@ static bool load_settings(void) {
 		snprintf(user, sizeof(user), "%s/.config/trinitywm/bar.conf",
 			home ? home : "");
 	}
+	size_t system_entries = conf.len;
 	if (access(user, R_OK) == 0) {
 		conf_add_file(&conf, user, warn, NULL);
 	}
+	load_buttons(&conf, system_entries);
 	bool enabled = yes(conf_get(&conf, "Bar", "Enabled"), true);
 	const char *pos = conf_get(&conf, "Bar", "Position");
 	app.top = pos && strcasecmp(pos, "Top") == 0;
@@ -1171,8 +1219,22 @@ static void handle_signal(int sig) {
 	app.running = false;
 }
 
-/* --preview: the bar with made-up windows, as a PNG, for theme makers. */
-static int preview(const char *file, const char *theme_name) {
+static int write_preview(cairo_surface_t *s, const char *file) {
+	cairo_status_t status = cairo_surface_write_to_png(s, file);
+	cairo_surface_destroy(s);
+	theme_destroy(app.theme);
+	start_menu_finish(&app.menu);
+	if (status != CAIRO_STATUS_SUCCESS) {
+		fprintf(stderr, "trinitywm-bar: %s: %s\n", file,
+			cairo_status_to_string(status));
+		return 1;
+	}
+	return 0;
+}
+
+/* --preview: the bar with made-up windows, or with --preview-start the start
+ * menu with the apps there are, as a PNG, for theme makers. */
+static int preview(const char *file, const char *theme_name, bool start) {
 	char user[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
@@ -1182,6 +1244,20 @@ static int preview(const char *file, const char *theme_name) {
 		TRINITYWM_INSTALLED_THEMES, NULL};
 	app.theme = theme_name ? theme_load(theme_name, dirs, warn, NULL) :
 		theme_builtin();
+	if (start) {
+		struct start_menu *m = &app.menu;
+		int w = app.theme->start_menu.width, h = app.theme->start_menu.height;
+		apps_load(&m->apps);
+		start_menu_open(m);
+		start_menu_layout(m, app.theme, w, h);
+		start_menu_set_hover(m, (struct start_hit){START_APP, 2});
+		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+			w, h);
+		cairo_t *cr = cairo_create(s);
+		start_menu_paint(m, cr, 1);
+		cairo_destroy(cr);
+		return write_preview(s, file);
+	}
 	wl_list_init(&app.tasks);
 	static const char *const names[] = {"1", "2", "3", "4"};
 	app.nworkspaces = 4;
@@ -1205,25 +1281,20 @@ static int preview(const char *file, const char *theme_name) {
 	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
 		bar.width, bar.height);
 	paint(&bar, s, 1);
-	cairo_status_t status = cairo_surface_write_to_png(s, file);
-	cairo_surface_destroy(s);
-	theme_destroy(app.theme);
-	if (status != CAIRO_STATUS_SUCCESS) {
-		fprintf(stderr, "trinitywm-bar: %s: %s\n", file,
-			cairo_status_to_string(status));
-		return 1;
-	}
-	return 0;
+	return write_preview(s, file);
 }
 
 int main(int argc, char *argv[]) {
-	if (argc >= 3 && argc <= 4 && strcmp(argv[1], "--preview") == 0) {
+	bool start = argc > 1 && strcmp(argv[1], "--preview-start") == 0;
+	if (argc >= 3 && argc <= 4 &&
+			(start || strcmp(argv[1], "--preview") == 0)) {
 		load_settings();  /* the Items and Clock; Enabled doesn't matter */
-		return preview(argv[2], argc == 4 ? argv[3] : NULL);
+		return preview(argv[2], argc == 4 ? argv[3] : NULL, start);
 	}
 	if (argc > 1) {
-		fprintf(stderr, "Usage: %s [--preview FILE.png [THEME]]\nSettings: ~/.config/trinitywm/bar.conf; "
-			"the look: the theme's Bar blocks.\n", argv[0]);
+		fprintf(stderr, "Usage: %s [--preview|--preview-start FILE.png [THEME]]\n"
+			"Settings: ~/.config/trinitywm/bar.conf; the look: the theme's "
+			"Bar and StartMenu blocks.\n", argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
 	}
