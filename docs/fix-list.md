@@ -304,26 +304,40 @@ theme guide.
 ### Minor
 
 #### 9. A panel's submenus can open off the screen
+**Done.** Reproduced. They are now kept on the panel's monitor, as the panel's
+own menus are. The `layer_submenu` test covers it.
 - **Where:** `popup_unconstrain()` in `src/xdg.c` gives up when the top parent
   isn't a window.
 - **Reproduce:** a panel menu with a submenu, near the right or bottom edge.
 
 #### 10. An exclusive panel doesn't get the keyboard back
+**Done.** Reproduced. `layer_unfocus()` now gives it to the exclusive panel in
+the highest layer, the newest if there are several, before any window. The
+`layer_keyboard_next` test covers it.
 - **Where:** `layer_unfocus()` in `src/layer.c` never looks for another panel.
 - **Reproduce:** two test clients each send `panel 0 1`; the one with the
   keyboard sends `unpanel`. `trinitywm-ctl layers` should show `keyboard` on the
   other.
 
 #### 11. A theme with no frame picture loses its title colours
+**Done.** Reproduced. They are now read after the frame. The built-in theme had
+no colour at all for the title of a window that wants attention, so it couldn't
+be seen; it now looks like a focused one's.
 - **Where:** `use_builtin_frame()` in `src/theme.c` calls `set_builtin_layout()`,
   which overwrites the Title colours already read.
 - **Reproduce:** in `tests/test_theme.c`, a theme with only
   `Title { Focused = "#ff0000" }`.
 
 #### 12. `trinitywm-ctl help` leaves out `layers` and `session`
+**Done.** The `ctl_help` test checks that every request is listed.
 - **Where:** the `help` reply in `src/trinitywm.c`.
 
 #### 13. A theme section pasted from a template is taken as missing
+**Done.** Reproduced on a loaded theme: pasted `Menu`, `Dialog` and `Bar` blocks
+lost their looks, and a pasted `Variant` was ignored. A template now keeps its
+sections, empty ones too, and pasting adds them. That made it easier to reach a
+hang that was already there: a 40 KB theme with thousands of blocks in a variant
+took over a minute to load. It now takes well under a second.
 Found while fixing 6. The parser half is reproduced; its effect on a drawn
 theme isn't yet.
 - **Where:** `use_template()` in `src/conf.c` adds a section's entries but not
@@ -332,3 +346,10 @@ theme isn't yet.
 - **Reproduce:** in `tests/test_conf.c`,
   `Define T { Menu { Color = "#fff" } }`, then `@T`: the entry is there, but
   `conf_has_section("Menu")` is false.
+
+#### 14. A panel's open menu can be moved off the screen
+Found while fixing 9, and reproduced. Not fixed yet.
+- **Where:** `handle_new_popup()` in `src/layer.c` doesn't listen for
+  `reposition`, as `src/xdg.c` does for a window's menus and for submenus.
+- **Reproduce:** test client: `panel 30 0`, `lpopup 10 10`, then `repos` to near
+  the right edge. The menu goes past it.

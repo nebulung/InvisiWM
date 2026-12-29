@@ -116,9 +116,29 @@ static void layer_focus(struct layer_surface *ls) {
 	keyboard_enter(server, ls->wlr->surface);
 }
 
-/* The keyboard goes back to the focused window. */
+/* An exclusive surface in the top or overlay layer, such as a lock
+ * screen or a launcher, takes the keyboard when it shows. */
+static bool wants_keyboard(struct layer_surface *ls) {
+	return ls->wlr->surface->mapped &&
+		ls->wlr->current.keyboard_interactive ==
+			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE &&
+		ls->layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP;
+}
+
+/* The keyboard goes to the next panel that takes it, the one in the highest
+ * layer and then the newest, else back to the focused window. */
 static void layer_unfocus(struct trinitywm_server *server) {
 	server->focused_layer = NULL;
+	struct layer_surface *ls, *next = NULL;
+	wl_list_for_each(ls, &server->layer_surfaces, link) {
+		if (wants_keyboard(ls) && (!next || ls->layer > next->layer)) {
+			next = ls;
+		}
+	}
+	if (next) {
+		layer_focus(next);
+		return;
+	}
 	struct view *view = focused_view(server);
 	if (view && frame_on_screen(server, view->frame)) {
 		keyboard_enter(server, view->impl->surface(view));
@@ -177,15 +197,6 @@ bool surface_is_layer(struct wlr_surface *surface) {
 	return layer_from_surface(surface) != NULL;
 }
 
-/* An exclusive surface in the top or overlay layer, such as a lock
- * screen or a launcher, takes the keyboard when it shows. */
-static bool wants_keyboard(struct layer_surface *ls) {
-	return ls->wlr->surface->mapped &&
-		ls->wlr->current.keyboard_interactive ==
-			ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE &&
-		ls->layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP;
-}
-
 /* ---- Lifetime ------------------------------------------------------------ */
 
 static void handle_map(struct wl_listener *listener, void *data) {
@@ -232,6 +243,19 @@ static void handle_commit(struct wl_listener *listener, void *data) {
 	}
 }
 
+/* The monitor surface, a panel, is on, in the surface's own coordinates.
+ * False if surface is no panel or its monitor has gone. */
+bool layer_popup_area(struct wlr_surface *surface, struct wlr_box *area) {
+	struct layer_surface *ls = layer_from_surface(surface);
+	if (!ls) {
+		return false;
+	}
+	*area = output_box(ls->server, ls->wlr->output);
+	area->x -= ls->popups->node.x;
+	area->y -= ls->popups->node.y;
+	return area->width > 0 && area->height > 0;
+}
+
 /* A menu of a panel: over the windows, kept on the panel's monitor. Its
  * own menus come through xdg-shell, as a window's do. */
 struct layer_popup {
@@ -253,11 +277,8 @@ static void layer_popup_commit(struct wl_listener *listener, void *data) {
 	if (!lp->popup->base->initial_commit) {
 		return;
 	}
-	struct layer_surface *ls = lp->ls;
-	struct wlr_box area = output_box(ls->server, ls->wlr->output);
-	if (area.width > 0 && area.height > 0) {
-		area.x -= ls->popups->node.x;
-		area.y -= ls->popups->node.y;
+	struct wlr_box area;
+	if (layer_popup_area(lp->ls->wlr->surface, &area)) {
 		wlr_xdg_popup_unconstrain_from_box(lp->popup, &area);
 	}
 	layer_popup_free(lp);

@@ -502,11 +502,17 @@ struct xdg_popup {
 static void popup_unconstrain(struct xdg_popup *popup) {
 	struct wlr_output_layout *layout = popup->server->output_layout;
 	struct wlr_xdg_popup *wp = popup->wlr_popup;
-	/* Up through any parent menus to the window. */
+	/* Up through any parent menus to the window or panel. */
 	struct wlr_xdg_surface *top = wp->base;
+	struct wlr_surface *parent = NULL;
 	while (top && top->role == WLR_XDG_SURFACE_ROLE_POPUP) {
-		top = top->popup->parent ?
-			wlr_xdg_surface_try_from_wlr_surface(top->popup->parent) : NULL;
+		parent = top->popup->parent;
+		top = parent ? wlr_xdg_surface_try_from_wlr_surface(parent) : NULL;
+	}
+	struct wlr_box area;
+	if (!top && parent && layer_popup_area(parent, &area)) {
+		wlr_xdg_popup_unconstrain_from_box(wp, &area);
+		return;
 	}
 	struct xdg_view *xv = top && top->role == WLR_XDG_SURFACE_ROLE_TOPLEVEL ?
 		xdg_view_from_surface(top) : NULL;
@@ -525,7 +531,7 @@ static void popup_unconstrain(struct xdg_popup *popup) {
 	double x, y;
 	wlr_output_layout_closest_point(layout, NULL, left + ax, top_edge + ay,
 		&x, &y);
-	struct wlr_box area = output_box(popup->server,
+	area = output_box(popup->server,
 		wlr_output_layout_output_at(layout, x, y));
 	if (area.width <= 0 || area.height <= 0) {
 		return;

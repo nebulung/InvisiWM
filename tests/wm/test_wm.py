@@ -1423,6 +1423,75 @@ def layer_keyboard(wm):
     check(layers(wm)[0][4] == "-", "on demand: no keyboard until clicked")
 
 
+@test()
+def layer_submenu(wm):
+    """G9: a panel's submenu opened off the screen."""
+    bar = wm.client("bar")
+    bar.send("panel 30 0")
+    wait_for("the panel to map", lambda: layers(wm) and
+        layers(wm)[0][3] == "mapped")
+    def place(n):
+        """The nth popup's box, relative to what it opened from."""
+        def places():
+            return [l for l in bar.lines() if l.startswith("popup at")]
+        wait_for("popup %d" % n, lambda: len(places()) >= n)
+        return list(map(int, re.findall(r"-?\d+", places()[n - 1])))
+    # The panel is at 0,0, so a menu's place on it is its place on screen.
+    bar.send("lpopup %d 10" % (SCREEN[0] - 300))
+    menu = place(1)
+    check(menu[0] == SCREEN[0] - 299, "the menu was moved: %s" % menu)
+    bar.send("sub 190 %d" % (SCREEN[1] - 60))
+    sub = place(2)
+    expect_on_screen((menu[0] + sub[0], menu[1] + sub[1], sub[2], sub[3]),
+        "a submenu in the corner")
+
+
+@test()
+def layer_keyboard_next(wm):
+    """G10: an exclusive panel gets the keyboard back when another closes."""
+    def keyboard():
+        return [l[0] for l in layers(wm) if l[4] == "keyboard"], \
+            len(layers(wm))
+    wm.open("one")
+    first = wm.client("first")
+    first.send("panel 0 1")
+    wait_for("the first panel", lambda: keyboard() == (["panel"], 1))
+    second = wm.client("second")
+    second.send("panel 0 1")
+    wait_for("the second panel", lambda: len(layers(wm)) == 2 and
+        layers(wm)[1][4] == "keyboard")
+    second.send("unpanel")
+    wait_for("the second panel to go", lambda: len(layers(wm)) == 1)
+    check(keyboard() == (["panel"], 1), "the first panel didn't get it back")
+    check(session_state(wm)["keyboard"] == "panel", "ctl session disagrees")
+    # The same when the other one's program ends, and from the lower panel.
+    third = wm.client("third")
+    third.send("panel 0 1")
+    wait_for("the third panel", lambda: len(layers(wm)) == 2 and
+        layers(wm)[1][4] == "keyboard")
+    third.quit()
+    wait_for("the third panel to go", lambda: len(layers(wm)) == 1)
+    check(keyboard() == (["panel"], 1), "nor after the other quit")
+    first.send("unpanel")
+    wait_for("the last panel to go", lambda: layers(wm) == [])
+    check(session_state(wm)["keyboard"] != "panel", "a panel still has it")
+    wm.expect_focus("one", "after the last panel")
+
+
+@test()
+def ctl_help(wm):
+    """G12: help names every request."""
+    lines = wm.ctl("help").splitlines()[1:]
+    names = [l.split()[0] for l in lines]
+    for name in ("action", "windows", "workspaces", "session", "layers",
+            "popups", "menukey", "type", "wallpapers", "glass", "watch",
+            "theme", "reload", "help"):
+        check(name in names, "help leaves out " + name)
+    for name in names:
+        if name not in ("action", "menukey", "type", "watch", "reload"):
+            wm.ctl(name)  # fails if it is unknown
+
+
 @test('Workspaces { Count = "2" }')
 def watch(wm):
     sock = socket.socket(socket.AF_UNIX)

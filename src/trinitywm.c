@@ -454,7 +454,8 @@ static void handle_ctl(void *data, const char *request,
 		ctl_printf(reply, "ok\n%s\n", one_line(server->settings.theme ?
 			server->settings.theme : "", name, sizeof(name)));
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
-		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\npopups\n"
+		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\nsession\n"
+			"layers\npopups\n"
 			"wallpapers\nglass\ntheme\nwatch\n"
 			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {

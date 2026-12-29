@@ -1,6 +1,6 @@
 # TrinityWM handoff
 
-Updated 2026-12-28. Read this first; it is for a fresh Claude chat, or anyone,
+Updated 2026-12-29. Read this first; it is for a fresh Claude chat, or anyone,
 with no memory of the earlier work. `TrinityWM.md` is the original brief;
 `docs/feature-plan.md` and `docs/feature-plan-decisions.md` are the approved
 plan and the user's decisions. Where they disagree with this file, this file
@@ -9,9 +9,9 @@ is newer.
 ## Where things stand
 
 Stitch runs TrinityWM on the Mint laptop. The wallpaper, the menu and the
-systembar all work there, and so do `grim` screenshots. Next is section G of
-`docs/fix-list.md`: bugs found by a code review on 2026-12-28, none of them
-reproduced yet. Start with G2, the lock screen losing the keyboard.
+systembar all work there, and so do `grim` screenshots. Section G of
+`docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done but for
+G14, a small one. After it comes milestone Y: the systembar's start menu.
 
 Done and green in CI on `46431b2`:
 
@@ -62,9 +62,8 @@ Done and green in CI on `46431b2`:
 - **Still ahead:** the bar's own advanced start menu
   (`docs/feature-plan.md`, around line 300); the rest of §19 (ctl socket
   audit once the command set stops growing).
-- **Bar problems seen on the laptop:** the Menu button is clipped (padding),
-  the workspace buttons stretch over half the bar, and the task button shows
-  "foot".
+- **Bar problems seen on the laptop** (clipped Menu button, wide workspace
+  buttons, task button showing "foot"): fixed, Stitch says (2026-12-29).
 
 ## Theme direction
 
@@ -139,6 +138,5 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull. Read HANDOFF.md and section G of docs/fix-list.md. Reproduce
-> the next unfinished item, starting with G2, then fix it, test it, mark it
-> done in the fix list, and stop.
+> Run git pull. Read HANDOFF.md and G14 in docs/fix-list.md. Fix it, test it,
+> mark it done in the fix list, and stop.

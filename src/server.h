@@ -516,6 +516,7 @@ void layer_clicked(struct trinitywm_server *server,
 	struct wlr_surface *surface);
 bool surface_is_background(struct wlr_surface *surface);
 bool surface_is_layer(struct wlr_surface *surface);
+bool layer_popup_area(struct wlr_surface *surface, struct wlr_box *area);
 void layers_output_gone(struct trinitywm_server *server,
 	struct wlr_output *wlr_output);
 void layers_list(struct trinitywm_server *server, struct ctl_reply *reply);
