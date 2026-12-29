@@ -1940,6 +1940,51 @@ def x11_window_type(wm):
             x.wait()
 
 
+@test('Workspaces { Count = "3" PopupTime = "0" }')
+def mixed_tabs(wm):
+    """G5: sending a hidden tab's window to another workspace called its own
+    functions on the shown tab, which may be of the other kind."""
+    if not shutil.which("Xwayland"):
+        print("      mixed_tabs skipped: needs Xwayland")
+        return
+    m = re.search(r"XWayland on DISPLAY=(:\d+)", wm.log())
+    check(m, "XWayland did not start")
+    one = wm.open("one")
+
+    def activated():
+        """Whether TrinityWM last told the Wayland window it is active."""
+        one.send()
+        return "4" in [l for l in one.lines()
+            if l.startswith("top states")][-1].split()
+
+    x = subprocess.Popen([wm.build + "/test_xclient", "managed"],
+        env=dict(wm.env, DISPLAY=m.group(1)), stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE, text=True)
+    try:
+        wait_for("an X window", lambda: "XClient" in wm.windows())
+        wm.action("ForEach { ToggleMarked }")
+        wm.action("AttachMarked")
+        for desk, shown, hidden in (2, "one", "XClient"), \
+                (3, "XClient", "one"):
+            wm.action("ForEach app_id=%s { Focus }" % shown)
+            wm.expect_focus(shown, "showing its tab")
+            wm.expect(hidden, "tabbed hiddentab", "the other tab")
+            wait_for("one to hear of the focus",
+                lambda: activated() == (shown == "one"))
+            wm.action("ForEach app_id=%s { SendToDesktop %d }" %
+                (hidden, desk))
+            wm.expect(shown, "tabbed workspace=%d" % desk, "SendToDesktop")
+            check(wm.focused() == [], "a window sent away kept the focus")
+            wait_for("one to hear it is not active", lambda: not activated())
+            wm.action("GoToDesktop %d" % desk)
+        x.stdin.close()
+        check(x.wait(TIMEOUT) == 0, "test_xclient failed")
+    finally:
+        if x.poll() is None:
+            x.kill()
+            x.wait()
+
+
 @test()
 def session_script(wm):
     """start-trinitywm sets the session's environment, starts TrinityWM,

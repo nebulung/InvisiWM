@@ -192,7 +192,7 @@ void view_send_to_workspace(struct view *view, int ws, bool follow) {
 	}
 	frame_update_shown(server, f);
 	if (was_focused && !frame_here(server, f)) {
-		view->impl->set_activated(f->view, false);
+		f->view->impl->set_activated(f->view, false);
 		frame_set_focused(f, false);
 		focus_fallback(server);
 	}

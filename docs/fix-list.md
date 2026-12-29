@@ -230,6 +230,10 @@ on a flat wallpaper, after maximise, restore and an `xdotool` resize.
 ### Fix next
 
 #### 5. Sending mixed tabs to another workspace can crash
+**Done.** Reproduced, though not as a crash: wlroots isn't built with
+AddressSanitizer and the two structs line up, so the wrong call read junk and
+the shown Wayland window was never told it lost focus. The `mixed_tabs` test
+checks that it is, and sends each kind of window from behind the other.
 - **Where:** `view_send_to_workspace()` in `src/workspace.c`.
 - **Cause:** it calls `view->impl->set_activated(f->view, false)`: one tab's
   functions on another tab. It must be `f->view->impl`.
