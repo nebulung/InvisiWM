@@ -1,0 +1,21 @@
+# A made-up app with every key TrinityWM reads.
+[Desktop Entry]
+Type=Application
+Name=Hull Editor
+Name[sr]=Uredjivac
+Name[sr_YU@Latn]=Uredjivac trupa
+GenericName=Text Editor
+Keywords=text;plain\;notes;
+Exec="/opt/Hull Editor/run" --name=%c %i --file "a \\"b\\" \\$c" 100%% %U
+TryExec=sh
+Icon=hull-editor
+Path=/tmp
+Terminal=false
+Categories=GTK;Utility;TextEditor;
+OnlyShowIn=TrinityWM;
+NotShowIn=KDE;
+Actions=new;
+
+[Desktop Action new]
+Name=New Window
+Exec=hull --new

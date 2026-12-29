@@ -118,6 +118,8 @@ conf_lib = static_library('conf', 'src/conf.c')
 theme_lib = static_library('theme', ['src/theme.c', 'src/png.c', 'src/image.c'],
   dependencies: [cairo, m, jpeg], link_with: conf_lib)
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
+# The installed apps, for the systembar's start menu.
+apps_lib = static_library('apps', 'src/apps.c')
 action_lib = static_library('action', 'src/action.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
 settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c',
@@ -164,6 +166,10 @@ test('menu', executable('test_menu', 'tests/test_menu.c',
     link_with: [menu_lib, action_lib, conf_lib]),
   args: [meson.project_source_root() / 'config/menu.conf'],
 )
+
+test('apps', executable('test_apps', 'tests/test_apps.c',
+    link_with: apps_lib),
+  args: [meson.current_build_dir()])
 
 test('image', executable('test_image', 'tests/test_image.c',
     dependencies: [cairo, jpeg], link_with: theme_lib),
@@ -247,8 +253,8 @@ shared_library('vt_shim', 'tests/wm/vt-shim.c',
   dependencies: wlroots.partial_dependency(compile_args: true, includes: true))
 
 # Fuzzing the parsers (§19): config, actions, settings, menus and pipe
-# menus, themes, pictures. The seeds are the real files, plus a few of
-# fuzz/corpus. With -Dfuzz=libfuzzer (clang) each is a libFuzzer program:
+# menus, themes, pictures, apps' .desktop files. The seeds are the real
+# files, plus a few of fuzz/corpus. With -Dfuzz=libfuzzer (clang) each is a libFuzzer program:
 # build/fuzz_conf -max_total_time=60 fuzz/corpus/... config/...
 src = meson.project_source_root()
 fuzz_libfuzzer = get_option('fuzz') == 'libfuzzer'
@@ -263,6 +269,7 @@ fuzz_targets = {
     src / 'fuzz/corpus/menu']],
   'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',
     src / 'themes/nostromo/theme.conf', src / 'fuzz/corpus/theme']],
+  'apps': [[apps_lib], [], [src / 'fuzz/corpus/apps']],
   'image': [[theme_lib], [cairo, jpeg], [src / 'fuzz/corpus/image']],
 }
 foreach name, t : fuzz_targets

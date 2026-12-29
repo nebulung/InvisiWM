@@ -60,7 +60,7 @@ jobs:
             -Dbuildtype=debugoptimized -Db_sanitize=address,undefined \
             -Db_lundef=false -Dc_args=-fno-sanitize-recover=undefined
           ninja -C fuzzbuild fuzz_conf fuzz_action fuzz_settings fuzz_menu \
-            fuzz_theme fuzz_image
+            fuzz_theme fuzz_image fuzz_apps
       - name: Fuzz each parser for two minutes
         env:
           ASAN_OPTIONS: detect_leaks=1
@@ -89,6 +89,7 @@ jobs:
           fuzz theme themes/smoke/theme.conf themes/nostromo/theme.conf \
             fuzz/corpus/theme
           fuzz image fuzz/corpus/image
+          fuzz apps fuzz/corpus/apps
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
