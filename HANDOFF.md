@@ -44,7 +44,8 @@ Done and green in CI on `46431b2`:
 - Blur: so far seen only nested in Xephyr.
 - Shadows.
 - Anything since the port to wlroots 0.19: the DRM session, the lock screen
-  and blur first.
+  and blur first. The laptop has an older wlroots, so it can't run the current
+  build as it is (Stitch, 2026-12-29). This doesn't hold up milestone H.
 - The start menu: driven with a real pointer and keys in a nested X server
   only.
 
@@ -125,7 +126,7 @@ Stitch makes the art by hand. Claude does the engine and the metrics only.
   side the light comes from (right). No metal frame or inner bevel on glass.
 - The menu's spine: narrower than the mockup, no rivets, and no logos or
   lettering for now.
-- Fonts, proposed but not confirmed by Stitch: Inter for menu and bar items,
+- Fonts (Stitch agreed, 2026-12-29): Inter for menu and bar items,
   letter-spaced small caps for titles. Mono leaves the menus.
 
 ## Build, test and run nested
