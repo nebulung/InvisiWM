@@ -20,7 +20,8 @@ the scripts below for those.
 ## By eye: the nested scripts
 
 These print what happened, with the wanted result beside it in some places.
-**They don't pass or fail by themselves**, so `meson test` doesn't run them.
+**They don't pass or fail by themselves**, so `meson test` doesn't run them. The exception is `tabs-drag.sh`, which exits
+1 if a check fails; it needs a display, so `meson test` leaves it out too.
 
 - `client.c`: a scripted Wayland client, built as `build/test_client`. It takes
   its title as an argument, reads commands on stdin and prints events. Commands:

@@ -217,6 +217,10 @@ on a flat wallpaper, after maximise, restore and an `xdotool` resize.
   maximise, restore and the app resizing itself.
 
 #### 4. Dropping a dragged tab does nothing
+**Done.** Reproduced. `end_grab()` now drops the tab itself, before it forgets
+which one it was. `tests/wm/tabs-drag.sh` drags tabs onto a titlebar, into a
+window, onto the desktop and along their own titlebar, and has apps quit during
+a drag; it exits 1 if anything is wrong.
 - **Where:** the `grab_button` branch of `server_cursor_button()` in
   `src/input.c`.
 - **Cause:** `end_grab()` resets the cursor mode, so `end_press()` no longer

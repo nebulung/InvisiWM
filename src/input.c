@@ -419,9 +419,13 @@ static void process_cursor_resize(struct trinitywm_server *server, uint32_t time
 	view->impl->set_size(view, new_right - new_left, new_bottom - new_top);
 }
 
-/* End a move or resize. A maximised side dragged away stays at its new
- * size; one dragged back to the screen's edges is maximised again. */
+/* End a move or resize, or drop a dragged tab. A maximised side dragged
+ * away stays at its new size; one dragged back to the screen's edges is
+ * maximised again. */
 static void end_grab(struct trinitywm_server *server) {
+	if (server->cursor_mode == TINYWL_CURSOR_GROUP) {
+		drop_tab(server); /* before the mode and the tab are forgotten */
+	}
 	struct view *view = server->grabbed_view;
 	/* It may be on another monitor now. */
 	foreign_sync(server);
@@ -1146,9 +1150,6 @@ static void end_press(struct trinitywm_server *server,
 	if (!server->press.swallowed) {
 		forward_button(server, event);
 	}
-	if (server->cursor_mode == TINYWL_CURSOR_GROUP) {
-		drop_tab(server);
-	}
 	if (server->cursor_mode != TINYWL_CURSOR_PASSTHROUGH) {
 		end_grab(server);
 		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
@@ -1340,7 +1341,7 @@ void start_grab(struct view *view, enum trinitywm_cursor_mode mode,
 	struct trinitywm_server *server = view->server;
 	struct frame *f = view->frame;
 	if (mode == TINYWL_CURSOR_GROUP) {
-		/* The tab itself is dragged; it is dropped in end_press. */
+		/* The tab itself is dragged; it is dropped in end_grab. */
 		server->grabbed_view = view;
 		server->cursor_mode = mode;
 		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "grabbing");
