@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Imperial Amber
+Comment=Slate and amber, to match the LuxaWM theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Imperial-Amber

@@ -22,7 +22,8 @@ RUBY = (208, 74, 48)
 INK = (18, 22, 27)
 
 BAR = 40                # titlebar height
-FOOT = 6                # bottom edge, as tall as its corners are round
+ROUND = 8               # corner radius of windows, menus and dialogs
+FOOT = ROUND            # bottom edge, as tall as its corners are round
 CELL = 40               # the logo's cell at the titlebar's left
 SYSBAR, STEP = 56, 6    # systembar height, and how far its left part rises
 LIP = 292               # where the raised part ends, just past four workspaces
@@ -168,8 +169,17 @@ def selected():
     big.paste(gradient(big.width, big.height, (244, 172, 66), (228, 152, 48)), (0, 0))
     shape = Image.new("L", big.size)
     ImageDraw.Draw(shape).rounded_rectangle(
-        [0, 0, big.width - 1, big.height - 1], px(3)[0], fill=255)
+        [0, 0, big.width - 1, big.height - 1], px(5)[0], fill=255)
     big.putalpha(shape)
+    return shrink(big)
+
+
+def box(size, fill, line, radius, wide=1):
+    """A plain rounded box with an outline."""
+    big = canvas(size, size)
+    ImageDraw.Draw(big).rounded_rectangle(
+        [0, 0, big.width - 1, big.height - 1], px(radius)[0],
+        fill=fill, outline=line + (255,), width=px(wide)[0])
     return shrink(big)
 
 
@@ -235,12 +245,16 @@ def thumb(line, wide, dark):
     ImageDraw.Draw(spot).ellipse([w * S // 2 - 22, h * S // 2 - 22,
                                   w * S // 2 + 22, h * S // 2 + 22], fill=150)
     im.paste((8, 11, 14, 255), (0, 0), spot.filter(ImageFilter.GaussianBlur(10)))
+    # The outline follows the rounded corners.
+    big = (im.width * AA, im.height * AA)
+    edge = [0, 0, big[0] - 1, big[1] - 1]
     if line:
-        ImageDraw.Draw(im).rectangle([0, 0, im.width - 1, im.height - 1],
-                                     outline=line + (255,), width=wide)
-    shape = Image.new("L", (im.width * AA, im.height * AA))
-    ImageDraw.Draw(shape).rounded_rectangle(
-        [0, 0, shape.width - 1, shape.height - 1], 3 * S * AA, fill=255)
+        ring = Image.new("L", big)
+        ImageDraw.Draw(ring).rounded_rectangle(edge, 5 * S * AA, outline=255,
+                                               width=wide * AA)
+        im.paste(line + (255,), (0, 0), ring.resize(im.size, Image.BOX))
+    shape = Image.new("L", big)
+    ImageDraw.Draw(shape).rounded_rectangle(edge, 5 * S * AA, fill=255)
     im.putalpha(shape.resize(im.size, Image.BOX))
     return im
 
@@ -262,6 +276,10 @@ def main():
     buttons()
     save(selected(), "selected.png")
     save(menu_title(), "menu-title.png")
+    save(box(28, (16, 22, 28, 250), (61, 82, 102), ROUND), "popup.png")
+    save(box(20, (10, 14, 18, 255), (138, 109, 59), 5), "input.png")
+    save(box(20, (29, 41, 53, 255), (70, 97, 122), 4), "cell.png")
+    save(box(20, AMBER + (255,), (255, 215, 150), 4), "cell-current.png")
     save(sysbar(), "bar.png")
     save(start(False), "bar-start.png")
     save(start(True), "bar-start-hover.png")

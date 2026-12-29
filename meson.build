@@ -39,7 +39,10 @@ install_subdir('themes/smoke', install_dir: theme_dir)
 install_subdir('themes/nostromo', install_dir: theme_dir,
   exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/imperial-amber', install_dir: theme_dir,
-  exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
+  exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
+# Its GTK theme goes where GTK looks for them.
+install_subdir('themes/imperial-amber/gtk/Imperial-Amber',
+  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 
 # The system settings file, read before the user's own.
 config_dir = get_option('prefix') / get_option('datadir') / 'luxawm'

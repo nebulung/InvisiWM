@@ -1,0 +1,646 @@
+/* Imperial Amber for GTK 4, to match the LuxaWM theme.
+ * It starts from GTK's own dark theme and changes the colours, the corners
+ * and the titlebar. The colours are the ones in ../../../theme.conf. */
+@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
+
+@define-color ia_window #141b22;
+@define-color ia_view #0e1318;
+@define-color ia_menu #10161c;
+@define-color ia_raised #1d2935;
+@define-color ia_raised_hi #283746;
+@define-color ia_line #3d5266;
+@define-color ia_line_dim #2b3947;
+@define-color ia_text #e0e5ea;
+@define-color ia_dim #8593a1;
+@define-color ia_cream #f0e5cc;
+@define-color ia_amber #e8a13a;
+@define-color ia_amber_hi #f4ac42;
+@define-color ia_ink #14181c;
+@define-color ia_tan #be9262;
+@define-color ia_orange #e08034;
+@define-color ia_steel #48688a;
+@define-color ia_ruby #d04a30;
+
+/* The names apps look up. */
+@define-color theme_fg_color @ia_text;
+@define-color theme_text_color @ia_text;
+@define-color theme_bg_color @ia_window;
+@define-color theme_base_color @ia_view;
+@define-color theme_selected_bg_color @ia_amber;
+@define-color theme_selected_fg_color @ia_ink;
+@define-color insensitive_bg_color @ia_window;
+@define-color insensitive_fg_color #5d6975;
+@define-color insensitive_base_color @ia_view;
+@define-color theme_unfocused_fg_color @ia_dim;
+@define-color theme_unfocused_text_color @ia_text;
+@define-color theme_unfocused_bg_color @ia_window;
+@define-color theme_unfocused_base_color @ia_view;
+@define-color theme_unfocused_selected_bg_color @ia_amber;
+@define-color theme_unfocused_selected_fg_color @ia_ink;
+@define-color unfocused_insensitive_color #4c5763;
+@define-color borders @ia_line_dim;
+@define-color unfocused_borders @ia_line_dim;
+@define-color warning_color #f0b95c;
+@define-color error_color #e8664c;
+@define-color success_color #8fb573;
+@define-color content_view_bg @ia_view;
+@define-color text_view_bg @ia_view;
+
+/* --- windows */
+
+* {
+  -gtk-secondary-caret-color: @ia_amber;
+}
+
+.background {
+  color: @ia_text;
+  background-color: @ia_window;
+}
+
+.view,
+textview > text,
+iconview,
+listview,
+gridview,
+columnview.view,
+treeview.view {
+  color: @ia_text;
+  background-color: @ia_view;
+}
+
+window.csd {
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 1px @ia_line;
+}
+
+window.csd:backdrop {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 1px #2e3c4a;
+}
+
+window.maximized,
+window.fullscreen,
+window.tiled {
+  border-radius: 0;
+}
+
+.titlebar:not(headerbar),
+headerbar {
+  min-height: 40px;
+  color: #e9edf1;
+  background: linear-gradient(to bottom, @ia_raised_hi, @ia_raised);
+  border-color: #34495c;
+  box-shadow: none;
+}
+
+.titlebar:backdrop:not(headerbar),
+headerbar:backdrop {
+  color: @ia_dim;
+  background: linear-gradient(to bottom, #1b232b, #161d24);
+  border-color: #242f3a;
+  box-shadow: none;
+}
+
+window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar {
+  border-radius: 8px 8px 0 0;
+}
+
+/* The window buttons: dots, whose sign shows under the pointer. */
+windowcontrols { border-spacing: 0; }
+
+headerbar windowcontrols > button.minimize,
+headerbar windowcontrols > button.maximize,
+headerbar windowcontrols > button.close {
+  min-width: 16px;
+  margin: 0 5px;
+  padding: 0;
+  color: transparent;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+windowcontrols > button > image {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  border-radius: 8px;
+  -gtk-icon-size: 12px;
+  -gtk-icon-shadow: none;
+}
+
+windowcontrols > button.minimize > image { background-color: @ia_tan; }
+windowcontrols > button.maximize > image { background-color: @ia_orange; }
+windowcontrols > button.close > image { background-color: @ia_steel; }
+windowcontrols > button.minimize:backdrop > image { background-color: #6e5a44; }
+windowcontrols > button.maximize:backdrop > image { background-color: #7d522f; }
+windowcontrols > button.close:backdrop > image { background-color: #384756; }
+
+windowcontrols > button:hover,
+windowcontrols > button:active { color: @ia_ink; }
+windowcontrols > button.minimize:hover > image { background-color: #daa871; }
+windowcontrols > button.maximize:hover > image { background-color: #ff933c; }
+windowcontrols > button.close:hover > image { background-color: #ef5537; }
+windowcontrols > button.close:active > image { background-color: @ia_ruby; }
+
+/* --- buttons */
+
+button,
+notebook > header > tabs > arrow {
+  color: @ia_text;
+  background: @ia_raised;
+  border-color: @ia_line;
+  border-radius: 5px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button:hover {
+  color: #ffffff;
+  background: @ia_raised_hi;
+  border-color: #4d6780;
+}
+
+button:active,
+button:checked {
+  color: @ia_cream;
+  background: #3a3426;
+  border-color: @ia_amber;
+}
+
+button:disabled {
+  color: #5d6975;
+  background: #18212a;
+  border-color: @ia_line_dim;
+}
+
+button.flat,
+modelbutton.flat,
+menubutton.flat > button,
+splitbutton.flat > button {
+  background: none;
+  border-color: transparent;
+}
+
+button.flat:hover,
+modelbutton.flat:hover,
+menubutton.flat > button:hover {
+  background: alpha(@ia_steel, 0.35);
+}
+
+button.flat:active,
+button.flat:checked,
+menubutton.flat > button:checked {
+  color: @ia_cream;
+  background: alpha(@ia_amber, 0.18);
+}
+
+button.suggested-action {
+  color: @ia_ink;
+  background: linear-gradient(to bottom, @ia_amber_hi, #e49830);
+  border-color: #b87a24;
+}
+
+button.suggested-action:hover {
+  color: @ia_ink;
+  background: #ffbb57;
+  border-color: #b87a24;
+}
+
+button.suggested-action:active,
+button.suggested-action:checked {
+  color: @ia_ink;
+  background: #cf8c2c;
+}
+
+button.suggested-action:disabled {
+  color: #8a7a5e;
+  background: #3a3426;
+  border-color: #5a4a2c;
+}
+
+button.destructive-action {
+  color: #ffffff;
+  background: #a83a26;
+  border-color: #7c2a1b;
+}
+
+button.destructive-action:hover {
+  background: @ia_ruby;
+}
+
+/* Joined buttons and entries are round only at the ends. */
+.linked:not(.vertical) > button:not(:first-child):not(:last-child),
+.linked:not(.vertical) > entry:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked:not(.vertical) > button:first-child:not(:last-child) { border-radius: 5px 0 0 5px; }
+.linked:not(.vertical) > button:last-child:not(:first-child) { border-radius: 0 5px 5px 0; }
+.linked.vertical > button:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked.vertical > button:first-child:not(:last-child) { border-radius: 5px 5px 0 0; }
+.linked.vertical > button:last-child:not(:first-child) { border-radius: 0 0 5px 5px; }
+
+link, button.link { color: @ia_amber; }
+link:hover, button.link:hover { color: #ffd796; }
+link:visited, button.link:visited { color: #c58f45; }
+
+/* --- entries */
+
+entry,
+spinbutton:not(.vertical) {
+  color: #e9edf1;
+  caret-color: @ia_amber;
+  background: #0a0e12;
+  border-color: @ia_line;
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+entry:focus-within,
+spinbutton:focus-within:not(.vertical) {
+  border-color: @ia_amber;
+  box-shadow: inset 0 0 0 1px alpha(@ia_amber, 0.45);
+  outline-color: transparent;
+}
+
+entry:disabled,
+spinbutton:disabled:not(.vertical) {
+  color: #5d6975;
+  background: @ia_window;
+  border-color: @ia_line_dim;
+}
+
+spinbutton:not(.vertical) > button.image-button.up,
+spinbutton:not(.vertical) > button.image-button.down {
+  color: @ia_dim;
+  background: none;
+  border-color: @ia_line_dim;
+  border-radius: 0;
+}
+
+spinbutton:not(.vertical) > button.image-button.up:hover,
+spinbutton:not(.vertical) > button.image-button.down:hover {
+  color: @ia_amber;
+  background: alpha(@ia_steel, 0.25);
+}
+
+/* --- what is chosen */
+
+.view:selected,
+treeview.view:selected,
+treeview.view:selected:focus,
+columnview.view:selected,
+iconview:selected,
+iconview:selected:focus,
+flowbox > flowboxchild:selected,
+gridview > child:selected,
+listview > row:selected,
+columnview > listview > row:selected,
+list > row:selected,
+row.activatable:selected,
+label > selection,
+label > selection:focus-within,
+entry > text > selection,
+entry > text > selection:focus-within,
+spinbutton:not(.vertical) > text > selection,
+textview > text > selection,
+textview > text > selection:focus-within,
+calendar > grid > label.day-number:selected,
+calendar > grid > label.day-number:checked {
+  color: @ia_ink;
+  background-color: @ia_amber;
+}
+
+row.activatable:selected:hover {
+  background-color: @ia_amber_hi;
+}
+
+row:selected label,
+row:selected image {
+  color: @ia_ink;
+}
+
+row.activatable:hover:not(:selected),
+listview > row.activatable:hover:not(:selected) {
+  background-color: alpha(@ia_steel, 0.22);
+}
+
+rubberband,
+gridview > rubberband,
+columnview.view > rubberband,
+treeview.view > rubberband,
+flowbox > rubberband {
+  background-color: alpha(@ia_amber, 0.2);
+  border: 1px solid @ia_amber;
+}
+
+/* --- lists and sidebars */
+
+list {
+  color: @ia_text;
+  background-color: @ia_view;
+  border-color: @ia_line_dim;
+}
+
+.sidebar,
+stacksidebar.sidebar > scrolledwindow > viewport > list,
+placessidebar list,
+.navigation-sidebar {
+  background-color: #11171d;
+}
+
+.sidebar row:selected,
+stacksidebar row:selected,
+placessidebar row:selected,
+.navigation-sidebar > row:selected {
+  color: @ia_cream;
+  background-color: alpha(@ia_amber, 0.2);
+  box-shadow: inset 3px 0 @ia_amber;
+}
+
+.sidebar row:selected label,
+.sidebar row:selected image,
+placessidebar row:selected label,
+placessidebar row:selected image,
+.navigation-sidebar > row:selected label,
+.navigation-sidebar > row:selected image {
+  color: @ia_cream;
+}
+
+treeview.view > header > button,
+columnview.view > header > button {
+  color: @ia_dim;
+  background: @ia_menu;
+  border-color: @ia_line_dim;
+  border-radius: 0;
+}
+
+treeview.view > header > button:hover,
+columnview.view > header > button:hover {
+  color: @ia_cream;
+}
+
+treeview.view.progressbar, columnview.view.progressbar {
+  color: @ia_ink;
+  background: @ia_amber;
+}
+
+treeview.view.trough,
+columnview.view.trough { background-color: @ia_raised; }
+
+treeview.view.trough:selected,
+columnview.view.trough:selected,
+treeview.view.trough:selected:focus,
+columnview.view.trough:selected:focus,
+treeview.view.progressbar:selected,
+columnview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus,
+columnview.view.progressbar:selected:focus {
+  color: @ia_ink;
+  background-color: #b87a24;
+}
+
+treeview.view.progressbar:selected,
+columnview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus,
+columnview.view.progressbar:selected:focus { background: #ffd796; }
+
+/* --- menus */
+
+popover.background > contents,
+popover.menu.background > contents {
+  color: #d5dbe1;
+  background-color: @ia_menu;
+  border: 1px solid @ia_line;
+  border-radius: 8px;
+}
+
+popover.background > arrow,
+popover.menu > arrow {
+  background-color: @ia_menu;
+  border: 1px solid @ia_line;
+}
+
+popover.menu.background > contents { padding: 6px; }
+
+popover.menu modelbutton {
+  min-height: 24px;
+  padding: 3px 10px;
+  color: #d5dbe1;
+  border-radius: 5px;
+}
+
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+  color: @ia_ink;
+  background: linear-gradient(to bottom, @ia_amber_hi, #e49830);
+}
+
+popover.menu modelbutton:disabled { color: #5d6975; }
+
+popover listview,
+popover list { background-color: transparent; }
+
+popover listview > row,
+popover list > row { border-radius: 5px; }
+
+popover.background > contents separator { background-color: #2f3f4e; }
+
+menubar {
+  background-color: @ia_window;
+  box-shadow: inset 0 -1px @ia_line_dim;
+}
+
+menubar > item:hover,
+menubar > item:selected {
+  color: @ia_cream;
+  box-shadow: inset 0 -2px @ia_amber;
+}
+
+/* --- tabs */
+
+notebook,
+notebook > stack {
+  background-color: @ia_view;
+  border-color: @ia_line_dim;
+}
+
+notebook > header {
+  background-color: @ia_menu;
+  border-color: @ia_line_dim;
+}
+
+notebook > header tab {
+  color: @ia_dim;
+}
+
+notebook > header tab:hover {
+  color: @ia_text;
+  background-color: alpha(@ia_steel, 0.2);
+}
+
+notebook > header tab:checked {
+  color: @ia_cream;
+  background-color: alpha(@ia_steel, 0.3);
+}
+
+notebook > header.top > tabs > tab:hover:not(:checked) { box-shadow: none; }
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -2px @ia_amber; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 2px @ia_amber; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset -2px 0 @ia_amber; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 2px 0 @ia_amber; }
+
+/* --- switches, ticks, sliders and bars */
+
+switch {
+  color: transparent;
+  background: #0a0e12;
+  border: 1px solid @ia_line;
+  border-radius: 14px;
+  text-shadow: none;
+}
+
+switch:checked {
+  color: transparent;
+  background: @ia_amber;
+  border-color: #b87a24;
+}
+
+switch > slider,
+switch:checked > slider {
+  background: @ia_cream;
+  border: 1px solid #0a0e12;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+check,
+radio {
+  color: @ia_ink;
+  background: #0a0e12;
+  border-color: #557089;
+  box-shadow: none;
+}
+
+check { border-radius: 4px; }
+
+check:hover,
+radio:hover {
+  background: @ia_raised;
+  border-color: @ia_amber;
+}
+
+check:checked,
+check:checked:hover,
+check:checked:active,
+radio:checked,
+radio:checked:hover,
+radio:checked:active,
+check:indeterminate,
+check:indeterminate:hover,
+check:indeterminate:active,
+radio:indeterminate,
+radio:indeterminate:hover,
+radio:indeterminate:active {
+  color: @ia_ink;
+  background: @ia_amber;
+  border-color: #b87a24;
+  -gtk-icon-shadow: none;
+}
+
+check:disabled,
+radio:disabled {
+  color: #5d6975;
+  background: @ia_window;
+  border-color: @ia_line_dim;
+}
+
+scale > trough,
+progressbar > trough,
+levelbar > trough {
+  background: #0a0e12;
+  border-color: @ia_line;
+}
+
+scale > trough > highlight,
+progressbar > trough > progress,
+levelbar > trough > block.filled,
+levelbar > trough > block.high,
+levelbar > trough > block:not(.empty) {
+  background: @ia_amber;
+  border-color: @ia_amber;
+}
+
+scale > trough > slider {
+  background: @ia_cream;
+  border-color: #0a0e12;
+  box-shadow: none;
+}
+
+scale > trough > slider:hover, scale > trough > slider:active {
+  background: #ffd796;
+}
+
+scrollbar {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+scrollbar > range > trough > slider { background-color: #3f5468; }
+scrollbar > range > trough > slider:hover { background-color: #5b7891; }
+scrollbar > range > trough > slider:hover:active { background-color: @ia_amber; }
+
+levelbar > trough > block.empty {
+  background: #0a0e12;
+  border-color: @ia_line;
+}
+
+/* --- the rest */
+
+frame > border,
+.frame,
+separator,
+paned > separator,
+actionbar > revealer > box,
+statusbar {
+  border-color: @ia_line_dim;
+}
+
+separator,
+paned > separator {
+  background-color: @ia_line_dim;
+  background-image: none;
+}
+
+actionbar > revealer > box,
+searchbar > revealer > box,
+.toolbar {
+  background-color: @ia_window;
+  border-color: @ia_line_dim;
+}
+
+expander:checked { color: @ia_amber; }
+
+calendar {
+  color: @ia_text;
+  background-color: @ia_view;
+  border-color: @ia_line_dim;
+}
+
+calendar > header { border-color: @ia_line_dim; }
+calendar > grid > label.today { color: @ia_amber; box-shadow: inset 0 -2px @ia_amber; }
+calendar > grid > label.today:selected { color: @ia_ink; }
+
+tooltip.background {
+  color: @ia_cream;
+  background-color: @ia_menu;
+  border: 1px solid @ia_line;
+  border-radius: 6px;
+}
+
+/* The ring round what the keyboard is on. */
+*:focus-visible { outline-color: alpha(@ia_amber, 0.7); }
+switch:focus:focus-visible,
+button:focus:focus-visible,
+checkbutton:focus:focus-visible,
+row:focus:focus-visible,
+scale:focus:focus-visible > trough,
+notebook:focus:focus-visible > header > tabs > tab:checked { outline-color: alpha(@ia_amber, 0.7); }
