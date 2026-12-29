@@ -52,7 +52,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends meson ninja-build \
-            pkg-config clang libwlroots-0.19-dev libwayland-dev wayland-protocols \
+            pkg-config clang libclang-rt-dev libwlroots-0.19-dev libwayland-dev wayland-protocols \
             libxkbcommon-dev libcairo2-dev libpango1.0-dev libdrm-dev \
             libpixman-1-dev libxcb1-dev libxcb-icccm4-dev libjpeg-dev librsvg2-dev
       - name: Build the fuzz targets with libFuzzer
