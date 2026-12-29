@@ -21,6 +21,9 @@ void blur_pixels(uint32_t *px, int w, int h, int stride, int r);
 void blur_glass_region(pixman_region32_t *out, const uint8_t *data, int w,
 	int h, int stride, int min_alpha, int block);
 
+/* The most rectangles one picture's glass is cut into. */
+#define BLUR_MAX_RECTS 96
+
 /* The same, with the block grown until the region has at most max_rects
  * rectangles (or the block is 16 pixels). */
 void blur_glass_region_max(pixman_region32_t *out, const uint8_t *data,

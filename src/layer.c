@@ -3,7 +3,11 @@
  * drawn by other programs in four layers around the windows. A panel's
  * exclusive zone takes its edge of the monitor out of the usable area,
  * which maximised windows and placement keep to. */
+#include <wlr/types/wlr_compositor.h>
+
 #include "server.h"
+#include "blur.h"
+#include "trinitywm-glass-v1-protocol.h"
 
 struct layer_surface {
 	struct wl_list link; /* server->layer_surfaces */
@@ -14,6 +18,10 @@ struct layer_surface {
 	 * layer it is in, kept where the surface is. */
 	struct wlr_scene_tree *popups;
 	enum zwlr_layer_shell_v1_layer layer;
+	/* Where the systembar says the surface is glass, waiting for the
+	 * surface's next commit. */
+	pixman_region32_t glass;
+	bool glass_pending;
 	struct wl_listener map, unmap, commit, destroy, new_popup;
 };
 
@@ -218,8 +226,42 @@ static void handle_unmap(struct wl_listener *listener, void *data) {
 	pointer_refresh_later(server);
 }
 
+struct find_buffer {
+	struct wlr_surface *surface;
+	struct wlr_scene_buffer *found;
+};
+
+static void find_surface_buffer(struct wlr_scene_buffer *b, int sx, int sy,
+		void *data) {
+	(void)sx, (void)sy;
+	struct find_buffer *f = data;
+	struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(b);
+	if (s && s->surface == f->surface) {
+		f->found = b;
+	}
+}
+
+/* The scene has taken the commit already: its listener came first. */
+static void apply_glass(struct layer_surface *ls) {
+	struct wlr_surface *surface = ls->wlr->surface;
+	if (!ls->glass_pending || !surface->mapped) {
+		return; /* A hidden surface's node isn't walked: wait. */
+	}
+	ls->glass_pending = false;
+	struct find_buffer f = {.surface = surface};
+	wlr_scene_node_for_each_buffer(&ls->scene->tree->node,
+		find_surface_buffer, &f);
+	if (f.found) {
+		pixman_region32_intersect_rect(&ls->glass, &ls->glass, 0, 0,
+			(unsigned)surface->current.width,
+			(unsigned)surface->current.height);
+		blur_glass_set(f.found, &ls->glass);
+	}
+}
+
 static void handle_commit(struct wl_listener *listener, void *data) {
 	struct layer_surface *ls = wl_container_of(listener, ls, commit);
+	apply_glass(ls);
 	struct wlr_layer_surface_v1 *w = ls->wlr;
 	if (!w->initialized || !w->output) {
 		return;
@@ -352,6 +394,7 @@ static void handle_destroy(struct wl_listener *listener, void *data) {
 		layer_unfocus(server);
 	}
 	ls->wlr->data = NULL;
+	pixman_region32_fini(&ls->glass);
 	free(ls);
 	layers_arrange(server);
 }
@@ -380,6 +423,7 @@ void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	ls->server = server;
 	ls->wlr = w;
 	ls->layer = w->pending.layer;
+	pixman_region32_init(&ls->glass);
 	ls->scene = wlr_scene_layer_surface_v1_create(
 		server->shell_layers[ls->layer], w);
 	ls->popups = wlr_scene_tree_create(server->layer_popup_tree);
@@ -395,6 +439,67 @@ void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	ls->new_popup.notify = handle_new_popup;
 	wl_signal_add(&w->events.new_popup, &ls->new_popup);
 	wl_list_insert(&server->layer_surfaces, &ls->link);
+}
+
+/* ---- The systembar's glass ----------------------------------------------- */
+
+static bool has_namespace(const struct layer_surface *ls, const char *name) {
+	return ls->wlr->namespace && strcmp(ls->wlr->namespace, name) == 0;
+}
+
+bool layer_buffer_is_clear(struct wlr_scene_buffer *b) {
+	struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(b);
+	struct layer_surface *ls = s ? layer_from_surface(s->surface) : NULL;
+	return ls && has_namespace(ls, "trinitywm-start-shield");
+}
+
+static void glass_destroy(struct wl_client *client,
+		struct wl_resource *resource) {
+	(void)client;
+	wl_resource_destroy(resource);
+}
+
+static void glass_set(struct wl_client *client, struct wl_resource *resource,
+		struct wl_resource *surface, struct wl_resource *region) {
+	(void)client, (void)resource;
+	struct wlr_surface *s = wlr_surface_from_resource(surface);
+	struct layer_surface *ls = layer_from_surface(s);
+	/* Blur touches only what TrinityWM draws. */
+	if (!ls || ls->wlr->surface != s || (!has_namespace(ls, "trinitywm-bar") &&
+			!has_namespace(ls, "trinitywm-start-menu"))) {
+		return;
+	}
+	if (region) {
+		pixman_region32_copy(&ls->glass, wlr_region_from_resource(region));
+	} else {
+		pixman_region32_clear(&ls->glass);
+	}
+	ls->glass_pending = true;
+}
+
+static const struct trinitywm_glass_manager_v1_interface glass_impl = {
+	.destroy = glass_destroy,
+	.set_glass = glass_set,
+};
+
+static void glass_bind(struct wl_client *client, void *data,
+		uint32_t version, uint32_t id) {
+	struct wl_resource *r = wl_resource_create(client,
+		&trinitywm_glass_manager_v1_interface, (int)version, id);
+	if (!r) {
+		wl_client_post_no_memory(client);
+		return;
+	}
+	wl_resource_set_implementation(r, &glass_impl, data, NULL);
+}
+
+/* The global goes with the display. */
+void glass_protocol_init(struct trinitywm_server *server) {
+	if (!wl_global_create(server->wl_display,
+			&trinitywm_glass_manager_v1_interface, 1, server, glass_bind)) {
+		wlr_log(WLR_ERROR, "Can't offer the glass protocol; the systembar's "
+			"glass won't be blurred");
+	}
 }
 
 /* A monitor is going: close what is on it. */

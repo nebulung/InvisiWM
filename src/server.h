@@ -522,6 +522,10 @@ bool layer_popup_area(struct wlr_surface *surface, struct wlr_box *area);
 void layers_output_gone(struct trinitywm_server *server,
 	struct wlr_output *wlr_output);
 void layers_list(struct trinitywm_server *server, struct ctl_reply *reply);
+/* The protocol the systembar says where its glass is through, for blur. */
+void glass_protocol_init(struct trinitywm_server *server);
+/* Whether b is a panel's see-through shield, which hides nothing. */
+bool layer_buffer_is_clear(struct wlr_scene_buffer *b);
 void server_new_output(struct wl_listener *listener, void *data);
 double frame_scale(struct trinitywm_server *server);
 

@@ -123,7 +123,8 @@ Milestone seven:
 - Wallpaper drawn by TrinityWM itself, per monitor and per workspace,
   with a slideshow and crossfade. A theme may suggest one; your own
   setting wins. The Wallpapers and Themes menus pick from the desktop.
-- Blur behind the glass: what shows through a frame, menu or popup is a
+- Blur behind the glass: what shows through a frame, menu, popup, the
+  systembar or its start menu is a
   blurred copy of what is really behind it, degrading to frost where a
   live blur can't run.
 - A Settings menu: focus, placement, snapping and more, set from the

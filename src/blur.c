@@ -26,7 +26,7 @@
 
 /* Past this many rectangles a picture's glass is worked in coarser blocks:
  * each is a scene node. */
-#define MAX_RECTS 96
+#define MAX_RECTS BLUR_MAX_RECTS
 
 /* Live blur works at 1/LIVE_DOWN of logical size, then halves that up to
  * LIVE_LEVELS times and doubles it back: each halving and doubling is a
@@ -194,9 +194,8 @@ void blur_init(struct trinitywm_server *server) {
 	}
 }
 
-void blur_glass_drawn(struct wlr_scene_buffer *node,
-		const struct wlr_box *hole) {
-	struct trinitywm_server *server = the_server;
+/* node's glass, followed from now on if it wasn't yet. */
+static struct glass *follow(struct wlr_scene_buffer *node) {
 	struct glass *g = find(node);
 	if (!g) {
 		g = calloc(1, sizeof(*g));
@@ -208,6 +207,26 @@ void blur_glass_drawn(struct wlr_scene_buffer *node,
 		wl_signal_add(&node->node.events.destroy, &g->destroy);
 		wl_list_insert(&glasses, &g->link);
 	}
+	return g;
+}
+
+void blur_glass_set(struct wlr_scene_buffer *node,
+		const pixman_region32_t *region) {
+	struct glass *g = follow(node);
+	pixman_region32_copy(&g->region, region);
+	if (pixman_region32_n_rects(&g->region) > MAX_RECTS) {
+		/* Not ours to work out in coarser blocks: all of it. */
+		pixman_box32_t e = *pixman_region32_extents(&g->region);
+		pixman_region32_fini(&g->region);
+		pixman_region32_init_rect(&g->region, e.x1, e.y1,
+			(unsigned)(e.x2 - e.x1), (unsigned)(e.y2 - e.y1));
+	}
+}
+
+void blur_glass_drawn(struct wlr_scene_buffer *node,
+		const struct wlr_box *hole) {
+	struct trinitywm_server *server = the_server;
+	struct glass *g = follow(node);
 	pixman_region32_clear(&g->region);
 	cairo_surface_t *s = cairo_from_buffer(node->buffer);
 	/* Found even with the user's setting off, so turning it on in a
@@ -434,8 +453,10 @@ static void walk_node(struct walk *w, struct wlr_scene_node *node, int x,
 			found(w, g, x, y);
 		}
 		add_drawn(w, (struct drawn){.node = node, .x = x, .y = y});
-		/* Soft shadows hide nothing behind them. */
-		if (desktop || !b->buffer || frame_buffer_is_shadow(b)) {
+		/* Soft shadows hide nothing behind them, nor does the start
+		 * menu's shield. */
+		if (desktop || !b->buffer || frame_buffer_is_shadow(b) ||
+				layer_buffer_is_clear(b)) {
 			return;
 		}
 		int width, height;

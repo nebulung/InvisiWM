@@ -2,7 +2,8 @@
 /* Blur behind glass (milestone B, step 1).
  *
  * Glass is any part of a picture TrinityWM draws (frames, menus, popups,
- * dialogs) that is neither clear nor opaque. Beneath each such picture sits
+ * dialogs, and the systembar and its start menu, which say where theirs is
+ * through protocols/trinitywm-glass-v1.xml) that is neither clear nor opaque. Beneath each such picture sits
  * a tree of backdrop pieces, cut to its glass. Where only the desktop is
  * behind the glass, a piece shows a blurred copy of TrinityWM's wallpaper;
  * where anything else is (a window, a panel, another program's wallpaper),
@@ -24,6 +25,8 @@
 #ifndef TRINITYWM_BLUR_H
 #define TRINITYWM_BLUR_H
 
+#include <pixman.h>
+
 struct trinitywm_server;
 struct wlr_scene_buffer;
 
@@ -37,6 +40,11 @@ void blur_init(struct trinitywm_server *server);
 struct wlr_box;
 void blur_glass_drawn(struct wlr_scene_buffer *node,
 	const struct wlr_box *hole);
+
+/* The same for a picture another of TrinityWM's programs drew, the systembar:
+ * its glass is region, in logical pixels from node's corner, copied. */
+void blur_glass_set(struct wlr_scene_buffer *node,
+	const pixman_region32_t *region);
 
 /* Lay the backdrops out for the scene as it is: run before output draws
  * (NULL: no output's damage known). Live blur draws again what output's

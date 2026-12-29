@@ -39,11 +39,13 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "blur_math.h"
 #include "conf.h"
 #include "draw.h"
 #include "icons.h"
 #include "start_menu.h"
 #include "theme.h"
+#include "trinitywm-glass-client-protocol.h"
 #include "wlr-foreign-toplevel-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
 
@@ -112,6 +114,7 @@ static struct {
 	struct wl_pointer *pointer;
 	struct zwlr_layer_shell_v1 *layer_shell;
 	struct zwlr_foreign_toplevel_manager_v1 *toplevels;
+	struct trinitywm_glass_manager_v1 *glass; /* NULL: no blur to be had */
 	struct wl_cursor_theme *cursor_theme;
 	int cursor_scale;
 	struct wl_surface *cursor_surface;
@@ -617,6 +620,36 @@ static const struct wl_buffer_listener buffer_listener = {
 	.release = buffer_release,
 };
 
+/* Tell the compositor where the picture just drawn for surface is glass, by
+ * the theme's Blur section, so it can blur what shows through. It takes
+ * effect with the picture, at the next commit. */
+static void send_glass(struct wl_surface *surface, const void *data, int pw,
+		int ph, int stride, int scale) {
+	if (!app.glass) {
+		return;
+	}
+	if (!app.theme || app.theme->blur.radius <= 0) {
+		trinitywm_glass_manager_v1_set_glass(app.glass, surface, NULL);
+		return;
+	}
+	pixman_region32_t px;
+	blur_glass_region_max(&px, data, pw, ph, stride,
+		(app.theme->blur.glass * 255 + 50) / 100, BLUR_MAX_RECTS);
+	struct wl_region *region = wl_compositor_create_region(app.compositor);
+	int n;
+	const pixman_box32_t *b = pixman_region32_rectangles(&px, &n);
+	for (int i = 0; i < n; i++) {
+		/* Into logical pixels, rounding outwards. */
+		int x1 = b[i].x1 / scale, y1 = b[i].y1 / scale;
+		int x2 = (b[i].x2 + scale - 1) / scale;
+		int y2 = (b[i].y2 + scale - 1) / scale;
+		wl_region_add(region, x1, y1, x2 - x1, y2 - y1);
+	}
+	pixman_region32_fini(&px);
+	trinitywm_glass_manager_v1_set_glass(app.glass, surface, region);
+	wl_region_destroy(region);
+}
+
 /* A new picture for surface, w by h logical pixels, drawn by draw (NULL:
  * seen through). */
 static void present(struct wl_surface *surface, int w, int h, int scale,
@@ -642,6 +675,8 @@ static void present(struct wl_surface *surface, int w, int h, int scale,
 		cairo_surface_t *s = cairo_image_surface_create_for_data(data,
 			CAIRO_FORMAT_ARGB32, pw, ph, stride);
 		draw(data_, s, scale);
+		cairo_surface_flush(s);
+		send_glass(surface, data, pw, ph, stride, scale);
 		cairo_surface_destroy(s);
 		munmap(data, size);
 	}
@@ -1743,6 +1778,10 @@ static void registry_global(void *data, struct wl_registry *r, uint32_t name,
 			&zwlr_foreign_toplevel_manager_v1_interface, version(ver, 3));
 		zwlr_foreign_toplevel_manager_v1_add_listener(app.toplevels,
 			&mgr_listener, NULL);
+	} else if (strcmp(interface,
+			trinitywm_glass_manager_v1_interface.name) == 0) {
+		app.glass = wl_registry_bind(r, name,
+			&trinitywm_glass_manager_v1_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		struct output *o = calloc(1, sizeof(*o));
 		o->global = name;

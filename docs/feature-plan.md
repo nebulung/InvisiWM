@@ -353,7 +353,8 @@ Requirements for both:
   it, a setting off) the glass is drawn plain, never a failure.
 - The scene code under screencopy and the lock screen is not replaced or
   patched. Blur adds nodes of our own; wlroots still renders the frame.
-- Blur touches only surfaces TrinityWM draws. Glass where text is read
+- Blur touches only surfaces TrinityWM draws, the systembar and its start
+  menu included (required by Stitch, Dec 29; done). Glass where text is read
   stays near-opaque or frosted.
 
 W, wallpaper (whole list approved; all done Dec 27):

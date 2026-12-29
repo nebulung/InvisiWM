@@ -2518,6 +2518,66 @@ def live_blur(wm):
     check(len(found) == 1, "an iconified window's glass is gone: %s" % found)
 
 
+BAR_GLASS_THEME = GLASS_THEME + """
+Bar { Background = "#203040c0" Height = "30" }
+StartMenu { Background = "#203040c0" Width = "300" Height = "200" }
+"""
+
+
+@test('General { Theme = "glassy" LiveBlur = "no" }')
+def bar_blur(wm):
+    """The systembar and its start menu are another program's pictures, but
+    blur behind their glass like the rest."""
+    theme = os.path.join(wm.dir, "config", "trinitywm", "themes", "glassy")
+    os.makedirs(theme)
+
+    def use(text):
+        with open(os.path.join(theme, "theme.conf"), "w") as f:
+            f.write(text)
+        wm.ctl("reload")
+    use(BAR_GLASS_THEME)
+    bar_size, menu_size = "%dx30" % SCREEN[0], "300x200"
+
+    def pieces(size):
+        """(wallpaper, frost, live) of the glass that size, if there."""
+        return next((f[1:] for f in glass(wm)[1] if f[0] == size), None)
+    start_bar(wm)
+    wait_for("the bar's glass, over the wallpaper", lambda:
+        (pieces(bar_size) or (0, 1, 1))[1:] == (0, 0) and
+        pieces(bar_size)[0] > 0)
+    wm.action("ShowStartMenu")
+    # The see-through shield under it doesn't count as something behind.
+    wait_for("the start menu's, over the wallpaper", lambda:
+        (pieces(menu_size) or (0, 1, 1))[1:] == (0, 0) and
+        pieces(menu_size)[0] > 0)
+    wm.action("ShowStartMenu")
+    wait_for("its glass to go with it", lambda: pieces(menu_size) is None)
+    wm.open("one")
+    wm.action("Maximize")
+    wm.filled("one")
+    wm.action("ShowStartMenu")
+    wait_for("frost over a window", lambda:
+        (pieces(menu_size) or (0, 0, 0))[1] > 0)
+    # Live: what is really behind them, and drawn again when it changes.
+    wm.write_config('General { Theme = "glassy" }')
+    wm.ctl("reload")
+    live = lambda size: (lambda p: p and p[2] > 0 and p[:2] == (0, 0))(
+        pieces(size))
+    wait_for("the bar live", lambda: live(bar_size))
+    wait_for("the reload to close the start menu", lambda:
+        start_menu_layers(wm) == (None, None))
+    wm.action("ShowStartMenu")
+    wait_for("the start menu live", lambda: live(menu_size))
+    before = captures(wm)
+    wm.clients[1].send("draw")
+    wait_for("the change behind to be blurred again",
+        lambda: captures(wm) > before)
+    # Opaque art has nothing to blur behind.
+    use(BAR_GLASS_THEME.replace("#203040c0", "#203040"))
+    wait_for("an opaque bar to have no glass", lambda:
+        bar_layer(wm) and pieces(bar_size) is None)
+
+
 TEXTURE_THEME = """Theme { Name = "Textured" }
 Frame {
     Border = "4 24 4 4"

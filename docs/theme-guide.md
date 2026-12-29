@@ -222,9 +222,9 @@ section out.
 | `Frost` | colour | none | Without live blur only: laid under the glass where a window, panel or anything but the desktop is behind it. Leave it out for clear glass there. |
 | `Glass` | percent, 1–100 | `50` | How opaque a pixel must be to count as glass. Fainter pixels, such as a shadow painted into the frame, show the desktop sharp. |
 
-Glass is any pixel of a frame, titlebar, menu, popup or dialog picture that
-is at least `Glass` percent opaque but not fully opaque. Behind it shows a
-blurred copy of whatever is really there: the desktop, other windows,
+Glass is any pixel of a frame, titlebar, menu, popup, dialog, systembar or
+start menu picture that is at least `Glass` percent opaque but not fully
+opaque. Behind it shows a blurred copy of whatever is really there: the desktop, other windows,
 panels. It is drawn again only when something behind the glass changes, so
 an idle desktop costs nothing. A window's own area inside its frame is left
 alone: a see-through terminal stays the terminal's business.
@@ -495,8 +495,9 @@ StartMenu {
 }
 ```
 
-Its glass isn't blurred, as it belongs to another program: art that text is
-read on should be near-opaque. `trinitywm-bar --preview-start menu.png THEME`
+The glass of the bar and the start menu is blurred by the `Blur` section, as
+a menu's is. Fully opaque art shows nothing through, so it has no blur.
+`trinitywm-bar --preview-start menu.png THEME`
 draws it, with the apps installed here, into a PNG.
 
 ---

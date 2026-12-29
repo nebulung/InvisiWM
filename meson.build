@@ -110,6 +110,19 @@ layer_shell_header = custom_target('wlr-layer-shell-unstable-v1-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
+glass_header = custom_target('trinitywm-glass-v1-protocol.h',
+  input: 'protocols/trinitywm-glass-v1.xml',
+  output: 'trinitywm-glass-v1-protocol.h',
+  command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+)
+
+# wlroots brings the code of the protocols it speaks; this one is ours.
+glass_code = custom_target('trinitywm-glass-v1-protocol.c',
+  input: 'protocols/trinitywm-glass-v1.xml',
+  output: 'trinitywm-glass-v1-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+)
+
 pointer_constraints_header = custom_target('pointer-constraints-unstable-v1-protocol.h',
   input: wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
   output: 'pointer-constraints-unstable-v1-protocol.h',
@@ -138,7 +151,7 @@ trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
    'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', xdg_shell_header, layer_shell_header,
-   output_power_header, pointer_constraints_header],
+   output_power_header, pointer_constraints_header, glass_header, glass_code],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
   link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib, menu_lib, ctl_request_lib],
@@ -216,6 +229,7 @@ foreach name, xml : {
   'wlr-layer-shell': 'protocols/wlr-layer-shell-unstable-v1.xml',
   'wlr-foreign-toplevel': 'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
   'wlr-output-management': 'protocols/wlr-output-management-unstable-v1.xml',
+  'trinitywm-glass': 'protocols/trinitywm-glass-v1.xml',
 }
   client_protocols += {name: [
     custom_target(name + '-client-protocol.h', input: xml,
@@ -229,8 +243,10 @@ endforeach
 
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
-bar_src = ['bar/trinitywm-bar.c', 'bar/start_menu.c', 'src/draw.c']
-foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell']
+bar_src = ['bar/trinitywm-bar.c', 'bar/start_menu.c', 'src/draw.c',
+  'src/blur_math.c']
+foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',
+    'trinitywm-glass']
   bar_src += client_protocols[name]
 endforeach
 trinitywm_bar = executable('trinitywm-bar', bar_src,
@@ -240,7 +256,7 @@ trinitywm_bar = executable('trinitywm-bar', bar_src,
     '-DTRINITYWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
     '-Wno-missing-field-initializers'],
   dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
-    cairo, pangocairo, xkbcommon, m],
+    cairo, pangocairo, pixman, xkbcommon, m],
   link_with: [theme_lib, parts_lib, conf_lib, apps_lib, icons_lib],
   install: true,
 )

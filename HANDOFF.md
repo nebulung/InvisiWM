@@ -70,8 +70,11 @@ Done and green in CI on `46431b2`:
   `bar/icons.c` finds icons in icon themes (SVG only with librsvg). The
   `ShowStartMenu` action reaches the bar as a `start MONITOR` line on its
   `watch` connection; a `menu` line closes it. Theme keys: `StartMenu` in
-  `docs/theme-guide.md`. Its glass isn't blurred: blur covers only what the
-  compositor draws.
+  `docs/theme-guide.md`. The bar tells the compositor where its glass and
+  the start menu's is through `protocols/trinitywm-glass-v1.xml`, private to
+  them, and `src/blur.c` blurs behind it as for a menu (`wm bar_blur`).
+  Nostromo's `bar.png` is fully opaque, so its bar shows no blur until
+  Stitch's art lets something through.
 - **Icon theme:** the start menu uses the one GTK's `settings.ini` names.
   Cinnamon keeps its choice elsewhere (gsettings), so on Mint set
   `StartMenu { IconTheme = "Mint-Y-Sand" }` in `bar.conf`.

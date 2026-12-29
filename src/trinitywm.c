@@ -700,6 +700,7 @@ int main(int argc, char *argv[]) {
 	server.workspace_count = server.settings.workspaces;
 	foreign_init(&server);
 	wl_list_init(&server.layer_surfaces);
+	glass_protocol_init(&server);
 	server.layer_shell = wlr_layer_shell_v1_create(server.wl_display, 4);
 	server.new_layer_surface.notify = server_new_layer_surface;
 	wl_signal_add(&server.layer_shell->events.new_surface,

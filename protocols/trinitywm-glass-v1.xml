@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="trinitywm_glass_v1">
+  <copyright>
+    SPDX-License-Identifier: GPL-2.0-or-later
+  </copyright>
+
+  <description summary="blur behind TrinityWM's own panels">
+    How the systembar tells TrinityWM where its pictures are glass, so what
+    is behind them can be blurred. Private to TrinityWM's own programs: the
+    standard ext-background-effect protocol would promise every app a blur,
+    and TrinityWM blurs only behind what it draws itself.
+  </description>
+
+  <interface name="trinitywm_glass_manager_v1" version="1">
+    <request name="destroy" type="destructor">
+      <description summary="done with it; glass already set stays"/>
+    </request>
+
+    <request name="set_glass">
+      <description summary="say where a surface is glass">
+        The parts of the surface, in its own coordinates, that what is
+        behind should show through blurred. Clipped to the surface. A null
+        region, as at first, means none. The region is copied, and applies
+        at the surface's next commit. Whether and how anything is blurred
+        is up to the theme and the user's settings. Ignored for a surface
+        that is not one of the systembar's panels.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="region" type="object" interface="wl_region"
+        allow-null="true"/>
+    </request>
+  </interface>
+</protocol>
