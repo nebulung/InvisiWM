@@ -1,0 +1,34 @@
+$X = "x"
+Define T0 { k = "v" N { l = "$X" } }
+Define T1 { @T0 @T0 }
+Define T2 { @T1 @T1 }
+Define T3 { @T2 @T2 }
+Define T4 { @T3 @T3 }
+Define T5 { @T4 @T4 }
+Define T6 { @T5 @T5 }
+Define T7 { @T6 @T6 }
+Define T8 { @T7 @T7 }
+Define T9 { @T8 @T8 }
+Define T10 { @T9 @T9 }
+Define T11 { @T10 @T10 }
+Define T12 { @T11 @T11 }
+Define T13 { @T12 @T12 }
+Define T14 { @T13 @T13 }
+Define T15 { @T14 @T14 }
+Define T16 { @T15 @T15 }
+Define T17 { @T16 @T16 }
+Define T18 { @T17 @T17 }
+Define T19 { @T18 @T18 }
+Define T20 { @T19 @T19 }
+Define T21 { @T20 @T20 }
+Define T22 { @T21 @T21 }
+Define T23 { @T22 @T22 }
+Define T24 { @T23 @T23 }
+Define T25 { @T24 @T24 }
+Define T26 { @T25 @T25 }
+Define T27 { @T26 @T26 }
+Define T28 { @T27 @T27 }
+Define T29 { @T28 @T28 }
+Define T30 { @T29 @T29 }
+A { @T3 }
+B { @T30 }

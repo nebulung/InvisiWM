@@ -3,16 +3,30 @@
 #include "conf.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define MAX_DEPTH 8
 #define MAX_PATH 256
 #define MAX_INCLUDE 16
 #define MAX_VALUE 4096
+#define MAX_FILE (1024 * 1024)
+/* What reading one file may cost, everything it includes and pastes counted:
+ * about the bytes it stores and reads, and the names it searches. Templates
+ * and INCLUDEs can double at each step, so a small file could otherwise ask
+ * for any amount of memory or time. */
+#define MAX_COST (16 * 1024 * 1024)
+/* A stored entry, section or name, besides its text. It allows about 20,000:
+ * the readers of a conf search it once for each entry, so more is slow. */
+#define ENTRY_COST 800
+#define INCLUDE_COST 4096
 
 struct conf_var {
 	char *name;
@@ -42,6 +56,7 @@ struct parser {
 	size_t tmpl;          /* the template being defined */
 	char *stack[MAX_INCLUDE + 1]; /* real paths of the files being read */
 	int nstack;
+	size_t *left;         /* what is left of MAX_COST; 0 stops the reading */
 };
 
 static void warnf(struct parser *p, const char *fmt, const char *arg) {
@@ -53,8 +68,29 @@ static void warnf(struct parser *p, const char *fmt, const char *arg) {
 	p->warn(p->data, p->name, p->line, msg);
 }
 
+/* Take cost from what the file may still use. When it runs out, warn once and
+ * return false; nothing more is read. */
+static bool spend(struct parser *p, size_t cost) {
+	if (*p->left == 0) {
+		return false;
+	}
+	if (cost >= *p->left) {
+		*p->left = 0;
+		warnf(p, "this file grows too large, with what it includes and "
+			"pastes; the rest is skipped", NULL);
+		return false;
+	}
+	*p->left -= cost;
+	return true;
+}
+
+/* Room for one more after count, or NULL. The room doubles each time count
+ * reaches a power of two; between those there is enough already. */
 static void *grow(void *array, size_t count, size_t size) {
-	return realloc(array, (count + 1) * size);
+	if ((count & (count - 1)) != 0) {
+		return array;
+	}
+	return realloc(array, (count ? count * 2 : 1) * size);
 }
 
 static const char *intern_file(struct conf *c, const char *name) {
@@ -167,8 +203,14 @@ static void expand_var(struct parser *p, const char **s, struct buf *b) {
 		}
 		return;
 	}
+	if (!spend(p, p->out->nvars + 1)) {
+		return;
+	}
 	struct conf_var *v = find_var(p->out, name, len);
 	if (v != NULL) {
+		if (!spend(p, strlen(v->value))) {
+			return;
+		}
 		put(b, v->value, strlen(v->value));
 		return;
 	}
@@ -187,6 +229,9 @@ static bool read_value(struct parser *p, const char **s, char *out,
 	out[0] = '\0';
 	const char *q = *s + 1;
 	while (*q != '"') {
+		if (*p->left == 0) {
+			return true; /* the caller stops too */
+		}
 		if (*q == '\0' || *q == '\n') {
 			return false;
 		}
@@ -233,6 +278,9 @@ static void push_entry(struct conf_entry **entries, size_t *len,
 /* Add an entry, or store it in the template being defined. */
 static void emit(struct parser *p, const char *section, const char *key,
 		size_t key_len, const char *value, const char *file, int line) {
+	if (!spend(p, ENTRY_COST + strlen(section) + key_len + strlen(value))) {
+		return;
+	}
 	if (p->define_depth > 0) {
 		const char *rel = section + p->define_len;
 		if (*rel == '.') {
@@ -264,6 +312,9 @@ static bool open_section(struct parser *p, const char *name, size_t len) {
 	if (need + 1 > sizeof(p->path)) {
 		warnf(p, "section name too long; this section is ignored", NULL);
 		p->skip_depth++;
+		return false;
+	}
+	if (!spend(p, ENTRY_COST + need)) {
 		return false;
 	}
 	p->depth_len[p->depth] = cur;
@@ -311,6 +362,9 @@ static void start_define(struct parser *p, const char *name, size_t len) {
 		return;
 	}
 	struct conf *c = p->out;
+	if (!spend(p, ENTRY_COST + len + c->ntemplates)) {
+		return;
+	}
 	struct conf_template *t = find_template(c, name, len);
 	if (t != NULL) {
 		/* Defining it again replaces it. */
@@ -344,6 +398,9 @@ static void start_define(struct parser *p, const char *name, size_t len) {
 }
 
 static void use_template(struct parser *p, const char *name, size_t len) {
+	if (!spend(p, p->out->ntemplates + 1)) {
+		return;
+	}
 	struct conf_template *t = find_template(p->out, name, len);
 	char shown[80];
 	snprintf(shown, sizeof(shown), "%.*s", (int)len, name);
@@ -355,7 +412,7 @@ static void use_template(struct parser *p, const char *name, size_t len) {
 		warnf(p, "template %s uses itself; skipped", shown);
 		return;
 	}
-	for (size_t i = 0; i < t->len; i++) {
+	for (size_t i = 0; i < t->len && *p->left > 0; i++) {
 		const struct conf_entry *e = &t->entries[i];
 		char section[MAX_PATH * 2];
 		snprintf(section, sizeof(section), "%s%s%s", p->path,
@@ -372,6 +429,9 @@ static void set_var(struct parser *p, const char *name, size_t len,
 		return;
 	}
 	struct conf *c = p->out;
+	if (!spend(p, ENTRY_COST + len + strlen(value) + c->nvars)) {
+		return;
+	}
 	struct conf_var *v = find_var(c, name, len);
 	char *copy = strdup(value);
 	if (copy == NULL) {
@@ -396,36 +456,57 @@ static void set_var(struct parser *p, const char *name, size_t len,
 	c->nvars++;
 }
 
-static char *read_file(const char *path) {
-	FILE *f = fopen(path, "rb");
-	if (f == NULL) {
+/* A file's text, or NULL, with why, and whether there is no such file. Any
+ * path may be asked for: only a real file is read, never a device or a pipe,
+ * which may have no end or wait for ever. */
+static char *read_file(const char *path, const char **why, bool *missing) {
+	/* Non-blocking, so opening a FIFO doesn't wait for a writer. */
+	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	*missing = fd < 0 && (errno == ENOENT || errno == ENOTDIR);
+	if (fd < 0) {
+		*why = strerror(errno);
+		return NULL;
+	}
+	struct stat st;
+	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		*why = "it is not a file";
+		close(fd);
 		return NULL;
 	}
 	char *text = NULL;
 	size_t len = 0, cap = 0;
-	char chunk[4096];
-	size_t n;
-	while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-		if (len + n + 1 > cap) {
-			cap = (len + n + 1) * 2;
+	for (;;) {
+		if (len + 1 >= cap) {
+			cap = cap ? cap * 2 : 4096;
 			char *t = realloc(text, cap);
 			if (t == NULL) {
-				free(text);
-				fclose(f);
-				return NULL;
+				*why = "out of memory";
+				break;
 			}
 			text = t;
 		}
-		memcpy(text + len, chunk, n);
+		ssize_t n = read(fd, text + len, cap - len - 1);
+		if (n == 0) {
+			close(fd);
+			text[len] = '\0';
+			return text;
+		}
+		if (n < 0) {
+			if (errno == EINTR) {
+				continue;
+			}
+			*why = strerror(errno);
+			break;
+		}
 		len += n;
+		if (len > MAX_FILE) {
+			*why = "it is larger than 1 MB";
+			break;
+		}
 	}
-	fclose(f);
-	if (text == NULL) {
-		text = calloc(1, 1);
-	} else {
-		text[len] = '\0';
-	}
-	return text;
+	free(text);
+	close(fd);
+	return NULL;
 }
 
 static void parse_text(struct parser *p, const char *text);
@@ -465,9 +546,18 @@ static void include(struct parser *p, const char *file) {
 			return;
 		}
 	}
-	char *text = read_file(path);
+	const char *why;
+	bool missing;
+	char *text = read_file(path, &why, &missing);
 	if (text == NULL) {
-		warnf(p, "can't read INCLUDE \"%s\"; skipped", file);
+		char shown[300];
+		snprintf(shown, sizeof(shown), "\"%.200s\": %s", file, why);
+		warnf(p, "can't read INCLUDE %s; skipped", shown);
+		free(real);
+		return;
+	}
+	if (!spend(p, INCLUDE_COST + strlen(text))) {
+		free(text);
 		free(real);
 		return;
 	}
@@ -482,7 +572,7 @@ static void include(struct parser *p, const char *file) {
 	free(real);
 	bool unbalanced = p->depth != saved.depth ||
 		p->skip_depth != saved.skip_depth;
-	if (unbalanced) {
+	if (unbalanced && *p->left > 0) {
 		warnf(p, "sections left open or closed at the end of this file; "
 			"they end here", NULL);
 	}
@@ -492,14 +582,17 @@ static void include(struct parser *p, const char *file) {
 /* Parse one line. On a mistake, warn and drop the rest of the line. */
 static void parse_line(struct parser *p, const char *s) {
 	char value[MAX_VALUE];
-	for (;;) {
+	while (*p->left > 0) {
 		if (p->in_comment) {
-			const char *end = strstr(s, "*/");
-			const char *nl = strchr(s, '\n');
-			if (end == NULL || (nl != NULL && end > nl)) {
+			/* Looks no further than this line, or a long comment would be
+			 * searched to its end again for each line of it. */
+			while (*s && *s != '\n' && (s[0] != '*' || s[1] != '/')) {
+				s++;
+			}
+			if (*s != '*') {
 				return;
 			}
-			s = end + 2;
+			s += 2;
 			p->in_comment = false;
 		}
 		s = skip_space(s);
@@ -660,7 +753,7 @@ static void parse_line(struct parser *p, const char *s) {
 
 static void parse_text(struct parser *p, const char *text) {
 	const char *s = text;
-	while (*s) {
+	while (*s && *p->left > 0) {
 		p->line++;
 		parse_line(p, s);
 		const char *nl = strchr(s, '\n');
@@ -669,21 +762,22 @@ static void parse_text(struct parser *p, const char *text) {
 		}
 		s = nl + 1;
 	}
-	if (p->in_comment) {
+	if (p->in_comment && *p->left > 0) {
 		warnf(p, "comment not closed at the end of the file", NULL);
 	}
 }
 
 static void parse_top(struct conf *c, const char *text, const char *name,
 		conf_warn_fn warn, void *data) {
+	size_t left = MAX_COST;
 	struct parser p = {
-		.out = c, .warn = warn, .data = data,
+		.out = c, .warn = warn, .data = data, .left = &left,
 	};
 	p.name = intern_file(c, name ? name : "-");
 	p.stack[0] = name ? realpath(name, NULL) : NULL;
 	p.nstack = 1;
 	parse_text(&p, text);
-	if (p.depth > 0 || p.skip_depth > 0) {
+	if (left > 0 && (p.depth > 0 || p.skip_depth > 0)) {
 		warnf(&p, "section '%s' is not closed at the end of the file",
 			p.depth > 0 ? p.path : "?");
 	}
@@ -701,8 +795,15 @@ void conf_add_string(struct conf *conf, const char *text, const char *name,
 
 bool conf_add_file(struct conf *conf, const char *path,
 		conf_warn_fn warn, void *data) {
-	char *text = read_file(path);
+	const char *why;
+	bool missing;
+	char *text = read_file(path, &why, &missing);
 	if (text == NULL) {
+		if (!missing && warn != NULL) {
+			char msg[100];
+			snprintf(msg, sizeof(msg), "not read: %s", why);
+			warn(data, path, 0, msg);
+		}
 		return false;
 	}
 	parse_top(conf, text, path, warn, data);

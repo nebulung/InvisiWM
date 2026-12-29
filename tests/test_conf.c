@@ -4,6 +4,7 @@
 #include "../src/conf.h"
 
 #include <stdlib.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <stdio.h>
@@ -333,7 +334,130 @@ static void test_quoted_names(void) {
 	conf_finish(&c);
 }
 
+/* Small files that ask for endless work. Each must stop, with one warning,
+ * and keep what came before. alarm() in main ends a test that hangs. */
+static void test_templates_doubling(void) {
+	char text[4096];
+	int n = snprintf(text, sizeof(text),
+		"A { before = \"1\" }\nDefine T0 { k = \"v\" }\n");
+	for (int i = 1; i <= 30; i++) {
+		n += snprintf(text + n, sizeof(text) - n,
+			"Define T%d { @T%d @T%d }\n", i, i - 1, i - 1);
+	}
+	snprintf(text + n, sizeof(text) - n, "B { @T30 }\nC { after = \"1\" }\n");
+	struct conf c;
+	parse(&c, text);
+	CHECK(warnings == 1);
+	CHECK(eq(conf_get(&c, "A", "before"), "1"));
+	CHECK(conf_get(&c, "C", "after") == NULL);
+	/* The next file starts afresh. */
+	conf_add_string(&c, "C { after = \"2\" }\n", "next", count_warn, NULL);
+	CHECK(warnings == 1);
+	CHECK(eq(conf_get(&c, "C", "after"), "2"));
+	conf_finish(&c);
+
+	/* Ten levels of it is fine. */
+	n = snprintf(text, sizeof(text), "Define T0 { k = \"v\" }\n");
+	for (int i = 1; i <= 10; i++) {
+		n += snprintf(text + n, sizeof(text) - n,
+			"Define T%d { @T%d @T%d }\n", i, i - 1, i - 1);
+	}
+	snprintf(text + n, sizeof(text) - n, "B { @T10 }\n");
+	parse(&c, text);
+	CHECK(warnings == 0);
+	CHECK(c.len == 1024);
+	conf_finish(&c);
+}
+
+/* A comment of very many lines, and very many comments on one line. */
+static void test_long_comments(void) {
+	alarm(5); /* takes milliseconds, unless each line searches them all */
+	size_t size = 1000000;
+	char *text = malloc(size + 64);
+	memcpy(text, "/*", 2);
+	memset(text + 2, '\n', size);
+	strcpy(text + 2 + size, "*/ A { k = \"v\" }\n");
+	struct conf c;
+	parse(&c, text);
+	CHECK(warnings == 0);
+	CHECK(eq(conf_get(&c, "A", "k"), "v"));
+	conf_finish(&c);
+	for (size_t i = 0; i < size; i += 4) {
+		memcpy(text + i, "/**/", 4);
+	}
+	strcpy(text + size, " A { k = \"v\" }\n");
+	parse(&c, text);
+	CHECK(warnings == 0);
+	CHECK(eq(conf_get(&c, "A", "k"), "v"));
+	conf_finish(&c);
+	free(text);
+	alarm(60);
+}
+
+static void test_include_hostile(void) {
+	char dir[] = "/tmp/trinitywm-test-XXXXXX";
+	if (mkdtemp(dir) == NULL) {
+		CHECK(!"mkdtemp");
+		return;
+	}
+	char main_path[300], fifo[300], big[300], path[300], text[300];
+	snprintf(main_path, sizeof(main_path), "%s/main.conf", dir);
+	snprintf(fifo, sizeof(fifo), "%s/fifo", dir);
+	snprintf(big, sizeof(big), "%s/big.conf", dir);
+	CHECK(mkfifo(fifo, 0600) == 0);
+	write_file(big, "# big\n");
+	CHECK(truncate(big, 1024 * 1024 + 1) == 0);
+	write_file(main_path,
+		"INCLUDE = \"/dev/zero\"\n"
+		"INCLUDE = \"fifo\"\n"
+		"INCLUDE = \"big.conf\"\n"
+		"INCLUDE = \".\"\n"
+		"A { after = \"yes\" }\n");
+	struct conf c;
+	warnings = 0;
+	CHECK(conf_parse_file(&c, main_path, count_warn, NULL));
+	CHECK(warnings == 4);
+	CHECK(eq(conf_get(&c, "A", "after"), "yes"));
+	conf_finish(&c);
+
+	/* The same as the file itself; a missing one is no mistake. */
+	warnings = 0;
+	CHECK(!conf_parse_file(&c, "/dev/zero", count_warn, NULL));
+	CHECK(!conf_parse_file(&c, fifo, count_warn, NULL));
+	CHECK(!conf_parse_file(&c, big, count_warn, NULL));
+	CHECK(warnings == 3);
+	CHECK(!conf_parse_file(&c, "/nonexistent/x.conf", count_warn, NULL));
+	CHECK(warnings == 3);
+
+	/* Files that each include the next one eight times. */
+	for (int i = 0; i < 14; i++) {
+		snprintf(path, sizeof(path), "%s/%d.conf", dir, i);
+		int n = 0;
+		for (int j = 0; j < 8; j++) {
+			n += snprintf(text + n, sizeof(text) - n,
+				"INCLUDE = \"%d.conf\"\n", i + 1);
+		}
+		write_file(path, i < 13 ? text : "A { k = \"v\" }\n");
+	}
+	snprintf(path, sizeof(path), "%s/0.conf", dir);
+	warnings = 0;
+	CHECK(conf_parse_file(&c, path, count_warn, NULL));
+	CHECK(warnings == 1);
+	CHECK(eq(conf_get(&c, "A", "k"), "v"));
+	conf_finish(&c);
+
+	for (int i = 0; i < 14; i++) {
+		snprintf(path, sizeof(path), "%s/%d.conf", dir, i);
+		unlink(path);
+	}
+	unlink(main_path);
+	unlink(fifo);
+	unlink(big);
+	rmdir(dir);
+}
+
 int main(int argc, char **argv) {
+	alarm(60);
 	test_basic();
 	test_nested_and_escapes();
 	test_last_wins();
@@ -345,6 +469,9 @@ int main(int argc, char **argv) {
 	test_include_and_layers();
 	test_quoted_names();
 	test_variant();
+	test_templates_doubling();
+	test_long_comments();
+	test_include_hostile();
 	if (argc == 3) {
 		test_real_file(argv[1], "General", "NestedModifier", "Ctrl+Alt");
 		test_real_file(argv[2], "Buttons.Close", "Size", "16 16");

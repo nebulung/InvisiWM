@@ -652,6 +652,9 @@ TrinityWM or leave you without frames.
 | A value over 4096 characters | Cut short, with a warning. |
 | Sections nested more than 8 deep, or a section name over 256 characters | That section is ignored, with a warning. |
 | `INCLUDE` nested more than 16 deep | Skipped, with a warning. |
+| `INCLUDE` of something that isn't a regular file, or is over 1 MB | Skipped, with a warning. |
+| `theme.conf` isn't a regular file, or is over 1 MB | Warning, then the built-in theme. |
+| Templates and `INCLUDE`s that add up to about 20,000 entries or 16 MB | Reading stops there, with a warning. What came before is kept. |
 | No theme with that name, or a bad name | Warning, then the built-in theme. |
 
 **Where the messages go.** Every message is logged at error level in the form

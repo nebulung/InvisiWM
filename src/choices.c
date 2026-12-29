@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "choices.h"
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,8 +26,15 @@ void choices_path(char *out, size_t len) {
 }
 
 static char *read_all(const char *path) {
-	FILE *f = fopen(path, "r");
+	/* Non-blocking, so opening a FIFO doesn't wait for a writer. */
+	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	struct stat st;
+	FILE *f = fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) ?
+		fdopen(fd, "r") : NULL;
 	if (!f) {
+		if (fd >= 0) {
+			close(fd);
+		}
 		return NULL;
 	}
 	char *buf = malloc(CHOICES_MAX_BYTES + 1);

@@ -251,6 +251,13 @@ checks that it is, and sends each kind of window from behind the other.
 - **Fix:** give each block in a template its own new number when pasted.
 
 #### 7. A file can hang TrinityWM or use up its memory
+**Done.** What one file reads, stores and pastes is counted, and reading stops
+at about 20,000 entries or 16 MB with a warning. That also covers `INCLUDE`s
+that double, which this item missed. Only regular files of up to 1 MB are read;
+`theme_load()` and `choices.c` no longer wait on a FIFO either. A long comment
+was searched to its end again for each of its lines; that is fixed too. The
+entry limit is that low because the theme, menu and rule loaders search every
+entry for each entry: the slowest theme found takes about 1.3 seconds.
 Breaks "no file may crash TrinityWM".
 - **Where:** `use_template()` and `read_file()` in `src/conf.c`.
 - **Cause:** (a) templates that paste templates double at each step, with no

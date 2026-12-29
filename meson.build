@@ -254,7 +254,8 @@ src = meson.project_source_root()
 fuzz_libfuzzer = get_option('fuzz') == 'libfuzzer'
 fuzz_targets = {
   'conf': [[conf_lib], [], [src / 'config/trinitywm.conf',
-    src / 'config/menu.conf', src / 'config/quirks.conf']],
+    src / 'config/menu.conf', src / 'config/quirks.conf',
+    src / 'fuzz/corpus/conf']],
   'action': [[action_lib], [], [src / 'fuzz/corpus/action']],
   'settings': [[settings_lib, action_lib, conf_lib], [xkbcommon, cairo],
     [src / 'config/trinitywm.conf', src / 'config/quirks.conf']],

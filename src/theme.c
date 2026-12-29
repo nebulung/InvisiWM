@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 #include "theme.h"
 #include "png.h"
 #include "wallpaper.h"
@@ -1751,9 +1752,7 @@ struct theme *theme_load(const char *name, const char *const *dirs,
 		char dir[4096], path[4200];
 		snprintf(dir, sizeof(dir), "%s/%s", dirs[i], name);
 		snprintf(path, sizeof(path), "%s/theme.conf", dir);
-		FILE *f = fopen(path, "r");
-		if (f) {
-			fclose(f);
+		if (access(path, R_OK) == 0) {
 			return theme_load_dir(dir, warn, data);
 		}
 	}

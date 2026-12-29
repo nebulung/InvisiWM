@@ -29,6 +29,10 @@
  * system file then the user's. Later entries win, and variables and templates
  * carry over from one file to the next.
  *
+ * Limits: only regular files are read, of at most 1 MB each. What one file
+ * includes and pastes is limited too, to about 20,000 entries or 16 MB;
+ * reading stops there, with a warning, and what came before is kept.
+ *
  * A mistake is reported through the warn callback with its line number, and
  * only the rest of that line is skipped. Nothing here stops the caller.
  */
@@ -79,7 +83,7 @@ void conf_add_string(struct conf *conf, const char *text, const char *name,
 	conf_warn_fn warn, void *data);
 
 /* Add the entries in a file. Returns false, adding nothing, if it can't be
- * read. */
+ * read; that is a warning too, unless there is no such file. */
 bool conf_add_file(struct conf *conf, const char *path,
 	conf_warn_fn warn, void *data);
 

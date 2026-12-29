@@ -13,7 +13,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 	conf_init(&conf);
 	conf.untrusted = true;
 	conf_add_string(&conf, text, "fuzz", fuzz_quiet, NULL);
-	for (size_t i = 0; i < conf.len; i++) {
+	/* Each look-up reads every entry: enough of them, not all. */
+	for (size_t i = 0; i < conf.len && i < 20; i++) {
 		FUZZ_ASSERT(conf.entries[i].section && conf.entries[i].key &&
 			conf.entries[i].value);
 		conf_get(&conf, conf.entries[i].section, conf.entries[i].key);
