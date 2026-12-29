@@ -1,0 +1,70 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Have GTK apps use a LuxaWM theme's GTK theme. LuxaWM runs this.
+#
+#   luxawm-gtk-theme NAME COLOURS FOLDER
+#
+# NAME is the GTK theme, COLOURS "dark", "light" or "", and FOLDER the GTK
+# theme's own folder if the LuxaWM theme holds one, or "". An empty NAME or
+# COLOURS gives the user's own setting back.
+#
+# These are GNOME's settings, which other desktops read too, so what the user
+# had is kept in ~/.local/state/luxawm until it is given back: when a theme
+# without a GTK theme is chosen, when LuxaWM exits, or, after a crash, when
+# it next starts.
+
+name=$1 colours=$2 folder=$3
+schema=org.gnome.desktop.interface
+state=${XDG_STATE_HOME:-${HOME:?}/.local/state}/luxawm
+
+# Nothing to set and nothing to give back.
+[ -z "$name$colours" ] && [ ! -e "$state/gtk-theme" ] &&
+	[ ! -e "$state/color-scheme" ] && exit 0
+
+mkdir -p "$state" || exit 1
+# One at a time, when themes are changed quickly.
+if command -v flock >/dev/null 2>&1; then
+	exec 9>"$state/gtk-theme.lock" && flock -w 10 9
+fi
+
+# Put the GTK theme where GTK looks: a link, so it follows the theme's own
+# files. A copy the user put there is left alone.
+if [ -n "$name" ] && [ -d "$folder" ]; then
+	link=${XDG_DATA_HOME:-${HOME:?}/.local/share}/themes/$name
+	if [ -L "$link" ]; then
+		case $(readlink "$link") in
+		*/gtk/"$name") ln -sfn "$folder" "$link" ;;
+		esac
+	elif [ ! -e "$link" ]; then
+		mkdir -p "${link%/*}" && ln -s "$folder" "$link"
+	fi
+fi
+
+if ! gsettings get $schema gtk-theme >/dev/null 2>&1; then
+	echo "luxawm-gtk-theme: no gsettings, or not GNOME's settings;" \
+		"GTK apps keep their theme" >&2
+	exit 0
+fi
+
+# change KEY VALUE: set it, or give the user's own back if VALUE is empty.
+# The state file holds what LuxaWM set, then what the user had.
+change() {
+	now=$(gsettings get $schema "$1" 2>/dev/null) || return
+	set='' had=$now
+	if [ -e "$state/$1" ]; then
+		{ read -r set; read -r had; } <"$state/$1"
+		# Changed since by someone else: that is the user's own now.
+		[ "$now" = "$set" ] || had=$now
+	fi
+	if [ -n "$2" ]; then
+		printf '%s\n' "'$2'" "$had" >"$state/$1.new" &&
+			mv "$state/$1.new" "$state/$1" &&
+			gsettings set $schema "$1" "$2"
+	elif [ -e "$state/$1" ]; then
+		[ "$now" = "$had" ] || gsettings set $schema "$1" "$had"
+		rm -f "${state:?}/${1:?}"
+	fi
+}
+
+change gtk-theme "$name"
+change color-scheme "${colours:+prefer-$colours}"

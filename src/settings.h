@@ -134,6 +134,7 @@ struct settings {
 	int workspace_popup_time; /* ms the popup shows on a switch; 0: never */
 	bool cycle_popup;         /* list the windows while NextWindow cycles */
 	bool blur;                /* blur behind glass, where the theme asks */
+	bool gtk_themes;          /* GTK apps follow the theme */
 	bool live_blur;           /* and blur windows behind it, not just the
 	                           * wallpaper */
 };

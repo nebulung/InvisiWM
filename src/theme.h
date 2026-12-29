@@ -352,6 +352,12 @@ struct theme {
 		double focus[2];
 		struct theme_colour colour;
 	} wallpaper;
+
+	/* The GTK theme that goes with it, for apps: its name, "dark" or
+	 * "light", and its folder if the theme holds it; each may be NULL. */
+	struct {
+		char *name, *colours, *dir;
+	} gtk;
 };
 
 /* What reads a theme's PNGs: png_load (png.h), which decodes them here,

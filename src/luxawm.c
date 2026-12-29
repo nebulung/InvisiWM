@@ -34,6 +34,7 @@
 #include <glib.h>
 #include "blur.h"
 #include "choices.h"
+#include "gtk_theme.h"
 #include "decode.h"
 #include "server.h"
 #include "shm_allocator.h"
@@ -216,6 +217,7 @@ static int reconfigure(struct luxawm_server *server) {
 	server->settings = settings;
 	struct theme *old = server->theme;
 	server->theme = theme;
+	gtk_theme_apply(settings.gtk_themes ? theme : NULL);
 	workspaces_configure(server);
 	wallpaper_reload(server);
 	struct luxawm_keyboard *keyboard;
@@ -844,6 +846,7 @@ int main(int argc, char *argv[]) {
 	if (server.ctl) {
 		setenv("LUXAWM_SOCK", ctl_path(server.ctl), true);
 	}
+	gtk_theme_apply(server.settings.gtk_themes ? server.theme : NULL);
 	if (startup_cmd) {
 		spawn(startup_cmd);
 	}
@@ -897,6 +900,7 @@ int main(int argc, char *argv[]) {
 			wl_event_source_remove(signals[i]);
 		}
 	}
+	gtk_theme_restore();
 	shut_down(&server);
 	return 0;
 }

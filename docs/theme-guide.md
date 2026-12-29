@@ -264,6 +264,23 @@ decides.
 A picture that's missing or broken leaves the colour and a line in the log;
 it never stops the theme loading.
 
+### Gtk — the GTK theme for apps
+
+A theme can bring a GTK theme, so apps match the frames. LuxaWM switches GTK
+apps to it when the theme is chosen, and gives the user's own GTK theme back
+when a theme without one is chosen or LuxaWM exits. `GtkThemes = "no"` in
+luxawm.conf leaves GTK apps alone.
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Theme` | text | none | The GTK theme's name. Put its folder in the theme, as `gtk/<name>/` (holding `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`), and LuxaWM links it into `~/.local/share/themes`; or name one that is installed. A copy already there is used as it is. |
+| `Colours` | word | none | `Dark` or `Light`: what apps that choose their own colours, such as new GNOME apps and web pages, are told to use. |
+
+LuxaWM changes `gtk-theme` and `color-scheme` in GNOME's settings
+(`org.gnome.desktop.interface`), so it needs `gsettings`. Open Wayland apps
+change at once. New GNOME apps (libadwaita) take only the dark or light
+choice. X11 apps don't read these settings.
+
 ### Buttons
 
 There's one block per button inside `Buttons { }`. A button whose block is

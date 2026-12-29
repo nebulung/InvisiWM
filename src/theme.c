@@ -327,6 +327,7 @@ static void set_builtin_wallpaper(struct theme *t) {
 
 struct loader;
 static void load_wallpaper(struct loader *ld);
+static void load_gtk(struct loader *ld);
 static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
 
@@ -399,6 +400,9 @@ void theme_destroy(struct theme *t) {
 	free(t->start_menu.header_label);
 	free(t->start_menu.search_hint);
 	free(t->wallpaper.image);
+	free(t->gtk.name);
+	free(t->gtk.colours);
+	free(t->gtk.dir);
 	free(t);
 }
 
@@ -793,6 +797,7 @@ static const char *const known_keys[][16] = {
 	{"Blur", "Radius", "Frost", "Glass"},
 	{"Lock", "Colour", "Color", "Abandoned"},
 	{"Wallpaper", "Image", "Mode", "Focus", "Colour", "Color"},
+	{"Gtk", "Theme", "Colours", "Colors"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
@@ -1587,6 +1592,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
+	load_gtk(&ld);
 	return t;
 }
 
@@ -1821,6 +1827,39 @@ static void load_wallpaper(struct loader *ld) {
 	}
 	get_colour(ld, "Wallpaper", "Colour", &t->wallpaper.colour);
 	get_colour(ld, "Wallpaper", "Color", &t->wallpaper.colour);
+}
+
+/* The name becomes a file name and a setting's value. */
+static bool gtk_name_ok(const char *name) {
+	return name[0] && name[0] != '.' && name[0] != '-' &&
+		strlen(name) <= 100 && name[strspn(name, "abcdefghijklmnopqrstuvwxyz"
+			"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._+-")] == '\0';
+}
+
+static void load_gtk(struct loader *ld) {
+	struct theme *t = ld->theme;
+	const struct conf_entry *e = find(ld, "Gtk", "Theme");
+	if (e && !gtk_name_ok(e->value)) {
+		warnf(ld, e, "Gtk Theme: \"%s\" is not a GTK theme's name; "
+			"skipped", e->value);
+	} else if (e) {
+		t->gtk.name = strdup(e->value);
+		char dir[4096];
+		int n = snprintf(dir, sizeof(dir), "%s/gtk/%s", ld->dir, e->value);
+		if (n > 0 && (size_t)n < sizeof(dir) && access(dir, R_OK) == 0) {
+			t->gtk.dir = strdup(dir);
+		}
+	}
+	if ((e = find(ld, "Gtk", "Colours")) || (e = find(ld, "Gtk", "Colors"))) {
+		if (strcasecmp(e->value, "dark") == 0) {
+			t->gtk.colours = strdup("dark");
+		} else if (strcasecmp(e->value, "light") == 0) {
+			t->gtk.colours = strdup("light");
+		} else {
+			warnf(ld, e, "Gtk Colours: expected Dark or Light, got "
+				"\"%s\"; skipped", e->value);
+		}
+	}
 }
 
 /* The sections a Variant block empties: those it has a block for with nothing

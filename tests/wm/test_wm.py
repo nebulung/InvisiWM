@@ -93,7 +93,9 @@ class WM:
             XDG_CONFIG_HOME=self.dir + "/config",
             XDG_STATE_HOME=self.dir + "/state", WLR_BACKENDS="headless",
             WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
-            ASAN_OPTIONS="detect_leaks=0")
+            XDG_DATA_HOME=self.dir + "/data",
+            # GTK's settings in a file here, never the user's own.
+            GSETTINGS_BACKEND="keyfile", ASAN_OPTIONS="detect_leaks=0")
         self.env = env
         # The picture helper, for tests that put another in its place.
         self.decode = os.path.join(self.dir, "decode")
@@ -2713,6 +2715,62 @@ def live_blur(wm):
     wm.action("Iconify")
     _, found = glass(wm)
     check(len(found) == 1, "an iconified window's glass is gone: %s" % found)
+
+
+@test('General { Theme = "amber" }')
+def gtk_theme(wm):
+    """GTK apps get the theme's GTK theme, and the user's own back with a
+    theme that has none, with GtkThemes off and when LuxaWM exits."""
+    def gset(*args):
+        return subprocess.run(["gsettings", *args[:1],
+            "org.gnome.desktop.interface", *args[1:]], env=wm.env,
+            capture_output=True, text=True, timeout=TIMEOUT)
+    if not shutil.which("gsettings") or gset("get", "gtk-theme").returncode:
+        print("      gtk_theme skipped: needs gsettings and GNOME's settings")
+        return
+
+    def has(theme, scheme):
+        wait_for("GTK theme %s, %s" % (theme, scheme), lambda:
+            (gset("get", "gtk-theme").stdout.strip(),
+            gset("get", "color-scheme").stdout.strip()) ==
+            ("'%s'" % theme, "'%s'" % scheme))
+
+    def use(name, more=""):
+        wm.write_config('General { Theme = "%s" %s }' % (name, more))
+        wm.ctl("reload")
+    themes = os.path.join(wm.dir, "config", "luxawm", "themes")
+    frame = 'Frame { Border = "2 20 2 2" Focused { Background = "#405060" } }'
+    for name, gtk in (("amber", 'Gtk { Theme = "Amber GTK" Colours = "Dark" }'),
+            ("day", 'Gtk { Theme = "Day" Colours = "Light" }'), ("bare", "")):
+        os.makedirs(os.path.join(themes, name))
+        with open(os.path.join(themes, name, "theme.conf"), "w") as f:
+            f.write(frame + "\n" + gtk + "\n")
+    ours = os.path.join(themes, "amber", "gtk", "Amber GTK")
+    os.makedirs(ours)
+    gset("set", "gtk-theme", "Mine")
+    gset("set", "color-scheme", "default")
+    use("amber")
+    has("Amber GTK", "prefer-dark")
+    link = os.path.join(wm.dir, "data", "themes", "Amber GTK")
+    check(os.path.realpath(link) == os.path.realpath(ours), "linked")
+    use("day")
+    has("Day", "prefer-light")
+    use("bare")
+    has("Mine", "default")
+    use("amber")
+    has("Amber GTK", "prefer-dark")
+    use("amber", 'GtkThemes = "no"')
+    has("Mine", "default")
+    use("amber")
+    has("Amber GTK", "prefer-dark")
+    # What the user chooses meanwhile is theirs, and stays.
+    gset("set", "gtk-theme", "Newer")
+    wm.action("Exit")
+    wm.proc.wait(TIMEOUT)
+    has("Newer", "default")
+    left = os.listdir(os.path.join(wm.dir, "state", "luxawm"))
+    check("gtk-theme" not in left and "color-scheme" not in left,
+        "nothing left to give back: %s" % left)
 
 
 BAR_GLASS_THEME = GLASS_THEME + """

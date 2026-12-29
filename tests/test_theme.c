@@ -612,6 +612,29 @@ static void test_variants(void) {
 }
 
 /* Without a usable frame picture a theme keeps its title colours. */
+static void test_gtk(void) {
+	fresh_copy();
+	write_conf("Gtk { Theme = \"Amber 2\" Colours = \"Dark\" }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->gtk.name && strcmp(t->gtk.name, "Amber 2") == 0);
+	CHECK(t->gtk.colours && strcmp(t->gtk.colours, "dark") == 0);
+	CHECK(t->gtk.dir == NULL); /* the theme has no such folder */
+	theme_destroy(t);
+	/* Names that would leave the folder, or be read as something else. */
+	const char *bad[] = {"", "..", "../x", "a/b", "-x", "a'b", "a;b"};
+	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+		char conf[100];
+		snprintf(conf, sizeof(conf),
+			"Gtk { Theme = \"%s\" Colours = \"Red\" }\n", bad[i]);
+		write_conf(conf);
+		t = load(tmp);
+		CHECK(warnings == 3);
+		CHECK(!t->gtk.name && !t->gtk.dir && !t->gtk.colours);
+		theme_destroy(t);
+	}
+}
+
 static void test_title_colours(void) {
 	fresh_copy();
 	write_conf("Title { Focused = \"#ff0000\" }\n");
@@ -815,6 +838,7 @@ int main(int argc, char *argv[]) {
 	test_buttons();
 	test_variants();
 	test_title_colours();
+	test_gtk();
 	test_template_blocks();
 	test_many_blocks();
 	test_bar();

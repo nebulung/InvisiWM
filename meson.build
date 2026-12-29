@@ -145,6 +145,11 @@ decode_lib = static_library('decode', 'src/decode.c',
 luxawm_decode = executable('luxawm-decode', 'tools/luxawm-decode.c',
   dependencies: cairo, link_with: theme_lib, install: true,
   install_dir: get_option('libexecdir'))
+# The script that hands a theme's GTK theme to GTK apps (src/gtk_theme.h).
+installed_gtk_theme = get_option('prefix') / get_option('libexecdir') / 'luxawm-gtk-theme'
+configure_file(input: 'tools/luxawm-gtk-theme', output: 'luxawm-gtk-theme',
+  copy: true, install: true, install_dir: get_option('libexecdir'),
+  install_mode: 'rwxr-xr-x')
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
 # The start menu's icons, a part of the bar.
 icons_lib = static_library('icons', 'bar/icons.c',
@@ -163,11 +168,12 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 luxawm = executable('luxawm',
   ['src/luxawm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
-   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header, glass_header, glass_code],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
   link_with: [conf_lib, action_lib, settings_lib, theme_lib, decode_lib, parts_lib, menu_lib, ctl_request_lib],
+  c_args: '-DLUXAWM_INSTALLED_GTK_THEME="@0@"'.format(installed_gtk_theme),
   install: true,
 )
 
