@@ -10,8 +10,8 @@ is newer.
 
 Stitch runs TrinityWM on the Mint laptop. The wallpaper, the menu and the
 systembar all work there, and so do `grim` screenshots. Section G of
-`docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done. Next
-comes milestone Y: the systembar's start menu.
+`docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done, and so
+is milestone Y: the systembar's start menu. Next is milestone H.
 
 Done and green in CI on `46431b2`:
 
@@ -42,6 +42,8 @@ Done and green in CI on `46431b2`:
 - Focus-follows-mouse with a real pointer.
 - Blur: so far seen only nested in Xephyr.
 - Shadows.
+- The start menu: driven with a real pointer and keys in a nested X server
+  only.
 
 ## Open items
 
@@ -59,9 +61,24 @@ Done and green in CI on `46431b2`:
   theme name and actions come from the ctl socket, whose `watch` request
   pushes `changed` and `reload` lines. The theme's `Bar` blocks are parsed
   by theme.c (`load_bar`), with fallbacks to Popup and Menu.
-- **Still ahead:** the bar's own advanced start menu
-  (`docs/feature-plan.md`, around line 300); the rest of §19 (ctl socket
-  audit once the command set stops growing).
+- **Start menu (Y), done Dec 29:** a second panel of `trinitywm-bar`.
+  `bar/start_menu.c` is the model, layout, drawing and keys, with no Wayland
+  in it; `src/apps.c` reads `.desktop` files and starts apps without a shell;
+  `bar/icons.c` finds icons in icon themes (SVG only with librsvg). The
+  `ShowStartMenu` action reaches the bar as a `start MONITOR` line on its
+  `watch` connection; a `menu` line closes it. Theme keys: `StartMenu` in
+  `docs/theme-guide.md`. Its glass isn't blurred: blur covers only what the
+  compositor draws.
+- **Icon theme:** the start menu uses the one GTK's `settings.ini` names.
+  Cinnamon keeps its choice elsewhere (gsettings), so on Mint set
+  `StartMenu { IconTheme = "Mint-Y-Sand" }` in `bar.conf`.
+- **`wm live_blur` is flaky** ("idle, yet drawn again"): on Mint 27 it fails
+  in about half its runs, on `5aa9779` too, so the start menu didn't cause it.
+- **The machine used on Dec 29 runs Mint 27, whose apt has only wlroots 0.19.**
+  TrinityWM
+  needs 0.17, so its packages can't build it; CI (Ubuntu 24.04)
+  can. Moving to 0.19 is a decision for Stitch.
+- **Still ahead:** the rest of §19 (ctl socket audit, milestone H).
 - **Bar problems seen on the laptop** (clipped Menu button, wide workspace
   buttons, task button showing "foot"): fixed, Stitch says (2026-12-29).
 
@@ -111,6 +128,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/png.c`, `src/image.c` | Image loading |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
+| `bar/trinitywm-bar.c`, `bar/start_menu.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu, icons, and the installed apps |
 | `session/` | Login entry, `start-trinitywm`, portals config |
 | `fuzz/` | Fuzz targets, the plain driver, corpora |
 
@@ -138,6 +156,6 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull. Read HANDOFF.md, and milestone Y and §15 in
-> docs/feature-plan.md. Show me a short plan for the start menu, with its new
-> theme keys, before you build anything.
+> Run git pull. Read HANDOFF.md, and milestone H and §19 in
+> docs/feature-plan.md. Show me a short plan for the control socket audit
+> before you change anything.

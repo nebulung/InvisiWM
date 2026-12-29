@@ -82,6 +82,8 @@ jpeg = dependency('libjpeg', required: get_option('jpeg'))
 if jpeg.found()
   add_project_arguments('-DHAVE_JPEG', language: 'c')
 endif
+# SVG icons in the start menu, when librsvg is there; PNG works either way.
+rsvg = dependency('librsvg-2.0', version: '>=2.46', required: get_option('svg'))
 m = meson.get_compiler('c').find_library('m')
 
 wayland_scanner = find_program(
@@ -118,6 +120,11 @@ conf_lib = static_library('conf', 'src/conf.c')
 theme_lib = static_library('theme', ['src/theme.c', 'src/png.c', 'src/image.c'],
   dependencies: [cairo, m, jpeg], link_with: conf_lib)
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
+# The start menu's icons, a part of the bar.
+icons_lib = static_library('icons', 'bar/icons.c',
+  include_directories: include_directories('src'),
+  c_args: rsvg.found() ? ['-DHAVE_RSVG'] : [], dependencies: [cairo, rsvg],
+  link_with: theme_lib)
 # The installed apps, for the systembar's start menu.
 apps_lib = static_library('apps', 'src/apps.c')
 action_lib = static_library('action', 'src/action.c')
@@ -177,6 +184,11 @@ test('start-menu', executable('test_start_menu',
     dependencies: [cairo, pangocairo, m],
     link_with: [apps_lib, theme_lib, parts_lib, conf_lib]))
 
+test('icons', executable('test_icons', 'tests/test_icons.c',
+    dependencies: cairo, link_with: icons_lib,
+    c_args: rsvg.found() ? ['-DHAVE_RSVG'] : []),
+  args: [meson.current_build_dir()])
+
 test('image', executable('test_image', 'tests/test_image.c',
     dependencies: [cairo, jpeg], link_with: theme_lib),
   args: [meson.current_build_dir()])
@@ -226,7 +238,7 @@ trinitywm_bar = executable('trinitywm-bar', bar_src,
     '-Wno-missing-field-initializers'],
   dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
     cairo, pangocairo, xkbcommon, m],
-  link_with: [theme_lib, parts_lib, conf_lib, apps_lib],
+  link_with: [theme_lib, parts_lib, conf_lib, apps_lib, icons_lib],
   install: true,
 )
 install_data('config/bar.conf', install_dir: config_dir)
@@ -259,7 +271,7 @@ shared_library('vt_shim', 'tests/wm/vt-shim.c',
   dependencies: wlroots.partial_dependency(compile_args: true, includes: true))
 
 # Fuzzing the parsers (§19): config, actions, settings, menus and pipe
-# menus, themes, pictures, apps' .desktop files. The seeds are the real
+# menus, themes, pictures, apps' .desktop files, icon themes. The seeds are the real
 # files, plus a few of fuzz/corpus. With -Dfuzz=libfuzzer (clang) each is a libFuzzer program:
 # build/fuzz_conf -max_total_time=60 fuzz/corpus/... config/...
 src = meson.project_source_root()
@@ -276,6 +288,7 @@ fuzz_targets = {
   'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',
     src / 'themes/nostromo/theme.conf', src / 'fuzz/corpus/theme']],
   'apps': [[apps_lib], [], [src / 'fuzz/corpus/apps']],
+  'icons': [[icons_lib], [cairo], [src / 'fuzz/corpus/icons']],
   'image': [[theme_lib], [cairo, jpeg], [src / 'fuzz/corpus/image']],
 }
 foreach name, t : fuzz_targets

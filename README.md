@@ -158,6 +158,8 @@ Tested with wlroots 0.17.1, Cairo 1.18.0, Pango 1.52.1 and Meson 1.3.2.
 TrinityWM needs wlroots 0.17 exactly: the wlroots API changes between
 releases.
 
+`librsvg2-dev` is optional: with it the start menu shows SVG icons too.
+
 To run it you also want a Wayland terminal. `foot` is the default:
 
     sudo apt install foot

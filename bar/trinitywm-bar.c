@@ -41,6 +41,7 @@
 
 #include "conf.h"
 #include "draw.h"
+#include "icons.h"
 #include "start_menu.h"
 #include "theme.h"
 #include "wlr-foreign-toplevel-client-protocol.h"
@@ -132,6 +133,8 @@ static struct {
 	int nitems;
 
 	struct start_menu menu;
+	struct icons *icons;     /* read when the menu first opens */
+	char icon_theme[256];
 	/* The start menu's window, while it is open. */
 	struct {
 		bool open;
@@ -361,6 +364,10 @@ static bool load_settings(void) {
 		"%H:%M");
 	copy(app.start_action, sizeof(app.start_action),
 		conf_get(&conf, "Bar", "StartAction"), "ShowStartMenu");
+	copy(app.icon_theme, sizeof(app.icon_theme),
+		conf_get(&conf, "StartMenu", "IconTheme"), "");
+	icons_destroy(app.icons);
+	app.icons = NULL;
 	char items[256];
 	copy(items, sizeof(items), conf_get(&conf, "Bar", "Items"),
 		"Start Workspaces Tasks Clock");
@@ -783,6 +790,18 @@ static void bar_create(struct output *o) {
 
 /* ---- The start menu ------------------------------------------------------- */
 
+static cairo_surface_t *app_icon(void *data, const struct app *a, int px) {
+	return icons_get(app.icons, a->icon, px);
+}
+
+static void prepare_icons(void) {
+	if (!app.icons) {
+		app.icons = icons_create(app.icon_theme);
+	}
+	icons_retry(app.icons);
+	app.menu.icon = app_icon;
+}
+
 /* The apps pinned in the start menu: an id on each line. */
 static bool pins_path(char *path, size_t size, const char *end) {
 	const char *xdg = getenv("XDG_CONFIG_HOME");
@@ -978,6 +997,7 @@ static void start_toggle(struct output *o) {
 		}
 	}
 	apps_load(&app.menu.apps);
+	prepare_icons();
 	load_pins();
 	start_menu_open(&app.menu);
 	struct output *each;
@@ -1822,6 +1842,7 @@ static int write_preview(cairo_surface_t *s, const char *file) {
 	cairo_surface_destroy(s);
 	theme_destroy(app.theme);
 	start_menu_finish(&app.menu);
+	icons_destroy(app.icons);
 	if (status != CAIRO_STATUS_SUCCESS) {
 		fprintf(stderr, "trinitywm-bar: %s: %s\n", file,
 			cairo_status_to_string(status));
@@ -1846,6 +1867,7 @@ static int preview(const char *file, const char *theme_name, bool start) {
 		struct start_menu *m = &app.menu;
 		int w = app.theme->start_menu.width, h = app.theme->start_menu.height;
 		apps_load(&m->apps);
+		prepare_icons();
 		start_menu_open(m);
 		start_menu_layout(m, app.theme, w, h);
 		start_menu_set_hover(m, (struct start_hit){START_APP, 2});
@@ -2025,6 +2047,7 @@ int main(int argc, char *argv[]) {
 		free(task);
 	}
 	start_menu_finish(&app.menu);
+	icons_destroy(app.icons);
 	free(app.pending);
 	xkb_compose_state_unref(app.compose);
 	xkb_state_unref(app.xkb_state);

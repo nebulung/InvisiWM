@@ -1,5 +1,7 @@
 option('jpeg', type: 'feature', value: 'auto',
   description: 'JPEG wallpapers through libjpeg')
+option('svg', type: 'feature', value: 'auto',
+  description: 'SVG icons in the start menu through librsvg')
 option('fuzz', type: 'combo', choices: ['driver', 'libfuzzer'],
   value: 'driver',
   description: 'Build the parser fuzz targets with our own replay driver ' +
