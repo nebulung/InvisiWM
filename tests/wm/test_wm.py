@@ -2680,6 +2680,21 @@ def captures(wm):
     return int(wm.ctl("glass").splitlines()[1].rsplit("=", 1)[1])
 
 
+def settled_captures(wm):
+    """captures(), once it has stayed the same for a while: the frame that
+    draws the last change may still be to come."""
+    last, since = captures(wm), time.monotonic()
+
+    def still():
+        nonlocal last, since
+        now = captures(wm)
+        if now != last:
+            last, since = now, time.monotonic()
+        return time.monotonic() - since > 0.3
+    wait_for("the blur to stop being drawn again", still)
+    return last
+
+
 @test('General { Theme = "glassy" }')
 def live_blur(wm):
     """Step 2: what is behind the glass, windows too, blurred live; drawn
@@ -2697,10 +2712,11 @@ def live_blur(wm):
     check(len(found) == 3 and all(f[3] > 0 for f in found),
         "frames and menu live: %s" % found)
     # Nothing changing: nothing drawn again, so an idle desktop is idle.
-    before = captures(wm)
+    before = settled_captures(wm)
     time.sleep(0.5)
-    check(captures(wm) == before, "idle, yet drawn again: %d then %d" %
-        (before, captures(wm)))
+    after = captures(wm)
+    check(after == before, "idle, yet drawn again: %d then %d" %
+        (before, after))
     # Something changing behind the menu: drawn again.
     wm.clients[0].send("draw")
     wait_for("the change behind the glass to be blurred again",
@@ -2860,7 +2876,7 @@ def bar_blur(wm):
         start_menu_layers(wm) == (None, None))
     wm.action("ShowStartMenu")
     wait_for("the start menu live", lambda: live(menu_size))
-    before = captures(wm)
+    before = settled_captures(wm)
     wm.clients[1].send("draw")
     wait_for("the change behind to be blurred again",
         lambda: captures(wm) > before)

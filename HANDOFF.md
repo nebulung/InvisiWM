@@ -79,8 +79,6 @@ Done and green in CI on `46431b2`:
 - **Icon theme:** the start menu uses the one GTK's `settings.ini` names.
   Cinnamon keeps its choice elsewhere (gsettings), so on Mint set
   `StartMenu { IconTheme = "Mint-Y-Sand" }` in `bar.conf`.
-- **`wm live_blur` is flaky** ("idle, yet drawn again"): on Mint 27 it fails
-  in about half its runs, on `5aa9779` too, so the start menu didn't cause it.
 - **wlroots 0.19 (P), done Dec 29.** What changed under us, for the next
   port or a puzzling bug:
   - A scene node lets go of its buffer once the GPU has a copy, and
@@ -203,6 +201,5 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull and read HANDOFF.md. Milestone H is done. Find out why
-> `wm live_blur` fails, fix it, then tell me what is left in
-> docs/feature-plan.md.
+> Run git pull and read HANDOFF.md. Milestone H is done. Tell me what
+> is left in docs/feature-plan.md.
