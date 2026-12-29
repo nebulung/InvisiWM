@@ -113,7 +113,9 @@ static const char *xdg_view_get_title(struct view *view) {
 
 static void xdg_view_set_size(struct view *view, int width, int height) {
 	struct xdg_view *xv = wl_container_of(view, xv, view);
-	wlr_xdg_toplevel_set_size(xv->xdg_toplevel, width, height);
+	/* 0 leaves the size to the app; below that is a protocol error. */
+	wlr_xdg_toplevel_set_size(xv->xdg_toplevel, width < 0 ? 1 : width,
+		height < 0 ? 1 : height);
 }
 
 static void xdg_view_set_activated(struct view *view, bool activated) {

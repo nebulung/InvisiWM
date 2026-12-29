@@ -348,5 +348,11 @@ const struct theme *theme_pick(const struct theme *theme, unsigned kinds);
 /* The largest width or height a theme picture may have (§19). */
 #define THEME_MAX_IMAGE_SIDE 4096
 #define THEME_MAX_ICON_SIZE 256
+/* The most a border, padding, gap or height may be; a distance along a
+ * window or its smallest size; and a font's size. More would leave no room
+ * for the window, or need gigabytes to draw. */
+#define THEME_MAX_THICK 256
+#define THEME_MAX_LENGTH 1000
+#define THEME_MAX_FONT 200
 
 #endif

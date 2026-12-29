@@ -2061,6 +2061,46 @@ def shadows(wm):
     wm.expect("two", "maximized", "after the reload")
 
 
+THICK_THEME = """Frame {
+    Border = "256 256 256 256"
+    Focused { Background = "#334455" }
+}
+Popup { Padding = "256 256 256 256" Font = "Sans 200"
+        Cell { Size = "256 256" Gap = "256" } }
+"""
+
+
+@test('General { Theme = "thick" }\nWorkspaces { Count = "64" Rows = "1" }')
+def thick_theme(wm):
+    """The thickest theme allowed: no window is asked for a size below 1,
+    even where the borders alone fill the screen."""
+    theme = os.path.join(wm.dir, "config", "trinitywm", "themes", "thick")
+    os.makedirs(theme)
+    with open(os.path.join(theme, "theme.conf"), "w") as f:
+        f.write(THICK_THEME)
+    wm.ctl("reload")
+    wm.open("one")
+    before = wm.windows()["one"]
+    wm.action("Maximize")
+    def size(w, h):
+        wait_for("one to be %dx%d" % (w, h), lambda:
+            (wm.windows()["one"].w, wm.windows()["one"].h) == (w, h))
+    size(SCREEN[0] - 512, SCREEN[1] - 512)
+    wm.client("bar").send("panel 360 0")  # less room than the borders take
+    size(SCREEN[0] - 512, 1)
+    wm.open("two")  # placed, and shrunk to fit
+    wm.action("Close")
+    wait_for("two to close", lambda: "two" not in wm.windows())
+    wm.action("Unmaximize")
+    wait_for("one to go back to its size", lambda:
+        (wm.windows()["one"].w, wm.windows()["one"].h) ==
+        (before.w, before.h))
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "Escape")
+    wm.action("GoToDesktop 2")  # with its popup, 64 cells wide
+    check("one" in wm.windows(), "one is gone")
+
+
 GLASS_THEME = """Theme { Name = "Glassy" }
 Frame {
     Border = "4 24 4 4"

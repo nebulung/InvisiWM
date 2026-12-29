@@ -648,7 +648,8 @@ TrinityWM or leave you without frames.
 | Picture missing, not a PNG, or outside the theme folder | Warning, then the fallback picture (see the tables in §3). |
 | No usable `Frame Focused` picture | Warning, then the plain built-in frame, buttons and layout. The theme's colours, fonts, Lock and Popup settings still apply. |
 | Slice bigger than its picture | Warning, then the picture is cut in half. |
-| `Shadow Radius` over 100 | Warning, then 100 is used. |
+| A size over its limit (see below) | Warning, then the limit is used. |
+| `Font` size over 200 | Warning, then the default font is used. |
 | A value over 4096 characters | Cut short, with a warning. |
 | Sections nested more than 8 deep, or a section name over 256 characters | That section is ignored, with a warning. |
 | `INCLUDE` nested more than 16 deep | Skipped, with a warning. |
@@ -677,6 +678,17 @@ TrinityWM writes its log to standard error:
 
 For quick checking while you work, run a nested copy of TrinityWM from a
 terminal inside Cinnamon, and watch its output as you edit and reload.
+
+**Size limits.** Sizes are capped so that a slip such as an extra zero can't
+leave windows with no room, or need gigabytes to draw. In logical pixels:
+
+| What | At most |
+|---|---|
+| `Border`, `Padding`, `BorderWidth`, `Spacing`, `Gap`, `Overlap`, `Height`, `Top`, `Middle`, button and cell `Size`, and the `Resize` keys | 256 (`Bar Height`: 512) |
+| `Left`, `Right`, `MinimumSize`, `Reserve`, and the `Width` of bar items | 1000 |
+| `Slice` | 4096, as for pictures |
+
+Keys with a limit of their own, such as `BevelWidth`, give it in §3.
 
 **Picture size limit.** A picture may be at most 4096 pixels wide and 4096
 high. The loader reads the size from the PNG header before decoding, and

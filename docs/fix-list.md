@@ -279,6 +279,11 @@ Breaks "no file may crash TrinityWM".
   `meson.build`) and an `INCLUDE` for `fuzz_theme`.
 
 #### 8. Theme borders have no upper limit
+**Done.** Every theme size now has a limit, in one place (`get_ints()`), with a
+warning: 256 for borders, padding and the like, 1000 for lengths, 200 for fonts,
+which had the same problem. A maximised, tiled or placed window is asked for at
+least 1x1, even if panels leave less room than its borders. The table is in the
+theme guide.
 - **Where:** `get_box()` and `parse_ints()` in `src/theme.c`, which allow 100000.
 - **Cause:** windows can be given negative sizes, and frame pictures can need
   gigabytes. `fuzz_theme` loads themes but never draws them, so it can't see this.

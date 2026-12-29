@@ -370,6 +370,36 @@ static void test_menu(void) {
 	theme_destroy(t);
 }
 
+/* Sizes too big to draw are lowered, each with a warning. */
+static void test_limits(void) {
+	fresh_copy();
+	write_conf(
+		"Frame { Focused { Background = \"#ff0000\" }\n"
+		"        Border = \"100000 5 100000 99999999999\"\n"
+		"        MinimumSize = \"100000 40\" }\n"
+		"Popup { Padding = \"257 256 0 1\"  BorderWidth = \"5000\"\n"
+		"        Font = \"Sans 99999 @wght=200\"\n"
+		"        Cell { Size = \"100000 20\"  Gap = \"100000\" } }\n"
+		"Menu { Font = \"Sans Bold 201px\"\n"
+		"       Title { Font = \"IBM 3270 12\" } }\n"
+		"Dialog { Font = \"IBM 3270 Bold\"  Title { Font = \"Mono 200\" } }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 8);
+	CHECK(t->border.left == 256 && t->border.top == 5 &&
+		t->border.right == 256 && t->border.bottom == 256);
+	CHECK(t->min_width == 1000 && t->min_height == 40);
+	CHECK(t->popup.padding.left == 256 && t->popup.padding.top == 256 &&
+		t->popup.padding.right == 0 && t->popup.look.border_width == 256);
+	CHECK(t->popup.cell_width == 256 && t->popup.cell_height == 20 &&
+		t->popup.cell_gap == 256);
+	CHECK(strcmp(t->popup.font, "Sans 11") == 0 &&
+		strcmp(t->menu.font, "Sans 11") == 0);
+	CHECK(strcmp(t->menu.title_font, "IBM 3270 12") == 0 &&
+		strcmp(t->dialog.font, "IBM 3270 Bold") == 0 &&
+		strcmp(t->dialog.title_font, "Mono 200") == 0);
+	theme_destroy(t);
+}
+
 static void test_dialog(void) {
 	fresh_copy();
 	/* No Dialog blocks: drawn as the menu, which is drawn as the popup. */
@@ -641,6 +671,7 @@ int main(int argc, char *argv[]) {
 	test_shadows();
 	test_popup();
 	test_menu();
+	test_limits();
 	test_dialog();
 	test_texture();
 	test_search();

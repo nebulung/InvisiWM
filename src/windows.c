@@ -458,6 +458,13 @@ static void fit_steps(struct view *view, int *width, int *height) {
 	}
 }
 
+/* What is left of size for the app inside its frame, at least 1: a monitor
+ * may have less room than the frame's borders take. */
+static int inside(int size, int border1, int border2) {
+	size -= border1 + border2;
+	return size < 1 ? 1 : size;
+}
+
 /* Place the window as its state says: fullscreen over its output,
  * maximised ways across it, and its saved box the other ways. */
 void apply_geometry(struct view *view) {
@@ -474,11 +481,11 @@ void apply_geometry(struct view *view) {
 		struct theme_box b = frame_border(f);
 		if (f->maximized & FRAME_MAX_HORIZONTAL) {
 			g.x = area.x + b.left;
-			g.width = area.width - b.left - b.right;
+			g.width = inside(area.width, b.left, b.right);
 		}
 		if (f->maximized & FRAME_MAX_VERTICAL) {
 			g.y = area.y + b.top;
-			g.height = area.height - b.top - b.bottom;
+			g.height = inside(area.height, b.top, b.bottom);
 		}
 		/* Kept to the app's steps, the spare room goes evenly to both
 		 * sides of each way it is maximised. */
@@ -1063,8 +1070,8 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 	frame_set_position(view->frame, r.x, r.y);
 	if (r.width < in.width || r.height < in.height) {
 		/* Too big for the screen: shrunk to fit. */
-		view->impl->set_size(view, r.width - b.left - b.right,
-			r.height - b.top - b.bottom);
+		view->impl->set_size(view, inside(r.width, b.left, b.right),
+			inside(r.height, b.top, b.bottom));
 	}
 }
 
@@ -1171,7 +1178,8 @@ bool apply_rules(struct view *view, const struct rule_props *p) {
 static void set_outer_box(struct view *view, struct wlr_box o) {
 	struct theme_box b = frame_border(view->frame);
 	set_view_box(view, (struct wlr_box){o.x + b.left, o.y + b.top,
-		o.width - b.left - b.right, o.height - b.top - b.bottom});
+		inside(o.width, b.left, b.right),
+		inside(o.height, b.top, b.bottom)});
 }
 
 /* The frame's outside edges, at the size it is asked to be. */

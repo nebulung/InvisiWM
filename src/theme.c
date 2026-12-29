@@ -466,19 +466,20 @@ static int parse_ints(const char *text, int *out, int max) {
 		}
 		char *end;
 		long v = strtol(p, &end, 10);
-		if (end == p || n == max || v < -100000 || v > 100000) {
+		if (end == p || n == max || v < -100000) {
 			return -1;
 		}
-		out[n++] = (int)v;
+		out[n++] = v > 100000 ? 100000 : (int)v;
 		p = end;
 	}
 	return n;
 }
 
 /* Read count numbers of at least min into out; warn and leave out alone if
- * the value is bad. Returns true if the key was there and good. */
+ * the value is bad. Numbers over max are lowered to it, with a warning.
+ * Returns true if the key was there and good. */
 static bool get_ints(struct loader *ld, const char *section, const char *key,
-		int *out, int count, int min) {
+		int *out, int count, int min, int max) {
 	const struct conf_entry *e = find(ld, section, key);
 	if (!e) {
 		return false;
@@ -495,18 +496,62 @@ static bool get_ints(struct loader *ld, const char *section, const char *key,
 			min, e->value);
 		return false;
 	}
+	bool over = false;
+	for (int i = 0; i < n; i++) {
+		if (v[i] > max) {
+			v[i] = max;
+			over = true;
+		}
+	}
+	if (over) {
+		warnf(ld, e, "%s %s: at most %d; %d used", section, key, max, max);
+	}
 	memcpy(out, v, count * sizeof(int));
 	return true;
 }
 
 static bool get_box(struct loader *ld, const char *section, const char *key,
-		struct theme_box *box) {
+		struct theme_box *box, int max) {
 	int v[4];
-	if (!get_ints(ld, section, key, v, 4, 0)) {
+	if (!get_ints(ld, section, key, v, 4, 0, max)) {
 		return false;
 	}
 	*box = (struct theme_box){v[0], v[1], v[2], v[3]};
 	return true;
+}
+
+/* The size in a Pango font text, in points or pixels: its last word, before
+ * any @variations or #features. 0 if it gives none. */
+static double font_size(const char *font) {
+	size_t len = strcspn(font, "@#");
+	while (len > 0 && strchr(" \t,", font[len - 1])) {
+		len--;
+	}
+	size_t start = len;
+	while (start > 0 && !strchr(" \t,", font[start - 1])) {
+		start--;
+	}
+	char *end;
+	double size = strtod(font + start, &end);
+	if (end == font + start) {
+		return 0;
+	}
+	if (strncmp(end, "px", 2) == 0) {
+		end += 2;
+	}
+	return end == font + len ? size : 0;
+}
+
+/* The section's Font, or a copy of fallback if it is missing or huge. */
+static char *get_font(struct loader *ld, const char *section,
+		const char *fallback) {
+	const struct conf_entry *e = find(ld, section, "Font");
+	if (e && font_size(e->value) > THEME_MAX_FONT) {
+		warnf(ld, e, "%s Font: size at most %d, got \"%s\"; skipped",
+			section, THEME_MAX_FONT, e->value);
+		e = NULL;
+	}
+	return strdup(e ? e->value : fallback);
 }
 
 /* "#rrggbb" or "#rrggbbaa", the first len characters of v. */
@@ -567,12 +612,7 @@ static void get_title_shadow(struct loader *ld, struct theme *t) {
 
 /* The Shadow section: Radius, Colour and Offset. */
 static void get_shadow(struct loader *ld, struct theme *t) {
-	if (get_ints(ld, "Shadow", "Radius", &t->shadow.radius, 1, 0) &&
-			t->shadow.radius > 100) {
-		warnf(ld, find(ld, "Shadow", "Radius"), "Shadow Radius: at most "
-			"100; using 100");
-		t->shadow.radius = 100;
-	}
+	get_ints(ld, "Shadow", "Radius", &t->shadow.radius, 1, 0, 100);
 	get_colour(ld, "Shadow", "Colour", &t->shadow.colour);
 	get_colour(ld, "Shadow", "Color", &t->shadow.colour);
 	const struct conf_entry *e = find(ld, "Shadow", "Offset");
@@ -589,23 +629,10 @@ static void get_shadow(struct loader *ld, struct theme *t) {
 
 /* The Blur section: Radius and Frost. */
 static void get_blur(struct loader *ld, struct theme *t) {
-	if (get_ints(ld, "Blur", "Radius", &t->blur.radius, 1, 0) &&
-			t->blur.radius > 64) {
-		warnf(ld, find(ld, "Blur", "Radius"), "Blur Radius: at most 64; "
-			"using 64");
-		t->blur.radius = 64;
-	}
+	get_ints(ld, "Blur", "Radius", &t->blur.radius, 1, 0, 64);
 	get_colour(ld, "Blur", "Frost", &t->blur.frost);
 	t->blur.glass = 50;
-	int v;
-	if (get_ints(ld, "Blur", "Glass", &v, 1, 1)) {
-		if (v > 100) {
-			warnf(ld, find(ld, "Blur", "Glass"), "Blur Glass: a percent "
-				"from 1 to 100; using 100");
-			v = 100;
-		}
-		t->blur.glass = v;
-	}
+	get_ints(ld, "Blur", "Glass", &t->blur.glass, 1, 1, 100);
 }
 
 /* A PNG from the theme's folder, as ARGB32, or NULL with a warning. */
@@ -691,7 +718,8 @@ static void get_texture(struct loader *ld, const char *section,
 	}
 	get_colour(ld, section, "BorderColor", &look->border_colour);
 	get_colour(ld, section, "BorderColour", &look->border_colour);
-	get_ints(ld, section, "BorderWidth", &look->border_width, 1, 0);
+	get_ints(ld, section, "BorderWidth", &look->border_width, 1, 0,
+		THEME_MAX_THICK);
 	static const char *const bevels[] = {"None", "Raised", "Sunken"};
 	int b = get_word(ld, section, "Bevel", bevels, 3,
 		"None, Raised or Sunken");
@@ -711,16 +739,8 @@ static void get_texture(struct loader *ld, const char *section,
 			look->bevel_dark = (struct theme_colour){0, 0, 0, 0.35};
 		}
 	}
-	int w = look->bevel_width;
-	if (get_ints(ld, section, "BevelWidth", &w, 1, 0)) {
-		if (w > THEME_MAX_BEVEL) {
-			warnf(ld, find(ld, section, "BevelWidth"), "%s BevelWidth: "
-				"at most %d; %d used", section, THEME_MAX_BEVEL,
-				THEME_MAX_BEVEL);
-			w = THEME_MAX_BEVEL;
-		}
-		look->bevel_width = w;
-	}
+	get_ints(ld, section, "BevelWidth", &look->bevel_width, 1, 0,
+		THEME_MAX_BEVEL);
 	get_colour(ld, section, "BevelLight", &look->bevel_light);
 	get_colour(ld, section, "BevelDark", &look->bevel_dark);
 }
@@ -733,7 +753,7 @@ static void get_look(struct loader *ld, const char *section,
 	look->picture = get_image(ld, section, "Picture");
 	if (look->picture) {
 		get_fill(ld, section, look->fill);
-		get_box(ld, section, "Slice", &look->slice);
+		get_box(ld, section, "Slice", &look->slice, THEME_MAX_IMAGE_SIDE);
 		fit_slice(ld, section, &look->slice, look->picture,
 			ld->theme->image_scale);
 	}
@@ -1063,7 +1083,7 @@ static void load_button(struct loader *ld, enum theme_button_kind kind) {
 	}
 	b->shown = true;
 	b->width = b->height = 16;
-	if (get_ints(ld, section, "Right", &b->x, 1, 0)) {
+	if (get_ints(ld, section, "Right", &b->x, 1, 0, THEME_MAX_LENGTH)) {
 		b->from_right = true;
 	}
 	if (find(ld, section, "Left")) {
@@ -1071,13 +1091,13 @@ static void load_button(struct loader *ld, enum theme_button_kind kind) {
 			warnf(ld, find(ld, section, "Left"),
 				"%s has both Left and Right; using Left", section);
 		}
-		if (get_ints(ld, section, "Left", &b->x, 1, 0)) {
+		if (get_ints(ld, section, "Left", &b->x, 1, 0, THEME_MAX_LENGTH)) {
 			b->from_right = false;
 		}
 	}
-	get_ints(ld, section, "Top", &b->y, 1, 0);
+	get_ints(ld, section, "Top", &b->y, 1, 0, THEME_MAX_THICK);
 	int size[2];
-	if (get_ints(ld, section, "Size", size, 2, 1)) {
+	if (get_ints(ld, section, "Size", size, 2, 1, THEME_MAX_THICK)) {
 		b->width = size[0];
 		b->height = size[1];
 	}
@@ -1209,31 +1229,31 @@ static void load_frame(struct loader *ld) {
 		get_fill(ld, "Frame", t->frame.fill);
 	}
 
-	get_box(ld, "Frame", "Border", &t->border);
+	get_box(ld, "Frame", "Border", &t->border, THEME_MAX_THICK);
 	t->frame.slice = t->border;
-	get_box(ld, "Frame", "Slice", &t->frame.slice);
+	get_box(ld, "Frame", "Slice", &t->frame.slice, THEME_MAX_IMAGE_SIDE);
 	if (!t->frame.textured) {
 		fit_slice(ld, "Frame", &t->frame.slice, t->frame.focused,
 			t->image_scale);
 	}
 	int v[2];
-	if (get_ints(ld, "Frame", "MinimumSize", v, 2, 1)) {
+	if (get_ints(ld, "Frame", "MinimumSize", v, 2, 1, THEME_MAX_LENGTH)) {
 		t->min_width = v[0];
 		t->min_height = v[1];
 	}
-	if (get_ints(ld, "Frame", "ClickThrough", v, 1, 0)) {
-		t->click_through = v[0] > 100 ? 100 : v[0];
-	}
+	get_ints(ld, "Frame", "ClickThrough", &t->click_through, 1, 0, 100);
 
 	/* Titlebar: by default the whole top border. */
 	t->titlebar.left = t->border.left;
 	t->titlebar.right = t->border.right;
 	t->titlebar.top = 0;
 	t->titlebar.height = t->border.top;
-	get_ints(ld, "Titlebar", "Left", &t->titlebar.left, 1, 0);
-	get_ints(ld, "Titlebar", "Right", &t->titlebar.right, 1, 0);
-	get_ints(ld, "Titlebar", "Top", &t->titlebar.top, 1, 0);
-	get_ints(ld, "Titlebar", "Height", &t->titlebar.height, 1, 0);
+	get_ints(ld, "Titlebar", "Left", &t->titlebar.left, 1, 0, THEME_MAX_LENGTH);
+	get_ints(ld, "Titlebar", "Right", &t->titlebar.right, 1, 0,
+		THEME_MAX_LENGTH);
+	get_ints(ld, "Titlebar", "Top", &t->titlebar.top, 1, 0, THEME_MAX_THICK);
+	get_ints(ld, "Titlebar", "Height", &t->titlebar.height, 1, 0,
+		THEME_MAX_THICK);
 	if ((e = find(ld, "Titlebar", "Width"))) {
 		if (strcasecmp(e->value, "Title") == 0) {
 			t->titlebar.fit_title = true;
@@ -1256,7 +1276,7 @@ static void load_frame(struct loader *ld) {
 			tp->attention = tp->focused;
 		}
 		get_fill(ld, "Titlebar", tp->fill);
-		get_box(ld, "Titlebar", "Slice", &tp->slice);
+		get_box(ld, "Titlebar", "Slice", &tp->slice, THEME_MAX_IMAGE_SIDE);
 		fit_slice(ld, "Titlebar", &tp->slice, tp->focused, t->image_scale);
 	}
 
@@ -1264,9 +1284,9 @@ static void load_frame(struct loader *ld) {
 	t->title.left = t->titlebar.left + 6;
 	t->title.right = t->titlebar.right + 6;
 	t->title.middle = t->titlebar.top + t->titlebar.height / 2;
-	get_ints(ld, "Title", "Left", &t->title.left, 1, 0);
-	get_ints(ld, "Title", "Right", &t->title.right, 1, 0);
-	get_ints(ld, "Title", "Middle", &t->title.middle, 1, 0);
+	get_ints(ld, "Title", "Left", &t->title.left, 1, 0, THEME_MAX_LENGTH);
+	get_ints(ld, "Title", "Right", &t->title.right, 1, 0, THEME_MAX_LENGTH);
+	get_ints(ld, "Title", "Middle", &t->title.middle, 1, 0, THEME_MAX_THICK);
 	if ((e = find(ld, "Title", "Align"))) {
 		if (strcasecmp(e->value, "Left") == 0) {
 			t->title.align = THEME_ALIGN_LEFT;
@@ -1289,10 +1309,10 @@ static void load_frame(struct loader *ld) {
 	t->resize.sides = (struct theme_box){0, 0, 0, 0};
 	t->resize.outside = (struct theme_box){0, 0, 0, 0};
 	t->resize.inside = (struct theme_box){4, 4, 4, 4};
-	get_box(ld, "Resize", "Sides", &t->resize.sides);
-	get_box(ld, "Resize", "Outside", &t->resize.outside);
-	get_box(ld, "Resize", "Inside", &t->resize.inside);
-	get_ints(ld, "Resize", "Corner", &t->resize.corner, 1, 0);
+	get_box(ld, "Resize", "Sides", &t->resize.sides, THEME_MAX_THICK);
+	get_box(ld, "Resize", "Outside", &t->resize.outside, THEME_MAX_THICK);
+	get_box(ld, "Resize", "Inside", &t->resize.inside, THEME_MAX_THICK);
+	get_ints(ld, "Resize", "Corner", &t->resize.corner, 1, 0, THEME_MAX_THICK);
 }
 
 /* Very thin resize zones are widened so a window can always be resized. */
@@ -1335,10 +1355,8 @@ static void load_menu(struct loader *ld) {
 	struct theme *t = ld->theme;
 	const struct conf_entry *e;
 	/* Fonts and the arrow, before anything can fail. */
-	e = find(ld, "Menu", "Font");
-	t->menu.font = strdup(e ? e->value : t->popup.font);
-	e = find(ld, "Menu.Title", "Font");
-	t->menu.title_font = strdup(e ? e->value : "Sans Bold 10");
+	t->menu.font = get_font(ld, "Menu", t->popup.font);
+	t->menu.title_font = get_font(ld, "Menu.Title", "Sans Bold 10");
 	e = find(ld, "Menu", "Arrow");
 	t->menu.arrow = strdup(e ? e->value : "\u25B8");
 	if (strlen(t->menu.arrow) > 32) {
@@ -1367,18 +1385,11 @@ static void load_menu(struct loader *ld) {
 		t->menu.selected.look = share_look(&t->popup.selected.look);
 		t->menu.selected.text = t->popup.selected.text;
 	}
-	get_box(ld, "Menu", "Padding", &t->menu.padding);
+	get_box(ld, "Menu", "Padding", &t->menu.padding, THEME_MAX_THICK);
 	get_look_if(ld, "Menu", &t->menu.look);
-	get_ints(ld, "Menu", "Overlap", &t->menu.overlap, 1, 0);
-	int icon;
-	if (get_ints(ld, "Menu", "IconSize", &icon, 1, 0)) {
-		if (icon > THEME_MAX_ICON_SIZE) {
-			warnf(ld, find(ld, "Menu", "IconSize"), "Menu IconSize: at most "
-				"%d; %d used", THEME_MAX_ICON_SIZE, THEME_MAX_ICON_SIZE);
-			icon = THEME_MAX_ICON_SIZE;
-		}
-		t->menu.icon_size = icon;
-	}
+	get_ints(ld, "Menu", "Overlap", &t->menu.overlap, 1, 0, THEME_MAX_THICK);
+	get_ints(ld, "Menu", "IconSize", &t->menu.icon_size, 1, 0,
+		THEME_MAX_ICON_SIZE);
 	if ((e = find(ld, "Menu", "Underline"))) {
 		if (strcasecmp(e->value, "yes") == 0) {
 			t->menu.underline = true;
@@ -1389,17 +1400,20 @@ static void load_menu(struct loader *ld) {
 				"skipped", e->value);
 		}
 	}
-	get_box(ld, "Menu.Item", "Padding", &t->menu.item_padding);
+	get_box(ld, "Menu.Item", "Padding", &t->menu.item_padding, THEME_MAX_THICK);
 	get_colour(ld, "Menu.Item", "Text", &t->menu.item.text);
 	get_look_if(ld, "Menu.Item", &t->menu.item.look);
 	get_colour(ld, "Menu.Selected", "Text", &t->menu.selected.text);
 	get_look_if(ld, "Menu.Selected", &t->menu.selected.look);
-	get_box(ld, "Menu.Title", "Padding", &t->menu.title_padding);
+	get_box(ld, "Menu.Title", "Padding", &t->menu.title_padding,
+		THEME_MAX_THICK);
 	get_colour(ld, "Menu.Title", "Text", &t->menu.title.text);
 	get_look_if(ld, "Menu.Title", &t->menu.title.look);
-	get_box(ld, "Menu.Separator", "Padding", &t->menu.separator_padding);
+	get_box(ld, "Menu.Separator", "Padding", &t->menu.separator_padding,
+		THEME_MAX_THICK);
 	get_colour(ld, "Menu.Separator", "Text", &t->menu.separator.text);
-	get_ints(ld, "Menu.Separator", "Height", &t->menu.separator_height, 1, 0);
+	get_ints(ld, "Menu.Separator", "Height", &t->menu.separator_height, 1, 0,
+		THEME_MAX_THICK);
 	get_look_if(ld, "Menu.Separator", &t->menu.separator.look);
 }
 
@@ -1407,11 +1421,8 @@ static void load_menu(struct loader *ld) {
  * menu's. */
 static void load_dialog(struct loader *ld) {
 	struct theme *t = ld->theme;
-	const struct conf_entry *e;
-	e = find(ld, "Dialog", "Font");
-	t->dialog.font = strdup(e ? e->value : t->menu.font);
-	e = find(ld, "Dialog.Title", "Font");
-	t->dialog.title_font = strdup(e ? e->value : t->menu.title_font);
+	t->dialog.font = get_font(ld, "Dialog", t->menu.font);
+	t->dialog.title_font = get_font(ld, "Dialog.Title", t->menu.title_font);
 	if (!conf_has_section(ld->conf, "Dialog")) {
 		t->dialog.look = share_look(&t->menu.look);
 	}
@@ -1429,24 +1440,28 @@ static void load_dialog(struct loader *ld) {
 		t->dialog.selected.look = share_look(&t->menu.selected.look);
 		t->dialog.selected.text = t->menu.selected.text;
 	}
-	get_box(ld, "Dialog", "Padding", &t->dialog.padding);
-	get_ints(ld, "Dialog", "Width", &t->dialog.width, 1, 0);
+	get_box(ld, "Dialog", "Padding", &t->dialog.padding, THEME_MAX_THICK);
+	get_ints(ld, "Dialog", "Width", &t->dialog.width, 1, 0, 100000);
 	if (t->dialog.width < 100 || t->dialog.width > 4000) {
 		warnf(ld, find(ld, "Dialog", "Width"), "Dialog Width: from 100 "
 			"to 4000; 480 used");
 		t->dialog.width = 480;
 	}
-	get_ints(ld, "Dialog", "Spacing", &t->dialog.spacing, 1, 0);
+	get_ints(ld, "Dialog", "Spacing", &t->dialog.spacing, 1, 0,
+		THEME_MAX_THICK);
 	get_look_if(ld, "Dialog", &t->dialog.look);
-	get_box(ld, "Dialog.Title", "Padding", &t->dialog.title_padding);
+	get_box(ld, "Dialog.Title", "Padding", &t->dialog.title_padding,
+		THEME_MAX_THICK);
 	get_colour(ld, "Dialog.Title", "Text", &t->dialog.title.text);
 	get_look_if(ld, "Dialog.Title", &t->dialog.title.look);
-	get_box(ld, "Dialog.Input", "Padding", &t->dialog.input_padding);
+	get_box(ld, "Dialog.Input", "Padding", &t->dialog.input_padding,
+		THEME_MAX_THICK);
 	get_colour(ld, "Dialog.Input", "Text", &t->dialog.input.text);
 	t->dialog.cursor = t->dialog.input.text;
 	get_colour(ld, "Dialog.Input", "Cursor", &t->dialog.cursor);
 	get_look_if(ld, "Dialog.Input", &t->dialog.input.look);
-	get_box(ld, "Dialog.Item", "Padding", &t->dialog.item_padding);
+	get_box(ld, "Dialog.Item", "Padding", &t->dialog.item_padding,
+		THEME_MAX_THICK);
 	get_colour(ld, "Dialog.Item", "Text", &t->dialog.item.text);
 	get_look_if(ld, "Dialog.Item", &t->dialog.item.look);
 	get_colour(ld, "Dialog.Selected", "Text", &t->dialog.selected.text);
@@ -1467,8 +1482,7 @@ static struct theme *load_theme(struct loader *ld_) {
 		warnf(&ld, e, "Theme Format \"%s\" is newer than this "
 			"TrinityWM understands (2); loading what it can", e->value);
 	}
-	e = find(&ld, "Title", "Font");
-	t->title.font = strdup(e ? e->value : "Sans Bold 10");
+	t->title.font = get_font(&ld, "Title", "Sans Bold 10");
 	get_colour(&ld, "Title", "Focused", &t->title.focused);
 	get_colour(&ld, "Title", "Unfocused", &t->title.unfocused);
 	t->title.attention = t->title.focused;
@@ -1485,27 +1499,28 @@ static struct theme *load_theme(struct loader *ld_) {
 	/* Nothing may show through. */
 	t->lock.colour.a = t->lock.abandoned.a = 1;
 
-	e = find(&ld, "Popup", "Font");
-	t->popup.font = strdup(e ? e->value : "Sans 11");
+	t->popup.font = get_font(&ld, "Popup", "Sans 11");
 
 	load_frame(&ld);
 	/* After the frame, which sets ImageScale and may reset the layout. */
-	get_box(&ld, "Popup", "Padding", &t->popup.padding);
+	get_box(&ld, "Popup", "Padding", &t->popup.padding, THEME_MAX_THICK);
 	get_colour(&ld, "Popup", "Text", &t->popup.text);
-	get_ints(&ld, "Popup", "Spacing", &t->popup.spacing, 1, 0);
+	get_ints(&ld, "Popup", "Spacing", &t->popup.spacing, 1, 0, THEME_MAX_THICK);
 	get_look(&ld, "Popup", &t->popup.look);
 	t->popup.item.text = t->popup.text;
-	get_box(&ld, "Popup.Item", "Padding", &t->popup.item_padding);
+	get_box(&ld, "Popup.Item", "Padding", &t->popup.item_padding,
+		THEME_MAX_THICK);
 	get_colour(&ld, "Popup.Item", "Text", &t->popup.item.text);
 	get_look(&ld, "Popup.Item", &t->popup.item.look);
 	get_colour(&ld, "Popup.Selected", "Text", &t->popup.selected.text);
 	get_look(&ld, "Popup.Selected", &t->popup.selected.look);
 	int size[2];
-	if (get_ints(&ld, "Popup.Cell", "Size", size, 2, 1)) {
+	if (get_ints(&ld, "Popup.Cell", "Size", size, 2, 1, THEME_MAX_THICK)) {
 		t->popup.cell_width = size[0];
 		t->popup.cell_height = size[1];
 	}
-	get_ints(&ld, "Popup.Cell", "Gap", &t->popup.cell_gap, 1, 0);
+	get_ints(&ld, "Popup.Cell", "Gap", &t->popup.cell_gap, 1, 0,
+		THEME_MAX_THICK);
 	get_look(&ld, "Popup.Cell", &t->popup.cell);
 	get_look(&ld, "Popup.CurrentCell", &t->popup.current_cell);
 	load_menu(&ld);
@@ -1532,18 +1547,18 @@ static void get_bar_item(struct loader *ld, const char *section, bool state,
 	out->look = (struct theme_look){0};
 	get_look(ld, section, &out->look);
 	if (!state) {
-		get_box(ld, section, "Padding", &out->padding);
+		get_box(ld, section, "Padding", &out->padding, THEME_MAX_THICK);
 	}
 	get_colour(ld, section, "Text", &out->text);
 }
 
 /* After load_menu. ld is NULL for the built-in theme. */
 static void load_bar(struct loader *ld, struct theme *t) {
-	const struct conf_entry *e = ld ? find(ld, "Bar", "Font") : NULL;
-	t->bar.font = strdup(e ? e->value : t->menu.font);
-	e = ld ? find(ld, "Bar.Clock", "Font") : NULL;
-	t->bar.clock_font = strdup(e ? e->value : t->bar.font);
-	e = ld ? find(ld, "Bar.Start", "Label") : NULL;
+	t->bar.font = ld ? get_font(ld, "Bar", t->menu.font) :
+		strdup(t->menu.font);
+	t->bar.clock_font = ld ? get_font(ld, "Bar.Clock", t->bar.font) :
+		strdup(t->bar.font);
+	const struct conf_entry *e = ld ? find(ld, "Bar.Start", "Label") : NULL;
 	t->bar.start_label = strdup(e && strlen(e->value) <= 64 ? e->value :
 		"Menu");
 	if (e && strlen(e->value) > 64) {
@@ -1560,18 +1575,15 @@ static void load_bar(struct loader *ld, struct theme *t) {
 		t->bar.look = share_look(&t->popup.look);
 	}
 	if (ld) {
-		get_box(ld, "Bar", "Padding", &t->bar.padding);
+		get_box(ld, "Bar", "Padding", &t->bar.padding, THEME_MAX_THICK);
 		get_colour(ld, "Bar", "Text", &t->bar.text);
-		get_ints(ld, "Bar", "Height", &t->bar.height, 1, 0);
-		get_ints(ld, "Bar", "Spacing", &t->bar.spacing, 1, 0);
-		get_ints(ld, "Bar", "Reserve", &t->bar.reserve, 1, 0);
-		get_ints(ld, "Bar.Start", "Width", &t->bar.start_width, 1, 0);
-		get_ints(ld, "Bar.Task", "Width", &t->bar.task_width, 1, 0);
-	}
-	if (t->bar.height > 512) {
-		warnf(ld, find(ld, "Bar", "Height"), "Bar Height: at most 512; "
-			"512 used");
-		t->bar.height = 512;
+		get_ints(ld, "Bar", "Height", &t->bar.height, 1, 0, 512);
+		get_ints(ld, "Bar", "Spacing", &t->bar.spacing, 1, 0, THEME_MAX_THICK);
+		get_ints(ld, "Bar", "Reserve", &t->bar.reserve, 1, 0, THEME_MAX_LENGTH);
+		get_ints(ld, "Bar.Start", "Width", &t->bar.start_width, 1, 0,
+			THEME_MAX_LENGTH);
+		get_ints(ld, "Bar.Task", "Width", &t->bar.task_width, 1, 0,
+			THEME_MAX_LENGTH);
 	}
 	if (t->bar.task_width < 16) {
 		t->bar.task_width = 16;
