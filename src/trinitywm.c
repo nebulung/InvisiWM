@@ -35,6 +35,7 @@
 #include "blur.h"
 #include "choices.h"
 #include "server.h"
+#include "shm_allocator.h"
 
 _Static_assert(SETTINGS_MOD_SHIFT == WLR_MODIFIER_SHIFT &&
 	SETTINGS_MOD_CTRL == WLR_MODIFIER_CTRL &&
@@ -482,6 +483,64 @@ static int handle_sighup(int signal, void *data) {
 	return 0;
 }
 
+/* wlroots aborts if anything still listens to what it destroys. */
+static void stop_listening(struct trinitywm_server *server) {
+	struct wl_listener *listeners[] = {
+		&server->layout_change, &server->new_output, &server->new_input,
+		&server->new_layer_surface, &server->new_xdg_toplevel,
+		&server->new_xdg_popup, &server->new_xdg_decoration,
+		&server->request_activate, &server->new_kde_decoration,
+		&server->cursor_motion, &server->cursor_motion_absolute,
+		&server->cursor_button, &server->cursor_axis, &server->cursor_frame,
+		&server->request_cursor, &server->request_set_selection,
+		&server->request_set_primary, &server->request_start_drag,
+		&server->start_drag,
+	};
+	for (size_t i = 0; i < sizeof(listeners) / sizeof(listeners[0]); i++) {
+		wl_list_remove(&listeners[i]->link);
+	}
+}
+
+/* Everything main() set up goes, whether or not the backend started. */
+static void shut_down(struct trinitywm_server *server) {
+	ctl_destroy(server->ctl);
+	menu_finish_all(server);
+	dialog_finish_all(server);
+	wl_list_remove(&server->new_inhibitor.link);
+	wl_list_remove(&server->pointer_grab_end.link);
+	if (server->pointer_idle) {
+		wl_event_source_remove(server->pointer_idle);
+	}
+
+	/* Once wl_display_run returns, we destroy all clients then shut down the
+	 * server. */
+	xwayland_finish(server);
+	wl_display_destroy_clients(server->wl_display);
+	pointer_finish(server);
+	stop_listening(server);
+	lock_finish(server);
+	outputs_finish(server);
+	popup_destroy(server->chain_popup);
+	popup_destroy(server->workspace_popup);
+	popup_destroy(server->cycle_popup);
+	/* Before the scene takes its nodes. */
+	wallpaper_finish(server);
+	pending_choice_free(server->pending_choice);
+	wlr_scene_node_destroy(&server->scene->tree.node);
+	blur_finish();
+	wlr_xcursor_manager_destroy(server->cursor_mgr);
+	wlr_cursor_destroy(server->cursor);
+	/* The backend takes its outputs with it, so it goes before the
+	 * allocator and renderer they draw with. */
+	wlr_backend_destroy(server->backend);
+	wlr_allocator_destroy(server->allocator);
+	wlr_renderer_destroy(server->renderer);
+	wlr_output_layout_destroy(server->output_layout);
+	wl_display_destroy(server->wl_display);
+	settings_finish(&server->settings);
+	theme_destroy(server->theme);
+}
+
 int main(int argc, char *argv[]) {
 	wlr_log_init(getenv("TRINITYWM_DEBUG") ? WLR_DEBUG : WLR_INFO, NULL);
 	char *startup_cmd = NULL;
@@ -528,8 +587,8 @@ int main(int argc, char *argv[]) {
 	 * output hardware. The autocreate option will choose the most suitable
 	 * backend based on the current environment, such as opening an X11 window
 	 * if an X11 server is running. */
-	server.backend = wlr_backend_autocreate(server.wl_display,
-		&server.session);
+	server.backend = wlr_backend_autocreate(
+		wl_display_get_event_loop(server.wl_display), &server.session);
 	if (server.backend == NULL) {
 		wlr_log(WLR_ERROR, "failed to create wlr_backend");
 		return 1;
@@ -551,7 +610,7 @@ int main(int argc, char *argv[]) {
 	 * The allocator is the bridge between the renderer and the backend. It
 	 * handles the buffer creation, allowing wlroots to render onto the
 	 * screen */
-	server.allocator = wlr_allocator_autocreate(server.backend,
+	server.allocator = allocator_create(server.backend,
 		server.renderer);
 	if (server.allocator == NULL) {
 		wlr_log(WLR_ERROR, "failed to create wlr_allocator");
@@ -575,7 +634,7 @@ int main(int argc, char *argv[]) {
 
 	/* Creates an output layout, which a wlroots utility for working with an
 	 * arrangement of screens in a physical layout. */
-	server.output_layout = wlr_output_layout_create();
+	server.output_layout = wlr_output_layout_create(server.wl_display);
 	server.layout_change.notify = layout_change;
 	wl_signal_add(&server.output_layout->events.change, &server.layout_change);
 
@@ -640,9 +699,12 @@ int main(int argc, char *argv[]) {
 	wl_signal_add(&server.layer_shell->events.new_surface,
 		&server.new_layer_surface);
 	server.xdg_shell = wlr_xdg_shell_create(server.wl_display, 3);
-	server.new_xdg_surface.notify = server_new_xdg_surface;
-	wl_signal_add(&server.xdg_shell->events.new_surface,
-			&server.new_xdg_surface);
+	server.new_xdg_toplevel.notify = server_new_xdg_toplevel;
+	wl_signal_add(&server.xdg_shell->events.new_toplevel,
+		&server.new_xdg_toplevel);
+	server.new_xdg_popup.notify = server_new_xdg_popup;
+	wl_signal_add(&server.xdg_shell->events.new_popup,
+		&server.new_xdg_popup);
 
 	/* Offer both decoration protocols. KDE's starts every window as
 	 * server-side, which GTK3 apps read as an offer to draw their frame. */
@@ -734,15 +796,16 @@ int main(int argc, char *argv[]) {
 	/* Add a Unix socket to the Wayland display. */
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
 	if (!socket) {
-		wlr_backend_destroy(server.backend);
+		wlr_log(WLR_ERROR, "failed to create a Wayland socket");
+		shut_down(&server);
 		return 1;
 	}
 
 	/* Start the backend. This will enumerate outputs and inputs, become the DRM
 	 * master, etc */
 	if (!wlr_backend_start(server.backend)) {
-		wlr_backend_destroy(server.backend);
-		wl_display_destroy(server.wl_display);
+		wlr_log(WLR_ERROR, "failed to start the backend");
+		shut_down(&server);
 		return 1;
 	}
 
@@ -807,40 +870,6 @@ int main(int argc, char *argv[]) {
 			wl_event_source_remove(signals[i]);
 		}
 	}
-	ctl_destroy(server.ctl);
-	menu_finish_all(&server);
-	dialog_finish_all(&server);
-	wl_list_remove(&server.new_inhibitor.link);
-	wl_list_remove(&server.pointer_grab_end.link);
-	if (server.pointer_idle) {
-		wl_event_source_remove(server.pointer_idle);
-	}
-
-	/* Once wl_display_run returns, we destroy all clients then shut down the
-	 * server. */
-	xwayland_finish(&server);
-	wl_display_destroy_clients(server.wl_display);
-	pointer_finish(&server);
-	lock_finish(&server);
-	outputs_finish(&server);
-	popup_destroy(server.chain_popup);
-	popup_destroy(server.workspace_popup);
-	popup_destroy(server.cycle_popup);
-	/* Before the scene takes its nodes. */
-	wallpaper_finish(&server);
-	pending_choice_free(server.pending_choice);
-	wlr_scene_node_destroy(&server.scene->tree.node);
-	blur_finish();
-	wlr_xcursor_manager_destroy(server.cursor_mgr);
-	wlr_cursor_destroy(server.cursor);
-	/* The backend takes its outputs with it, so it goes before the
-	 * allocator and renderer they draw with. */
-	wlr_backend_destroy(server.backend);
-	wlr_allocator_destroy(server.allocator);
-	wlr_renderer_destroy(server.renderer);
-	wlr_output_layout_destroy(server.output_layout);
-	wl_display_destroy(server.wl_display);
-	settings_finish(&server.settings);
-	theme_destroy(server.theme);
+	shut_down(&server);
 	return 0;
 }

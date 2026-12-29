@@ -134,7 +134,8 @@ static void xwl_set_activated(struct view *view, bool activated) {
 
 static void xwl_set_maximized(struct view *view, bool horizontal,
 		bool vertical) {
-	wlr_xwayland_surface_set_maximized(xwl(view)->xs, horizontal && vertical);
+	wlr_xwayland_surface_set_maximized(xwl(view)->xs, horizontal && vertical,
+		horizontal && vertical);
 }
 
 static void xwl_set_fullscreen(struct view *view, bool fullscreen) {
@@ -198,7 +199,7 @@ static void xwl_constrain_size(struct view *view, int *width, int *height) {
 }
 
 /* _NET_WM_WINDOW_TYPE_<name>, looked up once XWayland is ready. wlroots
- * 0.17 keeps its own atoms private, so TrinityWM asks the X server. */
+ * keeps its own atoms private, so TrinityWM asks the X server. */
 static const char *const type_names[] = {
 	"normal", "dialog", "utility", "toolbar", "splash", "menu",
 	"dropdown_menu", "popup_menu", "tooltip", "notification", "combo", "dnd",
@@ -300,7 +301,7 @@ static void or_map(struct xwl_view *xv) {
 		return;
 	}
 	wlr_scene_node_set_position(&xv->or_tree->node, xs->x, xs->y);
-	if (wlr_xwayland_or_surface_wants_focus(xs) && !session_locked(server)) {
+	if (wlr_xwayland_surface_override_redirect_wants_focus(xs) && !session_locked(server)) {
 		struct wlr_keyboard *kb = wlr_seat_get_keyboard(server->seat);
 		if (kb) {
 			wlr_seat_keyboard_notify_enter(server->seat, xs->surface,

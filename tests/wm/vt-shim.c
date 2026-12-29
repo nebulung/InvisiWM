@@ -9,12 +9,12 @@
 
 static struct wlr_session fake;
 
-struct wlr_backend *wlr_backend_autocreate(struct wl_display *display,
+struct wlr_backend *wlr_backend_autocreate(struct wl_event_loop *loop,
 		struct wlr_session **session_ptr) {
-	struct wlr_backend *(*real)(struct wl_display *, struct wlr_session **) =
-		(struct wlr_backend *(*)(struct wl_display *, struct wlr_session **))
+	struct wlr_backend *(*real)(struct wl_event_loop *, struct wlr_session **) =
+		(struct wlr_backend *(*)(struct wl_event_loop *, struct wlr_session **))
 		dlsym(RTLD_NEXT, "wlr_backend_autocreate");
-	struct wlr_backend *backend = real(display, NULL);
+	struct wlr_backend *backend = real(loop, NULL);
 	if (session_ptr) {
 		*session_ptr = &fake;
 	}

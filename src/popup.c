@@ -221,7 +221,7 @@ static void show(struct popup *popup, const struct theme *theme,
 
 	struct wlr_buffer *buffer = buffer_from_cairo(surface);
 	cairo_surface_destroy(surface);
-	wlr_scene_buffer_set_buffer(popup->buffer, buffer);
+	node_show_buffer(popup->buffer, buffer, NULL);
 	wlr_scene_buffer_set_dest_size(popup->buffer, m.width, m.height);
 	wlr_buffer_drop(buffer);
 	blur_glass_drawn(popup->buffer, NULL);

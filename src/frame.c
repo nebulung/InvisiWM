@@ -237,7 +237,7 @@ static void update_shadow(struct frame *frame, int width, int height) {
 	}
 	if (frame->shadow_art != art) {
 		for (int p = 0; p < 8; p++) {
-			wlr_scene_buffer_set_buffer(frame->shadow[p], art->parts[p]);
+			node_show_buffer(frame->shadow[p], art->parts[p], NULL);
 		}
 		frame->shadow_art = art;
 	}
@@ -376,7 +376,7 @@ void frame_update_buttons(struct frame *frame) {
 		}
 		enum theme_button_state state = theme_button_state(frame->focused,
 			fb->hover, fb->pressed, button_toggled(frame, i));
-		wlr_scene_buffer_set_buffer(fb->node, fb->states[state]);
+		node_show_buffer(fb->node, fb->states[state], NULL);
 		wlr_scene_buffer_set_dest_size(fb->node,
 			frame->theme->buttons[i].width, frame->theme->buttons[i].height);
 	}
@@ -537,7 +537,7 @@ static void redraw(struct frame *frame) {
 	cairo_destroy(cr);
 
 	struct wlr_buffer *buffer = buffer_from_cairo(surface);
-	wlr_scene_buffer_set_buffer(frame->image, buffer);
+	node_show_buffer(frame->image, buffer, NULL);
 	wlr_scene_buffer_set_dest_size(frame->image, width, height);
 	wlr_buffer_drop(buffer);
 	struct theme_box bd = frame_border(frame);

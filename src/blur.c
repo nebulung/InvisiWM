@@ -139,14 +139,16 @@ static struct wlr_drm_format_set live_formats;
 static const struct wlr_drm_format *live_format;
 
 static void find_live_format(struct wlr_renderer *renderer) {
-	const struct wlr_drm_format_set *render =
-		renderer->impl->get_render_formats ?
-		renderer->impl->get_render_formats(renderer) : NULL;
+	/* wlroots has no public way to ask what it can draw into. The private
+	 * part is stable within wlroots 0.19, which meson pins. */
+	const struct wlr_renderer_impl *impl = renderer->WLR_PRIVATE.impl;
+	const struct wlr_drm_format_set *render = impl->get_render_formats ?
+		impl->get_render_formats(renderer) : NULL;
 	if (!render) {
 		return;
 	}
 	const struct wlr_drm_format_set *tex =
-		wlr_renderer_get_dmabuf_texture_formats(renderer);
+		wlr_renderer_get_texture_formats(renderer, WLR_BUFFER_CAP_DMABUF);
 	if (tex && tex->len > 0) {
 		if (!wlr_drm_format_set_intersect(&live_formats, render, tex)) {
 			return;
@@ -298,12 +300,12 @@ static void piece(struct glass *g, size_t i, struct wlr_buffer *buffer,
 	}
 	struct wlr_scene_buffer *b = g->pieces[i];
 	if (b->buffer != buffer) {
-		wlr_scene_buffer_set_buffer(b, buffer);
+		node_show_buffer(b, buffer, NULL);
 	} else if (fresh) {
 		pixman_region32_t all;
 		pixman_region32_init_rect(&all, 0, 0, (unsigned)buffer->width,
 			(unsigned)buffer->height);
-		wlr_scene_buffer_set_buffer_with_damage(b, buffer, &all);
+		node_show_buffer(b, buffer, &all);
 		pixman_region32_fini(&all);
 	}
 	wlr_scene_buffer_set_source_box(b, src);
@@ -467,10 +469,10 @@ static struct wlr_texture *texture_of(struct wlr_renderer *renderer,
 		return cb->texture;
 	}
 	/* The scene keeps one for each buffer node it has drawn. It's in the
-	 * struct's private part, stable within wlroots 0.17, which meson
+	 * struct's private part, stable within wlroots 0.19, which meson
 	 * pins. */
-	if (b->texture) {
-		return b->texture;
+	if (b->WLR_PRIVATE.texture) {
+		return b->WLR_PRIVATE.texture;
 	}
 	if (tt->n == sizeof(tt->t) / sizeof(tt->t[0])) {
 		return NULL;

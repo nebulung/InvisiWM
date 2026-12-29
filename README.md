@@ -148,15 +148,16 @@ Milestone Y (the systembar), basic:
 
 ## Dependencies
 
-Linux Mint 22 / Ubuntu 24.04, with wlroots 0.17.1 from the distribution:
+Linux Mint 27 / Ubuntu 26.04, with wlroots 0.19 from the distribution:
 
-    sudo apt install meson ninja-build pkg-config libwlroots-dev \
+    sudo apt install meson ninja-build pkg-config libwlroots-0.19-dev \
         libwayland-dev wayland-protocols libxkbcommon-dev \
         libcairo2-dev libpango1.0-dev libdrm-dev
 
-Tested with wlroots 0.17.1, Cairo 1.18.0, Pango 1.52.1 and Meson 1.3.2.
-TrinityWM needs wlroots 0.17 exactly: the wlroots API changes between
-releases.
+Tested with wlroots 0.19.2, Cairo 1.18.4, Pango 1.57.0 and Meson 1.10.1.
+TrinityWM needs wlroots 0.19 exactly: the wlroots API changes between
+releases. Linux Mint 22 and Ubuntu 24.04 have only wlroots 0.17; the last
+commit that builds with it is `1aa0c74`.
 
 `librsvg2-dev` is optional: with it the start menu shows SVG icons too.
 

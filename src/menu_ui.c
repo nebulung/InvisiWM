@@ -1002,7 +1002,7 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 	cairo_destroy(cr);
 	struct wlr_buffer *buffer = buffer_from_cairo(surface);
 	cairo_surface_destroy(surface);
-	wlr_scene_buffer_set_buffer(l->buffer, buffer);
+	node_show_buffer(l->buffer, buffer, NULL);
 	wlr_scene_buffer_set_dest_size(l->buffer, l->box.width, l->box.height);
 	wlr_buffer_drop(buffer);
 	blur_glass_drawn(l->buffer, NULL);
@@ -1392,7 +1392,7 @@ bool menu_show(struct trinitywm_server *server, const char *name,
 		clock_gettime(CLOCK_MONOTONIC, &now);
 		wlr_seat_pointer_notify_button(server->seat,
 			now.tv_sec * 1000 + now.tv_nsec / 1000000, server->press.button,
-			WLR_BUTTON_RELEASED);
+			WL_POINTER_BUTTON_STATE_RELEASED);
 		server->press.swallowed = true;
 	}
 	if (!ui->from_press) {
@@ -1584,7 +1584,7 @@ bool menu_button(struct trinitywm_server *server,
 		struct wlr_pointer_button_event *event) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
-		if (event->state == WLR_BUTTON_RELEASED &&
+		if (event->state == WL_POINTER_BUTTON_STATE_RELEASED &&
 				event->button == server->menu_swallow_button) {
 			server->menu_swallow_button = 0;
 			return true;
@@ -1592,7 +1592,7 @@ bool menu_button(struct trinitywm_server *server,
 		return false;
 	}
 	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
-	if (event->state == WLR_BUTTON_PRESSED) {
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		ui->from_press = false;
 		if (index < 0) {
 			/* A click outside closes it, and goes no further. */

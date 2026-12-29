@@ -123,6 +123,8 @@ static const struct ext_session_lock_surface_v1_listener lksl={lks_conf};
 static void lock_on(void){lk=ext_session_lock_manager_v1_lock(slm);ext_session_lock_v1_add_listener(lk,&lkl,0);lks=wl_compositor_create_surface(comp);lksf=ext_session_lock_v1_get_lock_surface(lk,lks,out);ext_session_lock_surface_v1_add_listener(lksf,&lksl,0);}
 static void gone(void*d,struct wl_registry*r,uint32_t n){} static const struct wl_registry_listener rl={glob,gone};
 static struct xdg_positioner*positioner(int x,int y){struct xdg_positioner*q=xdg_wm_base_create_positioner(wm);xdg_positioner_set_size(q,200,150);xdg_positioner_set_anchor_rect(q,x,y,1,1);xdg_positioner_set_anchor(q,XDG_POSITIONER_ANCHOR_BOTTOM_RIGHT);xdg_positioner_set_gravity(q,XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);xdg_positioner_set_constraint_adjustment(q,1|2|4|8);return q;}
+static struct zxdg_toplevel_decoration_v1 *decor;
+static void decorate(void){if(deco){decor=zxdg_decoration_manager_v1_get_toplevel_decoration(deco,top.t);zxdg_toplevel_decoration_v1_set_mode(decor,2);}}
 static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d",c,&a,&b);sscanf(l,"%*s %63s",w);
  if(!strcmp(c,"map")){top.want=1;xdg_toplevel_set_title(top.t,me);xdg_toplevel_set_app_id(top.t,me);/* unmapping forgets them */wl_surface_attach(top.s,0,0,0);wl_surface_commit(top.s);} 
  else if(!strcmp(c,"draw")){top.want=1;wl_surface_attach(top.s,buf(top.w,top.h,0xff3366aa),0,0);wl_surface_damage(top.s,0,0,9999,9999);wl_surface_commit(top.s);}
@@ -133,6 +135,9 @@ static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d"
  else if(!strcmp(c,"unmenu"))pdone(0,pop.p);
  else if(!strcmp(c,"geo")){xdg_surface_set_window_geometry(top.x,a,b,top.w-2*a,top.h-2*b);wl_surface_commit(top.s);}
  else if(!strcmp(c,"sub")){static struct win sub={.w=200,.h=150,.want=1,.name="sub"};sub.s=wl_compositor_create_surface(comp);sub.x=xdg_wm_base_get_xdg_surface(wm,sub.s);xdg_surface_add_listener(sub.x,&xl,&sub);sub.p=xdg_surface_get_popup(sub.x,pop.x,positioner(a,b));xdg_popup_add_listener(sub.p,&pl,0);wl_surface_commit(sub.s);}
+ /* A new window, or popup, on the surface of the old one. The window asks for something before its first commit. (A popup must not: wlroots 0.19 aborts on an early reposition by itself.) */
+ else if(!strcmp(c,"rewin")){/* rewin 1: hidden first, and decorated again */if(a){wl_surface_attach(top.s,0,0,0);wl_surface_commit(top.s);}if(decor)zxdg_toplevel_decoration_v1_destroy(decor);decor=0;xdg_toplevel_destroy(top.t);wl_surface_attach(top.s,0,0,0);top.t=xdg_surface_get_toplevel(top.x);xdg_toplevel_add_listener(top.t,&tl,0);xdg_toplevel_set_title(top.t,me);xdg_toplevel_set_app_id(top.t,me);xdg_toplevel_set_maximized(top.t);xdg_toplevel_unset_maximized(top.t);if(a)decorate();top.want=1;wl_surface_commit(top.s);}
+ else if(!strcmp(c,"repop")){xdg_popup_destroy(pop.p);wl_surface_attach(pop.s,0,0,0);pop.p=xdg_surface_get_popup(pop.x,top.x,positioner(a,b));xdg_popup_add_listener(pop.p,&pl,0);wl_surface_commit(pop.s);}
  else if(!strcmp(c,"repos")){xdg_popup_reposition(pop.p,positioner(a,b),7);} 
  else if(!strcmp(c,"inhibit")){zwp_keyboard_shortcuts_inhibit_manager_v1_inhibit_shortcuts(inhib,top.s,seat);}
  else if(!strcmp(c,"drag"))drag(press_serial); else if(!strcmp(c,"baddrag"))drag(1);
@@ -155,7 +160,7 @@ int main(int argc,char**argv){dpy=wl_display_connect(0);if(!dpy)return 3;struct 
  xdg_wm_base_add_listener(wm,&wl,0);if(seat)wl_seat_add_listener(seat,&sl,0);if(argc>1)me=argv[1];if(ddm&&seat){dd=wl_data_device_manager_get_data_device(ddm,seat);wl_data_device_add_listener(dd,&ddl,0);}if(psm&&seat){psd=zwp_primary_selection_device_manager_v1_get_device(psm,seat);zwp_primary_selection_device_v1_add_listener(psd,&pdl,0);}signal(SIGCHLD,SIG_IGN);
  top.s=wl_compositor_create_surface(comp);top.x=xdg_wm_base_get_xdg_surface(wm,top.s);xdg_surface_add_listener(top.x,&xl,&top);top.t=xdg_surface_get_toplevel(top.x);xdg_toplevel_add_listener(top.t,&tl,0);
  xdg_toplevel_set_title(top.t,argc>1?argv[1]:"tc");xdg_toplevel_set_app_id(top.t,argc>1?argv[1]:"tc");
- if(deco)zxdg_toplevel_decoration_v1_set_mode(zxdg_decoration_manager_v1_get_toplevel_decoration(deco,top.t),2);
+ decorate();
  struct pollfd f[2]={{wl_display_get_fd(dpy),POLLIN},{0,POLLIN}};char line[200];size_t n=0;
  for(;;){wl_display_dispatch_pending(dpy);wl_display_flush(dpy);poll(f,2,-1);
   if(f[0].revents){if(wl_display_dispatch(dpy)<0){LOG("disconnected %d\n",wl_display_get_error(dpy));return 4;}}

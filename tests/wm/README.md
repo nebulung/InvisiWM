@@ -25,7 +25,7 @@ These print what happened, with the wanted result beside it in some places.
 
 - `client.c`: a scripted Wayland client, built as `build/test_client`. It takes
   its title as an argument, reads commands on stdin and prints events. Commands:
-  `map`, `draw`, `unmap`, `min`, `max`, `full`, `popup X Y`,
+  `map`, `draw`, `unmap`, `rewin HIDE`, `repop X Y`, `min`, `max`, `full`, `popup X Y`,
   `menu X Y` (a popup that grabs input), `unmenu` (close it), `sub X Y`,
   `repos X Y`, `geo X Y`, `inhibit` (ask for every shortcut), `drag` (with the
   button held), `baddrag` (with a wrong serial), `select` (own the

@@ -11,7 +11,8 @@ is newer.
 Stitch runs TrinityWM on the Mint laptop. The wallpaper, the menu and the
 systembar all work there, and so do `grim` screenshots. Section G of
 `docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done, and so
-is milestone Y: the systembar's start menu. Next is milestone H.
+is milestone Y, the systembar's start menu, and milestone P, the port to
+wlroots 0.19. Next is milestone H.
 
 Done and green in CI on `46431b2`:
 
@@ -42,6 +43,8 @@ Done and green in CI on `46431b2`:
 - Focus-follows-mouse with a real pointer.
 - Blur: so far seen only nested in Xephyr.
 - Shadows.
+- Anything since the port to wlroots 0.19: the DRM session, the lock screen
+  and blur first.
 - The start menu: driven with a real pointer and keys in a nested X server
   only.
 
@@ -74,10 +77,23 @@ Done and green in CI on `46431b2`:
   `StartMenu { IconTheme = "Mint-Y-Sand" }` in `bar.conf`.
 - **`wm live_blur` is flaky** ("idle, yet drawn again"): on Mint 27 it fails
   in about half its runs, on `5aa9779` too, so the start menu didn't cause it.
-- **The machine used on Dec 29 runs Mint 27, whose apt has only wlroots 0.19.**
-  TrinityWM
-  needs 0.17, so its packages can't build it; CI (Ubuntu 24.04)
-  can. Moving to 0.19 is a decision for Stitch.
+- **wlroots 0.19 (P), done Dec 29.** What changed under us, for the next
+  port or a puzzling bug:
+  - A scene node lets go of its buffer once the GPU has a copy, and
+    `node->buffer` is then NULL. Show our own buffers with
+    `node_show_buffer` (`src/cairo_buffer.c`), never with
+    `wlr_scene_buffer_set_buffer`. The tests use pixman, which hides it.
+  - Windows and popups get their first configure from us, and one sent before
+    the first commit, or while unmapped, aborts the compositor.
+  - A listener left on anything that is destroyed aborts too:
+    `stop_listening` in `src/trinitywm.c`.
+  - wlroots before 0.19.3 corrupts memory with its shared-memory buffers and
+    the pixman renderer (no GPU). `src/shm_allocator.c` replaces them.
+  - Not ours, and not fixed as of 0.20.2: an app that repositions a popup
+    before its first commit aborts the compositor, inside wlroots.
+- **Tests on a GPU:** change `WLR_RENDERER` in `tests/wm/test_wm.py` to
+  `gles2`; all pass on a VMware virtual GPU with `XWAYLAND_NO_GLAMOR=1`,
+  which that GPU's driver needs.
 - **Still ahead:** the rest of §19 (ctl socket audit, milestone H).
 - **Bar problems seen on the laptop** (clipped Menu button, wide workspace
   buttons, task button showing "foot"): fixed, Stitch says (2026-12-29).
@@ -126,6 +142,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/choices.c` | Picks made from the menus, kept in `choices.conf` |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
 | `src/png.c`, `src/image.c` | Image loading |
+| `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
 | `bar/trinitywm-bar.c`, `bar/start_menu.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu, icons, and the installed apps |
@@ -134,7 +151,8 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Decided
 
-- **Name:** always "TrinityWM", never "Trinity".
+- **Name:** always "TrinityWM", never "Trinity". A new name is coming
+  (Trinity Desktop Environment exists); Stitch hasn't picked it yet.
 - **Formats:** settings and themes use `Section { Key = "value" }`, one parser.
   Theme format 2 is approved; key names are Claude's to choose.
 - **Errors:** a bad file logs a warning and falls back; on reload it changes
@@ -150,7 +168,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
   has no licence: never commit it. Never commit
   `themes/trinitywm-nostromo-theme/` or `tests/wm/__pycache__/`; stage named
   files only.
-- **wlroots:** 0.17 exactly. Check calls against the installed headers.
+- **wlroots:** 0.19 exactly (Stitch, 2026-12-29). Check calls against the installed headers.
 - **Working:** small commits that each build and pass tests; push finished,
   tested work.
 

@@ -68,7 +68,7 @@ configure_file(input: 'session/trinitywm.desktop.in',
 install_data('session/trinitywm-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
 
-wlroots = dependency('wlroots', version: ['>=0.17.0', '<0.18.0'])
+wlroots = dependency('wlroots-0.19')
 wayland_server = dependency('wayland-server')
 xkbcommon = dependency('xkbcommon')
 wayland_protocols = dependency('wayland-protocols')
@@ -135,7 +135,7 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 
 trinitywm = executable('trinitywm',
   ['src/trinitywm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
-   'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c',
+   'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
    'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,

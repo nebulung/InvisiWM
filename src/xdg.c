@@ -71,7 +71,7 @@ static struct wlr_surface *xdg_view_surface(struct view *view) {
 
 static void xdg_view_get_geometry(struct view *view, struct wlr_box *box) {
 	struct xdg_view *xv = wl_container_of(view, xv, view);
-	wlr_xdg_surface_get_geometry(xv->xdg_toplevel->base, box);
+	*box = xv->xdg_toplevel->base->geometry;
 }
 
 static void xdg_view_get_size_limits(struct view *view, int *min_width,
@@ -94,10 +94,8 @@ static void xdg_view_get_target_size(struct view *view, int *width,
 		*width = c->width;
 		*height = c->height;
 	} else {
-		struct wlr_box geo;
-		wlr_xdg_surface_get_geometry(base, &geo);
-		*width = geo.width;
-		*height = geo.height;
+		*width = base->geometry.width;
+		*height = base->geometry.height;
 	}
 }
 
@@ -111,8 +109,17 @@ static const char *xdg_view_get_title(struct view *view) {
 	return xv->xdg_toplevel->title;
 }
 
+/* Before its first commit, and again after it unmaps, a window can't take a
+ * configure: wlroots aborts on one. Mapping sends it all of this anyway. */
+static bool can_configure(struct xdg_view *xv) {
+	return xv->xdg_toplevel->base->initialized;
+}
+
 static void xdg_view_set_size(struct view *view, int width, int height) {
 	struct xdg_view *xv = wl_container_of(view, xv, view);
+	if (!can_configure(xv)) {
+		return;
+	}
 	/* 0 leaves the size to the app; below that is a protocol error. */
 	wlr_xdg_toplevel_set_size(xv->xdg_toplevel, width < 0 ? 1 : width,
 		height < 0 ? 1 : height);
@@ -120,7 +127,9 @@ static void xdg_view_set_size(struct view *view, int width, int height) {
 
 static void xdg_view_set_activated(struct view *view, bool activated) {
 	struct xdg_view *xv = wl_container_of(view, xv, view);
-	wlr_xdg_toplevel_set_activated(xv->xdg_toplevel, activated);
+	if (can_configure(xv)) {
+		wlr_xdg_toplevel_set_activated(xv->xdg_toplevel, activated);
+	}
 }
 
 /* Maximised one way only, the app is told it is tiled on those two
@@ -128,6 +137,9 @@ static void xdg_view_set_activated(struct view *view, bool activated) {
 static void xdg_view_set_maximized(struct view *view, bool horizontal,
 		bool vertical) {
 	struct xdg_view *xv = wl_container_of(view, xv, view);
+	if (!can_configure(xv)) {
+		return;
+	}
 	wlr_xdg_toplevel_set_maximized(xv->xdg_toplevel, horizontal && vertical);
 	if (wl_resource_get_version(xv->xdg_toplevel->resource) >=
 			XDG_TOPLEVEL_STATE_TILED_LEFT_SINCE_VERSION) {
@@ -142,7 +154,9 @@ static void xdg_view_set_maximized(struct view *view, bool horizontal,
 
 static void xdg_view_set_fullscreen(struct view *view, bool fullscreen) {
 	struct xdg_view *xv = wl_container_of(view, xv, view);
-	wlr_xdg_toplevel_set_fullscreen(xv->xdg_toplevel, fullscreen);
+	if (can_configure(xv)) {
+		wlr_xdg_toplevel_set_fullscreen(xv->xdg_toplevel, fullscreen);
+	}
 }
 
 static void xdg_view_close(struct view *view) {
@@ -378,9 +392,13 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 	/* Called every time the app commits a new state, such as a new size. */
 	struct xdg_view *xv = wl_container_of(listener, xv, commit);
-	if (xv->xdg_toplevel->base->initial_commit && xv->decoration) {
-		/* Now that a configure may be sent, answer its decoration request. */
-		xdg_view_update_decoration(xv);
+	if (xv->xdg_toplevel->base->initial_commit) {
+		/* A configure may be sent now, and the app waits for one before it
+		 * draws. The size is left to it. */
+		wlr_xdg_surface_schedule_configure(xv->xdg_toplevel->base);
+		if (xv->decoration) {
+			xdg_view_update_decoration(xv);
+		}
 	}
 	frame_update(xv->view.frame);
 }
@@ -408,6 +426,8 @@ static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {
 		wl_list_remove(&xv->kde_decoration_mode.link);
 		wl_list_remove(&xv->kde_decoration_destroy.link);
 	}
+	/* The app may keep the surface, and even make a new window of it. */
+	xv->xdg_toplevel->base->data = NULL;
 	view_destroy(&xv->view);
 	free(xv);
 }
@@ -493,8 +513,11 @@ static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 struct xdg_popup {
 	struct trinitywm_server *server;
 	struct wlr_xdg_popup *wlr_popup;
+	struct wlr_scene_tree *tree;
+	struct wl_listener commit;
 	struct wl_listener reposition;
 	struct wl_listener destroy;
+	struct wl_listener tree_destroy;
 };
 
 /* Keep a popup on the monitor it opens on, flipping, sliding or shrinking
@@ -541,24 +564,52 @@ static void popup_unconstrain(struct xdg_popup *popup) {
 	wlr_xdg_popup_unconstrain_from_box(wp, &area);
 }
 
+/* On its first commit a popup can take a configure, and waits for one. */
+static void popup_commit(struct wl_listener *listener, void *data) {
+	struct xdg_popup *popup = wl_container_of(listener, popup, commit);
+	if (popup->wlr_popup->base->initial_commit) {
+		popup_unconstrain(popup);
+		wlr_xdg_surface_schedule_configure(popup->wlr_popup->base);
+	}
+}
+
+/* Before the first commit it can't take a configure, and that commit fits
+ * it anyway. */
 static void popup_reposition(struct wl_listener *listener, void *data) {
 	struct xdg_popup *popup = wl_container_of(listener, popup, reposition);
-	popup_unconstrain(popup);
+	if (popup->wlr_popup->base->initialized) {
+		popup_unconstrain(popup);
+	}
+}
+
+/* Its window's frame went first. */
+static void popup_tree_destroy(struct wl_listener *listener, void *data) {
+	struct xdg_popup *popup = wl_container_of(listener, popup, tree_destroy);
+	wl_list_remove(&popup->tree_destroy.link);
+	wl_list_init(&popup->tree_destroy.link);
+	popup->wlr_popup->base->data = NULL;
+	popup->tree = NULL;
 }
 
 static void popup_handle_destroy(struct wl_listener *listener, void *data) {
 	struct xdg_popup *popup = wl_container_of(listener, popup, destroy);
+	/* The app may keep the surface and make a new popup of it, which gets
+	 * a tree of its own. */
+	if (popup->tree) {
+		wlr_scene_node_destroy(&popup->tree->node);
+	}
+	wl_list_remove(&popup->tree_destroy.link);
+	wl_list_remove(&popup->commit.link);
 	wl_list_remove(&popup->reposition.link);
 	wl_list_remove(&popup->destroy.link);
 	free(popup);
 }
 
-void server_new_xdg_surface(struct wl_listener *listener, void *data) {
-	/* This event is raised when wlr_xdg_shell receives a new xdg surface from a
-	 * client, either a toplevel (application window) or popup. */
+void server_new_xdg_popup(struct wl_listener *listener, void *data) {
+	/* This event is raised when a client creates a new popup. */
 	struct trinitywm_server *server =
-		wl_container_of(listener, server, new_xdg_surface);
-	struct wlr_xdg_surface *xdg_surface = data;
+		wl_container_of(listener, server, new_xdg_popup);
+	struct wlr_xdg_popup *wlr_popup = data;
 
 	/* We must add xdg popups to the scene graph so they get rendered. The
 	 * wlroots scene graph provides a helper for this, but to use it we must
@@ -566,32 +617,45 @@ void server_new_xdg_surface(struct wl_listener *listener, void *data) {
 	 * we always set the user data field of xdg_surfaces to the corresponding
 	 * scene node. A popup's position is relative to its parent, so it opens
 	 * in the right place whether or not the window has a frame. */
-	if (xdg_surface->role == WLR_XDG_SURFACE_ROLE_POPUP) {
-		if (!xdg_surface->popup->parent) {
-			/* A layer surface's: layer-shell gives it its parent
-			 * next, and layer.c takes it from there. */
-			return;
-		}
-		struct wlr_xdg_surface *parent =
-			wlr_xdg_surface_try_from_wlr_surface(xdg_surface->popup->parent);
-		if (!parent || !parent->data) {
-			return;
-		}
-		struct wlr_scene_tree *parent_tree = parent->data;
-		xdg_surface->data = wlr_scene_xdg_surface_create(
-			parent_tree, xdg_surface);
-		struct xdg_popup *popup = calloc(1, sizeof(*popup));
-		popup->server = server;
-		popup->wlr_popup = xdg_surface->popup;
-		popup->reposition.notify = popup_reposition;
-		wl_signal_add(&xdg_surface->popup->events.reposition,
-			&popup->reposition);
-		popup->destroy.notify = popup_handle_destroy;
-		wl_signal_add(&xdg_surface->events.destroy, &popup->destroy);
-		popup_unconstrain(popup);
+	if (!wlr_popup->parent) {
+		/* A layer surface's: layer-shell gives it its parent next, and
+		 * layer.c takes it from there. */
 		return;
 	}
-	assert(xdg_surface->role == WLR_XDG_SURFACE_ROLE_TOPLEVEL);
+	struct wlr_xdg_surface *parent =
+		wlr_xdg_surface_try_from_wlr_surface(wlr_popup->parent);
+	if (!parent || !parent->data) {
+		return;
+	}
+	struct xdg_popup *popup = calloc(1, sizeof(*popup));
+	if (!popup) {
+		return;
+	}
+	popup->server = server;
+	popup->wlr_popup = wlr_popup;
+	popup->tree = wlr_scene_xdg_surface_create(parent->data, wlr_popup->base);
+	if (!popup->tree) {
+		free(popup);
+		return;
+	}
+	wlr_popup->base->data = popup->tree;
+	popup->tree_destroy.notify = popup_tree_destroy;
+	wl_signal_add(&popup->tree->node.events.destroy, &popup->tree_destroy);
+	popup->commit.notify = popup_commit;
+	wl_signal_add(&wlr_popup->base->surface->events.commit, &popup->commit);
+	popup->reposition.notify = popup_reposition;
+	wl_signal_add(&wlr_popup->events.reposition, &popup->reposition);
+	popup->destroy.notify = popup_handle_destroy;
+	wl_signal_add(&wlr_popup->events.destroy, &popup->destroy);
+}
+
+void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
+	/* This event is raised when a client creates a new toplevel (application
+	 * window). */
+	struct trinitywm_server *server =
+		wl_container_of(listener, server, new_xdg_toplevel);
+	struct wlr_xdg_toplevel *xdg_toplevel = data;
+	struct wlr_xdg_surface *xdg_surface = xdg_toplevel->base;
 
 	/* Allocate an xdg_view for this surface, inside a new frame. The frame
 	 * starts undecorated: the app gets a frame only if it asks for one. */
@@ -604,7 +668,7 @@ void server_new_xdg_surface(struct wl_listener *listener, void *data) {
 	view->server = server;
 	view->id = ++server->last_view_id;
 	wl_list_init(&view->link);
-	xv->xdg_toplevel = xdg_surface->toplevel;
+	xv->xdg_toplevel = xdg_toplevel;
 	struct frame *frame = new_frame(server, FRAME_LAYER_NORMAL, view,
 		server->theme);
 	view->content = wlr_scene_xdg_surface_create(frame->tree, xdg_surface);
@@ -618,10 +682,9 @@ void server_new_xdg_surface(struct wl_listener *listener, void *data) {
 	xv->commit.notify = xdg_toplevel_commit;
 	wl_signal_add(&xdg_surface->surface->events.commit, &xv->commit);
 	xv->destroy.notify = xdg_toplevel_destroy;
-	wl_signal_add(&xdg_surface->events.destroy, &xv->destroy);
+	wl_signal_add(&xdg_toplevel->events.destroy, &xv->destroy);
 
 	/* cotd */
-	struct wlr_xdg_toplevel *xdg_toplevel = xdg_surface->toplevel;
 	xv->request_move.notify = xdg_toplevel_request_move;
 	wl_signal_add(&xdg_toplevel->events.request_move, &xv->request_move);
 	xv->request_resize.notify = xdg_toplevel_request_resize;

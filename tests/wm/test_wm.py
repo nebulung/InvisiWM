@@ -1194,6 +1194,61 @@ def popup_moved(wm):
     expect_on_screen(last_popup(wm, one, 1), "moved to the corner")
 
 
+@test()
+def surface_reused(wm):
+    """An app may destroy its window, or its popup, and make another on the
+    same surface. wlroots 0.19 aborts on a listener left on the old one, and
+    on a configure sent before the first commit."""
+    one = wm.open("one")
+    wm.open("two")
+    old = wm.windows()["one"].id
+    for hide_first in 1, 0, 1, 0:
+        one.send("rewin %d" % hide_first)
+        wait_for("the new window", lambda: "one" in wm.windows() and
+            wm.windows()["one"].id != old)
+        old = wm.windows()["one"].id
+        wm.expect_focus("one", "it opened again")
+    one.send("popup 100 100")
+    last_popup(wm, one, 0)
+    n = 1
+    for _ in range(3):
+        one.send("repop 50 50")
+        last_popup(wm, one, n)
+        n = len([l for l in one.lines() if l.startswith("popup at")])
+    wm.action("Maximize")
+    wm.filled("one")
+
+
+@test()
+def unmapped_window(wm):
+    """Nothing may be sent to a window that is hidden by its app: wlroots
+    0.19 aborts on it."""
+    one = wm.open("one")
+    two = wm.open("two")
+    two.send("unmap")
+    wait_for("two to hide", lambda: "two" not in wm.windows())
+    for what in "max", "full", "min":
+        two.send(what)
+    wm.action("Reconfigure")
+    one.send("max")
+    wm.filled("one")
+    two.send("map")
+    wait_for("two to come back", lambda: "two" in wm.windows())
+
+
+@test()
+def failed_start(wm):
+    """With no place for its socket TrinityWM gives up cleanly. wlroots 0.19
+    aborts if a listener is left when the backend goes."""
+    env = dict(wm.env, XDG_RUNTIME_DIR=wm.dir + "/nowhere")
+    r = subprocess.run([wm.build + "/trinitywm", "-c", wm.config], env=env,
+        stdin=subprocess.DEVNULL, capture_output=True, text=True,
+        timeout=TIMEOUT)
+    check(r.returncode == 1, "status %d: %s" % (r.returncode,
+        r.stderr[-800:]))
+    check("failed to create a Wayland socket" in r.stderr, r.stderr[-800:])
+
+
 # "quiet" joins without focus; "other" is meant to join a tagged frame.
 RULES = '''Rules {
   "app_id=host"  { Group = "g" }

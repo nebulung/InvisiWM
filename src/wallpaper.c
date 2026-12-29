@@ -376,7 +376,7 @@ static void end_fade(struct wallpaper_output *wo) {
 	wo->fade_ms = 0;
 	wlr_scene_buffer_set_opacity(wo->node, 1);
 	if (wo->old) {
-		wlr_scene_buffer_set_buffer(wo->old, NULL);
+		node_show_buffer(wo->old, NULL, NULL);
 		wlr_scene_node_set_enabled(&wo->old->node, false);
 	}
 }
@@ -417,18 +417,18 @@ static void show_buffer(struct trinitywm_server *server,
 		if (was != b || wo->fade_ms) {
 			end_fade(wo);
 		}
-		wlr_scene_buffer_set_buffer(wo->node, b);
+		node_show_buffer(wo->node, b, NULL);
 		return;
 	}
 	if (!wo->old) {
 		wo->old = wlr_scene_buffer_create(server->wallpaper_tree, NULL);
 		wlr_scene_node_place_below(&wo->old->node, &wo->node->node);
 	}
-	wlr_scene_buffer_set_buffer(wo->old, was);
+	node_show_buffer(wo->old, was, NULL);
 	wlr_scene_buffer_set_dest_size(wo->old, box->width, box->height);
 	wlr_scene_node_set_position(&wo->old->node, box->x, box->y);
 	wlr_scene_node_set_enabled(&wo->old->node, true);
-	wlr_scene_buffer_set_buffer(wo->node, b);
+	node_show_buffer(wo->node, b, NULL);
 	wlr_scene_buffer_set_opacity(wo->node, 0);
 	wo->fade_start = now_ms();
 	wo->fade_ms = (int64_t)(fade * 1000);

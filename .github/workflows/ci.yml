@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # §19 of docs/feature-plan.md: the test suite under ASan and UBSan, and the
-# parsers fuzzed. Ubuntu 24.04 ships wlroots 0.17, as Linux Mint 22 does.
+# parsers fuzzed. In a container of Ubuntu 26.04, which ships wlroots 0.19;
+# GitHub's own 24.04 machines ship 0.17.
 name: CI
 
 on:
@@ -14,14 +15,15 @@ permissions:
 jobs:
   sanitizers:
     runs-on: ubuntu-24.04
+    container: ubuntu:26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends meson ninja-build \
-            pkg-config gcc libwlroots-dev libwayland-dev wayland-protocols \
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends meson ninja-build \
+            pkg-config gcc libwlroots-0.19-dev libwayland-dev wayland-protocols \
             libxkbcommon-dev libcairo2-dev libpango1.0-dev libdrm-dev \
             libpixman-1-dev libxcb1-dev libxcb-icccm4-dev libjpeg-dev librsvg2-dev \
             xwayland python3 fonts-dejavu-core
@@ -42,14 +44,15 @@ jobs:
 
   fuzz:
     runs-on: ubuntu-24.04
+    container: ubuntu:26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends meson ninja-build \
-            pkg-config clang libwlroots-dev libwayland-dev wayland-protocols \
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends meson ninja-build \
+            pkg-config clang libwlroots-0.19-dev libwayland-dev wayland-protocols \
             libxkbcommon-dev libcairo2-dev libpango1.0-dev libdrm-dev \
             libpixman-1-dev libxcb1-dev libxcb-icccm4-dev libjpeg-dev librsvg2-dev
       - name: Build the fuzz targets with libFuzzer

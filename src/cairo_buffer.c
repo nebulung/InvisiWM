@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <drm_fourcc.h>
 #include <wlr/interfaces/wlr_buffer.h>
+#include <wlr/types/wlr_scene.h>
+#include <wlr/util/addon.h>
 #include "cairo_buffer.h"
 
 /* The scene graph displays wlr_buffers. This one hands wlroots the pixels of
@@ -15,6 +17,8 @@ struct cairo_buffer {
 
 static void cairo_buffer_destroy(struct wlr_buffer *wlr_buffer) {
 	struct cairo_buffer *buffer = wl_container_of(wlr_buffer, buffer, base);
+	/* Tells the renderer, which keeps a record of each buffer it has used. */
+	wlr_buffer_finish(wlr_buffer);
 	cairo_surface_destroy(buffer->surface);
 	free(buffer);
 }
@@ -57,4 +61,44 @@ cairo_surface_t *cairo_from_buffer(struct wlr_buffer *wlr_buffer) {
 	}
 	struct cairo_buffer *buffer = wl_container_of(wlr_buffer, buffer, base);
 	return buffer->surface;
+}
+
+/* The lock on the buffer a node shows, gone with the node. */
+struct shown {
+	struct wlr_addon addon;
+	struct wlr_buffer *buffer;
+};
+
+static void shown_destroy(struct wlr_addon *addon) {
+	struct shown *shown = wl_container_of(addon, shown, addon);
+	wlr_addon_finish(&shown->addon);
+	wlr_buffer_unlock(shown->buffer);
+	free(shown);
+}
+
+static const struct wlr_addon_interface shown_impl = {
+	.name = "trinitywm_shown_buffer",
+	.destroy = shown_destroy,
+};
+
+void node_show_buffer(struct wlr_scene_buffer *node, struct wlr_buffer *buffer,
+		const struct pixman_region32 *damage) {
+	struct wlr_addon *addon = wlr_addon_find(&node->node.addons, &shown_impl,
+		&shown_impl);
+	struct shown *shown;
+	if (addon) {
+		shown = wl_container_of(addon, shown, addon);
+	} else {
+		shown = calloc(1, sizeof(*shown));
+		if (!shown) {
+			return;
+		}
+		wlr_addon_init(&shown->addon, &node->node.addons, &shown_impl,
+			&shown_impl);
+	}
+	/* The new one first: it may be the old one. */
+	struct wlr_buffer *was = shown->buffer;
+	shown->buffer = buffer ? wlr_buffer_lock(buffer) : NULL;
+	wlr_scene_buffer_set_buffer_with_damage(node, buffer, damage);
+	wlr_buffer_unlock(was);
 }

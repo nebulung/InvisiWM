@@ -128,7 +128,8 @@ struct trinitywm_server {
 	struct wl_listener new_inhibitor;
 
 	struct wlr_xdg_shell *xdg_shell;
-	struct wl_listener new_xdg_surface;
+	struct wl_listener new_xdg_toplevel;
+	struct wl_listener new_xdg_popup;
 	struct wl_list views; /* mapped views, front (focused) first */
 	struct wl_list frames; /* every frame, also those of hidden windows */
 
@@ -529,7 +530,8 @@ void server_new_xdg_decoration(struct wl_listener *listener, void *data);
 void server_request_activate(struct wl_listener *listener,
 		void *data);
 void server_new_kde_decoration(struct wl_listener *listener, void *data);
-void server_new_xdg_surface(struct wl_listener *listener, void *data);
+void server_new_xdg_toplevel(struct wl_listener *listener, void *data);
+void server_new_xdg_popup(struct wl_listener *listener, void *data);
 
 /* menu_ui.c */
 /* Open the menu called name at the pointer, for view (may be NULL). False,

@@ -373,7 +373,7 @@ void lock_cursor_motion(struct trinitywm_server *server, uint32_t time) {
 /* A click on a lock surface gives it the keyboard. */
 void lock_cursor_button(struct trinitywm_server *server,
 		struct wlr_pointer_button_event *event) {
-	if (event->state == WLR_BUTTON_PRESSED) {
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		double sx, sy;
 		struct wlr_surface *s = surface_at(server, &sx, &sy);
 		if (s && s != server->seat->keyboard_state.focused_surface) {

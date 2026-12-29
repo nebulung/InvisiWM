@@ -336,16 +336,17 @@ Each milestone is a set of small commits that build and run nested.
 | W | Wallpaper, native and per monitor (Stitch, Dec 27). Before B: blur is only as good as what's behind the glass. | Theme `Wallpaper` suggestion and fallback colour |
 | B | Blur behind glass, our own pass on stock wlroots (Stitch, Dec 27). | Theme blur keys |
 | Y | Systembar with its own advanced start menu, separate from the root menu; pixmap-skinnable throughout (§15). | Theme keys for the bar and start menu |
+| P | Port from wlroots 0.17 to 0.19 (Stitch, Dec 29), one version only. | — |
 | H | Rest of §19: control socket audit (once Y settles the command set); image decoding and pipe-menu scripts isolated so a hang or crash can't wedge the compositor. | — |
 | V | Day/night theme variants; more Nostromo finish (§15). | Variant switching |
 
-Milestones 2–B are done (Dec 27), and Y (Dec 29). Y, H and V were added Dec 27 in that order
+Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added Dec 27 in that order
 (Stitch). The letters are just labels.
 
 ### Milestones W and B (Stitch, Dec 27)
 
 Requirements for both:
-- Distro-agnostic: builds and runs anywhere wlroots 0.17 does. No fork, no
+- Distro-agnostic: builds and runs anywhere wlroots 0.19 does. No fork, no
   vendored or unpackaged dependency. Optional libraries are detected at
   build time and left out cleanly.
 - Blur is an enhancement. Where it can't run (no GLES2, a build without
@@ -461,8 +462,8 @@ session.
 - Pixmap decoding: a maintained decoder, capped dimensions, header fields
   never trusted.
 - ASan + UBSan builds in CI, with the test suite run under them. Done
-  Dec 27: .github/workflows/ci.yml, Ubuntu 24.04 (wlroots 0.17, as Mint
-  22), UBSan errors fatal.
+  Dec 27: .github/workflows/ci.yml, now Ubuntu 26.04 (wlroots 0.19, as
+  Mint 27), UBSan errors fatal.
 - Fuzz the config and theme parsers (libFuzzer or AFL++, through Meson).
   Done Dec 27: fuzz/ has targets for the config parser, action lists
   (with a print-and-parse-again check), settings, menus and pipe menus,

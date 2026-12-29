@@ -456,7 +456,7 @@ static void redraw(struct dialog *d) {
 	cairo_destroy(cr);
 	struct wlr_buffer *buffer = buffer_from_cairo(surface);
 	cairo_surface_destroy(surface);
-	wlr_scene_buffer_set_buffer(d->buffer, buffer);
+	node_show_buffer(d->buffer, buffer, NULL);
 	wlr_scene_buffer_set_dest_size(d->buffer, d->box.width, d->box.height);
 	wlr_buffer_drop(buffer);
 	blur_glass_drawn(d->buffer, NULL);
@@ -945,7 +945,7 @@ bool dialog_button(struct trinitywm_server *server,
 	if (!d) {
 		return false;
 	}
-	if (event->state != WLR_BUTTON_PRESSED) {
+	if (event->state != WL_POINTER_BUTTON_STATE_PRESSED) {
 		return true;
 	}
 	double x = server->cursor->x, y = server->cursor->y;

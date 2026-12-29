@@ -1171,7 +1171,7 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 	}
 
 	if (server->dialog || server->menu || server->menu_swallow_button) {
-		bool ends_press = event->state == WLR_BUTTON_RELEASED &&
+		bool ends_press = event->state == WL_POINTER_BUTTON_STATE_RELEASED &&
 			server->press.active && event->button == server->press.button;
 		if (dialog_button(server, event) || menu_button(server, event)) {
 			if (ends_press) {
@@ -1183,21 +1183,21 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 	/* During a grab a binding started, no button reaches the client;
 	 * releasing the grab's button ends it. */
 	if (server->grab_button) {
-		if (event->state == WLR_BUTTON_RELEASED &&
+		if (event->state == WL_POINTER_BUTTON_STATE_RELEASED &&
 				event->button == server->grab_button) {
 			end_grab(server);
 			end_press(server, event, false);
 		}
 		return;
 	}
-	if (event->state == WLR_BUTTON_PRESSED && !server->press.active) {
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED && !server->press.active) {
 		double sx, sy;
 		struct wlr_surface *surface;
 		view_at(server, server->cursor->x, server->cursor->y, NULL,
 			&surface, &sx, &sy);
 		layer_clicked(server, surface);
 		start_press(server, event);
-	} else if (event->state == WLR_BUTTON_RELEASED && server->press.active &&
+	} else if (event->state == WL_POINTER_BUTTON_STATE_RELEASED && server->press.active &&
 			event->button == server->press.button) {
 		end_press(server, event, true);
 	} else if (!server->press.active || !server->press.swallowed) {
@@ -1217,11 +1217,11 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 	if (session_locked(server)) {
 		wlr_seat_pointer_notify_axis(server->seat, event->time_msec,
 			event->orientation, event->delta, event->delta_discrete,
-			event->source);
+			event->source, event->relative_direction);
 		return;
 	}
 	if (server->menu) {
-		if (event->orientation == WLR_AXIS_ORIENTATION_VERTICAL &&
+		if (event->orientation == WL_POINTER_AXIS_VERTICAL_SCROLL &&
 				event->delta_discrete) {
 			if ((server->scroll_acc < 0) != (event->delta_discrete < 0)) {
 				server->scroll_acc = 0;
@@ -1236,8 +1236,8 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 		return;
 	}
 	/* A mouse wheel's steps act as the buttons Up and Down. */
-	if (event->orientation == WLR_AXIS_ORIENTATION_VERTICAL &&
-			event->source == WLR_AXIS_SOURCE_WHEEL && event->delta_discrete &&
+	if (event->orientation == WL_POINTER_AXIS_VERTICAL_SCROLL &&
+			event->source == WL_POINTER_AXIS_SOURCE_WHEEL && event->delta_discrete &&
 			!server->press.active &&
 			server->cursor_mode == TINYWL_CURSOR_PASSTHROUGH) {
 		if ((server->scroll_acc < 0) != (event->delta_discrete < 0)) {
@@ -1264,7 +1264,8 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 	/* Notify the client with pointer focus of the axis event. */
 	wlr_seat_pointer_notify_axis(server->seat,
 			event->time_msec, event->orientation, event->delta,
-			event->delta_discrete, event->source);
+			event->delta_discrete, event->source,
+			event->relative_direction);
 }
 
 void server_cursor_frame(struct wl_listener *listener, void *data) {

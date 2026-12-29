@@ -261,7 +261,8 @@ bool layer_popup_area(struct wlr_surface *surface, struct wlr_box *area) {
 struct layer_popup {
 	struct layer_surface *ls;
 	struct wlr_xdg_popup *popup;
-	struct wl_listener commit, reposition, destroy;
+	struct wlr_scene_tree *tree;
+	struct wl_listener commit, reposition, destroy, tree_destroy;
 };
 
 static void layer_popup_unconstrain(struct layer_popup *lp) {
@@ -277,6 +278,7 @@ static void layer_popup_commit(struct wl_listener *listener, void *data) {
 	struct layer_popup *lp = wl_container_of(listener, lp, commit);
 	if (lp->popup->base->initial_commit) {
 		layer_popup_unconstrain(lp);
+		wlr_xdg_surface_schedule_configure(lp->popup->base);
 	}
 }
 
@@ -289,9 +291,22 @@ static void layer_popup_reposition(struct wl_listener *listener, void *data) {
 	}
 }
 
+static void layer_popup_tree_destroy(struct wl_listener *listener,
+		void *data) {
+	struct layer_popup *lp = wl_container_of(listener, lp, tree_destroy);
+	wl_list_remove(&lp->tree_destroy.link);
+	wl_list_init(&lp->tree_destroy.link);
+	lp->popup->base->data = NULL;
+	lp->tree = NULL;
+}
+
 /* Its panel closes its menus before it goes, so ls outlives this. */
 static void layer_popup_destroy(struct wl_listener *listener, void *data) {
 	struct layer_popup *lp = wl_container_of(listener, lp, destroy);
+	if (lp->tree) {
+		wlr_scene_node_destroy(&lp->tree->node);
+	}
+	wl_list_remove(&lp->tree_destroy.link);
 	wl_list_remove(&lp->commit.link);
 	wl_list_remove(&lp->reposition.link);
 	wl_list_remove(&lp->destroy.link);
@@ -301,16 +316,18 @@ static void layer_popup_destroy(struct wl_listener *listener, void *data) {
 static void handle_new_popup(struct wl_listener *listener, void *data) {
 	struct layer_surface *ls = wl_container_of(listener, ls, new_popup);
 	struct wlr_xdg_popup *popup = data;
-	struct wlr_scene_tree *tree =
-		wlr_scene_xdg_surface_create(ls->popups, popup->base);
-	if (!tree) {
-		return;
-	}
-	popup->base->data = tree;
 	struct layer_popup *lp = calloc(1, sizeof(*lp));
 	if (!lp) {
 		return;
 	}
+	lp->tree = wlr_scene_xdg_surface_create(ls->popups, popup->base);
+	if (!lp->tree) {
+		free(lp);
+		return;
+	}
+	popup->base->data = lp->tree;
+	lp->tree_destroy.notify = layer_popup_tree_destroy;
+	wl_signal_add(&lp->tree->node.events.destroy, &lp->tree_destroy);
 	lp->ls = ls;
 	lp->popup = popup;
 	lp->commit.notify = layer_popup_commit;
@@ -318,7 +335,7 @@ static void handle_new_popup(struct wl_listener *listener, void *data) {
 	lp->reposition.notify = layer_popup_reposition;
 	wl_signal_add(&popup->events.reposition, &lp->reposition);
 	lp->destroy.notify = layer_popup_destroy;
-	wl_signal_add(&popup->base->events.destroy, &lp->destroy);
+	wl_signal_add(&popup->events.destroy, &lp->destroy);
 }
 
 static void handle_destroy(struct wl_listener *listener, void *data) {
