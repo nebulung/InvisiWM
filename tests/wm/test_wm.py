@@ -905,6 +905,72 @@ def menu_pipe(wm):
     wm.ctl("menukey", "Escape")
 
 
+@test()
+def menu_pipe_crash(wm):
+    """Pipe commands that crash, or print all they may, leave LuxaWM well."""
+    def run(command):
+        """What the menu of a pipe line with this command shows."""
+        path = os.path.join(wm.dir, "pipe-crash")
+        with open(path, "w") as f:
+            f.write(command)
+        wm.action("ShowMenu Root")
+        wm.ctl("menukey", "p")
+        rows = wait_for("the menu of " + command,
+            lambda: [r[1:] for r in menu_rows(wm) if r[0] == 2])
+        wm.ctl("menukey", "Escape")
+        wm.ctl("menukey", "Escape")
+        check(menu_rows(wm) == [], "Escape closes the menu")
+        return rows
+
+    write_menus(wm, 'Root {\n    Pipe = "_P" Command = "sh %s"\n}\n' %
+        os.path.join(wm.dir, "pipe-crash"))
+    wm.ctl("reload")
+    empty = [("separator", "-", "Empty")]
+    entry = """'Entry = "y" Actions = "Raise"'"""
+    for what, command, want in [
+            ("a crash before any output", "kill -SEGV $$", empty),
+            ("a crash in the middle of a line", "echo %s\n"
+                "printf 'Entry = \"Ha'\nkill -SEGV $$" % entry,
+                [("entry", "*", "y")]),
+            ("a command that is not there", "exec /nonexistent", empty),
+            ("nothing but open braces",
+                "head -c 262000 /dev/zero | tr '\\0' '{'", empty)]:
+        rows = run(command)
+        check(rows == want, "%s: %s" % (what, rows))
+    rows = run("yes %s | head -c 262000" % entry)
+    check(len(rows) == 500, "lines past the most are left out: %d" % len(rows))
+
+    before = wm.log().count("\n")
+    rows = run("yes x | head -c 262000")
+    check(rows == empty, "nothing but mistakes: %s" % rows)
+    logged = wm.log().count("\n") - before
+    check(0 < logged < 50, "mistakes flood the log: %d lines" % logged)
+
+
+@test()
+def menu_pipe_hang_exit(wm):
+    """While a pipe command hangs LuxaWM goes on, and takes it along when it
+    exits."""
+    path = os.path.join(wm.dir, "pipe-hang")
+    with open(path, "w") as f:
+        f.write(PIPE_SCRIPTS["hang-child"])
+    write_menus(wm, 'Root {\n    Entry = "_One" Actions = "Raise"\n'
+        '    Pipe = "_P" Command = "sh %s"\n}\n' % path)
+    wm.ctl("reload")
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "p")
+    wait_for("hang to start", lambda: pipe_running(wm, "hang"))
+    wm.ctl("menukey", "Up")
+    check([r for r in menu_rows(wm) if r[2] == "*"] ==
+        [(1, "entry", "*", "One")], "the menu still takes keys")
+    wm.open("one")  # a new window is still mapped and listed
+    wm.action("ShowMenu Root")
+    wm.ctl("menukey", "p")
+    wait_for("hang to start again", lambda: pipe_running(wm, "hang"))
+    wm.finish()
+    wait_for("hang to be killed", lambda: not pipe_running(wm, "hang"))
+
+
 # ---- Dialogs ----------------------------------------------------------------
 
 def dialog(wm):

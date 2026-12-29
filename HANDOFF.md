@@ -101,9 +101,11 @@ Done and green in CI on `46431b2`:
   when a request is whole; `src/ctl.c` limits clients (32, 5 s each), refuses
   other users, and sends long replies as the client reads them. While locked,
   `action`, `type` and `menukey` are refused (Stitch, Dec 29).
-- **Milestone H, still ahead:** step 2, check that tests cover pipe menus that
-  hang, print without end or crash (`src/menu_ui.c` already runs them without
-  waiting, kills them after 5 s and caps the output). Step 3, the main work:
+- **Pipe menus (H, step 2), done Dec 29:** tests cover commands that hang,
+  print without end, print junk or crash, and exiting while one runs
+  (`menu_pipe*` in `tests/wm/test_wm.py`). At most 20 mistakes are logged each
+  time a command runs.
+- **Milestone H, still ahead:** step 3, the main work:
   decode pictures in a small helper program with memory and CPU limits and a
   deadline, handing back pixels in shared memory; wallpapers in the
   background, theme pictures and menu icons with a short wait; never decode in

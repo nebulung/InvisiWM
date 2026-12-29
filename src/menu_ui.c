@@ -37,6 +37,8 @@
 #define SUBMENU_DELAY 200
 /* How long a pipe menu's command may run, in ms. */
 #define PIPE_TIMEOUT 5000
+/* The most mistakes in its output that are logged, each time it runs. */
+#define PIPE_MAX_WARNINGS 20
 /* The most icons an open menu reads, and the largest file it reads. */
 #define MAX_ICONS 256
 #define MAX_ICON_FILE_SIDE 1024
@@ -1143,7 +1145,14 @@ static void show_level(struct menu_ui *ui, int index, int row,
 
 static void pipe_warn(void *data, const char *name, int line,
 		const char *msg) {
-	wlr_log(WLR_ERROR, "%s", msg);
+	int *warnings = data;
+	if (*warnings < PIPE_MAX_WARNINGS) {
+		wlr_log(WLR_ERROR, "%s", msg);
+	} else if (*warnings == PIPE_MAX_WARNINGS) {
+		wlr_log(WLR_ERROR, "more mistakes in a pipe menu's output; the rest "
+			"are not logged");
+	}
+	(*warnings)++;
 }
 
 /* The pipe menu's command is done, or failed as failure says: open its
@@ -1153,8 +1162,9 @@ static void pipe_finish(struct menu_ui *ui, const char *failure) {
 	int index = job->level, row = job->row;
 	bool keyboard = job->keyboard;
 	struct menu m = {0};
+	int warnings = 0;
 	if (!failure && !menu_parse_pipe(&m, job->buf ? job->buf : "", job->len,
-			job->name, pipe_warn, NULL)) {
+			job->name, pipe_warn, &warnings)) {
 		failure = "Its output was refused";
 	}
 	pipe_cancel(ui, false);
