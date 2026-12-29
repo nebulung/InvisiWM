@@ -650,6 +650,12 @@ static void get_blur(struct loader *ld, struct theme *t) {
 	get_ints(ld, "Blur", "Glass", &t->blur.glass, 1, 1, 100);
 }
 
+static theme_image_fn load_image = png_load;
+
+void theme_set_image_loader(theme_image_fn fn) {
+	load_image = fn;
+}
+
 /* A PNG from the theme's folder, as ARGB32, or NULL with a warning. */
 static cairo_surface_t *get_image(struct loader *ld, const char *section,
 		const char *key) {
@@ -664,7 +670,7 @@ static cairo_surface_t *get_image(struct loader *ld, const char *section,
 	}
 	char path[4096], err[128];
 	snprintf(path, sizeof(path), "%s/%s", ld->dir, e->value);
-	cairo_surface_t *png = png_load(path, THEME_MAX_IMAGE_SIDE, err,
+	cairo_surface_t *png = load_image(path, THEME_MAX_IMAGE_SIDE, err,
 		sizeof(err));
 	if (!png) {
 		warnf(ld, e, "%s %s: can't load \"%s\": %s; skipped", section,

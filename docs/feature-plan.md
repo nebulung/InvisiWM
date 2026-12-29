@@ -476,6 +476,9 @@ session.
   where only a folder's name belongs; and "If;" (or "ForEach;") parsed
   as an action with no lists, which crashed LuxaWM when run.
 - Risky work (image decode, pipe-menu scripts) isolated where practical; a
-  hanging or spewing script must not wedge the compositor.
+  hanging or spewing script must not wedge the compositor. Done Dec 29:
+  pictures are decoded by luxawm-decode, one run each, with limits on
+  memory, CPU time and time in all; its answer is checked as hostile, and
+  the compositor never decodes one itself (src/decode.h).
 - No setuid or root, ever. Lock and idle (milestone S) are treated as
   security-sensitive, not just features.

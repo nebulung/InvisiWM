@@ -34,6 +34,7 @@
 #include <glib.h>
 #include "blur.h"
 #include "choices.h"
+#include "decode.h"
 #include "server.h"
 #include "shm_allocator.h"
 
@@ -74,7 +75,24 @@ void theme_dirs(char user[4096], const char *dirs[4]) {
 	dirs[3] = NULL;
 }
 
-static struct theme *load_theme(const char *name, int *problems) {
+/* How long loading a theme waits for its pictures, all together, in ms:
+ * longer at the start, when nothing is on screen yet and the disk is slow. */
+#define THEME_TIMEOUT 5000
+#define THEME_TIMEOUT_START 10000
+
+static int64_t theme_deadline;
+
+/* theme.c's pictures, decoded by the helper program. */
+static cairo_surface_t *theme_image(const char *path, int max_side,
+		char *err, size_t err_len) {
+	return decode_wait(path, DECODE_PNG, max_side, theme_deadline, err,
+		err_len);
+}
+
+static struct theme *load_theme(const char *name, int timeout,
+		int *problems) {
+	theme_set_image_loader(theme_image);
+	theme_deadline = decode_now() + timeout;
 	char user[4096];
 	const char *dirs[4];
 	theme_dirs(user, dirs);
@@ -174,7 +192,8 @@ static int reconfigure(struct luxawm_server *server) {
 	int problems = 0;
 	struct settings settings;
 	load_settings(&settings, server->config_path, server->nested, &problems);
-	struct theme *theme = load_theme(settings.theme, &problems);
+	struct theme *theme = load_theme(settings.theme, THEME_TIMEOUT,
+		&problems);
 	struct menu_set menus;
 	load_menus(&menus, &problems);
 	if (problems > 0) {
@@ -584,7 +603,8 @@ int main(int argc, char *argv[]) {
 			"installed?");
 		return 1;
 	}
-	server.theme = load_theme(server.settings.theme, NULL);
+	server.theme = load_theme(server.settings.theme,
+		THEME_TIMEOUT_START, NULL);
 	load_menus(&server.menus, NULL);
 	/* The Wayland display is managed by libwayland. It handles accepting
 	 * clients from the Unix socket, manging Wayland globals, and so on. */

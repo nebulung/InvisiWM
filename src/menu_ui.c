@@ -26,10 +26,10 @@
 #include "blur.h"
 #include "cairo_buffer.h"
 #include "choices.h"
+#include "decode.h"
 #include "draw.h"
 #include "menu.h"
 #include "options.h"
-#include "png.h"
 
 #define MENU_DEPTH 16
 /* How long the pointer rests on a line before its submenu opens, or
@@ -42,6 +42,9 @@
 /* The most icons an open menu reads, and the largest file it reads. */
 #define MAX_ICONS 256
 #define MAX_ICON_FILE_SIDE 1024
+/* How long an open menu waits for its icons to be decoded, all together, in
+ * ms. Those not read by then are left out. */
+#define ICONS_TIMEOUT 1000
 
 struct row {
 	enum menu_item_kind kind;
@@ -99,6 +102,7 @@ struct menu_ui {
 		cairo_surface_t *surface;
 	} icons[MAX_ICONS];
 	int nicons, icon_px;
+	int64_t icons_waited;       /* for them, in ms */
 };
 
 static bool never_accepts_input(struct wlr_scene_buffer *buffer,
@@ -772,8 +776,10 @@ static cairo_surface_t *icon_get(struct menu_ui *ui, const char *path,
 		return NULL;
 	}
 	char err[128];
-	cairo_surface_t *png = png_load(path, MAX_ICON_FILE_SIDE, err,
-		sizeof(err));
+	int64_t start = decode_now();
+	cairo_surface_t *png = decode_wait(path, DECODE_PNG, MAX_ICON_FILE_SIDE,
+		start + ICONS_TIMEOUT - ui->icons_waited, err, sizeof(err));
+	ui->icons_waited += decode_now() - start;
 	cairo_surface_t *icon = NULL;
 	if (!png) {
 		wlr_log(WLR_ERROR, "menu icon \"%s\": %s", path, err);

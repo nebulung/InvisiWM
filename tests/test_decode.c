@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* Tests for decode.c: whatever the helper program does, the caller gets a
+ * picture or a reason, in time. Takes a folder to write in, a helper that
+ * misbehaves (decode_helper.c) and the real one. */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include "../src/decode.h"
+
+static int failures;
+
+#define CHECK(cond) do { if (!(cond)) { \
+	fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond); \
+	failures++; } } while (0)
+
+static char png[4200], text[4200];
+
+/* Decode with the bad helper behaving as how; expect want as the reason,
+ * within ms. */
+static void refused(const char *how, const char *want, int timeout, int ms) {
+	char err[256] = "";
+	setenv("DECODE_HELPER", how, 1);
+	int64_t start = decode_now();
+	cairo_surface_t *s = decode_wait(png, DECODE_PNG, 100, start + timeout,
+		err, sizeof(err));
+	int64_t took = decode_now() - start;
+	if (s || !strstr(err, want) || took > ms) {
+		fprintf(stderr, "%s: wanted \"%s\" in %d ms, got %s \"%s\" in %d ms\n",
+			how, want, ms, s ? "a picture" : "", err, (int)took);
+		failures++;
+	}
+	if (s) {
+		cairo_surface_destroy(s);
+	}
+	/* Each run is collected: no zombies. */
+	CHECK(waitpid(-1, NULL, WNOHANG) == -1 && errno == ECHILD);
+}
+
+static void test_bad_helper(void) {
+	refused("hang", "took too long", 300, 1500);
+	refused("spin", "took too long", 300, 1500);
+	/* The seconds left before the deadline, rounded up. */
+	refused("limits", "cpu 5 core 0", 4900, 4900);
+	refused("crash", "it crashed luxawm-decode", 5000, 5000);
+#if !defined(__SANITIZE_ADDRESS__)
+	refused("eat", "stopped", 5000, 5000);
+#endif
+	refused("big-file", "stopped", 5000, 5000);
+	refused("part", "no answer", 5000, 5000);
+	refused("silent", "no answer", 5000, 5000);
+	refused("junk", "wrong answer", 5000, 5000);
+	refused("no-pixels", "wrong answer", 5000, 5000);
+	refused("short", "wrong answer", 5000, 5000);
+	refused("too-big", "wrong answer", 5000, 5000);
+	refused("negative", "wrong answer", 5000, 5000);
+	refused("still-writing", "wrong answer", 5000, 5000);
+	refused("rude", "??eeee", 5000, 5000);
+	refused("hang", "no time left", 0, 1000);
+	setenv("LUXAWM_DECODE", "/no/such/helper", 1);
+	refused("", "can't run luxawm-decode: No such file", 5000, 5000);
+}
+
+static void test_real_helper(const char *program) {
+	setenv("LUXAWM_DECODE", program, 1);
+	char err[256] = "";
+	cairo_surface_t *s = decode_wait(png, DECODE_PNG, 100,
+		decode_now() + 10000, err, sizeof(err));
+	if (!s) {
+		fprintf(stderr, "the real helper: %s\n", err);
+		failures++;
+		return;
+	}
+	CHECK(cairo_image_surface_get_width(s) == 30);
+	CHECK(cairo_image_surface_get_height(s) == 20);
+	CHECK(cairo_image_surface_get_format(s) == CAIRO_FORMAT_ARGB32);
+	const unsigned char *d = cairo_image_surface_get_data(s);
+	int stride = cairo_image_surface_get_stride(s);
+	CHECK(((const uint32_t *)d)[0] == 0xffff0000);
+	CHECK(((const uint32_t *)(d + 19 * stride))[29] == 0xff0000ff);
+	/* As any surface: it can be drawn on, and freed. */
+	cairo_t *cr = cairo_create(s);
+	cairo_paint(cr);
+	CHECK(cairo_status(cr) == CAIRO_STATUS_SUCCESS);
+	cairo_destroy(cr);
+	cairo_surface_destroy(s);
+
+	s = decode_wait(png, DECODE_ANY, 100, decode_now() + 10000, err,
+		sizeof(err));
+	CHECK(s != NULL);
+	if (s) {
+		cairo_surface_destroy(s);
+	}
+	CHECK(!decode_wait(png, DECODE_PNG, 29, decode_now() + 10000, err,
+		sizeof(err)));
+	CHECK(strstr(err, "it is 30x20, and may be at most 29x29"));
+	CHECK(!decode_wait(text, DECODE_PNG, 100, decode_now() + 10000, err,
+		sizeof(err)));
+	CHECK(strstr(err, "not a PNG file"));
+	CHECK(!decode_wait("/no/such.png", DECODE_PNG, 100, decode_now() + 10000,
+		err, sizeof(err)));
+	CHECK(strcmp(err, "file not found") == 0);
+}
+
+int main(int argc, char *argv[]) {
+	if (argc != 4) {
+		fprintf(stderr, "Usage: %s DIR BAD_HELPER HELPER\n", argv[0]);
+		return 2;
+	}
+	snprintf(png, sizeof(png), "%s/test-decode-%d.png", argv[1], getpid());
+	snprintf(text, sizeof(text), "%s/test-decode-%d.txt", argv[1], getpid());
+	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 30,
+		20);
+	cairo_t *cr = cairo_create(s);
+	cairo_set_source_rgb(cr, 1, 0, 0);
+	cairo_paint(cr);
+	cairo_set_source_rgb(cr, 0, 0, 1);
+	cairo_rectangle(cr, 15, 10, 15, 10);
+	cairo_fill(cr);
+	cairo_destroy(cr);
+	CHECK(cairo_surface_write_to_png(s, png) == CAIRO_STATUS_SUCCESS);
+	cairo_surface_destroy(s);
+	FILE *f = fopen(text, "w");
+	fputs("this is not a picture, whatever its name", f);
+	fclose(f);
+
+	setenv("LUXAWM_DECODE", argv[2], 1);
+	test_bad_helper();
+	test_real_helper(argv[3]);
+	unlink(png);
+	unlink(text);
+	if (failures) {
+		fprintf(stderr, "%d failures\n", failures);
+		return 1;
+	}
+	printf("decode tests passed\n");
+	return 0;
+}

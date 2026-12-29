@@ -22,7 +22,8 @@
  * The most specific section wins, key by key. Image = "" means no picture,
  * just the colour. A theme may suggest a wallpaper in its own Wallpaper
  * section; the user's settings win over it. A picture that can't be read
- * leaves the colour, never black and never a crash. */
+ * leaves the colour, never black and never a crash. Pictures are decoded in
+ * the background; the monitor keeps what it shows until one is ready. */
 #ifndef LUXAWM_WALLPAPER_H
 #define LUXAWM_WALLPAPER_H
 

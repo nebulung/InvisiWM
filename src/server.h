@@ -117,6 +117,8 @@ struct luxawm_server {
 	struct wlr_scene_tree *wallpaper_tree;
 	struct wallpaper_image *wallpaper_images;
 	size_t nwallpaper_images;
+	struct wallpaper_load **wallpaper_loads; /* being decoded */
+	size_t nwallpaper_loads;
 	/* Slideshows (a folder as the Image), and the timer for crossfades. */
 	struct wallpaper_show **wallpaper_shows;
 	size_t nwallpaper_shows;

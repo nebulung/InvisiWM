@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* PNG files, read with a size check first, for themes and menu icons. */
+/* PNG files, read with a size check first, for themes and menu icons. The
+ * compositor has them read by a helper program: see decode.h. */
 #ifndef LUXAWM_PNG_H
 #define LUXAWM_PNG_H
 
@@ -12,5 +13,13 @@
  * allocate a huge picture or wait on a pipe (§19). */
 cairo_surface_t *png_load(const char *path, int max_side, char *err,
 	size_t err_len);
+
+/* The same for a file from picture_open, which is closed. */
+cairo_surface_t *png_load_fd(int fd, int max_side, char *err,
+	size_t err_len);
+
+/* Open the regular file at path to read, never waiting on a pipe; -1 with
+ * the reason in err. */
+int picture_open(const char *path, char *err, size_t err_len);
 
 #endif

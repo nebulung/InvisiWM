@@ -15,6 +15,10 @@
 cairo_surface_t *image_load(const char *path, int max_side, char *err,
 	size_t err_len);
 
+/* The same for a file from picture_open (png.h), which is closed. */
+cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
+	size_t err_len);
+
 /* Whether JPEG files can be read. */
 bool image_has_jpeg(void);
 

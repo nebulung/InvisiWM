@@ -204,7 +204,8 @@ command at startup. Set `LUXAWM_DEBUG=1` for wlroots' debug log.
 `build/luxawm-ctl help` lists what it can do. From outside the nested
 window it finds LuxaWM by itself when only one is running.
 
-`ninja -C build install` installs the program, `luxawm-ctl`, the
+`ninja -C build install` installs the program, `luxawm-ctl`, `luxawm-decode`
+(which reads pictures for LuxaWM, and must be there for it to show any), the
 system settings file, the Smoke theme and the session files below,
 under the Meson prefix (`/usr/local` by default).
 

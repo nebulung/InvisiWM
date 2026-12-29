@@ -79,7 +79,7 @@ class Client:
 
 
 class WM:
-    def __init__(self, build, config=""):
+    def __init__(self, build, config="", own_decode=False):
         self.build = build
         self.dir = tempfile.mkdtemp(prefix="luxawm-test.")
         self.config = os.path.join(self.dir, "test.conf")
@@ -95,6 +95,11 @@ class WM:
             WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
             ASAN_OPTIONS="detect_leaks=0")
         self.env = env
+        # The picture helper, for tests that put another in its place.
+        self.decode = os.path.join(self.dir, "decode")
+        if own_decode:
+            env["LUXAWM_DECODE"] = self.decode
+            self.set_decode('exec "$REAL" "$@"')
         self.log_path = os.path.join(self.dir, "log")
         with open(self.log_path, "wb") as log:
             self.proc = subprocess.Popen(
@@ -113,6 +118,14 @@ class WM:
             if name.startswith("luxawm.") and name.endswith(".sock"):
                 return name
         return None
+
+    def set_decode(self, script):
+        """Run this shell script as the picture helper from now on."""
+        with open(self.decode + ".new", "w") as f:
+            f.write("#!/bin/sh\nREAL='%s/luxawm-decode'\n%s\n" %
+                (self.build, script))
+        os.chmod(self.decode + ".new", 0o755)
+        os.rename(self.decode + ".new", self.decode)
 
     def write_config(self, text):
         with open(self.config, "w") as f:
@@ -213,9 +226,9 @@ class WM:
 TESTS = {}
 
 
-def test(config=""):
+def test(config="", own_decode=False):
     def add(run):
-        TESTS[run.__name__] = (run, config)
+        TESTS[run.__name__] = (run, config, own_decode)
         return run
     return add
 
@@ -467,8 +480,16 @@ More { Entry = "Back" Actions = "Close" Icon = "icons/x.png" }
 
 
 # ---- Wallpaper --------------------------------------------------------------
-def wallpaper_lines(wm):
+def wallpaper_lines_now(wm):
     return wm.ctl("wallpapers").splitlines()[1:]
+
+
+def wallpaper_lines(wm):
+    """Once every picture has been decoded or found unreadable."""
+    def ready():
+        lines = wallpaper_lines_now(wm)
+        return None if any("(loading)" in l for l in lines) else lines
+    return wait_for("the wallpapers to load", ready)
 
 
 # Smoke suggests no wallpaper; the default theme may.
@@ -531,6 +552,116 @@ def wallpaper(wm):
     # A mistake is a mistake like any other: nothing changes.
     wm.write_config(base + 'Wallpaper { Mode = "Zoom" }')
     wm.ctl("reload", fails=True)
+
+
+@test('General { Theme = "smoke" }\nWorkspaces { Count = "2" PopupTime = "0" }',
+    own_decode=True)
+def wallpaper_helper(wm):
+    """Pictures decoded in the background: a slow helper holds nothing up,
+    and one that fails costs the picture alone."""
+    pics = wm.dir + "/pics"
+    os.makedirs(pics)
+    for name in "abc":
+        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+            "%s/%s.png" % (pics, name))
+    base = 'Workspaces { Count = "2" PopupTime = "0" }\n' \
+        'General { Theme = "smoke" }\n'
+
+    def use(name):
+        wm.write_config(base + 'Wallpaper { Image = "pics/%s.png" }' % name)
+        wm.ctl("reload")
+
+    use("a")
+    check(wallpaper_lines(wm)[0].endswith("a.png"), "a real one")
+    # Never answers, for wallpapers only. LuxaWM must go on as if nothing.
+    pid = wm.dir + "/pid"
+    hang = '[ "$1" = any ] && echo $$ >"%s" && exec sleep 100\n' \
+        'exec "$REAL" "$@"' % pid
+    wm.set_decode(hang)
+    start = time.monotonic()
+    use("b")
+    check(wallpaper_lines_now(wm)[0].endswith("b.png (loading)"),
+        "loading: %s" % wallpaper_lines_now(wm))
+    wm.open("one")
+    wm.action("Close")
+    wait_for("one to close", lambda: not wm.windows())
+    check(time.monotonic() - start < 5, "held up by the helper")
+
+    def running():
+        with open(pid) as f:
+            try:
+                os.kill(int(f.read()), 0)
+                return True
+            except ProcessLookupError:
+                return False
+    wait_for("the helper", lambda: os.path.exists(pid) and
+        os.path.getsize(pid))
+    check(running(), "still at it")
+    # Not wanted any more: stopped, and the next one shows.
+    wm.set_decode('exec "$REAL" "$@"')
+    use("c")
+    check(not running(), "a helper nobody waits for was left running")
+    check(wallpaper_lines(wm)[0].endswith("c.png"), "c")
+    # Crashes: that picture only, and LuxaWM lives.
+    wm.set_decode('[ "$1" = any ] && kill -SEGV $$\nexec "$REAL" "$@"')
+    use("a")
+    check(wallpaper_lines(wm)[0].endswith("a.png (unreadable)"), "crash")
+    check("a.png\": it crashed luxawm-decode" in wm.log(), "logged")
+    # No helper: a reload that needs one for the theme changes nothing.
+    os.unlink(wm.decode)
+    wm.ctl("reload", fails=True)
+    check("can't run luxawm-decode: No such file" in wm.log(), "missing")
+    # Exiting with one at work leaves nothing behind.
+    os.unlink(pid)
+    wm.set_decode(hang)
+    use("b")
+    wait_for("the helper", lambda: os.path.exists(pid) and
+        os.path.getsize(pid))
+    wm.finish()
+    check(not running(), "a helper outlived LuxaWM")
+
+
+@test('General { Theme = "smoke" }', own_decode=True)
+def menu_icons_helper(wm):
+    """A helper that hangs keeps a menu for a second at most, all its icons
+    together, and it opens without them."""
+    conf = wm.dir + "/config/luxawm"
+    os.makedirs(conf)
+    lines = ""
+    for i in range(10):
+        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+            "%s/%d.png" % (conf, i))
+        lines += 'Entry = "E%d" Actions = "Close" Icon = "%d.png"\n' % (i, i)
+    write_menus(wm, "Root {\n%s}\n" % lines)
+    wm.ctl("reload")
+    wm.set_decode("exec sleep 100")
+    start = time.monotonic()
+    wm.action("ShowMenu Root")
+    took = time.monotonic() - start
+    check(0.9 < took < 3, "opened after %.1f s" % took)
+    rows = wm.ctl("popups").splitlines()[1:]
+    check(len(rows) == 10 and all(r.endswith("\tno icon") for r in rows),
+        "no icons: %s" % rows)
+    check("took too long" in wm.log(), "logged")
+    wm.ctl("menukey", "Escape")
+    wm.set_decode('exec "$REAL" "$@"')
+    wm.action("ShowMenu Root")
+    rows = wm.ctl("popups").splitlines()[1:]
+    check(all(r.endswith("\ticon") for r in rows), "back: %s" % rows)
+    wm.ctl("menukey", "Escape")
+
+
+@test('General { Theme = "nostromo" }', own_decode=True)
+def theme_helper(wm):
+    """A theme waits a few seconds for all its pictures, not for each."""
+    wm.set_decode("exec sleep 100")
+    start = time.monotonic()
+    wm.ctl("reload", fails=True)
+    took = time.monotonic() - start
+    check(4 < took < 9, "gave up after %.1f s" % took)
+    check("no time left to decode it" in wm.log(), "logged")
+    wm.set_decode('exec "$REAL" "$@"')
+    wm.ctl("reload")
 
 
 def shown_image(wm):
@@ -2693,11 +2824,11 @@ BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")
 
 
 def run_test(build, name):
-    run, config = TESTS[name]
+    run, config, own_decode = TESTS[name]
     wm = None
     error = None
     try:
-        wm = WM(build, config)
+        wm = WM(build, config, own_decode)
         run(wm)
         if wm.proc.returncode is None:
             wm.finish()

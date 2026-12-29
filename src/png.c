@@ -15,21 +15,31 @@ static cairo_status_t read_png(void *closure, unsigned char *data,
 		CAIRO_STATUS_SUCCESS : CAIRO_STATUS_READ_ERROR;
 }
 
-cairo_surface_t *png_load(const char *path, int max_side, char *err,
-		size_t err_len) {
+int picture_open(const char *path, char *err, size_t err_len) {
 	/* Non-blocking, so opening a FIFO doesn't wait for a writer. */
 	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
 	if (fd < 0) {
 		snprintf(err, err_len, "%s", errno == ENOENT ? "file not found" :
 			strerror(errno));
-		return NULL;
+		return -1;
 	}
 	struct stat st;
 	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
 		snprintf(err, err_len, "not a file");
 		close(fd);
-		return NULL;
+		return -1;
 	}
+	return fd;
+}
+
+cairo_surface_t *png_load(const char *path, int max_side, char *err,
+		size_t err_len) {
+	int fd = picture_open(path, err, err_len);
+	return fd < 0 ? NULL : png_load_fd(fd, max_side, err, err_len);
+}
+
+cairo_surface_t *png_load_fd(int fd, int max_side, char *err,
+		size_t err_len) {
 	FILE *f = fdopen(fd, "rb");
 	if (!f) {
 		snprintf(err, err_len, "%s", strerror(errno));

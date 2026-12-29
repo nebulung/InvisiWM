@@ -6,6 +6,10 @@
  * doesn't stay in memory; one that can't be read is remembered until the
  * next reload, to log it once.
  *
+ * Pictures are decoded by a helper program (decode.h), in the background:
+ * until one is ready the monitor keeps what it shows, or the colour if that
+ * is nothing yet.
+ *
  * A folder as the Image is a slideshow: one timer per folder and timing,
  * so monitors showing the same one change together. A change from the
  * timer crossfades: the old buffer stays in a node under the new one while
@@ -24,7 +28,7 @@
 #include <wlr/util/log.h>
 #include "blur_math.h"
 #include "cairo_buffer.h"
-#include "image.h"
+#include "decode.h"
 #include "server.h"
 #include "wallpaper.h"
 
@@ -33,9 +37,18 @@ struct wallpaper_image {
 	cairo_surface_t *surface; /* NULL: it couldn't be read */
 };
 
+/* A picture being decoded. */
+struct wallpaper_load {
+	struct luxawm_server *server;
+	char *path;
+	struct decode_job *job;
+	struct wl_event_source *readable, *timer;
+	bool wanted;  /* a monitor waits for it */
+};
+
 /* What a drawn buffer shows, to find it again. */
 struct wallpaper_drawn {
-	char key[4200];
+	char key[4200];  /* "": from before a reload, kept while it's shown */
 	struct wlr_buffer *buffer;
 	uint64_t used;
 	struct wlr_buffer *blurred;  /* a small blurred copy; NULL: none yet */
@@ -46,6 +59,8 @@ struct wallpaper_output {
 	struct wlr_scene_buffer *node;
 	struct wlr_scene_buffer *old;  /* under node while a crossfade runs */
 	int64_t fade_start, fade_ms;   /* fade_ms 0: no crossfade running */
+	bool waiting;                  /* for its picture to be decoded */
+	double waiting_fade;           /* how to show it then */
 	struct wallpaper_drawn drawn[WALLPAPER_KEEP];
 };
 
@@ -55,12 +70,21 @@ struct wallpaper_show {
 	double interval, fade;
 	enum wallpaper_order order;
 	char *current;  /* a full path; NULL: nothing readable in the folder */
+	int tries;      /* unreadable pictures passed over since the last change */
 	struct wl_event_source *timer;
 };
 
 /* A folder holds at most this many pictures for a slideshow. */
 #define SHOW_MAX_FILES 10000
+/* At each change, at most this many unreadable ones are passed over. */
+#define SHOW_MAX_TRIES 8
 #define FADE_TICK_MS 16
+/* How long the helper program may take over a picture: its CPU time in
+ * seconds, and in all in ms. */
+#define LOAD_CPU_SECONDS 20
+#define LOAD_TIMEOUT 30000
+/* For arrange: a picture came in; show it to those waiting for it. */
+#define FADE_AS_ASKED -1
 
 static uint64_t use_count;
 
@@ -89,16 +113,22 @@ static bool is_folder(const char *path) {
 	return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-static cairo_surface_t *get_image(struct luxawm_server *server,
+static void arrange(struct luxawm_server *server, double fade);
+
+/* The entry for a picture decoded or found unreadable, or NULL. */
+static struct wallpaper_image *find_image(struct luxawm_server *server,
 		const char *path) {
 	for (size_t i = 0; i < server->nwallpaper_images; i++) {
 		if (strcmp(server->wallpaper_images[i].path, path) == 0) {
-			return server->wallpaper_images[i].surface;
+			return &server->wallpaper_images[i];
 		}
 	}
-	char err[256];
-	cairo_surface_t *s = image_load(path, WALLPAPER_MAX_SIDE, err,
-		sizeof(err));
+	return NULL;
+}
+
+/* Keep what came of a picture: s, or NULL and why. */
+static void add_image(struct luxawm_server *server, const char *path,
+		cairo_surface_t *s, const char *err) {
 	if (!s) {
 		wlr_log(WLR_ERROR, "Wallpaper \"%s\": %s; showing the colour "
 			"instead", path, err);
@@ -107,7 +137,104 @@ static cairo_surface_t *get_image(struct luxawm_server *server,
 		(server->nwallpaper_images + 1) * sizeof(*server->wallpaper_images));
 	server->wallpaper_images[server->nwallpaper_images++] =
 		(struct wallpaper_image){ strdup(path), s };
+}
+
+static struct wallpaper_load *find_load(struct luxawm_server *server,
+		const char *path) {
+	for (size_t i = 0; i < server->nwallpaper_loads; i++) {
+		if (strcmp(server->wallpaper_loads[i]->path, path) == 0) {
+			return server->wallpaper_loads[i];
+		}
+	}
+	return NULL;
+}
+
+/* End ld. The picture, if it was ready. */
+static cairo_surface_t *load_end(struct wallpaper_load *ld, char *err,
+		size_t err_len) {
+	struct luxawm_server *server = ld->server;
+	for (size_t i = 0; i < server->nwallpaper_loads; i++) {
+		if (server->wallpaper_loads[i] == ld) {
+			server->wallpaper_loads[i] =
+				server->wallpaper_loads[--server->nwallpaper_loads];
+			break;
+		}
+	}
+	if (server->nwallpaper_loads == 0) {
+		free(server->wallpaper_loads);
+		server->wallpaper_loads = NULL;
+	}
+	wl_event_source_remove(ld->readable);
+	wl_event_source_remove(ld->timer);
+	cairo_surface_t *s = decode_finish(ld->job, err, err_len);
+	free(ld->path);
+	free(ld);
 	return s;
+}
+
+static void load_done(struct wallpaper_load *ld) {
+	struct luxawm_server *server = ld->server;
+	char *path = strdup(ld->path), err[256];
+	cairo_surface_t *s = load_end(ld, err, sizeof(err));
+	add_image(server, path, s, err);
+	free(path);
+	arrange(server, FADE_AS_ASKED);
+}
+
+static int load_readable(int fd, uint32_t mask, void *data) {
+	struct wallpaper_load *ld = data;
+	if (decode_read(ld->job)) {
+		load_done(ld);
+	}
+	return 0;
+}
+
+static int load_timeout(void *data) {
+	load_done(data);
+	return 0;
+}
+
+/* Have a picture decoded, if it isn't being already. False if that can't
+ * start: the picture then counts as unreadable. */
+static bool load_image(struct luxawm_server *server, const char *path) {
+	struct wallpaper_load *ld = find_load(server, path);
+	if (ld) {
+		ld->wanted = true;
+		return true;
+	}
+	char err[256];
+	struct decode_job *job = decode_start(path, DECODE_ANY,
+		WALLPAPER_MAX_SIDE, LOAD_CPU_SECONDS, err, sizeof(err));
+	if (!job) {
+		add_image(server, path, NULL, err);
+		return false;
+	}
+	ld = calloc(1, sizeof(*ld));
+	*ld = (struct wallpaper_load){ .server = server, .path = strdup(path),
+		.job = job, .wanted = true };
+	struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
+	ld->readable = wl_event_loop_add_fd(loop, decode_fd(job),
+		WL_EVENT_READABLE, load_readable, ld);
+	ld->timer = wl_event_loop_add_timer(loop, load_timeout, ld);
+	wl_event_source_timer_update(ld->timer, LOAD_TIMEOUT);
+	server->wallpaper_loads = realloc(server->wallpaper_loads,
+		(server->nwallpaper_loads + 1) * sizeof(*server->wallpaper_loads));
+	server->wallpaper_loads[server->nwallpaper_loads++] = ld;
+	return true;
+}
+
+/* Stop decoding what no monitor waits for any more, or everything. */
+static void drop_loads(struct luxawm_server *server, bool wanted_too) {
+	for (size_t i = server->nwallpaper_loads; i-- > 0;) {
+		struct wallpaper_load *ld = server->wallpaper_loads[i];
+		if (wanted_too || !ld->wanted) {
+			char err[256];
+			cairo_surface_t *s = load_end(ld, err, sizeof(err));
+			if (s) {
+				cairo_surface_destroy(s);
+			}
+		}
+	}
 }
 
 /* Let go of the pictures decoded, keeping the ones that failed. */
@@ -132,12 +259,8 @@ static void drop_images(struct luxawm_server *server, bool failed_too) {
 }
 
 static bool failed(struct luxawm_server *server, const char *path) {
-	for (size_t i = 0; i < server->nwallpaper_images; i++) {
-		if (strcmp(server->wallpaper_images[i].path, path) == 0) {
-			return !server->wallpaper_images[i].surface;
-		}
-	}
-	return false;
+	struct wallpaper_image *im = find_image(server, path);
+	return im && !im->surface;
 }
 
 static int by_name(const void *a, const void *b) {
@@ -216,10 +339,9 @@ static void show_advance(struct wallpaper_show *sh) {
 	free(files);
 }
 
-static void arrange(struct luxawm_server *server, double fade);
-
 static int show_tick(void *data) {
 	struct wallpaper_show *sh = data;
+	sh->tries = 0;
 	show_advance(sh);
 	wl_event_source_timer_update(sh->timer, (int)(sh->interval * 1000));
 	arrange(sh->server, sh->fade);
@@ -316,9 +438,10 @@ static struct wlr_buffer *draw(struct luxawm_server *server, int w, int h,
 	cairo_t *cr = cairo_create(s);
 	cairo_set_source_rgb(cr, p->colour.r, p->colour.g, p->colour.b);
 	cairo_paint(cr);
-	cairo_surface_t *img = p->image ? get_image(server, p->image) : NULL;
-	if (img) {
-		paint_image(cr, img, w, h, p);
+	struct wallpaper_image *im = p->image ? find_image(server, p->image) :
+		NULL;
+	if (im && im->surface) {
+		paint_image(cr, im->surface, w, h, p);
 	}
 	cairo_destroy(cr);
 	struct wlr_buffer *b = buffer_from_cairo(s);
@@ -326,21 +449,35 @@ static struct wlr_buffer *draw(struct luxawm_server *server, int w, int h,
 	return b;
 }
 
+static void drop_drawn(struct wallpaper_drawn *d) {
+	if (d->buffer) {
+		wlr_buffer_drop(d->buffer);
+	}
+	if (d->blurred) {
+		wlr_buffer_drop(d->blurred);
+	}
+	*d = (struct wallpaper_drawn){0};
+}
+
+/* Forget what was drawn. The buffer on screen stays, for the glass over it
+ * to blur, but is never taken for a new one. */
 static void forget_drawn(struct wallpaper_output *wo) {
 	for (int i = 0; i < WALLPAPER_KEEP; i++) {
-		if (wo->drawn[i].buffer) {
-			wlr_buffer_drop(wo->drawn[i].buffer);
+		struct wallpaper_drawn *d = &wo->drawn[i];
+		if (d->buffer && d->buffer == wo->node->buffer) {
+			d->key[0] = '\0';
+			d->used = 0;
+		} else {
+			drop_drawn(d);
 		}
-		if (wo->drawn[i].blurred) {
-			wlr_buffer_drop(wo->drawn[i].blurred);
-		}
-		wo->drawn[i] = (struct wallpaper_drawn){0};
 	}
 }
 
+/* The buffer drawn earlier for these, or a new one. draw_it false: NULL
+ * instead of a new one. */
 static struct wlr_buffer *find_or_draw(struct luxawm_server *server,
 		struct wallpaper_output *wo, int w, int h,
-		const struct wallpaper_props *p) {
+		const struct wallpaper_props *p, bool draw_it) {
 	char key[sizeof(wo->drawn[0].key)];
 	snprintf(key, sizeof(key), "%dx%d %d %.4f %.4f %.4f %.4f %.4f %s", w, h,
 		(int)p->mode, p->focus[0], p->focus[1], p->colour.r, p->colour.g,
@@ -352,24 +489,39 @@ static struct wlr_buffer *find_or_draw(struct luxawm_server *server,
 			d->used = ++use_count;
 			return d->buffer;
 		}
-		if (!d->buffer || d->used < slot->used) {
+		if (slot->buffer && (!d->buffer || d->used < slot->used)) {
 			slot = d;
 		}
-		if (!slot->buffer) {
-			break;
-		}
 	}
-	if (slot->buffer) {
-		wlr_buffer_drop(slot->buffer);
+	if (!draw_it) {
+		return NULL;
 	}
-	if (slot->blurred) {
-		wlr_buffer_drop(slot->blurred);
-		slot->blurred = NULL;
-	}
+	drop_drawn(slot);
 	slot->buffer = draw(server, w, h, p);
 	snprintf(slot->key, sizeof(slot->key), "%s", key);
 	slot->used = ++use_count;
 	return slot->buffer;
+}
+
+/* What monitor wo is to show, or NULL if its picture is still being
+ * decoded. A slideshow's picture that can't be read is passed over. */
+static struct wlr_buffer *get_buffer(struct luxawm_server *server,
+		struct wallpaper_output *wo, int w, int h,
+		struct wallpaper_props *p, struct wallpaper_show *show) {
+	while (true) {
+		if (show && p->image && failed(server, p->image) &&
+				show->tries < SHOW_MAX_TRIES) {
+			show->tries++;
+			show_advance(show);
+			p->image = show->current;
+			continue;
+		}
+		bool ready = !p->image || find_image(server, p->image);
+		struct wlr_buffer *b = find_or_draw(server, wo, w, h, p, ready);
+		if (b || load_image(server, p->image)) {
+			return b;
+		}
+	}
 }
 
 static void end_fade(struct wallpaper_output *wo) {
@@ -452,6 +604,9 @@ static const char *picture(struct luxawm_server *server,
 }
 
 static void arrange(struct luxawm_server *server, double fade) {
+	for (size_t i = 0; i < server->nwallpaper_loads; i++) {
+		server->wallpaper_loads[i]->wanted = false;
+	}
 	struct luxawm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wlr_box box;
@@ -462,8 +617,12 @@ static void arrange(struct luxawm_server *server, double fade) {
 			if (wo) {
 				end_fade(wo);
 				wlr_scene_node_set_enabled(&wo->node->node, false);
+				wo->waiting = false;
 			}
 			continue;
+		}
+		if (fade == FADE_AS_ASKED && (!wo || !wo->waiting)) {
+			continue; /* has what it wants; let a crossfade run on */
 		}
 		if (!wo) {
 			wo = output->wallpaper = calloc(1, sizeof(*wo));
@@ -476,21 +635,28 @@ static void arrange(struct luxawm_server *server, double fade) {
 			output->wlr_output->name, server->workspace);
 		struct wallpaper_show *show;
 		p.image = picture(server, &p, &show);
-		struct wlr_buffer *b = find_or_draw(server, wo, w, h, &p);
-		/* A slideshow picture that won't read: on to the next, which
-		 * passes over it from now on. */
-		for (int tries = 0; show && p.image && failed(server, p.image) &&
-				tries < 8; tries++) {
-			show_advance(show);
-			p.image = show->current;
-			b = find_or_draw(server, wo, w, h, &p);
+		struct wlr_buffer *b = get_buffer(server, wo, w, h, &p, show);
+		double how = fade == FADE_AS_ASKED ? wo->waiting_fade : fade;
+		wo->waiting = !b;
+		wo->waiting_fade = how;
+		if (!b && !wo->node->buffer) {
+			p.image = NULL;
+			b = find_or_draw(server, wo, w, h, &p, true);
 		}
 		wlr_scene_buffer_set_dest_size(wo->node, box.width, box.height);
 		wlr_scene_node_set_position(&wo->node->node, box.x, box.y);
-		show_buffer(server, wo, b, fade, &box);
+		if (b) {
+			show_buffer(server, wo, b, how, &box);
+			for (int i = 0; i < WALLPAPER_KEEP; i++) {
+				if (!wo->drawn[i].key[0] && wo->drawn[i].buffer != b) {
+					drop_drawn(&wo->drawn[i]); /* from before a reload */
+				}
+			}
+		}
 		wlr_scene_node_set_enabled(&wo->node->node, true);
 	}
 	drop_images(server, false);
+	drop_loads(server, false);
 }
 
 /* A copy of src shrunk by a whole factor and blurred, radius in src's
@@ -561,6 +727,7 @@ void wallpaper_arrange(struct luxawm_server *server) {
 }
 
 void wallpaper_reload(struct luxawm_server *server) {
+	drop_loads(server, true);
 	drop_images(server, true);
 	drop_shows(server);
 	struct luxawm_output *output;
@@ -577,6 +744,7 @@ void wallpaper_finish(struct luxawm_server *server) {
 	wl_list_for_each(output, &server->outputs, link) {
 		wallpaper_output_gone(output);
 	}
+	drop_loads(server, true);
 	drop_images(server, true);
 	drop_shows(server);
 	if (server->wallpaper_fade_timer) {
@@ -594,7 +762,9 @@ void wallpaper_output_gone(struct luxawm_output *output) {
 	if (wo->old) {
 		wlr_scene_node_destroy(&wo->old->node);
 	}
-	forget_drawn(wo);
+	for (int i = 0; i < WALLPAPER_KEEP; i++) {
+		drop_drawn(&wo->drawn[i]);
+	}
 	free(wo);
 	output->wallpaper = NULL;
 }
@@ -615,6 +785,7 @@ size_t wallpaper_describe(struct luxawm_server *server,
 		"image=%s%s%s", output->wlr_output->name,
 		wallpaper_mode_names[p.mode], (int)lround(p.colour.r * 255),
 		(int)lround(p.colour.g * 255), (int)lround(p.colour.b * 255),
-		p.image ? p.image : "none", p.image && !shown ? " (unreadable)" : "",
+		p.image ? p.image : "none", p.image && !shown ? " (unreadable)" :
+		p.image && find_load(server, p.image) ? " (loading)" : "",
 		extra);
 }

@@ -134,6 +134,14 @@ pointer_constraints_header = custom_target('pointer-constraints-unstable-v1-prot
 conf_lib = static_library('conf', 'src/conf.c')
 theme_lib = static_library('theme', ['src/theme.c', 'src/png.c', 'src/image.c'],
   dependencies: [cairo, m, jpeg], link_with: conf_lib)
+# Pictures read by a separate program, luxawm-decode (src/decode.h).
+installed_decode = get_option('prefix') / get_option('libexecdir') / 'luxawm-decode'
+decode_lib = static_library('decode', 'src/decode.c',
+  c_args: '-DLUXAWM_INSTALLED_DECODE="@0@"'.format(installed_decode),
+  dependencies: cairo, link_with: theme_lib)
+luxawm_decode = executable('luxawm-decode', 'tools/luxawm-decode.c',
+  dependencies: cairo, link_with: theme_lib, install: true,
+  install_dir: get_option('libexecdir'))
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
 # The start menu's icons, a part of the bar.
 icons_lib = static_library('icons', 'bar/icons.c',
@@ -156,7 +164,7 @@ luxawm = executable('luxawm',
    output_power_header, pointer_constraints_header, glass_header, glass_code],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
-  link_with: [conf_lib, action_lib, settings_lib, theme_lib, parts_lib, menu_lib, ctl_request_lib],
+  link_with: [conf_lib, action_lib, settings_lib, theme_lib, decode_lib, parts_lib, menu_lib, ctl_request_lib],
   install: true,
 )
 
@@ -208,6 +216,13 @@ test('icons', executable('test_icons', 'tests/test_icons.c',
 test('image', executable('test_image', 'tests/test_image.c',
     dependencies: [cairo, jpeg], link_with: theme_lib),
   args: [meson.current_build_dir()])
+
+# Against a helper that misbehaves on purpose, then the real one.
+test_decode_helper = executable('test_decode_helper',
+  'tests/decode_helper.c', dependencies: cairo)
+test('decode', executable('test_decode', 'tests/test_decode.c',
+    dependencies: cairo, link_with: decode_lib),
+  args: [meson.current_build_dir(), test_decode_helper, luxawm_decode])
 
 test('blur', executable('test_blur', ['tests/test_blur.c', 'src/blur_math.c'],
   dependencies: pixman))
@@ -283,7 +298,7 @@ foreach name : run_command(python3, test_wm, '--list',
     check: true).stdout().split()
   test('wm ' + name, python3,
     args: [test_wm, meson.current_build_dir(), name],
-    depends: [luxawm, luxawm_ctl, luxawm_bar, test_client, test_xclient],
+    depends: [luxawm, luxawm_decode, luxawm_ctl, luxawm_bar, test_client, test_xclient],
     suite: 'wm')
 endforeach
 

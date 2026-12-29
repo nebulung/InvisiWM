@@ -143,16 +143,15 @@ static cairo_surface_t *load_jpeg(FILE *f, int max_side, char *err,
 
 cairo_surface_t *image_load(const char *path, int max_side, char *err,
 		size_t err_len) {
-	/* Non-blocking, so opening a FIFO doesn't wait for a writer. */
-	int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-	if (fd < 0) {
-		snprintf(err, err_len, "%s", errno == ENOENT ? "file not found" :
-			strerror(errno));
-		return NULL;
-	}
+	int fd = picture_open(path, err, err_len);
+	return fd < 0 ? NULL : image_load_fd(fd, max_side, err, err_len);
+}
+
+cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
+		size_t err_len) {
 	struct stat st;
-	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-		snprintf(err, err_len, "not a file");
+	if (fstat(fd, &st) != 0) {
+		snprintf(err, err_len, "%s", strerror(errno));
 		close(fd);
 		return NULL;
 	}
@@ -182,10 +181,11 @@ cairo_surface_t *image_load(const char *path, int max_side, char *err,
 		return NULL;
 #endif
 	}
-	close(fd);
-	if (got == 3 && head[0] == 0x89 && head[1] == 'P' && head[2] == 'N') {
-		return png_load(path, max_side, err, err_len);
+	if (got == 3 && head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' &&
+			lseek(fd, 0, SEEK_SET) == 0) {
+		return png_load_fd(fd, max_side, err, err_len);
 	}
+	close(fd);
 	snprintf(err, err_len, "not a PNG%s file", image_has_jpeg() ?
 		" or JPEG" : "");
 	return NULL;

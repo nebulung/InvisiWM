@@ -354,6 +354,13 @@ struct theme {
 	} wallpaper;
 };
 
+/* What reads a theme's PNGs: png_load (png.h), which decodes them here,
+ * unless another is set. The compositor sets one that has a helper program
+ * decode them. */
+typedef cairo_surface_t *(*theme_image_fn)(const char *path, int max_side,
+	char *err, size_t err_len);
+void theme_set_image_loader(theme_image_fn fn);
+
 /* The plain built-in theme. */
 struct theme *theme_builtin(void);
 

@@ -11,8 +11,8 @@ is newer.
 Stitch runs LuxaWM on the Mint laptop. The wallpaper, the menu and the
 systembar all work there, and so do `grim` screenshots. Section G of
 `docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done, and so
-is milestone Y, the systembar's start menu, and milestone P, the port to
-wlroots 0.19. Next is milestone H.
+is milestone Y, the systembar's start menu, milestone P, the port to
+wlroots 0.19, and milestone H, the rest of §19.
 
 Done and green in CI on `46431b2`:
 
@@ -45,7 +45,7 @@ Done and green in CI on `46431b2`:
 - Shadows.
 - Anything since the port to wlroots 0.19: the DRM session, the lock screen
   and blur first. The laptop has an older wlroots, so it can't run the current
-  build as it is (Stitch, 2026-12-29). This doesn't hold up milestone H.
+  build as it is (Stitch, 2026-12-29).
 - The start menu: driven with a real pointer and keys in a nested X server
   only.
 
@@ -106,13 +106,21 @@ Done and green in CI on `46431b2`:
   print without end, print junk or crash, and exiting while one runs
   (`menu_pipe*` in `tests/wm/test_wm.py`). At most 20 mistakes are logged each
   time a command runs.
-- **Milestone H, still ahead:** step 3, the main work:
-  decode pictures in a small helper program with memory and CPU limits and a
-  deadline, handing back pixels in shared memory; wallpapers in the
-  background, theme pictures and menu icons with a short wait; never decode in
-  the compositor instead. The bar is its own process and stays as it is.
+- **Picture helper (H, step 3), done Dec 29:** `tools/luxawm-decode.c`, run
+  once per picture by `src/decode.c`. The file comes in already open, the
+  pixels go back in sealed shared memory. Wallpapers load in the background
+  (30 s at most; `luxawm-ctl wallpapers` says `(loading)`); theme pictures
+  share 5 s (10 s at the start), an open menu's icons 1 s. No helper, no
+  pictures: nothing falls back to decoding in the compositor. The bar decodes
+  its own, as before. Those deadlines are what stop a busy helper: Linux does
+  not reliably act on its CPU limit (seen on 7.0 in a VM). `LUXAWM_DECODE`
+  puts another program in its place, for tests. A Nostromo reload takes about 0.2 s, up from 0.04 s; scaling an 8K
+  wallpaper to the monitor is still done in the compositor, about 0.1 s.
+- **X11 windows that never showed, fixed Dec 29** (`c0ceb42`): wlroots doesn't
+  map a window whose picture came before it was paired; `handle_associate` in
+  `src/xwayland.c` does. The `xwayland` test failed now and then for it.
 - **The Mint VM freezes** for 4 to 5 s now and then (seen Dec 29, VirtualBox).
-  A test there that counts wall time can fail for that alone.
+  A test there that counts wall time can fail for that alone; `ctl` does.
 - **Bar problems seen on the laptop** (clipped Menu button, wide workspace
   buttons, task button showing "foot"): fixed, Stitch says (2026-12-29).
 
@@ -159,7 +167,8 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/menu.c`, `src/menu_ui.c`, `src/dialog.c`, `src/popup.c` | Menus, dialogs, popups |
 | `src/choices.c` | Picks made from the menus, kept in `choices.conf` |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
-| `src/png.c`, `src/image.c` | Image loading |
+| `src/decode.c`, `tools/luxawm-decode.c` | Pictures decoded in a helper program |
+| `src/png.c`, `src/image.c` | Image loading, for the helper and the bar |
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
@@ -194,6 +203,6 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull. Read HANDOFF.md, and milestone H and §19 in
-> docs/feature-plan.md. Do step 2 of milestone H, then show me a short design
-> for the picture helper (step 3) before you build it.
+> Run git pull and read HANDOFF.md. Milestone H is done. Find out why
+> `wm live_blur` fails, fix it, then tell me what is left in
+> docs/feature-plan.md.
