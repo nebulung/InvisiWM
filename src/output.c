@@ -177,6 +177,7 @@ void layout_change(struct wl_listener *listener, void *data) {
 	layers_arrange(server);
 	wallpaper_arrange(server);
 	views_refit(server);
+	menu_pinned_reload(server);
 	if (server->monitor_hook_timer) {
 		wl_event_source_timer_update(server->monitor_hook_timer, 200);
 	}

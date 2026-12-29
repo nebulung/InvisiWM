@@ -20,9 +20,12 @@ the scripts below for those.
 ## By eye: the nested scripts
 
 These print what happened, with the wanted result beside it in some places.
-**They don't pass or fail by themselves**, so `meson test` doesn't run them. The exception is `tabs-drag.sh`, which exits
-1 if a check fails; it needs a display, so `meson test` leaves it out too.
+**They don't pass or fail by themselves**, so `meson test` doesn't run them. The exceptions are `tabs-drag.sh` and `menu-pin.sh`, which
+exit 1 if a check fails; they need a display, so `meson test` leaves them out too.
 
+- `menu-pin.sh BUILD N`: pinned menus, with a real pointer. It checks itself
+  and exits 1 if something fails. `xpointer.py` moves the pointer and clicks,
+  through the X server's own test extension.
 - `client.c`: a scripted Wayland client, built as `build/test_client`. It takes
   its title as an argument, reads commands on stdin and prints events. Commands:
   `map`, `draw`, `unmap`, `rewin HIDE`, `repop X Y`, `min`, `max`, `full`, `popup X Y`,

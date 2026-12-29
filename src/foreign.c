@@ -141,6 +141,7 @@ static void sync_idle(void *data) {
 	server->foreign_idle = NULL;
 	/* The bar, and anything else watching the control socket. */
 	ctl_broadcast(server->ctl, "changed\n");
+	menu_pinned_refresh(server);
 	/* What is shown changed, so which idle inhibitors count may have. */
 	idle_update(server);
 	struct view *focused = focused_view(server);

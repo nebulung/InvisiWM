@@ -328,6 +328,7 @@ static void set_builtin_wallpaper(struct theme *t) {
 struct loader;
 static void load_wallpaper(struct loader *ld);
 static void load_gtk(struct loader *ld);
+static void load_menu_title(struct loader *ld, struct theme *t);
 static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
 
@@ -344,6 +345,7 @@ struct theme *theme_builtin(void) {
 	t->dialog.title_font = strdup("Sans Bold 10");
 	use_builtin_frame(t);
 	set_builtin_wallpaper(t);
+	load_menu_title(NULL, t);
 	load_bar(NULL, t);
 	load_start_menu(NULL, t);
 	return t;
@@ -362,7 +364,8 @@ void theme_destroy(struct theme *t) {
 	struct theme_look *looks[] = {&t->popup.look, &t->popup.item.look,
 		&t->popup.selected.look, &t->popup.cell, &t->popup.current_cell,
 		&t->menu.look, &t->menu.item.look, &t->menu.selected.look,
-		&t->menu.title.look, &t->menu.separator.look,
+		&t->menu.title.look, &t->menu.title_hover.look,
+		&t->menu.separator.look,
 		&t->dialog.look, &t->dialog.title.look, &t->dialog.input.look,
 		&t->dialog.item.look, &t->dialog.selected.look,
 		&t->bar.look, &t->bar.start.look, &t->bar.start_hover.look,
@@ -396,6 +399,7 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.title_font);
 	free(t->menu.arrow);
 	free(t->menu.mark);
+	free(t->menu.close);
 	free(t->dialog.font);
 	free(t->dialog.title_font);
 	free(t->bar.font);
@@ -823,6 +827,9 @@ static const char *const known_keys[][16] = {
 	{"Menu.Selected", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Menu.Title", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
+		"Close",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Menu.Title.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Menu.Separator", "Picture", "Slice", "Fill", "Padding", "Text",
 		"Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -1607,6 +1614,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	get_look(&ld, "Popup.CurrentCell", &t->popup.current_cell);
 	load_menu(&ld);
 	load_dialog(&ld);
+	load_menu_title(&ld, t);
 	load_bar(&ld, t);
 	load_start_menu(&ld, t);
 	widen_resize_zones(t);
@@ -1652,6 +1660,15 @@ static char *get_label(struct loader *ld, const char *section,
 		e = NULL;
 	}
 	return strdup(e ? e->value : otherwise);
+}
+
+/* The parts of a menu's title that answer to the pointer. After load_menu.
+ * ld is NULL for the built-in theme. */
+static void load_menu_title(struct loader *ld, struct theme *t) {
+	const struct theme_bar_item title = {t->menu.title.look,
+		t->menu.title_padding, t->menu.title.text, false};
+	get_hover(ld, "Menu.Title.Hover", &title, &t->menu.title_hover);
+	t->menu.close = get_label(ld, "Menu.Title", "Close", "\u00d7");
 }
 
 /* After load_menu. ld is NULL for the built-in theme. */

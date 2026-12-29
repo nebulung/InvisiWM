@@ -370,7 +370,8 @@ the current theme in the Themes menu, ends in `Mark`.
 | `Menu` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Arrow Mark Overlap Underline IconSize` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, mark `✓`, overlap 1, underline yes, icon size 16 |
 | `Menu.Item` (a line) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the line, padding `12 4 12 4`, the popup's text colour |
 | `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the popup's selected colours |
-| `Menu.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3` |
+| `Menu.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text Close` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3`; `Close`, the mark that closes a pinned menu, `×` |
+| `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the title, tinted with its text colour |
 | `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | a line 1 px high in `#ffffff33`, padding `6 4 6 4`, text as the title's |
 
 - `Arrow` and `Mark` are text, up to 32 bytes each, so any character in the menu font works

@@ -466,7 +466,8 @@ More { Entry = "Back" Actions = "Close" Icon = "icons/x.png" }
 """ % conf)
     wm.ctl("reload")
     wm.action("ShowMenu Root")
-    rows = wm.ctl("popups").splitlines()[1:]
+    rows = [l for l in wm.ctl("popups").splitlines()[1:]
+        if "\tbox\t" not in l]
     marks = [l.split("\t")[5] if l.count("\t") > 4 else None for l in rows]
     check(marks == ["icon", "no icon", "no icon", "no icon", "icon", None],
         "which icons were drawn: %s" % marks)
@@ -641,14 +642,16 @@ def menu_icons_helper(wm):
     wm.action("ShowMenu Root")
     took = time.monotonic() - start
     check(0.9 < took < 3, "opened after %.1f s" % took)
-    rows = wm.ctl("popups").splitlines()[1:]
+    rows = [l for l in wm.ctl("popups").splitlines()[1:]
+        if "\tbox\t" not in l]
     check(len(rows) == 10 and all(r.endswith("\tno icon") for r in rows),
         "no icons: %s" % rows)
     check("took too long" in wm.log(), "logged")
     wm.ctl("menukey", "Escape")
     wm.set_decode('exec "$REAL" "$@"')
     wm.action("ShowMenu Root")
-    rows = wm.ctl("popups").splitlines()[1:]
+    rows = [l for l in wm.ctl("popups").splitlines()[1:]
+        if "\tbox\t" not in l]
     check(all(r.endswith("\ticon") for r in rows), "back: %s" % rows)
     wm.ctl("menukey", "Escape")
 
@@ -2628,6 +2631,67 @@ Shadow { Radius = "%d" Colour = "#000000" Offset = "0 0" }''' % radius)
     check(screenshot(wm)[2](x - 2, y + h // 2) == back,
         "no shadow where the theme has none")
     keys(wm, "Escape")
+
+
+def pinned_menus(wm):
+    """The pinned menus' lines by name."""
+    menus, name = {}, None
+    for line in wm.ctl("popups").splitlines():
+        f = line.split("\t")
+        if f[0] == "pinned" and f[2] == "menu":
+            name = f[3]
+            menus[name] = []
+        elif f[0] == "pinned":
+            menus[name].append(f[3])
+    return menus
+
+
+@test()
+def menu_pin(wm):
+    """Insert pins a menu, which stays, up to date, and lets go of the
+    keyboard; Insert in the same menu again closes it."""
+    write_menus(wm, """Mine { Title = "Mine"  Entry = "One" Actions = "Lower"
+    Submenu = "Sub" Menu = "Sub"
+    Pipe = "Piped" Command = "echo 'Entry = \\"P\\" Actions = \\"Lower\\"'" }
+Sub { Entry = "Two" Actions = "Lower" }""")
+    wm.ctl("reload")
+    wm.action("ShowMenu Windows")
+    keys(wm, "Insert")
+    check(not menu_rows(wm), "no menu is left open")
+    check(pinned_menus(wm) == {"Windows": ["No windows"]}, "it is pinned: %s" %
+        pinned_menus(wm))
+    one = wm.open("one")
+    wm.expect_focus("one", "a menu pinned")
+    wait_for("its line for one", lambda:
+        pinned_menus(wm) == {"Windows": ["one"]})
+    # Submenus, a pipe menu's too, and more than one.
+    wm.action("ShowMenu Mine")
+    keys(wm, "Down", "Right", "Insert")
+    check(not menu_rows(wm), "the menu it was torn off is closed")
+    wm.action("ShowMenu Mine")
+    keys(wm, "End", "Right")
+    wait_for("the pipe menu", lambda: any(r[0] == 2 for r in menu_rows(wm)))
+    keys(wm, "Insert")
+    want = {"Windows": ["one"], "Sub": ["Two"], "": ["P"]}
+    check(pinned_menus(wm) == want, "three pinned: %s" % pinned_menus(wm))
+    wm.ctl("reload")
+    check(pinned_menus(wm) == want, "after a reload: %s" % pinned_menus(wm))
+    # A window's own menu goes with it.
+    wm.action("ShowMenu Window")
+    keys(wm, "Insert")
+    check("Window" in pinned_menus(wm), "the window's menu")
+    one.quit()
+    wait_for("one's menu to go", lambda: "Window" not in pinned_menus(wm))
+    wait_for("its line to go", lambda:
+        pinned_menus(wm)["Windows"] == ["No windows"])
+    # The same menu again, and Insert: closed. And one no longer in menu.conf.
+    wm.action("ShowMenu Windows")
+    keys(wm, "Insert")
+    write_menus(wm, 'Mine { Entry = "One" Actions = "Lower" }')
+    wm.ctl("reload")
+    check(pinned_menus(wm) == {"": ["P"]}, "only the pipe menu is left: %s" %
+        pinned_menus(wm))
+    # finish() checks that it exits with one still pinned.
 
 
 THICK_THEME = """Frame {

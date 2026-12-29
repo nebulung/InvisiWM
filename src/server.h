@@ -99,6 +99,10 @@ struct luxawm_server {
 	/* Menus from menu.conf, and the one open (menu_ui.c), or NULL. */
 	struct menu_set menus;
 	struct menu_ui *menu;
+	/* Menus pinned to the desktop (menu_ui.c): over the windows, under the
+	 * top panels. The one in use is also menu. */
+	struct wl_list pinned_menus;
+	struct wlr_scene_tree *pinned_tree;
 	/* The search or command dialog open (dialog.c), or NULL, and the
 	 * command dialog's history, newest first. */
 	struct dialog *dialog;
@@ -551,7 +555,18 @@ bool menu_key(struct luxawm_server *server, xkb_keysym_t sym, bool ctrl);
 void menu_motion(struct luxawm_server *server);
 bool menu_button(struct luxawm_server *server,
 	struct wlr_pointer_button_event *event);
+/* Scroll the open menu, or the pinned one under the pointer. */
 void menu_scroll(struct luxawm_server *server, int steps);
+bool menu_takes_scroll(struct luxawm_server *server);
+/* The pointer is over node (NULL: none), with no menu open. */
+void menu_pinned_motion(struct luxawm_server *server,
+	struct wlr_scene_node *node);
+/* A button pressed: true if a pinned menu under the pointer took it. */
+bool menu_pinned_press(struct luxawm_server *server,
+	struct wlr_pointer_button_event *event);
+/* The windows changed; and the theme, the menus or the monitors did. */
+void menu_pinned_refresh(struct luxawm_server *server);
+void menu_pinned_reload(struct luxawm_server *server);
 void menu_view_gone(struct view *view);
 void menu_describe(struct luxawm_server *server, struct ctl_reply *reply);
 void menu_finish_all(struct luxawm_server *server);

@@ -13,6 +13,12 @@
  * PIPE_TIMEOUT or prints more than MENU_MAX_PIPE_OUTPUT is killed, with
  * everything it started, and its menu says so.
  *
+ * A menu can be pinned to the desktop, as in bbLean: its title is dragged,
+ * which tears a submenu off, or Insert is pressed. It then stays, over the
+ * windows, until its close mark is clicked or its title right-clicked. A
+ * pinned menu leaves the keyboard and the pointer alone: only a press on it
+ * makes it the open menu, server->menu, until what was chosen is done.
+ *
  * Icons are read when a menu opens, sized for the theme's Menu IconSize,
  * and kept until it closes, so a changed file shows the next time. */
 #define _XOPEN_SOURCE 700
@@ -20,6 +26,7 @@
 #include <fcntl.h>
 #include <glib.h>
 #include <dirent.h>
+#include <linux/input-event-codes.h>
 #include <math.h>
 #include <sys/stat.h>
 #include "server.h"
@@ -62,12 +69,15 @@ struct row {
 };
 
 struct level {
+	char *name;                 /* what fill_level takes; NULL: a pipe's */
 	char *title;                /* or NULL */
 	struct row *rows;
 	size_t nrows;
 	int selected;               /* or -1 */
 	size_t first;               /* the first line shown */
 	int title_h;
+	bool title_hover;           /* the pointer is on its title */
+	int close_x;                /* where a pinned menu's close mark starts */
 	bool icons;                 /* a line has one: all lines make room */
 	int parent_row;             /* the line in the menu before it */
 	struct wlr_box box;         /* layout coordinates */
@@ -90,6 +100,14 @@ struct pipe_job {
 
 struct menu_ui {
 	struct luxawm_server *server;
+	bool pinned;
+	struct wl_list link;        /* server->pinned_menus, if pinned */
+	/* The level whose title the left button holds, or -1; whether it moved
+	 * yet; and where the pointer and the menu were. */
+	int drag;
+	bool dragged;
+	double drag_x, drag_y;
+	int drag_box_x, drag_box_y;
 	struct level levels[MENU_DEPTH];
 	int depth;
 	unsigned view_id;           /* the window it was opened for, or 0 */
@@ -193,6 +211,7 @@ static void level_finish(struct level *l) {
 	}
 	free(l->rows);
 	free(l->title);
+	free(l->name);
 	if (l->tree) {
 		wlr_scene_node_destroy(&l->tree->node);
 	}
@@ -753,6 +772,8 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 		fill_from_menu(l, m);
 	}
 	level_ready(l);
+	free(l->name);
+	l->name = strdup(name);
 	return true;
 }
 
@@ -866,7 +887,12 @@ static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
 	l->title_h = 0;
 	if (l->title) {
 		text_size(cr, t->menu.title_font, l->title, max, &w, &h);
-		inner_w = w + tpad->left + tpad->right;
+		int close_w, close_h;
+		text_size(cr, t->menu.title_font, t->menu.close, -1, &close_w,
+			&close_h);
+		/* Room for the close mark, pinned or not: pinning mustn't change
+		 * the width. */
+		inner_w = w + tpad->left + 2 * tpad->right + close_w;
 		l->title_h = h + tpad->top + tpad->bottom;
 	}
 	for (size_t i = 0; i < l->nrows; i++) {
@@ -949,10 +975,25 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 	cairo_scale(cr, scale, scale);
 	draw_look(cr, t, &t->menu.look, 0, 0, l->box.width, l->box.height);
 	if (l->title) {
-		draw_look(cr, t, &t->menu.title.look, pad->left, pad->top, inner_w,
-			l->title_h);
-		draw_label(cr, t->menu.title_font, l->title, -1,
-			inner_w - tpad->left - tpad->right, &t->menu.title.text,
+		const struct theme_colour *text = &t->menu.title.text;
+		if (l->title_hover) {
+			draw_item(cr, t, &t->menu.title_hover, pad->left, pad->top,
+				inner_w, l->title_h);
+			text = &t->menu.title_hover.text;
+		} else {
+			draw_look(cr, t, &t->menu.title.look, pad->left, pad->top,
+				inner_w, l->title_h);
+		}
+		int close_w, close_h, max = inner_w - tpad->left - tpad->right;
+		text_size(cr, t->menu.title_font, t->menu.close, -1, &close_w,
+			&close_h);
+		l->close_x = pad->left + inner_w - tpad->right - close_w;
+		if (ui->pinned && l == &ui->levels[0]) {
+			draw_label(cr, t->menu.title_font, t->menu.close, -1, -1, text,
+				l->close_x, pad->top + tpad->top);
+			max -= close_w + tpad->right;
+		}
+		draw_label(cr, t->menu.title_font, l->title, -1, max, text,
 			pad->left + tpad->left, pad->top + tpad->top);
 	}
 	int arrow_w, arrow_h, mark_w, mark_h;
@@ -1049,7 +1090,8 @@ static void place_level(struct menu_ui *ui, int index, int x, int y) {
 			x = p->box.x - l->box.width + overlap; /* the other side */
 		}
 		y = p->box.y + r->y - ui->server->theme->menu.padding.top;
-	} else if (x + l->box.width > right && x - l->box.width >= a->x) {
+	} else if (!ui->pinned && x + l->box.width > right &&
+			x - l->box.width >= a->x) {
 		x -= l->box.width;
 	}
 	if (x + l->box.width > right) {
@@ -1109,25 +1151,60 @@ static void close_from(struct menu_ui *ui, int index) {
 	}
 }
 
-static void destroy_ui(struct luxawm_server *server) {
-	struct menu_ui *ui = server->menu;
+static struct menu_ui *create_ui(struct luxawm_server *server,
+		unsigned view_id) {
+	struct menu_ui *ui = calloc(1, sizeof(*ui));
 	if (!ui) {
-		return;
+		abort();
 	}
+	ui->server = server;
+	ui->view_id = view_id;
+	ui->drag = -1;
+	return ui;
+}
+
+static void destroy_ui(struct menu_ui *ui) {
+	struct luxawm_server *server = ui->server;
 	close_from(ui, 0);
+	if (ui->pinned) {
+		wl_list_remove(&ui->link);
+	}
 	icons_finish(ui);
 	if (ui->timer) {
 		wl_event_source_remove(ui->timer);
 	}
 	free(ui);
-	server->menu = NULL;
+	if (server->menu == ui) {
+		server->menu = NULL;
+	}
 }
 
+static void refill(struct menu_ui *ui, bool force);
+
+/* Close the open menu; a pinned one only closes its submenus, and gives the
+ * keyboard and the pointer back. */
 void menu_close(struct luxawm_server *server) {
-	if (server->menu) {
-		destroy_ui(server);
-		pointer_refresh_later(server);
+	struct menu_ui *ui = server->menu;
+	if (!ui) {
+		return;
 	}
+	pointer_refresh_later(server);
+	if (!ui->pinned) {
+		destroy_ui(ui);
+		return;
+	}
+	pipe_cancel(ui, true);
+	close_from(ui, 1);
+	ui->drag = -1;
+	ui->from_press = false;
+	server->menu = NULL;
+	struct level *l = &ui->levels[0];
+	if (l->selected >= 0 || l->title_hover) {
+		l->selected = -1;
+		l->title_hover = false;
+		redraw(ui, 0);
+	}
+	refill(ui, false); /* it was left alone while open; it may be gone now */
 }
 
 static int first_selectable(const struct level *l, int from, int step) {
@@ -1361,16 +1438,20 @@ static void activate(struct menu_ui *ui, int index, int row, bool keep) {
 		return;
 	}
 	struct luxawm_server *server = ui->server;
-	struct view *view = view_by_id(server,
-		r->view_id ? r->view_id : ui->view_id);
+	unsigned id = r->view_id ? r->view_id : ui->view_id;
+	struct view *view = !id && ui->pinned ? focused_view(server) :
+		view_by_id(server, id);
 	struct action_list actions;
 	action_list_copy(&actions, &r->actions);
+	bool gone = r->view_id && !view; /* its window closed meanwhile */
 	if (!keep) {
 		menu_close(server);
 	}
 	/* Kept open, the actions may still close it (ShowMenu, Reload): ui is
 	 * not touched after this. */
-	run_actions(server, &actions, view, -1);
+	if (!gone) {
+		run_actions(server, &actions, view, -1);
+	}
 	action_list_finish(&actions);
 }
 
@@ -1395,9 +1476,8 @@ bool menu_show(struct luxawm_server *server, const char *name,
 	}
 	menu_close(server);
 	dialog_close(server);
-	struct menu_ui *ui = calloc(1, sizeof(*ui));
-	ui->server = server;
-	ui->view_id = view ? view->id : 0;
+	menu_pinned_motion(server, NULL);
+	struct menu_ui *ui = create_ui(server, view ? view->id : 0);
 	struct level *l = &ui->levels[0];
 	if (!fill_level(ui, l, name)) {
 		wlr_log(WLR_ERROR, "ShowMenu: no menu called \"%s\"", name);
@@ -1437,15 +1517,164 @@ bool menu_show(struct luxawm_server *server, const char *name,
 }
 
 void menu_view_gone(struct view *view) {
-	struct menu_ui *ui = view->server->menu;
+	struct luxawm_server *server = view->server;
+	struct menu_ui *ui = server->menu, *tmp;
 	if (ui && ui->view_id == view->id) {
-		menu_close(view->server);
+		menu_close(server);
+	}
+	wl_list_for_each_safe(ui, tmp, &server->pinned_menus, link) {
+		if (ui->view_id == view->id) {
+			destroy_ui(ui);
+			pointer_refresh_later(server);
+		}
 	}
 }
 
 void menu_finish_all(struct luxawm_server *server) {
-	destroy_ui(server);
+	if (server->menu) {
+		destroy_ui(server->menu);
+	}
+	struct menu_ui *ui, *tmp;
+	wl_list_for_each_safe(ui, tmp, &server->pinned_menus, link) {
+		destroy_ui(ui);
+	}
 	menu_set_finish(&server->menus);
+}
+
+/* Whether the pointer is on the title of l; and on its close mark, which
+ * only a pinned menu's own title has. */
+static bool on_title(const struct menu_ui *ui, const struct level *l) {
+	double x = ui->server->cursor->x - l->box.x;
+	double y = ui->server->cursor->y - l->box.y;
+	int top = ui->server->theme->menu.padding.top;
+	return l->title && x >= 0 && x < l->box.width && y >= top &&
+		y < top + l->title_h;
+}
+
+static bool on_close(const struct menu_ui *ui, const struct level *l) {
+	return ui->pinned && l == &ui->levels[0] && on_title(ui, l) &&
+		ui->server->cursor->x - l->box.x >=
+			l->close_x - ui->server->theme->menu.title_padding.right / 2;
+}
+
+/* ---- Pinning ---------------------------------------------------------- */
+
+/* The monitor at x, y becomes the menu's. */
+static void set_area(struct menu_ui *ui, double x, double y) {
+	struct luxawm_server *server = ui->server;
+	struct wlr_output *output =
+		wlr_output_layout_output_at(server->output_layout, x, y);
+	struct wlr_box area = output ? output_usable(server, output) :
+		active_output_box(server);
+	if (area.width > 0 && area.height > 0) {
+		ui->area = area;
+	}
+}
+
+/* Pin the menu at level index where it is, closing those after it. A
+ * submenu is torn off, and the menus before it close, or stay if pinned
+ * themselves. Returns the pinned menu, which is now the open one. */
+static struct menu_ui *pin(struct menu_ui *ui, int index) {
+	struct luxawm_server *server = ui->server;
+	close_from(ui, index + 1);
+	pipe_cancel(ui, true);
+	if (index > 0) {
+		struct menu_ui *own = create_ui(server, ui->view_id);
+		own->area = ui->area;
+		own->levels[0] = ui->levels[index];
+		own->levels[0].parent_row = -1;
+		own->depth = 1;
+		own->timer = wl_event_loop_add_timer(
+			wl_display_get_event_loop(server->wl_display), submenu_timeout,
+			own);
+		ui->levels[index] = (struct level){0};
+		ui->depth = index;
+		menu_close(server);
+		server->menu = ui = own;
+	}
+	if (!ui->pinned) {
+		ui->pinned = true;
+		/* A window's own menu goes with it; any other now acts on the
+		 * window that has the focus. */
+		const char *name = ui->levels[0].name;
+		if (!name || (strcasecmp(name, "Window") != 0 &&
+				strcmp(name, "@SendTo") != 0)) {
+			ui->view_id = 0;
+		}
+		wl_list_insert(server->pinned_menus.prev, &ui->link);
+		struct level *l = &ui->levels[0];
+		wlr_scene_node_reparent(&l->tree->node, server->pinned_tree);
+		l->buffer->point_accepts_input = NULL; /* so it covers windows */
+	}
+	redraw(ui, 0);
+	return ui;
+}
+
+/* A pinned menu with nothing going on gives the keyboard back. */
+static void settle(struct luxawm_server *server) {
+	struct menu_ui *ui = server->menu;
+	if (ui && ui->pinned && ui->depth == 1 && !ui->pipe && ui->drag < 0) {
+		menu_close(server);
+	}
+}
+
+/* Insert pins the menu at level index, or closes the one of that name
+ * already pinned. */
+static void pin_key(struct menu_ui *ui, int index) {
+	struct luxawm_server *server = ui->server;
+	const char *name = ui->levels[index].name;
+	struct menu_ui *other;
+	wl_list_for_each(other, &server->pinned_menus, link) {
+		if (name && other->levels[0].name &&
+				(!other->view_id || other->view_id == ui->view_id) &&
+				strcasecmp(name, other->levels[0].name) == 0) {
+			menu_close(server); /* other may be ui itself */
+			break;
+		}
+	}
+	if (&other->link == &server->pinned_menus) {
+		pin(ui, index);
+		settle(server);
+	} else {
+		destroy_ui(other);
+	}
+}
+
+static void press_title(struct menu_ui *ui, int index, uint32_t button) {
+	struct luxawm_server *server = ui->server;
+	struct level *l = &ui->levels[index];
+	if (button == BTN_RIGHT || (button == BTN_LEFT && on_close(ui, l))) {
+		if (index > 0) {
+			close_from(ui, index);
+			settle(server);
+		} else {
+			destroy_ui(ui);
+			pointer_refresh_later(server);
+		}
+		if (!server->menu) {
+			server->menu_swallow_button = button;
+		}
+	} else if (button == BTN_LEFT) {
+		ui->drag = index;
+		ui->dragged = false;
+		ui->drag_x = server->cursor->x;
+		ui->drag_y = server->cursor->y;
+		ui->drag_box_x = l->box.x;
+		ui->drag_box_y = l->box.y;
+	}
+}
+
+/* Dropped after a drag. A plain click does nothing: a menu opens with its
+ * title under the pointer, where a double click would pin it by accident. */
+static void release_title(struct menu_ui *ui) {
+	ui->drag = -1;
+	if (!ui->dragged) {
+		return;
+	}
+	struct level *l = &ui->levels[0];
+	set_area(ui, ui->server->cursor->x, ui->server->cursor->y);
+	place_level(ui, 0, l->box.x, l->box.y);
+	draw_level(ui, l);
 }
 
 /* ---- Keyboard --------------------------------------------------------- */
@@ -1491,9 +1720,14 @@ bool menu_key(struct luxawm_server *server, xkb_keysym_t sym,
 		wl_event_source_timer_update(ui->timer, 0);
 	}
 	switch (sym) {
+	case XKB_KEY_Insert:
+	case XKB_KEY_KP_Insert:
+		pin_key(ui, index);
+		return true;
 	case XKB_KEY_Escape:
 		if (ui->depth > 1) {
 			close_from(ui, index);
+			settle(server);
 		} else {
 			menu_close(server);
 		}
@@ -1502,6 +1736,7 @@ bool menu_key(struct luxawm_server *server, xkb_keysym_t sym,
 	case XKB_KEY_KP_Left:
 		if (ui->depth > 1) {
 			close_from(ui, index);
+			settle(server);
 		}
 		return true;
 	case XKB_KEY_Up:
@@ -1580,9 +1815,51 @@ static int level_at(struct menu_ui *ui, double x, double y, int *row) {
 	return -1;
 }
 
+static void hover_title(struct menu_ui *ui, int index, bool hover) {
+	struct level *l = &ui->levels[index];
+	if (l->title_hover != hover) {
+		l->title_hover = hover;
+		redraw(ui, index);
+	}
+}
+
+/* The title held by the left button is dragged: pin its menu, and move it
+ * with the pointer. */
+static void drag_title(struct menu_ui *ui) {
+	struct luxawm_server *server = ui->server;
+	double dx = server->cursor->x - ui->drag_x;
+	double dy = server->cursor->y - ui->drag_y;
+	double t = server->settings.drag_threshold;
+	if (!ui->dragged) {
+		if (dx * dx + dy * dy < t * t) {
+			return;
+		}
+		double from_x = ui->drag_x, from_y = ui->drag_y;
+		int box_x = ui->drag_box_x, box_y = ui->drag_box_y;
+		ui = pin(ui, ui->drag);
+		ui->drag = 0;
+		ui->dragged = true;
+		ui->drag_x = from_x;
+		ui->drag_y = from_y;
+		ui->drag_box_x = box_x;
+		ui->drag_box_y = box_y;
+	}
+	struct level *l = &ui->levels[0];
+	l->box.x = ui->drag_box_x + (int)lround(dx);
+	l->box.y = ui->drag_box_y + (int)lround(dy);
+	wlr_scene_node_set_position(&l->tree->node, l->box.x, l->box.y);
+}
+
 void menu_motion(struct luxawm_server *server) {
 	struct menu_ui *ui = server->menu;
+	if (ui->drag >= 0) {
+		drag_title(ui);
+		return;
+	}
 	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
+	for (int i = 0; i < ui->depth; i++) {
+		hover_title(ui, i, i == index && on_title(ui, &ui->levels[i]));
+	}
 	if (index < 0) {
 		return;
 	}
@@ -1621,9 +1898,21 @@ bool menu_button(struct luxawm_server *server,
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		ui->from_press = false;
 		if (index < 0) {
-			/* A click outside closes it, and goes no further. */
+			/* A click outside closes it, and goes no further, unless
+			 * another menu is pinned there. */
 			menu_close(server);
-			server->menu_swallow_button = event->button;
+			if (!menu_pinned_press(server, event)) {
+				server->menu_swallow_button = event->button;
+			}
+		} else if (on_title(ui, &ui->levels[index])) {
+			press_title(ui, index, event->button);
+		}
+		return true;
+	}
+	if (ui->drag >= 0) {
+		if (event->button == BTN_LEFT) {
+			release_title(ui);
+			settle(server);
 		}
 		return true;
 	}
@@ -1641,11 +1930,69 @@ bool menu_button(struct luxawm_server *server,
 	if (index >= 0 && row >= 0) {
 		activate(ui, index, row, ctrl_held(ui->server));
 	}
+	settle(server);
 	return true;
 }
 
+/* The pinned menu drawn by node, or NULL. */
+static struct menu_ui *pinned_of(struct luxawm_server *server,
+		const struct wlr_scene_node *node) {
+	struct menu_ui *ui;
+	wl_list_for_each(ui, &server->pinned_menus, link) {
+		if (node && node->parent == ui->levels[0].tree) {
+			return ui;
+		}
+	}
+	return NULL;
+}
+
+/* The pinned menu under the pointer, unless something covers it. */
+static struct menu_ui *pinned_under(struct luxawm_server *server) {
+	if (wl_list_empty(&server->pinned_menus)) {
+		return NULL;
+	}
+	struct wlr_scene_node *node = NULL;
+	struct wlr_surface *surface;
+	double sx, sy;
+	view_at(server, server->cursor->x, server->cursor->y, &node, &surface,
+		&sx, &sy);
+	return pinned_of(server, node);
+}
+
+void menu_pinned_motion(struct luxawm_server *server,
+		struct wlr_scene_node *node) {
+	struct menu_ui *ui, *under = pinned_of(server, node);
+	wl_list_for_each(ui, &server->pinned_menus, link) {
+		if (ui == server->menu) {
+			continue;
+		}
+		int row = -1;
+		if (ui == under) {
+			level_at(ui, server->cursor->x, server->cursor->y, &row);
+		}
+		select_row(ui, 0, row);
+		hover_title(ui, 0, ui == under && on_title(ui, &ui->levels[0]));
+	}
+}
+
+bool menu_pinned_press(struct luxawm_server *server,
+		struct wlr_pointer_button_event *event) {
+	struct menu_ui *ui = pinned_under(server);
+	if (!ui || server->menu) {
+		return false;
+	}
+	server->menu = ui;
+	wlr_scene_node_raise_to_top(&ui->levels[0].tree->node);
+	wlr_seat_pointer_clear_focus(server->seat);
+	return menu_button(server, event);
+}
+
+bool menu_takes_scroll(struct luxawm_server *server) {
+	return server->menu || pinned_under(server);
+}
+
 void menu_scroll(struct luxawm_server *server, int steps) {
-	struct menu_ui *ui = server->menu;
+	struct menu_ui *ui = server->menu ? server->menu : pinned_under(server);
 	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
 	if (index < 0) {
 		return;
@@ -1663,10 +2010,113 @@ void menu_scroll(struct luxawm_server *server, int steps) {
 	redraw(ui, index);
 }
 
+/* ---- Pinned menus' contents ------------------------------------------- */
+
+static bool same_text(const char *a, const char *b) {
+	return a == b || (a && b && strcmp(a, b) == 0);
+}
+
+static bool same_lines(const struct level *a, const struct level *b) {
+	if (a->nrows != b->nrows || !same_text(a->title, b->title)) {
+		return false;
+	}
+	for (size_t i = 0; i < a->nrows; i++) {
+		const struct row *r = &a->rows[i], *s = &b->rows[i];
+		if (r->kind != s->kind || r->view_id != s->view_id ||
+				r->current != s->current || !same_text(r->label, s->label)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/* Bring a pinned menu that isn't open up to date: its lines, and with force
+ * its look and place too. One that is no more is closed. */
+static void refill(struct menu_ui *ui, bool force) {
+	struct level *l = &ui->levels[0], fresh = {0};
+	if (l->name) {
+		if (!fill_level(ui, &fresh, l->name)) {
+			level_finish(&fresh);
+			destroy_ui(ui);
+			return;
+		}
+		if (!force && same_lines(l, &fresh)) {
+			level_finish(&fresh);
+			return;
+		}
+		fresh.tree = l->tree;
+		fresh.shadow = l->shadow;
+		fresh.buffer = l->buffer;
+		fresh.box = l->box;
+		fresh.title_hover = l->title_hover;
+		fresh.first = l->first < fresh.nrows ? l->first : 0;
+		if (l->selected >= 0 && (size_t)l->selected < fresh.nrows &&
+				selectable(&fresh.rows[l->selected])) {
+			fresh.selected = l->selected;
+		}
+		l->tree = NULL;
+		level_finish(l);
+		*l = fresh;
+	} else if (!force) {
+		return;
+	}
+	ui->icons_waited = 0;
+	if (force) {
+		icons_finish(ui);
+		set_area(ui, l->box.x + l->box.width / 2.0,
+			l->box.y + l->box.height / 2.0);
+		place_level(ui, 0, l->box.x, l->box.y);
+		draw_level(ui, l);
+	} else {
+		redraw(ui, 0);
+	}
+}
+
+/* Only the menus made from the windows; the others change with a reload. */
+void menu_pinned_refresh(struct luxawm_server *server) {
+	static const char *const live[] = {"Window", "Windows", "Iconified",
+		"@SendTo"};
+	struct menu_ui *ui, *tmp;
+	wl_list_for_each_safe(ui, tmp, &server->pinned_menus, link) {
+		const char *name = ui->levels[0].name;
+		for (size_t i = 0; name && ui != server->menu &&
+				i < sizeof(live) / sizeof(live[0]); i++) {
+			if (strcasecmp(name, live[i]) == 0) {
+				refill(ui, false);
+				break;
+			}
+		}
+	}
+}
+
+void menu_pinned_reload(struct luxawm_server *server) {
+	if (server->menu && server->menu->pinned) {
+		menu_close(server);
+	}
+	struct menu_ui *ui, *tmp;
+	wl_list_for_each_safe(ui, tmp, &server->pinned_menus, link) {
+		refill(ui, true);
+	}
+}
+
 /* ---- luxawm-ctl ------------------------------------------------------ */
 
 void menu_describe(struct luxawm_server *server, struct ctl_reply *reply) {
-	struct menu_ui *ui = server->menu;
+	/* Each pinned menu's number, name and box, then its lines. */
+	int n = 0;
+	struct menu_ui *ui;
+	wl_list_for_each(ui, &server->pinned_menus, link) {
+		const struct level *l = &ui->levels[0];
+		n++;
+		ctl_printf(reply, "pinned\t%d\tmenu\t%s\t%dx%d+%d+%d\n", n,
+			l->name ? l->name : l->title ? l->title : "", l->box.width,
+			l->box.height, l->box.x, l->box.y);
+		for (size_t k = 0; k < l->nrows; k++) {
+			ctl_printf(reply, "pinned\t%d\tline\t%s\t%s\n", n,
+				l->rows[k].label, l->rows[k].current ? "current" : "-");
+		}
+	}
+	ui = server->menu;
 	if (!ui) {
 		return;
 	}

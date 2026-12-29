@@ -262,8 +262,10 @@ struct theme {
 		struct theme_item item, selected;
 		/* The menu's title, and a separator with a label. */
 		struct theme_item title;
+		struct theme_bar_item title_hover; /* under the pointer */
 		struct theme_box title_padding;
 		char *title_font;
+		char *close;                /* what closes a pinned menu */
 		/* A separator: a line Height high, with Padding around it; one with
 		 * a label is drawn like the title, in Text. */
 		struct theme_item separator;

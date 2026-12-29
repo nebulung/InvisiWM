@@ -237,6 +237,7 @@ static int reconfigure(struct luxawm_server *server) {
 		}
 	}
 	theme_destroy(old);
+	menu_pinned_reload(server);
 	/* Rules with ApplyOn = "Reload". A Group may move a window between
 	 * frames, but not change the focus order being walked. */
 	wl_list_for_each_safe(view, tmp, &server->views, link) {
@@ -701,6 +702,10 @@ int main(int argc, char *argv[]) {
 	wlr_scene_node_place_below(
 		&server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_TOP]->node,
 		&server.layers[FRAME_LAYER_FULLSCREEN]->node);
+	wl_list_init(&server.pinned_menus);
+	server.pinned_tree = wlr_scene_tree_create(server.view_tree);
+	wlr_scene_node_place_below(&server.pinned_tree->node,
+		&server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_TOP]->node);
 	server.unmanaged_tree = wlr_scene_tree_create(&server.scene->tree);
 	server.shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] =
 		wlr_scene_tree_create(&server.scene->tree);

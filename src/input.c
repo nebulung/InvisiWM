@@ -981,8 +981,10 @@ static void process_cursor_motion(struct luxawm_server *server, uint32_t time) {
 	/* Otherwise, find the view under the pointer and send the event along. */
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *surface = NULL;
+	struct wlr_scene_node *node;
 	struct view *view = view_at(server, server->cursor->x, server->cursor->y,
-		NULL, &surface, &sx, &sy);
+		&node, &surface, &sx, &sy);
+	menu_pinned_motion(server, node);
 	if (!server->press.active) {
 		update_hover(server, view);
 	}
@@ -1190,6 +1192,13 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 		}
 		return;
 	}
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED &&
+			!server->press.active &&
+			server->cursor_mode == TINYWL_CURSOR_PASSTHROUGH &&
+			!wlr_seat_pointer_has_grab(server->seat) &&
+			menu_pinned_press(server, event)) {
+		return;
+	}
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED && !server->press.active) {
 		double sx, sy;
 		struct wlr_surface *surface;
@@ -1220,7 +1229,7 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 			event->source, event->relative_direction);
 		return;
 	}
-	if (server->menu) {
+	if (menu_takes_scroll(server)) {
 		if (event->orientation == WL_POINTER_AXIS_VERTICAL_SCROLL &&
 				event->delta_discrete) {
 			if ((server->scroll_acc < 0) != (event->delta_discrete < 0)) {
