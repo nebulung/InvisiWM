@@ -587,6 +587,11 @@ static void clip(cairo_t *cr, struct start_rect r) {
 	cairo_clip(cr);
 }
 
+static void draw_state(cairo_t *cr, const struct start_menu *m,
+		const struct theme_bar_item *item, struct start_rect r) {
+	draw_item(cr, m->theme, item, r.x, r.y, r.w, r.h);
+}
+
 static bool hovered(const struct start_menu *m, enum start_kind kind, int i) {
 	return m->hover.kind == kind && m->hover.index == i;
 }
@@ -594,12 +599,13 @@ static bool hovered(const struct start_menu *m, enum start_kind kind, int i) {
 static void paint_app(struct start_menu *m, cairo_t *cr, int i, int scale) {
 	const struct theme *t = m->theme;
 	const struct app *app = start_menu_app(m, i);
+	bool hover = hovered(m, START_APP, i);
 	const struct theme_bar_item *look = m->focus == START_APP &&
-		m->selected == i ? &t->start_menu.app_selected :
-		hovered(m, START_APP, i) ? &t->start_menu.app_hover :
+		m->selected == i ? hover ? &t->start_menu.app_selected_hover :
+		&t->start_menu.app_selected : hover ? &t->start_menu.app_hover :
 		&t->start_menu.app;
 	struct start_rect r = cell(m, i);
-	draw_box(cr, m, &look->look, r);
+	draw_state(cr, m, look, r);
 	struct start_rect in = inside(r, &t->start_menu.app.padding);
 	int icon = t->start_menu.icon_size;
 	bool grid = columns(m) > 1;
@@ -683,11 +689,13 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 		struct start_rect r = {m->categories_in.x, m->categories_in.y +
 			i * m->category_h - m->categories_scroll, m->categories_in.w,
 			m->category_h};
+		bool hover = hovered(m, START_CATEGORY, i);
 		const struct theme_bar_item *look = !m->query[0] &&
-			i == m->category ? &t->start_menu.category_selected :
-			hovered(m, START_CATEGORY, i) ? &t->start_menu.category_hover :
-			&t->start_menu.category;
-		draw_box(cr, m, &look->look, r);
+			i == m->category ? hover ?
+			&t->start_menu.category_selected_hover :
+			&t->start_menu.category_selected :
+			hover ? &t->start_menu.category_hover : &t->start_menu.category;
+		draw_state(cr, m, look, r);
 		draw_text(cr, font, category_name(m, i), &look->text,
 			inside(r, &t->start_menu.category.padding), false);
 	}
@@ -712,7 +720,8 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 	cairo_restore(cr);
 	if (m->bar.w) {
 		draw_box(cr, m, &t->start_menu.scrollbar, m->bar);
-		draw_box(cr, m, &t->start_menu.thumb, thumb(m));
+		draw_state(cr, m, m->hover.kind == START_SCROLLBAR ?
+			&t->start_menu.thumb_hover : &t->start_menu.thumb, thumb(m));
 	}
 
 	if (m->footer.h) {
@@ -721,7 +730,7 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 			const struct theme_bar_item *look = hovered(m, START_BUTTON, i) ||
 				(m->focus == START_BUTTON && m->button == i) ?
 				&t->start_menu.button_hover : &t->start_menu.button;
-			draw_box(cr, m, &look->look, m->button_at[i]);
+			draw_state(cr, m, look, m->button_at[i]);
 			draw_text(cr, font, m->buttons[i].label, &look->text,
 				inside(m->button_at[i], &t->start_menu.button.padding),
 				true);

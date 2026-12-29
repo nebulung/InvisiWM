@@ -460,8 +460,12 @@ number if the user gave it none.
 | `Bar.Task`, a window's button | `Width` (the most one takes), `Padding`, `Text` | `Menu.Item` |
 | `Bar.Clock` | `Font`, `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Workspace.Current`, `Bar.Task.Focused` | `Text` | `Menu.Selected` |
-| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Task.Hover` | `Text` | the block above it |
+| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
 | `Bar.Task.Iconified` | `Text` | `Bar.Task`, text half as strong |
+| `Bar.Task.Iconified.Hover` | `Text` | `Bar.Task.Hover` |
+
+So everything on the bar answers to the pointer, whatever the theme. For a
+part that shouldn't, repeat its look in its `Hover` block.
 
 Blocks nest as everywhere else: `Bar { Task { Focused { ... } } }`.
 
@@ -500,8 +504,10 @@ menus. A `StartMenu` block of your own starts with no look, so give it its
 | `StartMenu.Button` | `Padding`, `Text` | `Menu.Item` |
 | `StartMenu.Category.Selected`, `StartMenu.App.Selected`, `StartMenu.Button.Hover` | `Text` | `Menu.Selected` |
 | `StartMenu.Category.Hover`, `StartMenu.App.Hover` | `Text` | their `Selected` |
+| `StartMenu.Category.Selected.Hover`, `StartMenu.App.Selected.Hover` | `Text` | their `Selected`, tinted with its `Text` colour |
 | `StartMenu.Scrollbar` | `Width` (0: none) | no box |
 | `StartMenu.Scrollbar.Thumb` | | `StartMenu`'s `Text`, half as strong |
+| `StartMenu.Scrollbar.Thumb.Hover` | | the thumb, tinted |
 
 ```
 StartMenu {

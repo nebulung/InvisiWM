@@ -147,6 +147,7 @@ struct theme_bar_item {
 	struct theme_look look;
 	struct theme_box padding;
 	struct theme_colour text;
+	bool tint;  /* a Hover the theme left out: look, tinted with text */
 };
 
 struct theme_button {
@@ -293,8 +294,8 @@ struct theme {
 	 * start button, the workspaces, a button for each window and the
 	 * clock, Spacing apart. A part the theme leaves out is drawn as its
 	 * Popup (the bar) or Menu.Item counterpart; Current and Focused left
-	 * out as Menu.Selected; Hover and Iconified as the part's normal look,
-	 * Iconified with fainter text. */
+	 * out as Menu.Selected; Iconified as Task with fainter text. A Hover
+	 * left out is the look it stands for, tinted; Iconified's is Task's. */
 	struct {
 		struct theme_look look;
 		struct theme_box padding;
@@ -308,8 +309,10 @@ struct theme {
 		int task_width;           /* the most one window's button takes */
 		struct theme_bar_item start, start_hover;
 		struct theme_bar_item workspace, workspace_current, workspace_hover;
+		struct theme_bar_item workspace_current_hover;
 		struct theme_bar_item task, task_focused, task_iconified, task_hover;
-		struct theme_bar_item clock;
+		struct theme_bar_item task_focused_hover, task_iconified_hover;
+		struct theme_bar_item clock, clock_hover;
 	} bar;
 
 	/* The systembar's start menu: a box (StartMenu) with a header line, a
@@ -317,7 +320,8 @@ struct theme {
 	 * buttons (Footer), Spacing apart. A part left out is drawn as its Menu
 	 * counterpart, Search as Dialog.Input; the boxes that only hold others
 	 * (Categories, Apps, Footer) then have no look. Hover left out is drawn
-	 * as Selected. */
+	 * as Selected; Selected's own Hover and the thumb's as they are,
+	 * tinted. */
 	struct {
 		struct theme_look look;
 		struct theme_box padding;
@@ -336,10 +340,13 @@ struct theme {
 		int columns;              /* 1: a list; more: a grid */
 		int footer_height, footer_spacing;
 		struct theme_bar_item category, category_selected, category_hover;
+		struct theme_bar_item category_selected_hover;
 		struct theme_bar_item app, app_selected, app_hover;
+		struct theme_bar_item app_selected_hover;
 		int icon_size;            /* 0: none */
 		struct theme_bar_item button, button_hover;
-		struct theme_look scrollbar, thumb;
+		struct theme_look scrollbar;
+		struct theme_bar_item thumb, thumb_hover; /* text: only the tint */
 		int scrollbar_width;
 	} start_menu;
 

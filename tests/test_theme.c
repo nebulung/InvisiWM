@@ -732,7 +732,15 @@ static void test_bar(void) {
 	CHECK(strcmp(t->bar.start_label, "Go") == 0 && t->bar.start_width == 40);
 	/* Start has its own block: its padding is its own, not Menu.Item's. */
 	CHECK(t->bar.start.text.r == 1 && t->bar.start.text.b == 1);
-	CHECK(t->bar.start_hover.text.b == 1); /* Hover: the normal look */
+	/* A Hover left out is the look it stands for, tinted. */
+	CHECK(t->bar.start_hover.text.b == 1 && t->bar.start_hover.tint);
+	CHECK(!t->bar.start.tint && !t->bar.task_hover.tint);
+	CHECK(t->bar.workspace_current_hover.tint &&
+		t->bar.workspace_current_hover.look.background.g == 1);
+	CHECK(t->bar.task_focused_hover.tint && t->bar.clock_hover.tint);
+	/* An iconified window's is Task's own. */
+	CHECK(!t->bar.task_iconified_hover.tint &&
+		t->bar.task_iconified_hover.look.background.r > 0.12);
 	/* No Bar.Workspace: Menu.Item; no Current: Menu.Selected. */
 	CHECK(t->bar.workspace.padding.left == 5 &&
 		t->bar.workspace.text.r == 1);
@@ -792,7 +800,7 @@ static void test_start_menu(void) {
 		t->start_menu.app_hover.padding.left == 1);
 	CHECK(t->start_menu.button_hover.text.r == 1);
 	CHECK(t->start_menu.scrollbar_width == 9 &&
-		t->start_menu.thumb.background.g == 1);
+		t->start_menu.thumb.look.background.g == 1);
 	theme_destroy(t);
 
 	/* None of it: the menu's look. */

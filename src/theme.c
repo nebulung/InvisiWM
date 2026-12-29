@@ -370,6 +370,12 @@ void theme_destroy(struct theme *t) {
 		&t->bar.workspace_hover.look, &t->bar.task.look,
 		&t->bar.task_focused.look, &t->bar.task_iconified.look,
 		&t->bar.task_hover.look, &t->bar.clock.look,
+		&t->bar.workspace_current_hover.look,
+		&t->bar.task_focused_hover.look, &t->bar.task_iconified_hover.look,
+		&t->bar.clock_hover.look,
+		&t->start_menu.category_selected_hover.look,
+		&t->start_menu.app_selected_hover.look,
+		&t->start_menu.thumb_hover.look,
 		&t->start_menu.look, &t->start_menu.header.look,
 		&t->start_menu.search.look, &t->start_menu.categories.look,
 		&t->start_menu.apps.look, &t->start_menu.footer.look,
@@ -377,7 +383,7 @@ void theme_destroy(struct theme *t) {
 		&t->start_menu.category_hover.look, &t->start_menu.app.look,
 		&t->start_menu.app_selected.look, &t->start_menu.app_hover.look,
 		&t->start_menu.button.look, &t->start_menu.button_hover.look,
-		&t->start_menu.scrollbar, &t->start_menu.thumb};
+		&t->start_menu.scrollbar, &t->start_menu.thumb.look};
 	for (size_t i = 0; i < sizeof(looks) / sizeof(looks[0]); i++) {
 		if (looks[i]->picture) {
 			cairo_surface_destroy(looks[i]->picture);
@@ -840,17 +846,25 @@ static const char *const known_keys[][16] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Workspace.Current", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Workspace.Current.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Workspace.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Task", "Picture", "Slice", "Fill", "Padding", "Text", "Width",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Task.Focused", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Task.Focused.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Task.Iconified", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Task.Iconified.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Task.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Clock", "Picture", "Slice", "Fill", "Padding", "Text", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Clock.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu", "Picture", "Slice", "Fill", "Padding", "Font", "Text", "Width",
 		"Height", "Spacing", "Gap",
@@ -867,6 +881,8 @@ static const char *const known_keys[][16] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Category.Selected", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Category.Selected.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Category.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Apps", "Picture", "Slice", "Fill", "Padding", "Columns",
@@ -874,6 +890,8 @@ static const char *const known_keys[][16] = {
 	{"StartMenu.App", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.App.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.App.Selected.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.App.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -886,6 +904,8 @@ static const char *const known_keys[][16] = {
 	{"StartMenu.Scrollbar", "Picture", "Slice", "Fill", "Width",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Scrollbar.Thumb", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Scrollbar.Thumb.Hover", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Frame.Focused", "Background", "BorderColour", "BorderColor",
 		"BorderWidth"},
@@ -1616,6 +1636,13 @@ static void get_bar_item(struct loader *ld, const char *section, bool state,
 	get_colour(ld, section, "Text", &out->text);
 }
 
+/* The look under the pointer: section, else base tinted. */
+static void get_hover(struct loader *ld, const char *section,
+		const struct theme_bar_item *base, struct theme_bar_item *out) {
+	get_bar_item(ld, section, true, base, out);
+	out->tint = !ld || !conf_has_section(ld->conf, section);
+}
+
 /* A few words to show, or otherwise if the theme doesn't say. */
 static char *get_label(struct loader *ld, const char *section,
 		const char *key, const char *otherwise) {
@@ -1659,19 +1686,20 @@ static void load_bar(struct loader *ld, struct theme *t) {
 		t->bar.task_width = 16;
 	}
 	const struct theme_bar_item item = {t->menu.item.look,
-		t->menu.item_padding, t->menu.item.text};
+		t->menu.item_padding, t->menu.item.text, false};
 	const struct theme_bar_item selected = {t->menu.selected.look,
-		t->menu.item_padding, t->menu.selected.text};
+		t->menu.item_padding, t->menu.selected.text, false};
 	struct theme_bar_item base;
 	get_bar_item(ld, "Bar.Start", false, &item, &t->bar.start);
-	get_bar_item(ld, "Bar.Start.Hover", true, &t->bar.start,
-		&t->bar.start_hover);
+	get_hover(ld, "Bar.Start.Hover", &t->bar.start, &t->bar.start_hover);
 	get_bar_item(ld, "Bar.Workspace", false, &item, &t->bar.workspace);
 	base = selected;
 	base.padding = t->bar.workspace.padding;
 	get_bar_item(ld, "Bar.Workspace.Current", true, &base,
 		&t->bar.workspace_current);
-	get_bar_item(ld, "Bar.Workspace.Hover", true, &t->bar.workspace,
+	get_hover(ld, "Bar.Workspace.Current.Hover", &t->bar.workspace_current,
+		&t->bar.workspace_current_hover);
+	get_hover(ld, "Bar.Workspace.Hover", &t->bar.workspace,
 		&t->bar.workspace_hover);
 	get_bar_item(ld, "Bar.Task", false, &item, &t->bar.task);
 	base.padding = t->bar.task.padding;
@@ -1680,10 +1708,21 @@ static void load_bar(struct loader *ld, struct theme *t) {
 	base.text.a /= 2;
 	get_bar_item(ld, "Bar.Task.Iconified", true, &base,
 		&t->bar.task_iconified);
-	get_bar_item(ld, "Bar.Task.Hover", true, &t->bar.task,
-		&t->bar.task_hover);
-	base = (struct theme_bar_item){{0}, t->menu.item_padding, t->bar.text};
+	get_hover(ld, "Bar.Task.Hover", &t->bar.task, &t->bar.task_hover);
+	get_hover(ld, "Bar.Task.Focused.Hover", &t->bar.task_focused,
+		&t->bar.task_focused_hover);
+	if (ld && conf_has_section(ld->conf, "Bar.Task.Iconified.Hover")) {
+		get_hover(ld, "Bar.Task.Iconified.Hover", &t->bar.task_iconified,
+			&t->bar.task_iconified_hover);
+	} else {
+		t->bar.task_iconified_hover = t->bar.task_hover;
+		t->bar.task_iconified_hover.look =
+			share_look(&t->bar.task_hover.look);
+	}
+	base = (struct theme_bar_item){{0}, t->menu.item_padding, t->bar.text,
+		false};
 	get_bar_item(ld, "Bar.Clock", false, &base, &t->bar.clock);
+	get_hover(ld, "Bar.Clock.Hover", &t->bar.clock, &t->bar.clock_hover);
 }
 
 /* After load_menu and load_dialog. ld is NULL for the built-in theme. */
@@ -1741,13 +1780,13 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	const struct theme_colour text = t->start_menu.text;
 	const struct theme_bar_item none = {.text = text};
 	const struct theme_bar_item title = {t->menu.title.look,
-		t->menu.title_padding, t->menu.title.text};
+		t->menu.title_padding, t->menu.title.text, false};
 	const struct theme_bar_item input = {t->dialog.input.look,
-		t->dialog.input_padding, t->dialog.input.text};
+		t->dialog.input_padding, t->dialog.input.text, false};
 	const struct theme_bar_item item = {t->menu.item.look,
-		t->menu.item_padding, text};
+		t->menu.item_padding, text, false};
 	const struct theme_bar_item selected = {t->menu.selected.look,
-		t->menu.item_padding, t->menu.selected.text};
+		t->menu.item_padding, t->menu.selected.text, false};
 	get_bar_item(ld, "StartMenu.Header", false, &title,
 		&t->start_menu.header);
 	get_bar_item(ld, "StartMenu.Search", false, &input,
@@ -1775,12 +1814,17 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 		&t->start_menu.category_selected);
 	get_bar_item(ld, "StartMenu.Category.Hover", true,
 		&t->start_menu.category_selected, &t->start_menu.category_hover);
+	get_hover(ld, "StartMenu.Category.Selected.Hover",
+		&t->start_menu.category_selected,
+		&t->start_menu.category_selected_hover);
 	get_bar_item(ld, "StartMenu.App", false, &item, &t->start_menu.app);
 	base.padding = t->start_menu.app.padding;
 	get_bar_item(ld, "StartMenu.App.Selected", true, &base,
 		&t->start_menu.app_selected);
 	get_bar_item(ld, "StartMenu.App.Hover", true,
 		&t->start_menu.app_selected, &t->start_menu.app_hover);
+	get_hover(ld, "StartMenu.App.Selected.Hover",
+		&t->start_menu.app_selected, &t->start_menu.app_selected_hover);
 	get_bar_item(ld, "StartMenu.Button", false, &item,
 		&t->start_menu.button);
 	base.padding = t->start_menu.button.padding;
@@ -1791,11 +1835,14 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 		get_look(ld, "StartMenu.Scrollbar", &t->start_menu.scrollbar);
 	}
 	if (ld && conf_has_section(ld->conf, "StartMenu.Scrollbar.Thumb")) {
-		get_look(ld, "StartMenu.Scrollbar.Thumb", &t->start_menu.thumb);
+		get_look(ld, "StartMenu.Scrollbar.Thumb", &t->start_menu.thumb.look);
 	} else {
-		t->start_menu.thumb.background = text;
-		t->start_menu.thumb.background.a /= 2;
+		t->start_menu.thumb.look.background = text;
+		t->start_menu.thumb.look.background.a /= 2;
 	}
+	t->start_menu.thumb.text = text;
+	get_hover(ld, "StartMenu.Scrollbar.Thumb.Hover", &t->start_menu.thumb,
+		&t->start_menu.thumb_hover);
 }
 
 static void load_wallpaper(struct loader *ld) {

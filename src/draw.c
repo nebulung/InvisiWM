@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <stdint.h>
 #include <pango/pangocairo.h>
 #include "draw.h"
 #include "parts.h"
@@ -22,6 +23,51 @@ void draw_look(cairo_t *cr, const struct theme *theme,
 		return;
 	}
 	parts_texture(cr, look, x, y, w, h);
+}
+
+/* Whether nothing is drawn in the middle of look: no box to tint. */
+static bool look_is_open(const struct theme_look *look) {
+	cairo_surface_t *s = look->picture;
+	if (!s) {
+		return look->background.a <= 0 && look->background_to.a <= 0;
+	}
+	if (cairo_image_surface_get_format(s) != CAIRO_FORMAT_ARGB32) {
+		return false;
+	}
+	cairo_surface_flush(s);
+	const unsigned char *row = cairo_image_surface_get_data(s) +
+		cairo_image_surface_get_height(s) / 2 *
+		cairo_image_surface_get_stride(s);
+	uint32_t middle = ((const uint32_t *)row)[
+		cairo_image_surface_get_width(s) / 2];
+	return middle >> 24 < 16;
+}
+
+void draw_item(cairo_t *cr, const struct theme *theme,
+		const struct theme_bar_item *item, double x, double y, double w,
+		double h) {
+	const struct theme_look *look = &item->look;
+	if (!item->tint) {
+		draw_look(cr, theme, look, x, y, w, h);
+		return;
+	}
+	if (w <= 0 || h <= 0) {
+		return;
+	}
+	bool open = look_is_open(look);
+	cairo_save(cr);
+	cairo_rectangle(cr, x, y, w, h);
+	cairo_clip(cr);
+	cairo_push_group(cr);
+	draw_look(cr, theme, look, x, y, w, h);
+	/* Only where the look is, if it has a middle, so round corners stay. */
+	cairo_set_operator(cr, open ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_ATOP);
+	cairo_set_source_rgba(cr, item->text.r, item->text.g, item->text.b,
+		0.14 * item->text.a);
+	cairo_paint(cr);
+	cairo_pop_group_to_source(cr);
+	cairo_paint(cr);
+	cairo_restore(cr);
 }
 
 /* A line of text, cut short with an ellipsis past width (-1: never). */

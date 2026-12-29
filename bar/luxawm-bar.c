@@ -497,15 +497,22 @@ static const struct theme_bar_item *hit_look(const struct bar *bar, int i) {
 	case ITEM_START:
 		return hover ? &t->bar.start_hover : &t->bar.start;
 	case ITEM_WORKSPACES:
-		return app.workspaces[h->workspace].shown ?
-			&t->bar.workspace_current : hover ? &t->bar.workspace_hover :
-			&t->bar.workspace;
+		if (app.workspaces[h->workspace].shown) {
+			return hover ? &t->bar.workspace_current_hover :
+				&t->bar.workspace_current;
+		}
+		return hover ? &t->bar.workspace_hover : &t->bar.workspace;
 	case ITEM_TASKS:
-		return h->task->activated ? &t->bar.task_focused :
-			hover ? &t->bar.task_hover : h->task->minimized ?
-			&t->bar.task_iconified : &t->bar.task;
+		if (h->task->activated) {
+			return hover ? &t->bar.task_focused_hover : &t->bar.task_focused;
+		}
+		if (h->task->minimized) {
+			return hover ? &t->bar.task_iconified_hover :
+				&t->bar.task_iconified;
+		}
+		return hover ? &t->bar.task_hover : &t->bar.task;
 	case ITEM_CLOCK:
-		return &t->bar.clock;
+		return hover ? &t->bar.clock_hover : &t->bar.clock;
 	}
 	return &t->bar.task;
 }
@@ -604,10 +611,10 @@ static void layout(struct bar *bar, cairo_t *cr) {
 	}
 }
 
-static void draw_item(cairo_t *cr, const struct theme_bar_item *look,
+static void draw_part(cairo_t *cr, const struct theme_bar_item *look,
 		const char *font, const char *text, bool centre, double x, double y,
 		double w, double h) {
-	draw_look(cr, app.theme, &look->look, x, y, w, h);
+	draw_item(cr, app.theme, look, x, y, w, h);
 	int room = (int)w - look->padding.left - look->padding.right;
 	if (!text || !text[0] || room <= 0) {
 		return;
@@ -739,7 +746,7 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 			font = t->bar.clock_font;
 			break;
 		}
-		draw_item(cr, look, font, text, centre, hit->x0, y,
+		draw_part(cr, look, font, text, centre, hit->x0, y,
 			hit->x1 - hit->x0, h);
 	}
 	cairo_destroy(cr);

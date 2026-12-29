@@ -13,6 +13,12 @@ void draw_colour(cairo_t *cr, const struct theme_colour *c);
 void draw_look(cairo_t *cr, const struct theme *theme,
 	const struct theme_look *look, double x, double y, double w, double h);
 
+/* The box of a part of the systembar or its menus; one that is a Hover the
+ * theme left out is tinted with its text's colour. */
+void draw_item(cairo_t *cr, const struct theme *theme,
+	const struct theme_bar_item *item, double x, double y, double w,
+	double h);
+
 /* A line of text in font, cut short with an ellipsis past width (-1:
  * never). Release it with g_object_unref. */
 PangoLayout *draw_layout(cairo_t *cr, const char *font, const char *text,
