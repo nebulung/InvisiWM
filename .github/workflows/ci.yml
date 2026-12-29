@@ -92,7 +92,7 @@ jobs:
           fuzz settings config/luxawm.conf config/quirks.conf
           fuzz menu config/menu.conf fuzz/corpus/menu
           fuzz theme themes/smoke/theme.conf themes/nostromo/theme.conf \
-            fuzz/corpus/theme
+            themes/imperial-amber/theme.conf fuzz/corpus/theme
           fuzz image fuzz/corpus/image
           fuzz apps fuzz/corpus/apps
           fuzz icons fuzz/corpus/icons

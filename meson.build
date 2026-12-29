@@ -38,6 +38,8 @@ install_subdir('themes/smoke', install_dir: theme_dir)
 # The art's sources and the script that makes it stay in the tree.
 install_subdir('themes/nostromo', install_dir: theme_dir,
   exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/imperial-amber', install_dir: theme_dir,
+  exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
 
 # The system settings file, read before the user's own.
 config_dir = get_option('prefix') / get_option('datadir') / 'luxawm'
@@ -306,7 +308,8 @@ fuzz_targets = {
   'menu': [[menu_lib, action_lib, conf_lib], [], [src / 'config/menu.conf',
     src / 'fuzz/corpus/menu']],
   'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',
-    src / 'themes/nostromo/theme.conf', src / 'fuzz/corpus/theme']],
+    src / 'themes/nostromo/theme.conf',
+    src / 'themes/imperial-amber/theme.conf', src / 'fuzz/corpus/theme']],
   'apps': [[apps_lib], [], [src / 'fuzz/corpus/apps']],
   'icons': [[icons_lib], [cairo], [src / 'fuzz/corpus/icons']],
   'image': [[theme_lib], [cairo, jpeg], [src / 'fuzz/corpus/image']],
