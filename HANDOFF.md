@@ -167,8 +167,9 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 ## Decided
 
 - **Name:** LuxaWM, still a working name. It was TrinityWM until 2026-12-29,
-  which was too close to the Trinity Desktop Environment. The GitHub repo and
-  the checkout folder keep the old name until Stitch renames them.
+  which was too close to the Trinity Desktop Environment. The GitHub repo is
+  `nebulung/LuxaWM`; the checkout folder keeps the old name until Stitch
+  renames it.
 - **Formats:** settings and themes use `Section { Key = "value" }`, one parser.
   Theme format 2 is approved; key names are Claude's to choose.
 - **Errors:** a bad file logs a warning and falls back; on reload it changes
