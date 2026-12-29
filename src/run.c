@@ -463,12 +463,25 @@ static bool run_list(struct trinitywm_server *server,
 			wl_display_terminate(server->wl_display);
 			break;
 		case ACTION_SHOWMENU:
+			ctl_broadcast(server->ctl, "menu\n");
 			menu_show(server, a->arg, view);
 			break;
+		case ACTION_SHOWSTARTMENU: {
+			/* The bar's; without one, the root menu. */
+			char line[256];
+			snprintf(line, sizeof(line), "start %s\n",
+				active_output_name(server));
+			if (!ctl_broadcast(server->ctl, line)) {
+				menu_show(server, "Root", view);
+			}
+			break;
+		}
 		case ACTION_SHOWSEARCHDIALOG:
+			ctl_broadcast(server->ctl, "menu\n");
 			dialog_show(server, DIALOG_SEARCH);
 			break;
 		case ACTION_SHOWCMDDIALOG:
+			ctl_broadcast(server->ctl, "menu\n");
 			dialog_show(server, DIALOG_COMMAND);
 			break;
 		case ACTION_SETTHEME:

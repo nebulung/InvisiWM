@@ -423,14 +423,20 @@ bool app_start(const struct app *app, const char *terminal) {
 	if (!argv) {
 		return false;
 	}
-	char *full[APPS_MAX_ARGS + 3];
+	char *full[2 * APPS_MAX_ARGS + 3], **before = NULL;
 	size_t n = 0;
 	if (app->terminal) {
-		if (!terminal || !terminal[0]) {
+		/* Split as an app's command is, for "foot --app-id=x". */
+		const struct app t = {.name = "", .file = "",
+			.exec = (char *)(terminal ? terminal : "")};
+		before = app_argv(&t);
+		if (!before) {
 			app_argv_free(argv);
 			return false;
 		}
-		full[n++] = (char *)terminal;
+		for (char **a = before; *a; a++) {
+			full[n++] = *a;
+		}
 		full[n++] = "-e";
 	}
 	for (char **a = argv; *a; a++) {
@@ -443,6 +449,7 @@ bool app_start(const struct app *app, const char *terminal) {
 	int fds[2];
 	if (pipe2(fds, O_CLOEXEC) != 0) {
 		app_argv_free(argv);
+		app_argv_free(before);
 		return false;
 	}
 	pid_t pid = fork();
@@ -479,6 +486,7 @@ bool app_start(const struct app *app, const char *terminal) {
 	}
 	close(fds[0]);
 	app_argv_free(argv);
+	app_argv_free(before);
 	return ok;
 }
 

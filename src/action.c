@@ -104,6 +104,7 @@ static const struct {
 	{"RemoveDesktop", ACTION_REMOVEDESKTOP, ARG_WHERE, IN_ALL},
 	{"ToggleShowDesktop", ACTION_TOGGLESHOWDESKTOP, ARG_NONE, IN_ALL},
 	{"ShowMenu",    ACTION_SHOWMENU,    ARG_NAME,    IN_ALL},
+	{"ShowStartMenu", ACTION_SHOWSTARTMENU, ARG_NONE, IN_ALL},
 	{"ShowSearchDialog", ACTION_SHOWSEARCHDIALOG, ARG_NONE, IN_ALL},
 	{"ShowCmdDialog", ACTION_SHOWCMDDIALOG, ARG_NONE, IN_ALL},
 	{"SetTheme",    ACTION_SETTHEME,    ARG_NAME,    IN_ALL},

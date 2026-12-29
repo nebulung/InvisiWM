@@ -446,17 +446,23 @@ static void handle_ctl(void *data, const char *request,
 		blur_describe(server, reply);
 	} else if (verb_len == 5 && strncmp(request, "watch", 5) == 0) {
 		/* For the bar: the connection stays open and gets "changed" when
-		 * windows or workspaces change, "reload" after a reload. */
+		 * windows or workspaces change, "reload" after a reload , "start
+		 * MONITOR" for ShowStartMenu, and "menu" when a menu or dialog
+		 * opens, which closes the start menu. */
 		ctl_printf(reply, "ok\n");
 		reply->watch = true;
 	} else if (verb_len == 5 && strncmp(request, "theme", 5) == 0) {
 		char name[256];
 		ctl_printf(reply, "ok\n%s\n", one_line(server->settings.theme ?
 			server->settings.theme : "", name, sizeof(name)));
+	} else if (verb_len == 8 && strncmp(request, "terminal", 8) == 0) {
+		char command[1024];
+		ctl_printf(reply, "ok\n%s\n", one_line(server->settings.terminal,
+			command, sizeof(command)));
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\nsession\n"
 			"layers\npopups\n"
-			"wallpapers\nglass\ntheme\nwatch\n"
+			"wallpapers\nglass\ntheme\nterminal\nwatch\n"
 			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",

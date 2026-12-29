@@ -367,6 +367,7 @@ struct place_box *other_frames(struct view *view, size_t *count);
 struct wlr_box output_box(struct trinitywm_server *server,
 		struct wlr_output *output);
 struct wlr_box active_output_box(struct trinitywm_server *server);
+const char *active_output_name(struct trinitywm_server *server);
 void place_new_view(struct view *view, const struct rule_props *rp);
 void apply_window_rules(struct view *view, const struct rule_props *p);
 bool apply_rules(struct view *view, const struct rule_props *p);

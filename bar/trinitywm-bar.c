@@ -9,7 +9,10 @@
  * Windows come from wlr-foreign-toplevel, as any taskbar's would. The
  * workspaces, the theme's name and the start button's action go through
  * TrinityWM's control socket, whose "watch" request tells the bar when to
- * look again. */
+ * look again.
+ *
+ * The start menu (start_menu.c) is a second panel, open only while it is
+ * used, and starts apps itself. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -23,6 +26,7 @@
 #include <strings.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/timerfd.h>
 #include <sys/un.h>
 #include <time.h>
@@ -32,6 +36,8 @@
 #include <pango/pangocairo.h>
 #include <wayland-client.h>
 #include <wayland-cursor.h>
+#include <xkbcommon/xkbcommon-compose.h>
+#include <xkbcommon/xkbcommon.h>
 
 #include "conf.h"
 #include "draw.h"
@@ -80,6 +86,15 @@ struct output {
 	int scale;
 	bool done;
 	struct bar *bar;
+	struct shield *shield;
+};
+
+/* Under the open start menu, all over each monitor and seen through: a click
+ * on it closes the menu. */
+struct shield {
+	struct output *output;
+	struct wl_surface *surface;
+	struct zwlr_layer_surface_v1 *layer;
 };
 
 struct workspace {
@@ -117,6 +132,27 @@ static struct {
 	int nitems;
 
 	struct start_menu menu;
+	/* The start menu's window, while it is open. */
+	struct {
+		bool open;
+		struct output *output;
+		int left;            /* the start button's left edge */
+		struct wl_surface *surface;   /* once the shield has its size */
+		struct zwlr_layer_surface_v1 *layer;
+		bool configured, redraw;
+		bool pointer, dragging;
+		double x, y;
+	} start;
+	bool on_shield;          /* the pointer is on a shield */
+	char *pending;           /* actions to run once the menu has gone */
+
+	struct wl_keyboard *keyboard;
+	struct xkb_context *xkb;
+	struct xkb_keymap *keymap;
+	struct xkb_state *xkb_state;
+	struct xkb_compose_state *compose;
+	int repeat_rate, repeat_delay, repeat_fd;
+	uint32_t repeat_key;     /* evdev's; 0: none */
 
 	struct workspace workspaces[MAX_WORKSPACES];
 	int nworkspaces;
@@ -190,7 +226,7 @@ static char *ctl(const char *request) {
 }
 
 static void run_action(const char *action) {
-	char request[1100];
+	char request[4000];
 	snprintf(request, sizeof(request), "action %s", action);
 	free(ctl(request));
 }
@@ -324,7 +360,7 @@ static bool load_settings(void) {
 	copy(app.clock, sizeof(app.clock), conf_get(&conf, "Bar", "Clock"),
 		"%H:%M");
 	copy(app.start_action, sizeof(app.start_action),
-		conf_get(&conf, "Bar", "StartAction"), "ShowMenu Root");
+		conf_get(&conf, "Bar", "StartAction"), "ShowStartMenu");
 	char items[256];
 	copy(items, sizeof(items), conf_get(&conf, "Bar", "Items"),
 		"Start Workspaces Tasks Clock");
@@ -574,14 +610,11 @@ static const struct wl_buffer_listener buffer_listener = {
 	.release = buffer_release,
 };
 
-static void paint(struct bar *bar, cairo_surface_t *s, int scale);
-
-static void draw_bar(struct bar *bar) {
-	if (!bar->configured || bar->width <= 0 || bar->height <= 0) {
-		return;
-	}
-	int scale = bar->output->scale;
-	int pw = bar->width * scale, ph = bar->height * scale;
+/* A new picture for surface, w by h logical pixels, drawn by draw (NULL:
+ * seen through). */
+static void present(struct wl_surface *surface, int w, int h, int scale,
+		void (*draw)(void *data, cairo_surface_t *s, int scale), void *data_) {
+	int pw = w * scale, ph = h * scale;
 	int stride = cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, pw);
 	size_t size = (size_t)stride * ph;
 	int fd = memfd_create("trinitywm-bar", MFD_CLOEXEC);
@@ -592,10 +625,18 @@ static void draw_bar(struct bar *bar) {
 		}
 		return;
 	}
-	void *data = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-	if (data == MAP_FAILED) {
-		close(fd);
-		return;
+	if (draw) {
+		void *data = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd,
+			0);
+		if (data == MAP_FAILED) {
+			close(fd);
+			return;
+		}
+		cairo_surface_t *s = cairo_image_surface_create_for_data(data,
+			CAIRO_FORMAT_ARGB32, pw, ph, stride);
+		draw(data_, s, scale);
+		cairo_surface_destroy(s);
+		munmap(data, size);
 	}
 	struct wl_shm_pool *pool = wl_shm_create_pool(app.shm, fd, size);
 	struct wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, pw, ph,
@@ -604,20 +645,15 @@ static void draw_bar(struct bar *bar) {
 	close(fd);
 	wl_buffer_add_listener(buffer, &buffer_listener, NULL);
 
-	cairo_surface_t *s = cairo_image_surface_create_for_data(data,
-		CAIRO_FORMAT_ARGB32, pw, ph, stride);
-	paint(bar, s, scale);
-	cairo_surface_destroy(s);
-	munmap(data, size);
-
-	wl_surface_set_buffer_scale(bar->surface, scale);
-	wl_surface_attach(bar->surface, buffer, 0, 0);
-	wl_surface_damage_buffer(bar->surface, 0, 0, pw, ph);
-	wl_surface_commit(bar->surface);
+	wl_surface_set_buffer_scale(surface, scale);
+	wl_surface_attach(surface, buffer, 0, 0);
+	wl_surface_damage_buffer(surface, 0, 0, pw, ph);
+	wl_surface_commit(surface);
 }
 
 /* Draw bar into s, scale pixels to a logical pixel. */
-static void paint(struct bar *bar, cairo_surface_t *s, int scale) {
+static void paint(void *data, cairo_surface_t *s, int scale) {
+	struct bar *bar = data;
 	const struct theme *t = app.theme;
 	cairo_t *cr = cairo_create(s);
 	cairo_scale(cr, scale, scale);
@@ -654,6 +690,13 @@ static void paint(struct bar *bar, cairo_surface_t *s, int scale) {
 	}
 	cairo_destroy(cr);
 	cairo_surface_flush(s);
+}
+
+static void draw_bar(struct bar *bar) {
+	if (bar->configured && bar->width > 0 && bar->height > 0) {
+		present(bar->surface, bar->width, bar->height, bar->output->scale,
+			paint, bar);
+	}
 }
 
 static void redraw_all(void) {
@@ -738,6 +781,500 @@ static void bar_create(struct output *o) {
 	o->bar = bar;
 }
 
+/* ---- The start menu ------------------------------------------------------- */
+
+/* The apps pinned in the start menu: an id on each line. */
+static bool pins_path(char *path, size_t size, const char *end) {
+	const char *xdg = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	int n = xdg && xdg[0] ?
+		snprintf(path, size, "%s/trinitywm/pinned-apps%s", xdg, end) :
+		snprintf(path, size, "%s/.config/trinitywm/pinned-apps%s",
+			home ? home : "", end);
+	return n > 0 && (size_t)n < size;
+}
+
+static void load_pins(void) {
+	struct start_menu *m = &app.menu;
+	while (m->npinned) {
+		free(m->pinned[--m->npinned]);
+	}
+	char path[4096], line[1024];
+	int fd = pins_path(path, sizeof(path), "") ?
+		open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK) : -1;
+	struct stat st;
+	if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+		if (fd >= 0) {
+			close(fd);
+		}
+		return;
+	}
+	FILE *f = fdopen(fd, "r");
+	while (f && m->npinned < START_MAX_PINNED &&
+			fgets(line, sizeof(line), f)) {
+		line[strcspn(line, "\r\n")] = '\0';
+		if (line[0] && line[0] != '#') {
+			m->pinned[m->npinned++] = strdup(line);
+		}
+	}
+	if (f) {
+		fclose(f);
+	}
+}
+
+/* Written beside it and put in its place, so it is never half there. */
+static void save_pins(void) {
+	char path[4096], tmp[4096];
+	if (!pins_path(path, sizeof(path), "") ||
+			!pins_path(tmp, sizeof(tmp), ".new")) {
+		return;
+	}
+	for (char *s = path + 1; (s = strchr(s, '/')); s++) {
+		*s = '\0';
+		mkdir(path, 0755);
+		*s = '/';
+	}
+	FILE *f = fopen(tmp, "we");
+	bool ok = f != NULL;
+	for (int i = 0; ok && i < app.menu.npinned; i++) {
+		ok = fprintf(f, "%s\n", app.menu.pinned[i]) > 0;
+	}
+	if (f) {
+		ok = fclose(f) == 0 && ok;
+	}
+	if (!ok || rename(tmp, path) != 0) {
+		fprintf(stderr, "trinitywm-bar: can't keep the pinned apps in %s: "
+			"%s\n", path, strerror(errno));
+	}
+}
+
+static void start_close(void) {
+	struct output *o;
+	wl_list_for_each(o, &app.outputs, link) {
+		if (o->shield) {
+			zwlr_layer_surface_v1_destroy(o->shield->layer);
+			wl_surface_destroy(o->shield->surface);
+			free(o->shield);
+			o->shield = NULL;
+		}
+	}
+	if (app.start.surface) {
+		zwlr_layer_surface_v1_destroy(app.start.layer);
+		wl_surface_destroy(app.start.surface);
+	}
+	memset(&app.start, 0, sizeof(app.start));
+	app.on_shield = false;
+	app.repeat_key = 0;
+	app.menu.nshown = 0;
+	apps_finish(&app.menu.apps);
+}
+
+static void paint_start(void *data, cairo_surface_t *s, int scale) {
+	cairo_t *cr = cairo_create(s);
+	cairo_scale(cr, scale, scale);
+	start_menu_paint(&app.menu, cr, scale);
+	cairo_destroy(cr);
+	cairo_surface_flush(s);
+}
+
+static void draw_start(void) {
+	struct start_menu *m = &app.menu;
+	app.start.redraw = false;
+	if (app.start.configured) {
+		/* The scroll bar comes and goes with what is listed. */
+		start_menu_layout(m, app.theme, m->width, m->height);
+		present(app.start.surface, m->width, m->height,
+			app.start.output->scale, paint_start, NULL);
+	}
+}
+
+static void start_configure(void *data, struct zwlr_layer_surface_v1 *layer,
+		uint32_t serial, uint32_t width, uint32_t height) {
+	zwlr_layer_surface_v1_ack_configure(layer, serial);
+	if (width && height) {
+		app.menu.width = width;
+		app.menu.height = height;
+	}
+	app.start.configured = true;
+	draw_start();
+}
+
+static void start_closed(void *data, struct zwlr_layer_surface_v1 *layer) {
+	start_close();
+}
+
+static const struct zwlr_layer_surface_v1_listener start_listener = {
+	.configure = start_configure,
+	.closed = start_closed,
+};
+
+/* The menu itself, on a monitor w by h, beside its bar. */
+static void start_create(int w, int h) {
+	struct output *o = app.start.output;
+	const struct theme *t = app.theme;
+	int edge = (o->bar ? o->bar->height : 0) + t->start_menu.gap;
+	int width = t->start_menu.width < w ? t->start_menu.width : w;
+	int height = t->start_menu.height;
+	if (height > h - edge) {
+		height = h - edge;
+	}
+	if (width < 1 || height < 1) {
+		start_close();
+		return;
+	}
+	int left = app.start.left > w - width ? w - width : app.start.left;
+	app.menu.width = width;
+	app.menu.height = height;
+	app.start.surface = wl_compositor_create_surface(app.compositor);
+	app.start.layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
+		app.start.surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
+		"trinitywm-start-menu");
+	struct zwlr_layer_surface_v1 *layer = app.start.layer;
+	zwlr_layer_surface_v1_add_listener(layer, &start_listener, NULL);
+	zwlr_layer_surface_v1_set_size(layer, width, height);
+	zwlr_layer_surface_v1_set_anchor(layer,
+		ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+		(app.top ? ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP :
+			ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM));
+	zwlr_layer_surface_v1_set_margin(layer, app.top ? edge : 0, 0,
+		app.top ? 0 : edge, left);
+	zwlr_layer_surface_v1_set_exclusive_zone(layer, -1);
+	zwlr_layer_surface_v1_set_keyboard_interactivity(layer, 1);
+	wl_surface_commit(app.start.surface);
+}
+
+static void shield_configure(void *data, struct zwlr_layer_surface_v1 *layer,
+		uint32_t serial, uint32_t width, uint32_t height) {
+	struct shield *shield = data;
+	zwlr_layer_surface_v1_ack_configure(layer, serial);
+	if (!width || !height) {
+		return;
+	}
+	present(shield->surface, width, height, 1, NULL, NULL);
+	if (shield->output == app.start.output && !app.start.surface) {
+		start_create(width, height);
+	}
+}
+
+static const struct zwlr_layer_surface_v1_listener shield_listener = {
+	.configure = shield_configure,
+	.closed = start_closed,
+};
+
+/* Open it on o, its left edge at the start button's, or close it. */
+static void start_toggle(struct output *o) {
+	if (app.start.open) {
+		start_close();
+		return;
+	}
+	if (!o || !o->done) {
+		return;
+	}
+	app.start.open = true;
+	app.start.output = o;
+	for (int i = 0; o->bar && i < o->bar->nhits; i++) {
+		if (o->bar->hits[i].kind == ITEM_START) {
+			app.start.left = o->bar->hits[i].x0;
+		}
+	}
+	apps_load(&app.menu.apps);
+	load_pins();
+	start_menu_open(&app.menu);
+	struct output *each;
+	wl_list_for_each(each, &app.outputs, link) {
+		if (!each->done) {
+			continue;
+		}
+		struct shield *shield = calloc(1, sizeof(*shield));
+		shield->output = each;
+		shield->surface = wl_compositor_create_surface(app.compositor);
+		shield->layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
+			shield->surface, each->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
+			"trinitywm-start-shield");
+		zwlr_layer_surface_v1_add_listener(shield->layer, &shield_listener,
+			shield);
+		zwlr_layer_surface_v1_set_anchor(shield->layer,
+			ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+			ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM |
+			ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+			ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+		zwlr_layer_surface_v1_set_exclusive_zone(shield->layer, -1);
+		wl_surface_commit(shield->surface);
+		each->shield = shield;
+	}
+}
+
+/* The ShowStartMenu action: on the monitor called name, or any with a bar. */
+static void start_toggle_on(const char *name) {
+	struct output *o, *found = NULL;
+	wl_list_for_each(o, &app.outputs, link) {
+		if (o->name && strcmp(o->name, name) == 0) {
+			found = o;
+			break;
+		}
+		if (!found || (o->bar && !found->bar)) {
+			found = o;
+		}
+	}
+	start_toggle(found);
+}
+
+/* An app or a button was chosen: do it, and close. */
+static void start_choose(struct start_hit hit) {
+	if (hit.kind == START_APP) {
+		const struct app *a = start_menu_app(&app.menu, hit.index);
+		char *terminal = NULL;
+		if (a && a->terminal) {
+			char *reply = ctl("terminal");
+			terminal = strdup(reply ? reply + 3 : "");
+			terminal[strcspn(terminal, "\n")] = '\0';
+			free(reply);
+		}
+		if (a && !app_start(a, terminal)) {
+			fprintf(stderr, "trinitywm-bar: couldn't start %s (%s)\n",
+				a->name, a->exec);
+		}
+		free(terminal);
+	} else if (hit.kind == START_BUTTON) {
+		free(app.pending);
+		app.pending = strdup(app.menu.buttons[hit.index].actions);
+	} else {
+		return;
+	}
+	start_close();
+}
+
+static void toggle_pin(int shown) {
+	const struct app *a = start_menu_app(&app.menu, shown);
+	if (a && start_menu_toggle_pin(&app.menu, a)) {
+		save_pins();
+		app.start.redraw = true;
+	}
+}
+
+static void start_button(uint32_t button, bool pressed) {
+	struct start_menu *m = &app.menu;
+	if (!pressed) {
+		app.start.dragging = false;
+		return;
+	}
+	struct start_hit hit = start_menu_hit(m, app.start.x, app.start.y);
+	if (button == BTN_RIGHT && hit.kind == START_APP) {
+		toggle_pin(hit.index);
+	}
+	if (button != BTN_LEFT) {
+		return;
+	}
+	if (hit.kind == START_SCROLLBAR) {
+		app.start.dragging = true;
+		start_menu_drag(m, app.start.y);
+		app.start.redraw = true;
+	} else if (hit.kind == START_CATEGORY) {
+		start_menu_choose_category(m, hit.index);
+		app.start.redraw = true;
+	} else {
+		start_choose(hit);
+	}
+}
+
+static void start_motion(double x, double y) {
+	app.start.x = x;
+	app.start.y = y;
+	if (app.start.dragging) {
+		start_menu_drag(&app.menu, y);
+		app.start.redraw = true;
+	} else if (start_menu_set_hover(&app.menu,
+			start_menu_hit(&app.menu, x, y))) {
+		app.start.redraw = true;
+	}
+}
+
+/* ---- Keys in the start menu ----------------------------------------------- */
+
+static void start_sym(xkb_keysym_t sym, const char *text) {
+	struct start_menu *m = &app.menu;
+	static const struct {
+		xkb_keysym_t sym;
+		enum start_key key;
+	} keys[] = {
+		{XKB_KEY_Up, START_KEY_UP}, {XKB_KEY_KP_Up, START_KEY_UP},
+		{XKB_KEY_Down, START_KEY_DOWN}, {XKB_KEY_KP_Down, START_KEY_DOWN},
+		{XKB_KEY_Left, START_KEY_LEFT}, {XKB_KEY_KP_Left, START_KEY_LEFT},
+		{XKB_KEY_Right, START_KEY_RIGHT},
+		{XKB_KEY_KP_Right, START_KEY_RIGHT},
+		{XKB_KEY_Page_Up, START_KEY_PAGE_UP},
+		{XKB_KEY_KP_Page_Up, START_KEY_PAGE_UP},
+		{XKB_KEY_Page_Down, START_KEY_PAGE_DOWN},
+		{XKB_KEY_KP_Page_Down, START_KEY_PAGE_DOWN},
+		{XKB_KEY_Home, START_KEY_HOME}, {XKB_KEY_KP_Home, START_KEY_HOME},
+		{XKB_KEY_End, START_KEY_END}, {XKB_KEY_KP_End, START_KEY_END},
+		{XKB_KEY_Tab, START_KEY_TAB},
+		{XKB_KEY_ISO_Left_Tab, START_KEY_BACK_TAB},
+		{XKB_KEY_BackSpace, START_KEY_BACKSPACE},
+	};
+	app.start.redraw = true;
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (keys[i].sym == sym) {
+			start_menu_key(m, keys[i].key);
+			return;
+		}
+	}
+	if (sym == XKB_KEY_Escape) {
+		if (m->query[0]) {
+			start_menu_key(m, START_KEY_CLEAR);
+		} else {
+			start_close();
+		}
+	} else if (sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) {
+		if (m->focus == START_CATEGORY) {
+			start_menu_key(m, START_KEY_RIGHT);
+		} else {
+			start_choose(start_menu_chosen(m));
+		}
+	} else if (sym == XKB_KEY_Menu) {
+		if (m->focus == START_APP) {
+			toggle_pin(m->selected);
+		}
+	} else if (text[0]) {
+		start_menu_type(m, text);
+	}
+}
+
+static void press_key(uint32_t key) {
+	if (!app.start.configured || !app.xkb_state) {
+		return;
+	}
+	xkb_keysym_t sym = xkb_state_key_get_one_sym(app.xkb_state, key + 8);
+	char text[64] = "";
+	static const char *const mods[] = {XKB_MOD_NAME_CTRL, XKB_MOD_NAME_ALT,
+		XKB_MOD_NAME_LOGO};
+	bool held = false;
+	for (size_t i = 0; i < 3; i++) {
+		held = held || xkb_state_mod_name_is_active(app.xkb_state, mods[i],
+			XKB_STATE_MODS_EFFECTIVE) > 0;
+	}
+	if (app.compose && !held && xkb_compose_state_feed(app.compose, sym) ==
+			XKB_COMPOSE_FEED_ACCEPTED) {
+		enum xkb_compose_status status =
+			xkb_compose_state_get_status(app.compose);
+		if (status == XKB_COMPOSE_COMPOSING) {
+			return;
+		}
+		if (status == XKB_COMPOSE_COMPOSED) {
+			xkb_compose_state_get_utf8(app.compose, text, sizeof(text));
+			xkb_compose_state_reset(app.compose);
+			start_sym(XKB_KEY_NoSymbol, text);
+			return;
+		}
+		if (status == XKB_COMPOSE_CANCELLED) {
+			xkb_compose_state_reset(app.compose);
+			return;
+		}
+	}
+	if (!held) {
+		xkb_state_key_get_utf8(app.xkb_state, key + 8, text, sizeof(text));
+	}
+	start_sym(sym, text);
+}
+
+static void set_repeat(uint32_t key) {
+	app.repeat_key = key;
+	struct itimerspec when = {0};
+	if (key && app.repeat_rate > 0) {
+		when.it_value.tv_sec = app.repeat_delay / 1000;
+		when.it_value.tv_nsec = app.repeat_delay % 1000 * 1000000L + 1;
+		when.it_interval.tv_sec = app.repeat_rate == 1;
+		when.it_interval.tv_nsec = app.repeat_rate == 1 ? 0 :
+			1000000000L / app.repeat_rate;
+	}
+	timerfd_settime(app.repeat_fd, 0, &when, NULL);
+}
+
+static void keyboard_keymap(void *data, struct wl_keyboard *k,
+		uint32_t format, int32_t fd, uint32_t size) {
+	char *text = format == WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 && size ?
+		mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0) : MAP_FAILED;
+	close(fd);
+	if (text == MAP_FAILED) {
+		return;
+	}
+	if (!app.xkb) {
+		app.xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+	}
+	struct xkb_keymap *keymap = app.xkb ? xkb_keymap_new_from_buffer(app.xkb,
+		text, strnlen(text, size), XKB_KEYMAP_FORMAT_TEXT_V1,
+		XKB_KEYMAP_COMPILE_NO_FLAGS) : NULL;
+	munmap(text, size);
+	if (!keymap) {
+		return;
+	}
+	xkb_state_unref(app.xkb_state);
+	xkb_keymap_unref(app.keymap);
+	app.keymap = keymap;
+	app.xkb_state = xkb_state_new(keymap);
+	if (!app.compose) {
+		const char *locale = getenv("LC_ALL");
+		locale = locale && locale[0] ? locale : getenv("LC_CTYPE");
+		locale = locale && locale[0] ? locale : getenv("LANG");
+		struct xkb_compose_table *table = xkb_compose_table_new_from_locale(
+			app.xkb, locale && locale[0] ? locale : "C",
+			XKB_COMPOSE_COMPILE_NO_FLAGS);
+		if (table) {
+			app.compose = xkb_compose_state_new(table,
+				XKB_COMPOSE_STATE_NO_FLAGS);
+			xkb_compose_table_unref(table);
+		}
+	}
+}
+
+static void keyboard_enter(void *data, struct wl_keyboard *k, uint32_t serial,
+		struct wl_surface *surface, struct wl_array *keys) {
+}
+
+/* Something else took the keyboard, such as a menu of TrinityWM's. */
+static void keyboard_leave(void *data, struct wl_keyboard *k, uint32_t serial,
+		struct wl_surface *surface) {
+	set_repeat(0);
+	if (app.start.surface && surface == app.start.surface) {
+		start_close();
+	}
+}
+
+static void keyboard_key(void *data, struct wl_keyboard *k, uint32_t serial,
+		uint32_t time, uint32_t key, uint32_t state) {
+	if (state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+		set_repeat(app.keymap && xkb_keymap_key_repeats(app.keymap, key + 8) ?
+			key : 0);
+		press_key(key);
+	} else if (key == app.repeat_key) {
+		set_repeat(0);
+	}
+}
+
+static void keyboard_modifiers(void *data, struct wl_keyboard *k,
+		uint32_t serial, uint32_t depressed, uint32_t latched,
+		uint32_t locked, uint32_t group) {
+	if (app.xkb_state) {
+		xkb_state_update_mask(app.xkb_state, depressed, latched, locked, 0, 0,
+			group);
+	}
+}
+
+static void keyboard_repeat_info(void *data, struct wl_keyboard *k,
+		int32_t rate, int32_t delay) {
+	app.repeat_rate = rate;
+	app.repeat_delay = delay;
+}
+
+static const struct wl_keyboard_listener keyboard_listener = {
+	.keymap = keyboard_keymap,
+	.enter = keyboard_enter,
+	.leave = keyboard_leave,
+	.key = keyboard_key,
+	.modifiers = keyboard_modifiers,
+	.repeat_info = keyboard_repeat_info,
+};
+
 static void bar_destroy(struct bar *bar) {
 	if (app.pointer_bar == bar) {
 		app.pointer_bar = NULL;
@@ -749,6 +1286,7 @@ static void bar_destroy(struct bar *bar) {
 
 /* Settings or theme changed: start every bar again. */
 static void rebuild(void) {
+	start_close();
 	struct output *o;
 	wl_list_for_each(o, &app.outputs, link) {
 		if (o->bar) {
@@ -775,6 +1313,9 @@ static void output_mode(void *data, struct wl_output *wl, uint32_t flags,
 static void output_done(void *data, struct wl_output *wl) {
 	struct output *o = data;
 	o->done = true;
+	if (app.start.open) {
+		start_close();  /* its size or scale may have changed */
+	}
 	if (o->bar) {
 		draw_bar(o->bar);  /* the scale may have changed */
 	} else {
@@ -807,6 +1348,9 @@ static const struct wl_output_listener output_listener = {
 };
 
 static void output_destroy(struct output *o) {
+	if (app.start.open) {
+		start_close();
+	}
 	if (o->bar) {
 		bar_destroy(o->bar);
 	}
@@ -985,6 +1529,18 @@ static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial,
 		struct wl_surface *surface, wl_fixed_t x, wl_fixed_t y) {
 	app.pointer_bar = bar_of(surface);
 	app.pointer_x = wl_fixed_to_double(x);
+	if (surface && surface == app.start.surface) {
+		app.start.pointer = true;
+		set_cursor(serial, app.start.output->scale);
+		start_motion(wl_fixed_to_double(x), wl_fixed_to_double(y));
+	}
+	struct output *o;
+	wl_list_for_each(o, &app.outputs, link) {
+		if (surface && o->shield && o->shield->surface == surface) {
+			app.on_shield = true;
+			set_cursor(serial, o->scale);
+		}
+	}
 	if (app.pointer_bar) {
 		set_cursor(serial, app.pointer_bar->output->scale);
 		set_hover(app.pointer_bar, hit_at(app.pointer_bar, app.pointer_x));
@@ -995,11 +1551,21 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 		struct wl_surface *surface) {
 	set_hover(app.pointer_bar, -1);
 	app.pointer_bar = NULL;
+	app.on_shield = false;
+	if (app.start.pointer) {
+		app.start.pointer = app.start.dragging = false;
+		if (start_menu_set_hover(&app.menu, (struct start_hit){0})) {
+			app.start.redraw = true;
+		}
+	}
 }
 
 static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time,
 		wl_fixed_t x, wl_fixed_t y) {
 	app.pointer_x = wl_fixed_to_double(x);
+	if (app.start.pointer) {
+		start_motion(wl_fixed_to_double(x), wl_fixed_to_double(y));
+	}
 	if (app.pointer_bar) {
 		set_hover(app.pointer_bar, hit_at(app.pointer_bar, app.pointer_x));
 	}
@@ -1007,6 +1573,16 @@ static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time,
 
 static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		uint32_t time, uint32_t button, uint32_t state) {
+	if (app.start.pointer) {
+		start_button(button, state == WL_POINTER_BUTTON_STATE_PRESSED);
+		return;
+	}
+	if (app.on_shield) {
+		if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
+			start_close();
+		}
+		return;
+	}
 	struct bar *bar = app.pointer_bar;
 	if (!bar || state != WL_POINTER_BUTTON_STATE_PRESSED) {
 		return;
@@ -1019,7 +1595,10 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 	char action[64];
 	switch (h->kind) {
 	case ITEM_START:
-		if (button == BTN_LEFT) {
+		if (button == BTN_LEFT &&
+				strcasecmp(app.start_action, "ShowStartMenu") == 0) {
+			start_toggle(bar->output);  /* on this monitor */
+		} else if (button == BTN_LEFT) {
 			run_action(app.start_action);
 		}
 		break;
@@ -1047,6 +1626,11 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 
 static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 		uint32_t axis, wl_fixed_t value) {
+	if (app.start.pointer && axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
+		start_menu_wheel(&app.menu, app.start.x, app.start.y,
+			(int)(wl_fixed_to_double(value) * 3));
+		app.start.redraw = true;
+	}
 	struct bar *bar = app.pointer_bar;
 	int i = bar ? hit_at(bar, app.pointer_x) : -1;
 	if (i >= 0 && bar->hits[i].kind == ITEM_WORKSPACES &&
@@ -1092,6 +1676,16 @@ static void seat_capabilities(void *data, struct wl_seat *seat,
 		wl_pointer_release(app.pointer);
 		app.pointer = NULL;
 		app.pointer_bar = NULL;
+		app.start.pointer = app.on_shield = false;
+	}
+	has = caps & WL_SEAT_CAPABILITY_KEYBOARD;
+	if (has && !app.keyboard) {
+		app.keyboard = wl_seat_get_keyboard(seat);
+		wl_keyboard_add_listener(app.keyboard, &keyboard_listener, NULL);
+	} else if (!has && app.keyboard) {
+		wl_keyboard_release(app.keyboard);
+		app.keyboard = NULL;
+		set_repeat(0);
 	}
 }
 
@@ -1204,6 +1798,10 @@ static bool read_watch(void) {
 			read_workspaces();
 		} else if (strcmp(line, "reload") == 0) {
 			app.reload = true;
+		} else if (strncmp(line, "start ", 6) == 0) {
+			start_toggle_on(line + 6);
+		} else if (strcmp(line, "menu") == 0) {
+			start_close();
 		}
 		line = nl + 1;
 	}
@@ -1316,6 +1914,8 @@ int main(int argc, char *argv[]) {
 	}
 	load_theme();
 	read_workspaces();
+	app.repeat_fd = timerfd_create(CLOCK_MONOTONIC,
+		TFD_CLOEXEC | TFD_NONBLOCK);
 	app.registry = wl_display_get_registry(app.display);
 	wl_registry_add_listener(app.registry, &registry_listener, NULL);
 	wl_display_roundtrip(app.display);
@@ -1345,6 +1945,19 @@ int main(int argc, char *argv[]) {
 		if (app.redraw) {
 			redraw_all();
 		}
+		if (app.start.redraw) {
+			draw_start();
+		}
+		if (app.pending) {
+			/* Not before the menu has gone and given the keyboard back: the
+			 * action may open a menu of its own. */
+			char *action = app.pending;
+			app.pending = NULL;
+			wl_display_roundtrip(app.display);
+			run_action(action);
+			free(action);
+			continue;
+		}
 		while (wl_display_prepare_read(app.display) != 0) {
 			wl_display_dispatch_pending(app.display);
 		}
@@ -1356,8 +1969,9 @@ int main(int argc, char *argv[]) {
 			{wl_display_get_fd(app.display), POLLIN, 0},
 			{app.watch_fd, POLLIN, 0},
 			{app.clock_fd, POLLIN, 0},
+			{app.repeat_fd, POLLIN, 0},
 		};
-		if (poll(fds, 3, -1) < 0) {
+		if (poll(fds, 4, -1) < 0) {
 			wl_display_cancel_read(app.display);
 			if (errno == EINTR) {
 				continue;
@@ -1389,7 +2003,15 @@ int main(int argc, char *argv[]) {
 			arm_clock();
 			app.redraw = true;
 		}
+		if (fds[3].revents & POLLIN) {
+			uint64_t ticks;
+			if (read(app.repeat_fd, &ticks, sizeof(ticks)) > 0 &&
+					app.repeat_key) {
+				press_key(app.repeat_key);
+			}
+		}
 	}
+	start_close();
 
 	struct output *o, *otmp;
 	wl_list_for_each_safe(o, otmp, &app.outputs, link) {
@@ -1402,6 +2024,12 @@ int main(int argc, char *argv[]) {
 		free(task->app_id);
 		free(task);
 	}
+	start_menu_finish(&app.menu);
+	free(app.pending);
+	xkb_compose_state_unref(app.compose);
+	xkb_state_unref(app.xkb_state);
+	xkb_keymap_unref(app.keymap);
+	xkb_context_unref(app.xkb);
 	theme_destroy(app.theme);
 	if (app.cursor_theme) {
 		wl_cursor_theme_destroy(app.cursor_theme);

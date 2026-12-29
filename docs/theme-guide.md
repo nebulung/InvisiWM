@@ -577,7 +577,7 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
-| **Systembar** | Works today (basic) | The `Bar` blocks in §3: start button, workspaces, window buttons and clock. Its own advanced start menu is **NOT YET**; the start button opens the root menu. |
+| **Systembar** | Works today | The `Bar` blocks in §3: start button, workspaces, window buttons and clock. The start menu has its own `StartMenu` blocks. |
 | **Theme wallpaper** | Works today | The `Wallpaper` section in §3. The user's settings win over it. |
 | **Day and night variants** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
 

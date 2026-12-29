@@ -132,14 +132,19 @@ Milestone seven:
 
 Milestone Y (the systembar), basic:
 - `trinitywm-bar`, a separate program, runs along each monitor with a start
-  button (the root menu), the workspaces, a button for each window and a
+  button, the workspaces, a button for each window and a
   clock. The login session starts it. Click a window's button to focus it,
   again to iconify it; middle-click closes it. Scroll over the workspaces to
   switch.
 - Its settings are `config/bar.conf` (copy the lines you change to
   `~/.config/trinitywm/bar.conf`); its look is the theme's `Bar` blocks.
-  `trinitywm-ctl reload` reloads both. Its own advanced start menu comes
-  later.
+  `trinitywm-ctl reload` reloads both.
+- The start button, or the `ShowStartMenu` action on a key, opens the start
+  menu: the installed apps by category. Type to search them; arrows, Tab,
+  Enter and Esc work, and a click outside closes it. Right-click an app (or
+  press the Menu key) to pin it; pins are kept in
+  `~/.config/trinitywm/pinned-apps`. The buttons along its bottom are set in
+  `bar.conf`; its look is the theme's `StartMenu` blocks.
 
 ## Dependencies
 

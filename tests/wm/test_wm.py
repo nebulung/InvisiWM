@@ -1605,6 +1605,54 @@ def systembar(wm):
     # finish() checks that it exits with TrinityWM.
 
 
+def start_menu_layers(wm):
+    """The start menu's own panel, and the see-through one under it."""
+    found = {l[0]: l for l in layers(wm) if l[3] == "mapped"}
+    return (found.get("trinitywm-start-menu"),
+        found.get("trinitywm-start-shield"))
+
+
+@test()
+def start_menu(wm):
+    # Without a systembar the action opens the root menu instead.
+    wm.action("ShowStartMenu")
+    keys(wm, "Escape")
+    wm.open("one")
+    start_bar(wm)
+    w, h, x, y = wait_for("the bar to map", lambda: bar_layer(wm))
+    wm.action("ShowStartMenu")
+    menu, shield = wait_for("the start menu", lambda:
+        all(start_menu_layers(wm)) and start_menu_layers(wm))
+    mw, mh, mx, my = map(int, re.fullmatch(
+        r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", menu[2]).groups())
+    check(my + mh == y, "it stands on the bar: %s, bar at %d" % (menu[2], y))
+    check(shield[2] == "%dx%d+0+0" % SCREEN, "the shield covers the monitor, "
+        "the bar too: " + shield[2])
+    check(menu[4] == "keyboard", "it has the keyboard")
+    wm.action("ShowStartMenu")
+    wait_for("it to close", lambda: start_menu_layers(wm) == (None, None))
+    wm.expect_focus("one", "the keyboard back at the window")
+    # A reload closes it, and it opens at the bar's new edge.
+    wm.action("ShowStartMenu")
+    wait_for("it again", lambda: start_menu_layers(wm)[0])
+    write_bar_conf(wm, 'Bar { Position = "Top" }\n')
+    wm.ctl("reload")
+    wait_for("the reload to close it", lambda:
+        start_menu_layers(wm) == (None, None) and
+        (bar_layer(wm) or (0, 0, 0, -1))[3] == 0)
+    wm.action("ShowStartMenu")
+    menu = wait_for("it at the top", lambda: start_menu_layers(wm)[0])
+    check(menu[2].endswith("+%d" % h), "it hangs from the bar: " + menu[2])
+    # Another menu takes its place.
+    wm.action("ShowMenu Root")
+    wait_for("the root menu to close it", lambda:
+        start_menu_layers(wm) == (None, None))
+    keys(wm, "Escape")
+    wm.action("ShowStartMenu")
+    wait_for("it once more", lambda: start_menu_layers(wm)[0])
+    # finish() checks that the bar exits with TrinityWM, menu open.
+
+
 @test('Workspaces { Count = "2" }')
 def taskbar(wm):
     bar = wm.client("bar")

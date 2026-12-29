@@ -621,6 +621,20 @@ static void paint_app(struct start_menu *m, cairo_t *cr, int i, int scale) {
 		in.x += icon + 8;
 		in.w -= icon + 8;
 	}
+	if (!grid && t->menu.mark[0] && start_menu_is_pinned(m, app) &&
+			(m->query[0] || m->categories[m->category] != START_PINNED)) {
+		/* Pinned: the menus' mark, at the right. */
+		PangoLayout *l = draw_layout(cr, t->start_menu.font, t->menu.mark, -1);
+		int w, h;
+		pango_layout_get_pixel_size(l, &w, &h);
+		g_object_unref(l);
+		struct start_rect at = in;
+		at.x += in.w - w;
+		at.w = w;
+		in.w -= w + 8;
+		draw_text(cr, t->start_menu.font, t->menu.mark, &look->text, at,
+			false);
+	}
 	draw_text(cr, t->start_menu.font, app->name, &look->text, in, grid);
 }
 

@@ -225,7 +225,7 @@ trinitywm_bar = executable('trinitywm-bar', bar_src,
     '-DTRINITYWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
     '-Wno-missing-field-initializers'],
   dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
-    cairo, pangocairo, m],
+    cairo, pangocairo, xkbcommon, m],
   link_with: [theme_lib, parts_lib, conf_lib, apps_lib],
   install: true,
 )

@@ -85,6 +85,7 @@ enum action_type {
 	ACTION_REMOVEDESKTOP,      /* value: 1 the one shown, 0 the last */
 	ACTION_TOGGLESHOWDESKTOP,
 	ACTION_SHOWMENU,           /* arg: the menu's name */
+	ACTION_SHOWSTARTMENU,      /* the systembar's; again closes it */
 	ACTION_SHOWSEARCHDIALOG,   /* type to find a window, Enter goes there */
 	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */
 	ACTION_SETTHEME,           /* arg: a theme's folder name; kept in

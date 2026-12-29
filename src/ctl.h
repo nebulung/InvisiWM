@@ -36,8 +36,9 @@ struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 	ctl_handler handler, void *data);
 const char *ctl_path(const struct ctl *ctl);
 /* Send line (with its newline) to every watching client. One whose socket
- * is full is dropped rather than stalling the compositor. */
-void ctl_broadcast(struct ctl *ctl, const char *line);
+ * is full is dropped rather than stalling the compositor. False if none
+ * got it. */
+bool ctl_broadcast(struct ctl *ctl, const char *line);
 void ctl_destroy(struct ctl *ctl);
 
 #endif

@@ -984,6 +984,14 @@ struct wlr_box active_output_box(struct trinitywm_server *server) {
 	return output_box(server, output);
 }
 
+/* Its name, or "" with no monitor. */
+const char *active_output_name(struct trinitywm_server *server) {
+	struct wlr_box box = active_output_box(server);
+	struct wlr_output *output = wlr_output_layout_output_at(
+		server->output_layout, box.x + box.width / 2, box.y + box.height / 2);
+	return output ? output->name : "";
+}
+
 /* The output a rule's Monitor names: a number from 1, in the order the
  * outputs came, or an output's name such as HDMI-A-1. */
 static struct wlr_output *find_monitor(struct trinitywm_server *server,

@@ -204,9 +204,10 @@ const char *ctl_path(const struct ctl *ctl) {
 	return ctl->path;
 }
 
-void ctl_broadcast(struct ctl *ctl, const char *line) {
+bool ctl_broadcast(struct ctl *ctl, const char *line) {
+	bool sent = false;
 	if (ctl == NULL) {
-		return;
+		return false;
 	}
 	size_t len = strlen(line);
 	struct ctl_client *client, *tmp;
@@ -214,8 +215,11 @@ void ctl_broadcast(struct ctl *ctl, const char *line) {
 		ssize_t n = send(client->fd, line, len, MSG_DONTWAIT | MSG_NOSIGNAL);
 		if (n != (ssize_t)len) {
 			client_close(client);
+		} else {
+			sent = true;
 		}
 	}
+	return sent;
 }
 
 void ctl_destroy(struct ctl *ctl) {
