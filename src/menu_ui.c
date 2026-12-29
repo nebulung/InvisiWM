@@ -30,6 +30,7 @@
 #include "draw.h"
 #include "menu.h"
 #include "options.h"
+#include "shadow.h"
 
 #define MENU_DEPTH 16
 /* How long the pointer rests on a line before its submenu opens, or
@@ -70,6 +71,8 @@ struct level {
 	bool icons;                 /* a line has one: all lines make room */
 	int parent_row;             /* the line in the menu before it */
 	struct wlr_box box;         /* layout coordinates */
+	struct wlr_scene_tree *tree; /* at box, holding: */
+	struct shadow shadow;
 	struct wlr_scene_buffer *buffer;
 };
 
@@ -190,10 +193,18 @@ static void level_finish(struct level *l) {
 	}
 	free(l->rows);
 	free(l->title);
-	if (l->buffer) {
-		wlr_scene_node_destroy(&l->buffer->node);
+	if (l->tree) {
+		wlr_scene_node_destroy(&l->tree->node);
 	}
 	*l = (struct level){0};
+}
+
+static void level_create_nodes(struct level *l,
+		struct wlr_scene_tree *parent) {
+	l->tree = wlr_scene_tree_create(parent);
+	shadow_create(&l->shadow, l->tree);
+	l->buffer = wlr_scene_buffer_create(l->tree, NULL);
+	l->buffer->point_accepts_input = never_accepts_input;
 }
 
 static const char *view_label(struct view *view) {
@@ -1014,7 +1025,8 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 	wlr_scene_buffer_set_dest_size(l->buffer, l->box.width, l->box.height);
 	wlr_buffer_drop(buffer);
 	blur_glass_drawn(l->buffer, NULL);
-	wlr_scene_node_set_position(&l->buffer->node, l->box.x, l->box.y);
+	shadow_show(&l->shadow, t, scale, l->box.width, l->box.height);
+	wlr_scene_node_set_position(&l->tree->node, l->box.x, l->box.y);
 }
 
 /* Measure l and place it: at x, y, or beside its parent's line. */
@@ -1138,8 +1150,7 @@ static void show_level(struct menu_ui *ui, int index, int row,
 	if (keyboard) {
 		l->selected = first_selectable(l, 0, 1);
 	}
-	l->buffer = wlr_scene_buffer_create(ui->server->overlay_tree, NULL);
-	l->buffer->point_accepts_input = never_accepts_input;
+	level_create_nodes(l, ui->server->overlay_tree);
 	ui->depth++;
 	place_level(ui, ui->depth - 1, 0, 0);
 	draw_level(ui, l);
@@ -1416,8 +1427,7 @@ bool menu_show(struct luxawm_server *server, const char *name,
 	}
 	ui->timer = wl_event_loop_add_timer(
 		wl_display_get_event_loop(server->wl_display), submenu_timeout, ui);
-	l->buffer = wlr_scene_buffer_create(server->overlay_tree, NULL);
-	l->buffer->point_accepts_input = never_accepts_input;
+	level_create_nodes(l, server->overlay_tree);
 	ui->depth = 1;
 	server->menu = ui;
 	place_level(ui, 0, (int)cx, (int)cy);
@@ -1669,6 +1679,8 @@ void menu_describe(struct luxawm_server *server, struct ctl_reply *reply) {
 		if (l->title) {
 			ctl_printf(reply, "menu\t%d\ttitle\t%s\n", i + 1, l->title);
 		}
+		ctl_printf(reply, "menu\t%d\tbox\t%dx%d+%d+%d\n", i + 1,
+			l->box.width, l->box.height, l->box.x, l->box.y);
 		for (size_t k = 0; k < l->nrows; k++) {
 			const struct row *r = &l->rows[k];
 			/* Then whether its icon was drawn, if it has one. */

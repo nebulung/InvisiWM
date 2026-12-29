@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <cairo.h>
+#include "shadow.h"
 #include "theme.h"
 #include "view.h"
 
@@ -66,9 +67,7 @@ struct frame {
 	                                   * its variants */
 	struct wlr_scene_tree *tree;      /* node.data points back to the frame */
 	struct wlr_scene_buffer *image;   /* the drawn frame, behind the view */
-	struct wlr_scene_buffer *shadow[8]; /* the theme's shadow, under it:
-	                                   * corners, then edges */
-	const void *shadow_art;           /* the pictures they show */
+	struct shadow shadow;             /* the theme's, under it */
 	struct frame_button buttons[THEME_BUTTON_KINDS];
 	bool decorated, focused;
 	bool tagged;                      /* new windows join this frame */
@@ -107,9 +106,6 @@ struct frame {
 struct frame *frame_create(struct wlr_scene_tree *parent, struct view *view,
 	const struct theme *theme);
 void frame_destroy(struct frame *frame);
-
-/* Whether buffer is one of a frame's soft shadow pieces. */
-bool frame_buffer_is_shadow(const struct wlr_scene_buffer *buffer);
 
 /* Draw the frame with another theme, such as after a reload. */
 void frame_set_theme(struct frame *frame, const struct theme *theme);

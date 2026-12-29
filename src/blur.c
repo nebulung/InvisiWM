@@ -455,7 +455,7 @@ static void walk_node(struct walk *w, struct wlr_scene_node *node, int x,
 		add_drawn(w, (struct drawn){.node = node, .x = x, .y = y});
 		/* Soft shadows hide nothing behind them, nor does the start
 		 * menu's shield. */
-		if (desktop || !b->buffer || frame_buffer_is_shadow(b) ||
+		if (desktop || !b->buffer || buffer_is_shadow(b) ||
 				layer_buffer_is_clear(b)) {
 			return;
 		}

@@ -7,6 +7,7 @@
 
 #include "server.h"
 #include "blur.h"
+#include "shadow.h"
 #include "luxawm-glass-v1-protocol.h"
 
 struct layer_surface {
@@ -22,8 +23,15 @@ struct layer_surface {
 	 * surface's next commit. */
 	pixman_region32_t glass;
 	bool glass_pending;
+	/* Under the systembar's menus, as under LuxaWM's own. */
+	bool has_shadow;
+	struct shadow shadow;
 	struct wl_listener map, unmap, commit, destroy, new_popup;
 };
+
+static bool has_namespace(const struct layer_surface *ls, const char *name) {
+	return ls->wlr->namespace && strcmp(ls->wlr->namespace, name) == 0;
+}
 
 static struct luxawm_output *find_output(struct luxawm_server *server,
 		struct wlr_output *wlr_output) {
@@ -262,6 +270,11 @@ static void apply_glass(struct layer_surface *ls) {
 static void handle_commit(struct wl_listener *listener, void *data) {
 	struct layer_surface *ls = wl_container_of(listener, ls, commit);
 	apply_glass(ls);
+	if (ls->has_shadow) {
+		shadow_show(&ls->shadow, ls->server->theme, frame_scale(ls->server),
+			ls->wlr->surface->current.width,
+			ls->wlr->surface->current.height);
+	}
 	struct wlr_layer_surface_v1 *w = ls->wlr;
 	if (!w->initialized || !w->output) {
 		return;
@@ -426,6 +439,12 @@ void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	pixman_region32_init(&ls->glass);
 	ls->scene = wlr_scene_layer_surface_v1_create(
 		server->shell_layers[ls->layer], w);
+	if (has_namespace(ls, "luxawm-start-menu")) {
+		struct wlr_scene_tree *under = wlr_scene_tree_create(ls->scene->tree);
+		wlr_scene_node_lower_to_bottom(&under->node);
+		shadow_create(&ls->shadow, under);
+		ls->has_shadow = true;
+	}
 	ls->popups = wlr_scene_tree_create(server->layer_popup_tree);
 	w->data = ls;
 	ls->map.notify = handle_map;
@@ -442,10 +461,6 @@ void server_new_layer_surface(struct wl_listener *listener, void *data) {
 }
 
 /* ---- The systembar's glass ----------------------------------------------- */
-
-static bool has_namespace(const struct layer_surface *ls, const char *name) {
-	return ls->wlr->namespace && strcmp(ls->wlr->namespace, name) == 0;
-}
 
 bool layer_buffer_is_clear(struct wlr_scene_buffer *b) {
 	struct wlr_scene_surface *s = wlr_scene_surface_try_from_buffer(b);

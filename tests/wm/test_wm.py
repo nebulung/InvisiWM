@@ -324,7 +324,7 @@ def menu_rows(wm):
     rows = []
     for line in wm.ctl("popups").splitlines()[1:]:
         f = line.split("\t")
-        if f[0] == "menu" and f[2] != "title":
+        if f[0] == "menu" and f[2] not in ("title", "box"):
             rows.append((int(f[1]), f[2], f[3], f[4]))
     return rows
 
@@ -2564,6 +2564,70 @@ def shadows(wm):
     wm.ctl("reload")
     wm.action("ForEach title=two { Focus }")
     wm.expect("two", "maximized", "after the reload")
+
+
+def parse_box(text):
+    """WxH+X+Y as (x, y, w, h)."""
+    w, h, x, y = map(int, re.fullmatch(
+        r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", text).groups())
+    return x, y, w, h
+
+
+def menu_boxes(wm):
+    """The open menus' boxes, the first one's first."""
+    return [parse_box(l.split("\t")[3]) for l in
+        wm.ctl("popups").splitlines() if re.match("menu\t\\d+\tbox\t", l)]
+
+
+@test('''General { Theme = "shadowy" }
+Wallpaper { Image = "nothing-here.png" Colour = "#ff00ff" }''')
+def menu_shadow(wm):
+    """Menus, submenus and the start menu have the windows' shadow."""
+    themes = os.path.join(wm.dir, "config", "luxawm", "themes", "shadowy")
+    os.makedirs(themes)
+    def theme(radius):
+        with open(os.path.join(themes, "theme.conf"), "w") as f:
+            f.write('''Frame { Focused { Background = "#334455" } }
+Popup { Background = "#ffffff" }
+Shadow { Radius = "%d" Colour = "#000000" Offset = "0 0" }''' % radius)
+        wm.ctl("reload")
+    back = b"\xff\x00\xff"
+    def dark(box, sides="left bottom"):
+        """Whether it is darker just outside the box, and not far from it."""
+        x, y, w, h = box
+        _, _, pixel = screenshot(wm)
+        near = {"left": (x - 3, y + h // 2), "right": (x + w + 2, y + h // 2),
+            "bottom": (x + w // 2, y + h + 2), "top": (x + w // 2, y - 3)}
+        far = pixel(x + w // 2, y - 40 if "top" in sides else y + h + 40)
+        return far == back and all(pixel(*near[s])[0] < 0xc0
+            for s in sides.split())
+    theme(16)
+    wm.action("ShowMenu Root")
+    wait_for("the menu's shadow", lambda: dark(menu_boxes(wm)[0]))
+    keys(wm, "s", "Escape", "Down")  # Settings
+    keys(wm, "s")
+    boxes = wait_for("the submenu", lambda: len(menu_boxes(wm)) == 2 and
+        menu_boxes(wm))
+    wait_for("the submenu's shadow", lambda: dark(boxes[1], "right top"))
+    keys(wm, "Escape", "Escape")
+    wait_for("the shadows to go with their menus", lambda:
+        screenshot(wm)[2](boxes[1][0] + 5, boxes[1][1] + 5) == back)
+    start_bar(wm)
+    wait_for("the bar to map", lambda: bar_layer(wm))
+    wm.action("ShowStartMenu")
+    menu = wait_for("the start menu", lambda: start_menu_layers(wm)[0])
+    wait_for("the start menu's shadow", lambda:
+        dark(parse_box(menu[2]), "right top"))
+    wm.action("ShowStartMenu")
+    wait_for("it to close", lambda: start_menu_layers(wm) == (None, None))
+    theme(0)
+    wm.action("ShowMenu Root")
+    x, y, w, h = menu_boxes(wm)[0]
+    wait_for("the menu without a shadow", lambda:
+        screenshot(wm)[2](x + 9, y + 1) != back)
+    check(screenshot(wm)[2](x - 2, y + h // 2) == back,
+        "no shadow where the theme has none")
+    keys(wm, "Escape")
 
 
 THICK_THEME = """Frame {

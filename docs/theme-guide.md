@@ -209,6 +209,7 @@ Any solid part of the frame outside the resize zones also moves the window.
 | `Colour` | colour | `#00000080` | The shadow's colour and opacity. |
 | `Offset` | 2 numbers, -100–100 | `0 0` | How far the shadow is moved, in X and Y. |
 
+Menus, the systembar's start menu included, have the same shadow as windows.
 The shadow never takes clicks. It isn't drawn under fullscreen windows, under
 fully maximised windows, or under windows without a LuxaWM frame. A shadow
 painted into the frame picture works too. Smoke paints its own and leaves this
