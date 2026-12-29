@@ -402,6 +402,12 @@ static void handle_associate(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xv->xs->surface->events.map, &xv->map);
 	xv->unmap.notify = handle_unmap;
 	wl_signal_add(&xv->xs->surface->events.unmap, &xv->unmap);
+	/* X and Wayland are separate sockets, so the picture can get here before
+	 * the two are paired. wlroots then waits for another commit to map it,
+	 * and a window that draws only once would never show. */
+	if (wlr_surface_has_buffer(xv->xs->surface)) {
+		wlr_surface_map(xv->xs->surface);
+	}
 }
 
 static void handle_dissociate(struct wl_listener *listener, void *data) {
