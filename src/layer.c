@@ -261,32 +261,41 @@ bool layer_popup_area(struct wlr_surface *surface, struct wlr_box *area) {
 struct layer_popup {
 	struct layer_surface *ls;
 	struct wlr_xdg_popup *popup;
-	struct wl_listener commit, destroy;
+	struct wl_listener commit, reposition, destroy;
 };
 
-static void layer_popup_free(struct layer_popup *lp) {
-	wl_list_remove(&lp->commit.link);
-	wl_list_remove(&lp->destroy.link);
-	free(lp);
+static void layer_popup_unconstrain(struct layer_popup *lp) {
+	struct wlr_box area;
+	if (layer_popup_area(lp->ls->wlr->surface, &area)) {
+		wlr_xdg_popup_unconstrain_from_box(lp->popup, &area);
+	}
 }
 
 /* Fitted to the monitor on its first commit, when it can take a
  * configure. */
 static void layer_popup_commit(struct wl_listener *listener, void *data) {
 	struct layer_popup *lp = wl_container_of(listener, lp, commit);
-	if (!lp->popup->base->initial_commit) {
-		return;
+	if (lp->popup->base->initial_commit) {
+		layer_popup_unconstrain(lp);
 	}
-	struct wlr_box area;
-	if (layer_popup_area(lp->ls->wlr->surface, &area)) {
-		wlr_xdg_popup_unconstrain_from_box(lp->popup, &area);
-	}
-	layer_popup_free(lp);
 }
 
+/* Fitted again when the panel moves it. Before the first commit it can't
+ * take a configure, and that commit fits it anyway. */
+static void layer_popup_reposition(struct wl_listener *listener, void *data) {
+	struct layer_popup *lp = wl_container_of(listener, lp, reposition);
+	if (lp->popup->base->initialized) {
+		layer_popup_unconstrain(lp);
+	}
+}
+
+/* Its panel closes its menus before it goes, so ls outlives this. */
 static void layer_popup_destroy(struct wl_listener *listener, void *data) {
 	struct layer_popup *lp = wl_container_of(listener, lp, destroy);
-	layer_popup_free(lp);
+	wl_list_remove(&lp->commit.link);
+	wl_list_remove(&lp->reposition.link);
+	wl_list_remove(&lp->destroy.link);
+	free(lp);
 }
 
 static void handle_new_popup(struct wl_listener *listener, void *data) {
@@ -306,6 +315,8 @@ static void handle_new_popup(struct wl_listener *listener, void *data) {
 	lp->popup = popup;
 	lp->commit.notify = layer_popup_commit;
 	wl_signal_add(&popup->base->surface->events.commit, &lp->commit);
+	lp->reposition.notify = layer_popup_reposition;
+	wl_signal_add(&popup->events.reposition, &lp->reposition);
 	lp->destroy.notify = layer_popup_destroy;
 	wl_signal_add(&popup->base->events.destroy, &lp->destroy);
 }

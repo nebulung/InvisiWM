@@ -1447,6 +1447,34 @@ def layer_submenu(wm):
 
 
 @test()
+def layer_menu_moved(wm):
+    """G14: a panel could move its open menu off the screen."""
+    bar = wm.client("bar")
+    bar.send("panel 30 0")
+    wait_for("the panel to map", lambda: layers(wm) and
+        layers(wm)[0][3] == "mapped")
+    def places():
+        """Each place the menu was given. The panel is at 0,0, so it is
+        also the menu's place on screen."""
+        return [list(map(int, re.findall(r"-?\d+", l)))
+            for l in bar.lines() if l.startswith("popup at")]
+    bar.send("lpopup 10 10")
+    wait_for("the menu", lambda: places())
+    first = places()[-1]
+    # More than once: the first move must not be the last one kept.
+    for x, y in ((SCREEN[0] - 20, 10), (10, SCREEN[1] - 20)):
+        count = len(places())
+        bar.send("repos %d %d" % (x, y))
+        wait_for("the menu to move", lambda: len(places()) > count)
+        check(places()[-1] != first, "moved: %s" % places()[-1])
+        expect_on_screen(places()[-1], "moved to %d,%d" % (x, y))
+    # The panel goes with its menu still open.
+    bar.send("unpanel")
+    wait_for("the panel to go", lambda: layers(wm) == [])
+    wm.ctl("layers")
+
+
+@test()
 def layer_keyboard_next(wm):
     """G10: an exclusive panel gets the keyboard back when another closes."""
     def keyboard():

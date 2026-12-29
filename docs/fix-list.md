@@ -348,8 +348,9 @@ theme isn't yet.
   `conf_has_section("Menu")` is false.
 
 #### 14. A panel's open menu can be moved off the screen
-Found while fixing 9, and reproduced. Not fixed yet.
-- **Where:** `handle_new_popup()` in `src/layer.c` doesn't listen for
+**Done.** Found while fixing 9, and reproduced. It is now fitted to the monitor
+again each time the panel moves it. The `layer_menu_moved` test covers it.
+- **Where:** `handle_new_popup()` in `src/layer.c` didn't listen for
   `reposition`, as `src/xdg.c` does for a window's menus and for submenus.
 - **Reproduce:** test client: `panel 30 0`, `lpopup 10 10`, then `repos` to near
   the right edge. The menu goes past it.

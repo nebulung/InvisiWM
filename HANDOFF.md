@@ -10,8 +10,8 @@ is newer.
 
 Stitch runs TrinityWM on the Mint laptop. The wallpaper, the menu and the
 systembar all work there, and so do `grim` screenshots. Section G of
-`docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done but for
-G14, a small one. After it comes milestone Y: the systembar's start menu.
+`docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done. Next
+comes milestone Y: the systembar's start menu.
 
 Done and green in CI on `46431b2`:
 
@@ -138,5 +138,6 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull. Read HANDOFF.md and G14 in docs/fix-list.md. Fix it, test it,
-> mark it done in the fix list, and stop.
+> Run git pull. Read HANDOFF.md, and milestone Y and §15 in
+> docs/feature-plan.md. Show me a short plan for the start menu, with its new
+> theme keys, before you build anything.
