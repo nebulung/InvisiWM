@@ -176,6 +176,7 @@ static void set_builtin_layout(struct theme *t) {
 	t->title.align = THEME_ALIGN_LEFT;
 	t->title.focused = (struct theme_colour){0.93, 0.93, 0.93, 1};
 	t->title.unfocused = (struct theme_colour){0.60, 0.60, 0.60, 1};
+	t->title.attention = t->title.focused;
 	/* Close, Maximize and Minimize, from the right. */
 	for (int i = 0; i < THEME_BUTTON_KINDS; i++) {
 		t->buttons[i] = (struct theme_button){0};
@@ -1483,10 +1484,6 @@ static struct theme *load_theme(struct loader *ld_) {
 			"TrinityWM understands (2); loading what it can", e->value);
 	}
 	t->title.font = get_font(&ld, "Title", "Sans Bold 10");
-	get_colour(&ld, "Title", "Focused", &t->title.focused);
-	get_colour(&ld, "Title", "Unfocused", &t->title.unfocused);
-	t->title.attention = t->title.focused;
-	get_colour(&ld, "Title", "Attention", &t->title.attention);
 	get_title_shadow(&ld, t);
 	t->shadow.colour = (struct theme_colour){0, 0, 0, 0.5};
 	get_shadow(&ld, t);
@@ -1502,7 +1499,12 @@ static struct theme *load_theme(struct loader *ld_) {
 	t->popup.font = get_font(&ld, "Popup", "Sans 11");
 
 	load_frame(&ld);
-	/* After the frame, which sets ImageScale and may reset the layout. */
+	/* After the frame, which sets ImageScale and may reset the layout and
+	 * these colours. */
+	get_colour(&ld, "Title", "Focused", &t->title.focused);
+	get_colour(&ld, "Title", "Unfocused", &t->title.unfocused);
+	t->title.attention = t->title.focused;
+	get_colour(&ld, "Title", "Attention", &t->title.attention);
 	get_box(&ld, "Popup", "Padding", &t->popup.padding, THEME_MAX_THICK);
 	get_colour(&ld, "Popup", "Text", &t->popup.text);
 	get_ints(&ld, "Popup", "Spacing", &t->popup.spacing, 1, 0, THEME_MAX_THICK);
@@ -1647,16 +1649,21 @@ static void load_wallpaper(struct loader *ld) {
 	get_colour(ld, "Wallpaper", "Color", &t->wallpaper.colour);
 }
 
-/* Whether a Variant block empties section: it has the section's block,
- * or one around it, with nothing in it at all. "Buttons { Maximize { } }" in a
- * variant takes the Maximize button away. */
-static bool emptied(const struct conf *c, const char *prefix,
-		const char *section) {
-	size_t n = strlen(prefix);
+/* The sections a Variant block empties: those it has a block for with nothing
+ * in it at all. "Buttons { Maximize { } }" in a variant takes the Maximize
+ * button away. Paths without the prefix, owned by c, in *out, an array to
+ * free; returns how many. Found once for a variant, as it searches all of c
+ * for each block. */
+static size_t find_emptied(const struct conf *c, const char *prefix,
+		const char ***out) {
+	size_t n = strlen(prefix), count = 0;
+	*out = calloc(c->nsections + 1, sizeof(**out));
+	if (!*out) {
+		return 0;
+	}
 	for (size_t i = 0; i < c->nsections; i++) {
 		const char *path = c->sections[i];
-		if (strncasecmp(path, prefix, n) != 0 || path[n] != '.' ||
-				!in_section(section, path + n + 1)) {
+		if (strncasecmp(path, prefix, n) != 0 || path[n] != '.') {
 			continue;
 		}
 		/* Empty: no entries and no blocks inside it. */
@@ -1669,6 +1676,17 @@ static bool emptied(const struct conf *c, const char *prefix,
 				!in_section(c->sections[k], path);
 		}
 		if (empty) {
+			(*out)[count++] = path + n + 1;
+		}
+	}
+	return count;
+}
+
+/* Whether section is one of the emptied ones, or inside one. */
+static bool is_emptied(const char *const *emptied, size_t count,
+		const char *section) {
+	for (size_t i = 0; i < count; i++) {
+		if (in_section(section, emptied[i])) {
 			return true;
 		}
 	}
@@ -1704,13 +1722,16 @@ static bool copy_entry(struct conf *to, const struct conf_entry *e,
 static void variant_conf(const struct conf *c, const char *prefix,
 		struct conf *out, size_t *nmain) {
 	conf_init(out);
+	const char **emptied;
+	size_t nemptied = find_emptied(c, prefix, &emptied);
 	for (size_t i = 0; i < c->len; i++) {
 		const struct conf_entry *e = &c->entries[i];
 		if (!in_section(e->section, "Variant") &&
-				!emptied(c, prefix, e->section)) {
+				!is_emptied(emptied, nemptied, e->section)) {
 			copy_entry(out, e, e->section);
 		}
 	}
+	free(emptied);
 	*nmain = out->len;
 	size_t n = strlen(prefix);
 	for (size_t i = 0; i < c->len; i++) {

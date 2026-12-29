@@ -336,6 +336,30 @@ static void test_variant(void) {
 	conf_finish(&c);
 }
 
+/* A section pasted from a template counts as one, even with nothing in it. */
+static void test_template_sections(void) {
+	struct conf c;
+	parse(&c,
+		"Define T { Menu { Color = \"#fff\" Item { } } }\n"
+		"Define Outer { Skin { @T } }\n"
+		"Unused { }\n");
+	CHECK(!conf_has_section(&c, "Menu") && !conf_has_section(&c, "Skin"));
+	conf_add_string(&c, "@T\nVariant Dialog { @T }\n@Outer\n", "next",
+		count_warn, NULL);
+	CHECK(warnings == 0);
+	CHECK(conf_has_section(&c, "Menu"));
+	CHECK(conf_has_section(&c, "Menu.Item"));
+	CHECK(conf_has_section(&c, "Variant.Dialog.Menu.Item"));
+	CHECK(conf_has_section(&c, "Skin.Menu.Item"));
+	CHECK(!conf_has_section(&c, "Item") && !conf_has_section(&c, "T"));
+	/* Defined again, the old sections are gone. */
+	conf_add_string(&c, "Define T { New { } }\nX { @T }\n", "last",
+		count_warn, NULL);
+	CHECK(warnings == 0);
+	CHECK(conf_has_section(&c, "X.New") && !conf_has_section(&c, "X.Menu"));
+	conf_finish(&c);
+}
+
 static void test_quoted_names(void) {
 	struct conf c;
 	parse(&c,
@@ -488,6 +512,7 @@ int main(int argc, char **argv) {
 	test_comments();
 	test_variables();
 	test_templates();
+	test_template_sections();
 	test_include_and_layers();
 	test_quoted_names();
 	test_variant();

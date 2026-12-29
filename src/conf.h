@@ -62,7 +62,8 @@ struct conf {
 	/* Set before adding text that a program wrote, such as a pipe menu's
 	 * output: INCLUDE and $_NAME are then refused with a warning. */
 	bool untrusted;
-	char **sections;  /* the path of each section opened, even if empty */
+	/* The path of each section opened or pasted, even if empty. */
+	char **sections;
 	size_t nsections;
 	/* Private to conf.c. */
 	char **files;
@@ -98,8 +99,8 @@ bool conf_parse_file(struct conf *out, const char *path,
 const char *conf_get(const struct conf *conf, const char *section,
 	const char *key);
 
-/* Whether a section with this path was opened, even with nothing in it.
- * Names ignore case. */
+/* Whether a section with this path was opened or pasted, even with nothing
+ * in it. Names ignore case. */
 bool conf_has_section(const struct conf *conf, const char *path);
 
 /* A variable's value, or NULL. Names ignore case. */

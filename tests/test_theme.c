@@ -611,6 +611,85 @@ static void test_variants(void) {
 	theme_destroy(t);
 }
 
+/* Without a usable frame picture a theme keeps its title colours. */
+static void test_title_colours(void) {
+	fresh_copy();
+	write_conf("Title { Focused = \"#ff0000\" }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->title.focused.r == 1 && t->title.focused.g == 0);
+	CHECK(t->title.attention.r == 1 && t->title.attention.g == 0);
+	CHECK(t->title.unfocused.g == 0.60); /* not given: the built-in one */
+	theme_destroy(t);
+
+	write_conf("Title { Unfocused = \"#00ff00\" Attention = \"#0000ff\" }\n");
+	t = load(tmp);
+	CHECK(t->title.focused.g == 0.93);
+	CHECK(t->title.unfocused.g == 1 && t->title.unfocused.r == 0);
+	CHECK(t->title.attention.b == 1 && t->title.attention.r == 0);
+	theme_destroy(t);
+
+	/* The built-in theme's title can be seen when it wants attention. */
+	t = theme_builtin();
+	CHECK(t->title.attention.a == 1);
+	theme_destroy(t);
+}
+
+/* Blocks pasted from a template look as they do written out. */
+static void test_template_blocks(void) {
+	fresh_copy();
+	write_conf(
+		"Define Skin {\n"
+		"    Menu { Background = \"#ff0000\"\n"
+		"           Selected { Background = \"#00ff00\" } }\n"
+		"    Dialog { Background = \"#0000ff\" }\n"
+		"    Bar { Background = \"#ff00ff\"\n"
+		"          Start { Background = \"#ffff00\" } }\n"
+		"}\n"
+		"Define NoMax { Buttons { Maximize { } } }\n"
+		"Define Small { Variant Dialog { @NoMax } }\n"
+		"Frame { Focused = \"frame-focused.png\" }\n"
+		"Buttons { Maximize { Normal = \"close-normal.png\" } }\n"
+		"@Skin\n"
+		"@Small\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 0);
+	CHECK(t->menu.look.background.r == 1 && t->menu.look.background.g == 0);
+	CHECK(t->menu.selected.look.background.g == 1 &&
+		t->menu.selected.look.background.r == 0);
+	CHECK(t->dialog.look.background.b == 1 &&
+		t->dialog.look.background.r == 0);
+	CHECK(t->bar.look.background.r == 1 && t->bar.look.background.b == 1);
+	CHECK(t->bar.start.look.background.r == 1 &&
+		t->bar.start.look.background.g == 1);
+	const struct theme *d = t->variants[THEME_VARIANT_DIALOG];
+	CHECK(d && t->buttons[THEME_BUTTON_MAXIMIZE].shown &&
+		!d->buttons[THEME_BUTTON_MAXIMIZE].shown);
+	theme_destroy(t);
+}
+
+/* A variant with very many blocks loads in good time: alarm() in main ends a
+ * test that hangs. */
+static void test_many_blocks(void) {
+	fresh_copy();
+	enum { MANY = 6000 };
+	char *text = malloc(MANY * 32), *s = text;
+	s += sprintf(s, "Frame {\n");
+	for (int i = 0; i < MANY; i++) {
+		s += sprintf(s, "A=\"\"\n");
+	}
+	s += sprintf(s, "}\nVariant Dialog {\n");
+	for (int i = 0; i < MANY; i++) {
+		s += sprintf(s, "Frame { }\n");
+	}
+	sprintf(s, "Frame { Border = \"1\" }\n}\n");
+	write_conf(text);
+	free(text);
+	struct theme *t = load(tmp);
+	CHECK(t->variants[THEME_VARIANT_DIALOG] != NULL);
+	theme_destroy(t);
+}
+
 static void test_bar(void) {
 	fresh_copy();
 	write_conf(
@@ -655,6 +734,7 @@ int main(int argc, char *argv[]) {
 		fprintf(stderr, "usage: test_theme SMOKE_DIR\n");
 		return 2;
 	}
+	alarm(60);
 	smoke = argv[1];
 	snprintf(tmp, sizeof(tmp), "%s/trinitywm-theme-XXXXXX",
 		getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
@@ -677,6 +757,9 @@ int main(int argc, char *argv[]) {
 	test_search();
 	test_buttons();
 	test_variants();
+	test_title_colours();
+	test_template_blocks();
+	test_many_blocks();
 	test_bar();
 	for (int i = 0; files[i]; i++) {
 		char path[512];

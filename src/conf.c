@@ -40,6 +40,9 @@ struct conf_template {
 	struct conf_entry *entries;
 	size_t len;
 	unsigned nblocks; /* the highest block among the entries */
+	/* The path of each section in it, relative to it, even if empty. */
+	char **sections;
+	size_t nsections;
 };
 
 struct parser {
@@ -254,6 +257,13 @@ static bool read_value(struct parser *p, const char **s, char *out,
 	return true;
 }
 
+static void free_strings(char **strings, size_t len) {
+	for (size_t i = 0; i < len; i++) {
+		free(strings[i]);
+	}
+	free(strings);
+}
+
 static void push_entry(struct conf_entry **entries, size_t *len,
 		const char *file, const char *section, const char *key,
 		size_t key_len, const char *value, int line, unsigned block) {
@@ -283,6 +293,12 @@ static unsigned cur_block(const struct parser *p) {
 	return p->depth > 0 ? p->block[p->depth - 1] : 0;
 }
 
+/* Path, less the open Define's own at its start. */
+static const char *in_define(const struct parser *p, const char *path) {
+	path += p->define_len;
+	return *path == '.' ? path + 1 : path;
+}
+
 /* Add an entry, or store it in the template being defined. */
 static void emit(struct parser *p, const char *section, const char *key,
 		size_t key_len, const char *value, const char *file, int line,
@@ -291,10 +307,7 @@ static void emit(struct parser *p, const char *section, const char *key,
 		return;
 	}
 	if (p->define_depth > 0) {
-		const char *rel = section + p->define_len;
-		if (*rel == '.') {
-			rel++;
-		}
+		const char *rel = in_define(p, section);
 		struct conf_template *t = &p->out->templates[p->tmpl];
 		block -= p->block[p->define_depth - 1];
 		if (block > t->nblocks) {
@@ -310,6 +323,28 @@ static void emit(struct parser *p, const char *section, const char *key,
 	}
 	push_entry(&p->out->entries, &p->out->len, file, section, key, key_len,
 		value, line, block);
+}
+
+/* Note that a section was opened, in the conf or in the template being
+ * defined. */
+static void add_section(struct parser *p, const char *path) {
+	char ***list = &p->out->sections;
+	size_t *len = &p->out->nsections;
+	if (p->define_depth > 0) {
+		struct conf_template *t = &p->out->templates[p->tmpl];
+		path = in_define(p, path);
+		list = &t->sections;
+		len = &t->nsections;
+	}
+	char **grown = grow(*list, *len, sizeof(*grown));
+	if (grown == NULL) {
+		return;
+	}
+	*list = grown;
+	char *copy = strdup(path);
+	if (copy != NULL) {
+		grown[(*len)++] = copy;
+	}
 }
 
 static bool open_section(struct parser *p, const char *name, size_t len) {
@@ -338,16 +373,8 @@ static bool open_section(struct parser *p, const char *name, size_t len) {
 	p->path[cur + len] = '\0';
 	p->block[p->depth] = ++p->out->nblocks;
 	p->depth++;
-	if (p->define_depth == 0 && strcmp(name, "@define") != 0) {
-		char **grown = grow(p->out->sections, p->out->nsections,
-			sizeof(*grown));
-		if (grown != NULL) {
-			p->out->sections = grown;
-			char *copy = strdup(p->path);
-			if (copy != NULL) {
-				grown[p->out->nsections++] = copy;
-			}
-		}
+	if (strcmp(name, "@define") != 0) {
+		add_section(p, p->path);
 	}
 	return true;
 }
@@ -388,6 +415,9 @@ static void start_define(struct parser *p, const char *name, size_t len) {
 		}
 		t->len = 0;
 		t->nblocks = 0;
+		free_strings(t->sections, t->nsections);
+		t->sections = NULL;
+		t->nsections = 0;
 	} else {
 		t = grow(c->templates, c->ntemplates, sizeof(*t));
 		if (t == NULL) {
@@ -432,13 +462,22 @@ static void use_template(struct parser *p, const char *name, size_t len) {
 	if (!spend(p, t->nblocks)) {
 		return;
 	}
+	char section[MAX_PATH * 2];
+	const char *here = p->path;
+	for (size_t i = 0; i < t->nsections; i++) {
+		int n = snprintf(section, sizeof(section), "%s%s%s", here,
+			here[0] ? "." : "", t->sections[i]);
+		if (!spend(p, ENTRY_COST + n)) {
+			return;
+		}
+		add_section(p, section);
+	}
 	unsigned base = p->out->nblocks;
 	p->out->nblocks += t->nblocks;
 	for (size_t i = 0; i < t->len && *p->left > 0; i++) {
 		const struct conf_entry *e = &t->entries[i];
-		char section[MAX_PATH * 2];
-		snprintf(section, sizeof(section), "%s%s%s", p->path,
-			p->path[0] && e->section[0] ? "." : "", e->section);
+		snprintf(section, sizeof(section), "%s%s%s", here,
+			here[0] && e->section[0] ? "." : "", e->section);
 		emit(p, section, e->key, strlen(e->key), e->value, e->file, e->line,
 			e->block > 0 ? base + e->block : cur_block(p));
 	}
@@ -884,10 +923,7 @@ bool conf_has_section(const struct conf *conf, const char *path) {
 
 void conf_finish(struct conf *conf) {
 	free_entries(conf->entries, conf->len);
-	for (size_t i = 0; i < conf->nsections; i++) {
-		free(conf->sections[i]);
-	}
-	free(conf->sections);
+	free_strings(conf->sections, conf->nsections);
 	for (size_t i = 0; i < conf->nfiles; i++) {
 		free(conf->files[i]);
 	}
@@ -900,6 +936,8 @@ void conf_finish(struct conf *conf) {
 	for (size_t i = 0; i < conf->ntemplates; i++) {
 		free(conf->templates[i].name);
 		free_entries(conf->templates[i].entries, conf->templates[i].len);
+		free_strings(conf->templates[i].sections,
+			conf->templates[i].nsections);
 	}
 	free(conf->templates);
 	conf_init(conf);
