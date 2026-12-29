@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/* The systembar's own settings: a panel listing what is on the bar, to be
+ * dragged into order, taken off or put on. No Wayland here, as in
+ * start_menu.h. All lengths are in logical pixels. */
+#ifndef LUXAWM_BAR_PANEL_H
+#define LUXAWM_BAR_PANEL_H
+
+#include <cairo.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include "theme.h"
+
+/* What the bar can hold. A spacer takes the room the others leave, so there
+ * can be several; of the others one is enough. */
+enum item_kind {
+	ITEM_START, ITEM_WORKSPACES, ITEM_TASKS, ITEM_CLOCK, ITEM_SPACER,
+	ITEM_KINDS
+};
+#define BAR_MAX_ITEMS 16
+
+struct bar_items {
+	enum item_kind kind[BAR_MAX_ITEMS];  /* left to right */
+	int n;
+};
+
+/* The names used in bar.conf. */
+extern const char *const item_names[ITEM_KINDS];
+
+/* Read an Items setting. Returns false if some of it was no item or too
+ * many, with the first such word in bad. */
+bool bar_items_parse(struct bar_items *items, const char *text, char *bad,
+	size_t bad_len);
+void bar_items_print(const struct bar_items *items, char *out, size_t len);
+
+enum panel_kind {
+	PANEL_NONE,
+	PANEL_ITEM,     /* a line of something on the bar; index: into items */
+	PANEL_EARLIER, PANEL_LATER, PANEL_REMOVE, /* the buttons on it */
+	PANEL_ADD,      /* a line of something that can be put on; index: a kind */
+	PANEL_DEFAULT,  /* back to bar.conf */
+};
+
+struct panel_hit {
+	enum panel_kind kind;
+	int index;
+};
+
+struct bar_panel {
+	struct bar_items items;
+	struct panel_hit hover;
+	int selected;    /* the line the keys act on: items, then those to add */
+	int dragged;     /* the item being dragged, or -1 */
+	const struct theme *theme;
+	int width, height, line_h, button_w, title_h, heading_h;
+};
+
+void bar_panel_open(struct bar_panel *p, const struct bar_items *items);
+/* Measure it. Its height follows from what it holds. */
+void bar_panel_layout(struct bar_panel *p, const struct theme *theme);
+/* After bar_panel_layout. */
+void bar_panel_paint(struct bar_panel *p, cairo_t *cr);
+
+struct panel_hit bar_panel_hit(const struct bar_panel *p, double x, double y);
+
+/* What came of a press, a move or a key: nothing, something to draw, a
+ * change in items, or back to bar.conf's items. */
+enum panel_result { PANEL_SAME, PANEL_DRAW, PANEL_CHANGED, PANEL_RESET };
+
+enum panel_result bar_panel_press(struct bar_panel *p, double x, double y);
+void bar_panel_release(struct bar_panel *p);
+enum panel_result bar_panel_motion(struct bar_panel *p, double x, double y);
+enum panel_result bar_panel_leave(struct bar_panel *p);
+
+enum panel_key {
+	PANEL_KEY_UP, PANEL_KEY_DOWN, PANEL_KEY_EARLIER, PANEL_KEY_LATER,
+	PANEL_KEY_ENTER, PANEL_KEY_DELETE,
+};
+enum panel_result bar_panel_key(struct bar_panel *p, enum panel_key key);
+
+#endif

@@ -439,7 +439,8 @@ void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	pixman_region32_init(&ls->glass);
 	ls->scene = wlr_scene_layer_surface_v1_create(
 		server->shell_layers[ls->layer], w);
-	if (has_namespace(ls, "luxawm-start-menu")) {
+	if (has_namespace(ls, "luxawm-start-menu") ||
+			has_namespace(ls, "luxawm-bar-panel")) {
 		struct wlr_scene_tree *under = wlr_scene_tree_create(ls->scene->tree);
 		wlr_scene_node_lower_to_bottom(&under->node);
 		shadow_create(&ls->shadow, under);
@@ -481,7 +482,8 @@ static void glass_set(struct wl_client *client, struct wl_resource *resource,
 	struct layer_surface *ls = layer_from_surface(s);
 	/* Blur touches only what LuxaWM draws. */
 	if (!ls || ls->wlr->surface != s || (!has_namespace(ls, "luxawm-bar") &&
-			!has_namespace(ls, "luxawm-start-menu"))) {
+			!has_namespace(ls, "luxawm-start-menu") &&
+			!has_namespace(ls, "luxawm-bar-panel"))) {
 		return;
 	}
 	if (region) {

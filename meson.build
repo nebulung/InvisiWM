@@ -217,6 +217,12 @@ test('start-menu', executable('test_start_menu',
     dependencies: [cairo, pangocairo, m],
     link_with: [apps_lib, theme_lib, parts_lib, conf_lib]))
 
+test('bar-panel', executable('test_bar_panel',
+    ['tests/test_bar_panel.c', 'bar/bar_panel.c', 'src/draw.c'],
+    include_directories: include_directories('src'),
+    dependencies: [cairo, pangocairo, m],
+    link_with: [theme_lib, parts_lib, conf_lib]))
+
 test('icons', executable('test_icons', 'tests/test_icons.c',
     dependencies: cairo, link_with: icons_lib,
     c_args: rsvg.found() ? ['-DHAVE_RSVG'] : []),
@@ -269,7 +275,7 @@ endforeach
 
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
-bar_src = ['bar/luxawm-bar.c', 'bar/start_menu.c', 'src/draw.c',
+bar_src = ['bar/luxawm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c', 'src/draw.c',
   'src/blur_math.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',
     'luxawm-glass']

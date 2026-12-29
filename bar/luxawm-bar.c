@@ -12,7 +12,8 @@
  * look again.
  *
  * The start menu (start_menu.c) is a second panel, open only while it is
- * used, and starts apps itself. */
+ * used, and starts apps itself. The bar's settings (bar_panel.c), what is
+ * on it and in what order, open in the same way, by a right click. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -39,6 +40,7 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "bar_panel.h"
 #include "blur_math.h"
 #include "conf.h"
 #include "draw.h"
@@ -51,8 +53,6 @@
 
 #define MAX_WORKSPACES 64
 #define MAX_HITS 256
-
-enum item_kind { ITEM_START, ITEM_WORKSPACES, ITEM_TASKS, ITEM_CLOCK };
 
 struct task {
 	struct wl_list link;  /* app.tasks, oldest first */
@@ -132,20 +132,22 @@ static struct {
 	char monitors[1024];
 	char clock[128];
 	char start_action[1024];
-	enum item_kind items[8];
-	int nitems;
+	struct bar_items items;
 
 	struct start_menu menu;
+	struct bar_panel panel;
 	struct icons *icons;     /* read when the menu first opens */
 	char icon_theme[256];
-	/* The start menu's window, while it is open. */
+	/* The start menu's window, while it is open; or, if panel, that of the
+	 * bar's settings. */
 	struct {
-		bool open;
+		bool open, panel;
 		struct output *output;
-		int left;            /* the start button's left edge */
+		int left;            /* its left edge; -1: in the middle */
 		struct wl_surface *surface;   /* once the shield has its size */
 		struct zwlr_layer_surface_v1 *layer;
 		bool configured, redraw;
+		int height;          /* as configured */
 		bool pointer, dragging;
 		double x, y;
 	} start;
@@ -274,6 +276,42 @@ static void read_workspaces(void) {
 
 /* ---- Settings and theme ------------------------------------------------- */
 
+/* The user's file called name in LuxaWM's folder, with end after it. */
+static bool config_path(char *path, size_t size, const char *name,
+		const char *end) {
+	const char *xdg = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	int n = xdg && xdg[0] ?
+		snprintf(path, size, "%s/luxawm/%s%s", xdg, name, end) :
+		snprintf(path, size, "%s/.config/luxawm/%s%s", home ? home : "",
+			name, end);
+	return n > 0 && (size_t)n < size;
+}
+
+/* Write text to that file: beside it and put in its place, so it is never
+ * half there. */
+static void config_write(const char *name, const char *text) {
+	char path[4096], tmp[4096];
+	if (!config_path(path, sizeof(path), name, "") ||
+			!config_path(tmp, sizeof(tmp), name, ".new")) {
+		return;
+	}
+	for (char *s = path + 1; (s = strchr(s, '/')); s++) {
+		*s = '\0';
+		mkdir(path, 0755);
+		*s = '/';
+	}
+	FILE *f = fopen(tmp, "we");
+	bool ok = f && fputs(text, f) >= 0;
+	if (f) {
+		ok = fclose(f) == 0 && ok;
+	}
+	if (!ok || rename(tmp, path) != 0) {
+		fprintf(stderr, "luxawm-bar: can't write %s: %s\n", path,
+			strerror(errno));
+	}
+}
+
 static void warn(void *data, const char *name, int line, const char *msg) {
 	fprintf(stderr, "luxawm-bar: %s:%d: %s\n", name, line, msg);
 }
@@ -364,6 +402,11 @@ static bool load_settings(void) {
 	if (access(user, R_OK) == 0) {
 		conf_add_file(&conf, user, warn, NULL);
 	}
+	/* What was chosen in the bar's own panel wins over both. */
+	if (config_path(user, sizeof(user), "bar-choices.conf", "") &&
+			access(user, R_OK) == 0) {
+		conf_add_file(&conf, user, warn, NULL);
+	}
 	load_buttons(&conf, system_entries);
 	bool enabled = yes(conf_get(&conf, "Bar", "Enabled"), true);
 	const char *pos = conf_get(&conf, "Bar", "Position");
@@ -386,22 +429,10 @@ static bool load_settings(void) {
 	char items[256];
 	copy(items, sizeof(items), conf_get(&conf, "Bar", "Items"),
 		"Start Workspaces Tasks Clock");
-	app.nitems = 0;
-	char *save;
-	for (char *w = strtok_r(items, " \t,", &save); w && app.nitems < 8;
-			w = strtok_r(NULL, " \t,", &save)) {
-		static const char *const names[] = {"Start", "Workspaces", "Tasks",
-			"Clock"};
-		size_t k = 0;
-		while (k < 4 && strcasecmp(w, names[k]) != 0) {
-			k++;
-		}
-		if (k == 4) {
-			fprintf(stderr, "luxawm-bar: Items: unknown \"%s\"; use "
-				"Start, Workspaces, Tasks or Clock\n", w);
-		} else {
-			app.items[app.nitems++] = (enum item_kind)k;
-		}
+	char bad[80];
+	if (!bar_items_parse(&app.items, items, bad, sizeof(bad))) {
+		fprintf(stderr, "luxawm-bar: Items: \"%s\" is not Start, Workspaces, "
+			"Tasks, Clock or Spacer, or is one too many\n", bad);
 	}
 	conf_finish(&conf);
 	return enabled;
@@ -513,6 +544,9 @@ static const struct theme_bar_item *hit_look(const struct bar *bar, int i) {
 		return hover ? &t->bar.task_hover : &t->bar.task;
 	case ITEM_CLOCK:
 		return hover ? &t->bar.clock_hover : &t->bar.clock;
+	case ITEM_SPACER:
+	case ITEM_KINDS:
+		break;
 	}
 	return &t->bar.task;
 }
@@ -532,7 +566,7 @@ static void layout(struct bar *bar, cairo_t *cr) {
 	char clock[256];
 	clock_text(clock, sizeof(clock));
 	/* The widths of everything but the windows. */
-	int fixed = 0, ntasks = 0, nparts = 0;
+	int fixed = 0, ntasks = 0, nparts = 0, nspacers = 0;
 	bool tasks = false;
 	struct task *task;
 	wl_list_for_each(task, &app.tasks, link) {
@@ -548,8 +582,8 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		ws_w[i] = text_width(cr, t->bar.font, app.workspaces[i].name) +
 			t->bar.workspace.padding.left + t->bar.workspace.padding.right;
 	}
-	for (int i = 0; i < app.nitems; i++) {
-		switch (app.items[i]) {
+	for (int i = 0; i < app.items.n; i++) {
+		switch (app.items.kind[i]) {
 		case ITEM_START:
 			fixed += start_w;
 			nparts++;
@@ -568,20 +602,26 @@ static void layout(struct bar *bar, cairo_t *cr) {
 			tasks = true;
 			nparts += ntasks;
 			break;
+		case ITEM_SPACER:
+			nspacers++;
+			break;
+		case ITEM_KINDS:
+			break;
 		}
 	}
 	int room = x1 - x0 - fixed - gap * max(nparts - 1, 0);
-	int task_w = ntasks ? room / ntasks : 0;
+	int task_w = tasks && ntasks ? room / ntasks : 0;
 	if (task_w > t->bar.task_width) {
 		task_w = t->bar.task_width;
 	}
-	/* What the windows leave over goes after them, so what follows the
-	 * Tasks item sits at the right. */
-	int spare = tasks ? room - task_w * ntasks : 0;
+	/* What is left over goes to the spacers. With none it goes after the
+	 * windows, so what follows the Tasks item sits at the right. */
+	int spare = max(room - (tasks ? task_w * ntasks : 0), 0);
+	int spacer_w = nspacers ? spare / nspacers : 0;
 	bar->nhits = 0;
 	int x = x0;
-	for (int i = 0; i < app.nitems; i++) {
-		switch (app.items[i]) {
+	for (int i = 0; i < app.items.n; i++) {
+		switch (app.items.kind[i]) {
 		case ITEM_START:
 			add_hit(bar, x, x + start_w, ITEM_START, 0, NULL);
 			x += start_w + gap;
@@ -605,7 +645,12 @@ static void layout(struct bar *bar, cairo_t *cr) {
 					}
 				}
 			}
-			x += max(spare, 0);
+			x += nspacers ? 0 : spare;
+			break;
+		case ITEM_SPACER:
+			x += spacer_w;
+			break;
+		case ITEM_KINDS:
 			break;
 		}
 	}
@@ -745,6 +790,9 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 			text = clock;
 			font = t->bar.clock_font;
 			break;
+		case ITEM_SPACER:
+		case ITEM_KINDS:
+			break;
 		}
 		draw_part(cr, look, font, text, centre, hit->x0, y,
 			hit->x1 - hit->x0, h);
@@ -857,23 +905,13 @@ static void prepare_icons(void) {
 }
 
 /* The apps pinned in the start menu: an id on each line. */
-static bool pins_path(char *path, size_t size, const char *end) {
-	const char *xdg = getenv("XDG_CONFIG_HOME");
-	const char *home = getenv("HOME");
-	int n = xdg && xdg[0] ?
-		snprintf(path, size, "%s/luxawm/pinned-apps%s", xdg, end) :
-		snprintf(path, size, "%s/.config/luxawm/pinned-apps%s",
-			home ? home : "", end);
-	return n > 0 && (size_t)n < size;
-}
-
 static void load_pins(void) {
 	struct start_menu *m = &app.menu;
 	while (m->npinned) {
 		free(m->pinned[--m->npinned]);
 	}
 	char path[4096], line[1024];
-	int fd = pins_path(path, sizeof(path), "") ?
+	int fd = config_path(path, sizeof(path), "pinned-apps", "") ?
 		open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK) : -1;
 	struct stat st;
 	if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
@@ -895,30 +933,19 @@ static void load_pins(void) {
 	}
 }
 
-/* Written beside it and put in its place, so it is never half there. */
 static void save_pins(void) {
-	char path[4096], tmp[4096];
-	if (!pins_path(path, sizeof(path), "") ||
-			!pins_path(tmp, sizeof(tmp), ".new")) {
-		return;
+	size_t size = 1;
+	for (int i = 0; i < app.menu.npinned; i++) {
+		size += strlen(app.menu.pinned[i]) + 1;
 	}
-	for (char *s = path + 1; (s = strchr(s, '/')); s++) {
-		*s = '\0';
-		mkdir(path, 0755);
-		*s = '/';
+	char *text = calloc(1, size);
+	for (int i = 0, o = 0; text && i < app.menu.npinned; i++) {
+		o += sprintf(text + o, "%s\n", app.menu.pinned[i]);
 	}
-	FILE *f = fopen(tmp, "we");
-	bool ok = f != NULL;
-	for (int i = 0; ok && i < app.menu.npinned; i++) {
-		ok = fprintf(f, "%s\n", app.menu.pinned[i]) > 0;
+	if (text) {
+		config_write("pinned-apps", text);
 	}
-	if (f) {
-		ok = fclose(f) == 0 && ok;
-	}
-	if (!ok || rename(tmp, path) != 0) {
-		fprintf(stderr, "luxawm-bar: can't keep the pinned apps in %s: "
-			"%s\n", path, strerror(errno));
-	}
+	free(text);
 }
 
 static void start_close(void) {
@@ -945,7 +972,11 @@ static void start_close(void) {
 static void paint_start(void *data, cairo_surface_t *s, int scale) {
 	cairo_t *cr = cairo_create(s);
 	cairo_scale(cr, scale, scale);
-	start_menu_paint(&app.menu, cr, scale);
+	if (app.start.panel) {
+		bar_panel_paint(&app.panel, cr);
+	} else {
+		start_menu_paint(&app.menu, cr, scale);
+	}
 	cairo_destroy(cr);
 	cairo_surface_flush(s);
 }
@@ -953,7 +984,18 @@ static void paint_start(void *data, cairo_surface_t *s, int scale) {
 static void draw_start(void) {
 	struct start_menu *m = &app.menu;
 	app.start.redraw = false;
-	if (app.start.configured) {
+	if (app.start.configured && app.start.panel) {
+		bar_panel_layout(&app.panel, app.theme);
+		if (app.panel.height != app.start.height) {
+			/* Drawn once LuxaWM has made room. */
+			zwlr_layer_surface_v1_set_size(app.start.layer, app.panel.width,
+				app.panel.height);
+			wl_surface_commit(app.start.surface);
+			return;
+		}
+		present(app.start.surface, app.panel.width, app.panel.height,
+			app.start.output->scale, paint_start, NULL);
+	} else if (app.start.configured) {
 		/* The scroll bar comes and goes with what is listed. */
 		start_menu_layout(m, app.theme, m->width, m->height);
 		present(app.start.surface, m->width, m->height,
@@ -964,10 +1006,11 @@ static void draw_start(void) {
 static void start_configure(void *data, struct zwlr_layer_surface_v1 *layer,
 		uint32_t serial, uint32_t width, uint32_t height) {
 	zwlr_layer_surface_v1_ack_configure(layer, serial);
-	if (width && height) {
+	if (width && height && !app.start.panel) {
 		app.menu.width = width;
 		app.menu.height = height;
 	}
+	app.start.height = height;
 	app.start.configured = true;
 	draw_start();
 }
@@ -988,6 +1031,11 @@ static void start_create(int w, int h) {
 	int edge = (o->bar ? o->bar->height : 0) + t->start_menu.gap;
 	int width = t->start_menu.width < w ? t->start_menu.width : w;
 	int height = t->start_menu.height;
+	if (app.start.panel) {
+		bar_panel_layout(&app.panel, t);
+		width = app.panel.width;
+		height = app.panel.height;
+	}
 	if (height > h - edge) {
 		height = h - edge;
 	}
@@ -995,13 +1043,15 @@ static void start_create(int w, int h) {
 		start_close();
 		return;
 	}
-	int left = app.start.left > w - width ? w - width : app.start.left;
+	int left = app.start.left < 0 ? (w - width) / 2 :
+		app.start.left > w - width ? w - width : app.start.left;
+	left = left > 0 ? left : 0;
 	app.menu.width = width;
 	app.menu.height = height;
 	app.start.surface = wl_compositor_create_surface(app.compositor);
 	app.start.layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
 		app.start.surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
-		"luxawm-start-menu");
+		app.start.panel ? "luxawm-bar-panel" : "luxawm-start-menu");
 	struct zwlr_layer_surface_v1 *layer = app.start.layer;
 	zwlr_layer_surface_v1_add_listener(layer, &start_listener, NULL);
 	zwlr_layer_surface_v1_set_size(layer, width, height);
@@ -1034,26 +1084,36 @@ static const struct zwlr_layer_surface_v1_listener shield_listener = {
 	.closed = start_closed,
 };
 
-/* Open it on o, its left edge at the start button's, or close it. */
-static void start_toggle(struct output *o) {
+/* Open it on o, its left edge at the start button's, or the bar's settings,
+ * at left (-1: in the middle); or close what is open. */
+static void start_toggle(struct output *o, bool panel, int left) {
 	if (app.start.open) {
+		bool same = app.start.panel == panel;
 		start_close();
-		return;
+		if (same) {
+			return;
+		}
 	}
 	if (!o || !o->done) {
 		return;
 	}
 	app.start.open = true;
 	app.start.output = o;
-	for (int i = 0; o->bar && i < o->bar->nhits; i++) {
+	app.start.panel = panel;
+	app.start.left = left;
+	for (int i = 0; !panel && o->bar && i < o->bar->nhits; i++) {
 		if (o->bar->hits[i].kind == ITEM_START) {
 			app.start.left = o->bar->hits[i].x0;
 		}
 	}
-	apps_load(&app.menu.apps);
-	prepare_icons();
-	load_pins();
-	start_menu_open(&app.menu);
+	if (panel) {
+		bar_panel_open(&app.panel, &app.items);
+	} else {
+		apps_load(&app.menu.apps);
+		prepare_icons();
+		load_pins();
+		start_menu_open(&app.menu);
+	}
 	struct output *each;
 	wl_list_for_each(each, &app.outputs, link) {
 		if (!each->done) {
@@ -1078,8 +1138,9 @@ static void start_toggle(struct output *o) {
 	}
 }
 
-/* The ShowStartMenu action: on the monitor called name, or any with a bar. */
-static void start_toggle_on(const char *name) {
+/* The ShowStartMenu and ShowBarPanel actions: on the monitor called name, or
+ * any with a bar. */
+static void start_toggle_on(const char *name, bool panel) {
 	struct output *o, *found = NULL;
 	wl_list_for_each(o, &app.outputs, link) {
 		if (o->name && strcmp(o->name, name) == 0) {
@@ -1090,7 +1151,7 @@ static void start_toggle_on(const char *name) {
 			found = o;
 		}
 	}
-	start_toggle(found);
+	start_toggle(found, panel, panel ? -1 : 0);
 }
 
 /* An app or a button was chosen: do it, and close. */
@@ -1126,7 +1187,46 @@ static void toggle_pin(int shown) {
 	}
 }
 
+/* Something was done in the bar's settings: show it on the bar and keep
+ * it. */
+static void panel_done(enum panel_result result) {
+	if (result == PANEL_SAME) {
+		return;
+	}
+	app.start.redraw = true;
+	if (result == PANEL_CHANGED) {
+		char items[256], text[600];
+		app.items = app.panel.items;
+		bar_items_print(&app.items, items, sizeof(items));
+		snprintf(text, sizeof(text), "# Chosen in the systembar's own panel, "
+			"and read after bar.conf, so it wins.\n# Delete this file to go "
+			"back to bar.conf.\nBar { Items = \"%s\" }\n", items);
+		config_write("bar-choices.conf", text);
+	} else if (result == PANEL_RESET) {
+		char path[4096];
+		if (config_path(path, sizeof(path), "bar-choices.conf", "")) {
+			unlink(path);
+		}
+		load_settings();
+		bar_panel_open(&app.panel, &app.items);
+	}
+	if (result != PANEL_DRAW) {
+		app.redraw = true;
+	}
+}
+
 static void start_button(uint32_t button, bool pressed) {
+	if (app.start.panel) {
+		if (button != BTN_LEFT) {
+			return;
+		}
+		if (pressed) {
+			panel_done(bar_panel_press(&app.panel, app.start.x, app.start.y));
+		} else {
+			bar_panel_release(&app.panel);
+		}
+		return;
+	}
 	struct start_menu *m = &app.menu;
 	if (!pressed) {
 		app.start.dragging = false;
@@ -1154,7 +1254,9 @@ static void start_button(uint32_t button, bool pressed) {
 static void start_motion(double x, double y) {
 	app.start.x = x;
 	app.start.y = y;
-	if (app.start.dragging) {
+	if (app.start.panel) {
+		panel_done(bar_panel_motion(&app.panel, x, y));
+	} else if (app.start.dragging) {
 		start_menu_drag(&app.menu, y);
 		app.start.redraw = true;
 	} else if (start_menu_set_hover(&app.menu,
@@ -1165,7 +1267,39 @@ static void start_motion(double x, double y) {
 
 /* ---- Keys in the start menu ----------------------------------------------- */
 
+static void panel_sym(xkb_keysym_t sym) {
+	static const struct {
+		xkb_keysym_t sym;
+		enum panel_key key;
+	} keys[] = {
+		{XKB_KEY_Up, PANEL_KEY_UP}, {XKB_KEY_KP_Up, PANEL_KEY_UP},
+		{XKB_KEY_Down, PANEL_KEY_DOWN}, {XKB_KEY_KP_Down, PANEL_KEY_DOWN},
+		{XKB_KEY_Left, PANEL_KEY_EARLIER},
+		{XKB_KEY_KP_Left, PANEL_KEY_EARLIER},
+		{XKB_KEY_Right, PANEL_KEY_LATER}, {XKB_KEY_KP_Right, PANEL_KEY_LATER},
+		{XKB_KEY_Return, PANEL_KEY_ENTER}, {XKB_KEY_KP_Enter, PANEL_KEY_ENTER},
+		{XKB_KEY_space, PANEL_KEY_ENTER},
+		{XKB_KEY_Delete, PANEL_KEY_DELETE},
+		{XKB_KEY_KP_Delete, PANEL_KEY_DELETE},
+		{XKB_KEY_BackSpace, PANEL_KEY_DELETE},
+	};
+	if (sym == XKB_KEY_Escape) {
+		start_close();
+		return;
+	}
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (keys[i].sym == sym) {
+			panel_done(bar_panel_key(&app.panel, keys[i].key));
+			return;
+		}
+	}
+}
+
 static void start_sym(xkb_keysym_t sym, const char *text) {
+	if (app.start.panel) {
+		panel_sym(sym);
+		return;
+	}
 	struct start_menu *m = &app.menu;
 	static const struct {
 		xkb_keysym_t sym;
@@ -1628,7 +1762,9 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 	app.on_shield = false;
 	if (app.start.pointer) {
 		app.start.pointer = app.start.dragging = false;
-		if (start_menu_set_hover(&app.menu, (struct start_hit){0})) {
+		if (app.start.panel) {
+			panel_done(bar_panel_leave(&app.panel));
+		} else if (start_menu_set_hover(&app.menu, (struct start_hit){0})) {
 			app.start.redraw = true;
 		}
 	}
@@ -1661,6 +1797,10 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 	if (!bar || state != WL_POINTER_BUTTON_STATE_PRESSED) {
 		return;
 	}
+	if (button == BTN_RIGHT) {
+		start_toggle(bar->output, true, (int)app.pointer_x);
+		return;
+	}
 	int i = hit_at(bar, app.pointer_x);
 	if (i < 0) {
 		return;
@@ -1671,7 +1811,7 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 	case ITEM_START:
 		if (button == BTN_LEFT &&
 				strcasecmp(app.start_action, "ShowStartMenu") == 0) {
-			start_toggle(bar->output);  /* on this monitor */
+			start_toggle(bar->output, false, 0);  /* on this monitor */
 		} else if (button == BTN_LEFT) {
 			run_action(app.start_action);
 		}
@@ -1694,13 +1834,15 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		}
 		break;
 	case ITEM_CLOCK:
+	case ITEM_SPACER:
+	case ITEM_KINDS:
 		break;
 	}
 }
 
 static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 		uint32_t axis, wl_fixed_t value) {
-	if (app.start.pointer && axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
+	if (app.start.pointer && !app.start.panel && axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
 		start_menu_wheel(&app.menu, app.start.x, app.start.y,
 			(int)(wl_fixed_to_double(value) * 3));
 		app.start.redraw = true;
@@ -1877,7 +2019,9 @@ static bool read_watch(void) {
 		} else if (strcmp(line, "reload") == 0) {
 			app.reload = true;
 		} else if (strncmp(line, "start ", 6) == 0) {
-			start_toggle_on(line + 6);
+			start_toggle_on(line + 6, false);
+		} else if (strncmp(line, "panel ", 6) == 0) {
+			start_toggle_on(line + 6, true);
 		} else if (strcmp(line, "menu") == 0) {
 			start_close();
 		}
@@ -1911,7 +2055,8 @@ static int write_preview(cairo_surface_t *s, const char *file) {
 
 /* --preview: the bar with made-up windows, or with --preview-start the start
  * menu with the apps there are, as a PNG, for theme makers. */
-static int preview(const char *file, const char *theme_name, bool start) {
+static int preview(const char *file, const char *theme_name, bool start,
+		bool panel) {
 	char user[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
@@ -1921,6 +2066,17 @@ static int preview(const char *file, const char *theme_name, bool start) {
 		LUXAWM_INSTALLED_THEMES, NULL};
 	app.theme = theme_name ? theme_load(theme_name, dirs, warn, NULL) :
 		theme_builtin();
+	if (panel) {
+		bar_panel_open(&app.panel, &app.items);
+		app.panel.hover = (struct panel_hit){PANEL_LATER, 1};
+		bar_panel_layout(&app.panel, app.theme);
+		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+			app.panel.width, app.panel.height);
+		cairo_t *cr = cairo_create(s);
+		bar_panel_paint(&app.panel, cr);
+		cairo_destroy(cr);
+		return write_preview(s, file);
+	}
 	if (start) {
 		struct start_menu *m = &app.menu;
 		int w = app.theme->start_menu.width, h = app.theme->start_menu.height;
@@ -1964,15 +2120,17 @@ static int preview(const char *file, const char *theme_name, bool start) {
 
 int main(int argc, char *argv[]) {
 	bool start = argc > 1 && strcmp(argv[1], "--preview-start") == 0;
+	bool panel = argc > 1 && strcmp(argv[1], "--preview-panel") == 0;
 	if (argc >= 3 && argc <= 4 &&
-			(start || strcmp(argv[1], "--preview") == 0)) {
+			(start || panel || strcmp(argv[1], "--preview") == 0)) {
 		load_settings();  /* the Items and Clock; Enabled doesn't matter */
-		return preview(argv[2], argc == 4 ? argv[3] : NULL, start);
+		return preview(argv[2], argc == 4 ? argv[3] : NULL, start, panel);
 	}
 	if (argc > 1) {
-		fprintf(stderr, "Usage: %s [--preview|--preview-start FILE.png [THEME]]\n"
+		fprintf(stderr, "Usage: %s [--preview|--preview-start|--preview-panel "
+			"FILE.png [THEME]]\n"
 			"Settings: ~/.config/luxawm/bar.conf; the look: the theme's "
-			"Bar and StartMenu blocks.\n", argv[0]);
+			"Bar, StartMenu and BarPanel blocks.\n", argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
 	}

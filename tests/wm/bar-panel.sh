@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The systembar's settings, with a real pointer and keys. Exits 1 if a check
+# fails.
+B=$1 N=$2; HERE=$(dirname "$0")
+export XDG_CONFIG_HOME=$(mktemp -d); trap 'rm -r "$XDG_CONFIG_HOME"' EXIT  # not the user's settings
+. "$HERE/nest.sh"
+bad=0
+ptr() { python3 "$HERE/xpointer.py" "$@"; sleep .3; }
+check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: want \"$3\", got \"$2\""; bad=1; fi; }
+items() { sed -n 's/^Bar { Items = "\(.*\)" }$/\1/p' "$XDG_CONFIG_HOME/luxawm/bar-choices.conf" 2>/dev/null; }
+panel() { ctl layers | grep -c "luxawm-bar-panel.*mapped"; }
+shot() { [ -z "$SHOT" ] || grim "$SHOT-$1.png"; }
+$B/luxawm-bar >$R/bar 2>&1 & sleep 1
+bar=$(ctl layers | awk -F'\t' '$1 == "luxawm-bar" { print $3 }')
+read -r w h x y <<<"$(echo "$bar" | tr 'x+' '  ')"
+ptr to 500,$((y+h/2)); shot bar
+ptr click 3; check "a right click on the bar opens it" "$(panel)" 1; shot panel
+ptr key Delete; check "the start button taken off" "$(items)" "Workspaces Tasks Clock"
+ptr key Right; check "and the workspaces moved right" "$(items)" "Tasks Workspaces Clock"
+box=$(ctl layers | awk -F'\t' '$1 == "luxawm-bar-panel" { print $3 }')
+read -r pw ph px py <<<"$(echo "$box" | tr 'x+' '  ')"
+# The lines are 27 high in Nostromo, under a title as high.
+line() { echo $((px+90)),$((py+12+27*$1+13)); }
+ptr to "$(line 3)" down 1 to "$(line 1)" up 1
+check "the clock dragged to the front" "$(items)" "Clock Tasks Workspaces"; shot dragged
+ptr to $((px+pw-24)),$((py+12+27*2+13)) click 1
+check "the windows taken off with their x" "$(items)" "Clock Workspaces"
+ptr to "$(line 6)" click 1
+check "a spacer put on" "$(items | wc -w)" 3; shot spacer
+ptr to 500,100 click 1; check "a click outside closes it" "$(panel)" 0
+ctl reload >/dev/null; sleep .4
+ptr to 800,$((y+h/2)) click 3 key Up key Return
+check "Reset goes back to bar.conf" "$(ls "$XDG_CONFIG_HOME/luxawm")" ""
+ptr key Escape; check "Esc closes it" "$(panel)" 0; shot reset
+check "nothing went wrong" "$(cat $R/bar)" ""
+finish; exit $bad

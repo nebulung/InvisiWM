@@ -455,6 +455,9 @@ static void fill_settings(struct menu_ui *ui, struct level *l,
 			l->rows[l->nrows - 1].current = choice != NULL;
 			free(choice);
 		}
+		add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+		add_own(l, MENU_ENTRY, "S_ystembar...", false, "ShowBarPanel", NULL,
+			0);
 		return;
 	}
 	const struct luxa_option *o = option_find(name + strlen(OPTION_MENU));

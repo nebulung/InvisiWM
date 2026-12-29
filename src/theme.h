@@ -352,6 +352,22 @@ struct theme {
 		int scrollbar_width;
 	} start_menu;
 
+	/* The systembar's settings (BarPanel): a title, a line for each thing on
+	 * the bar with buttons to move it or take it off, a heading, and those
+	 * that can be put on. A part left out is drawn as its Menu counterpart:
+	 * Heading as a separator's label, Button.Hover as Selected. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font, *title_font;
+		int width, spacing;
+		struct theme_bar_item title, heading;
+		struct theme_bar_item item, item_hover;
+		struct theme_bar_item item_selected, item_selected_hover;
+		struct theme_bar_item button, button_hover;
+		char *earlier, *later, *remove, *add; /* the marks on buttons */
+	} bar_panel;
+
 	/* The wallpaper the theme suggests: a picture in its folder (a full
 	 * path, or NULL), how it is fitted, and the colour under it. The
 	 * user's Wallpaper settings win over each. */

@@ -476,6 +476,15 @@ static bool run_list(struct luxawm_server *server,
 			}
 			break;
 		}
+		case ACTION_SHOWBARPANEL: {
+			char line[256];
+			snprintf(line, sizeof(line), "panel %s\n",
+				active_output_name(server));
+			if (!ctl_broadcast(server->ctl, line)) {
+				wlr_log(WLR_ERROR, "ShowBarPanel: no systembar is running");
+			}
+			break;
+		}
 		case ACTION_SHOWSEARCHDIALOG:
 			ctl_broadcast(server->ctl, "menu\n");
 			dialog_show(server, DIALOG_SEARCH);

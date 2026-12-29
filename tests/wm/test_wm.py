@@ -881,7 +881,8 @@ def menu_settings(wm):
     wm.ctl("menukey", "Escape")
     wm.action("ShowMenu Settings")
     rows = menu_rows(wm)
-    check(rows[0][3] == "Focus" and len(rows) == 11 and not current(1),
+    check(rows[0][3] == "Focus" and len(rows) == 13 and
+        rows[-1][3] == "Systembar..." and not current(1),
         "every setting, none chosen: %s" % rows)
     # Click to focus, by keyboard: into Focus, past "From the settings".
     wm.ctl("menukey", "Right")
@@ -2010,6 +2011,38 @@ def start_menu(wm):
     wm.action("ShowStartMenu")
     wait_for("it once more", lambda: start_menu_layers(wm)[0])
     # finish() checks that the bar exits with LuxaWM, menu open.
+
+
+@test()
+def bar_panel(wm):
+    """The systembar's settings open, close, and win over bar.conf."""
+    def shown(name):
+        return [l for l in layers(wm) if l[0] == name and l[3] == "mapped"]
+    start_bar(wm)
+    wait_for("the bar to map", lambda: bar_layer(wm))
+    wm.action("ShowBarPanel")
+    panel = wait_for("the panel", lambda: shown("luxawm-bar-panel"))[0]
+    check(panel[4] == "keyboard", "it has the keyboard")
+    wm.action("ShowStartMenu")
+    wait_for("the start menu in its place", lambda: shown("luxawm-start-menu")
+        and not shown("luxawm-bar-panel"))
+    wm.action("ShowBarPanel")
+    wait_for("the panel again", lambda: shown("luxawm-bar-panel") and
+        not shown("luxawm-start-menu"))
+    wm.action("ShowBarPanel")
+    wait_for("it to close", lambda: not shown("luxawm-bar-panel"))
+    # Nothing on the bar, or nonsense, still leaves a bar.
+    folder = os.path.join(wm.dir, "config", "luxawm")
+    os.makedirs(folder, exist_ok=True)
+    for items in ("", "Spacer Spacer Clock Spacer", "Nonsense " * 40):
+        with open(folder + "/bar-choices.conf", "w") as f:
+            f.write('Bar { Items = "%s" }\n' % items)
+        wm.ctl("reload")
+        wm.action("ShowBarPanel")
+        wait_for("the panel with \"%s\"" % items[:20], lambda:
+            shown("luxawm-bar-panel") and bar_layer(wm))
+        wm.action("ShowBarPanel")
+        wait_for("it to close", lambda: not shown("luxawm-bar-panel"))
 
 
 @test('Workspaces { Count = "2" }')

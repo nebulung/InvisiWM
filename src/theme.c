@@ -329,6 +329,7 @@ struct loader;
 static void load_wallpaper(struct loader *ld);
 static void load_gtk(struct loader *ld);
 static void load_menu_title(struct loader *ld, struct theme *t);
+static void load_bar_panel(struct loader *ld, struct theme *t);
 static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
 
@@ -348,6 +349,7 @@ struct theme *theme_builtin(void) {
 	load_menu_title(NULL, t);
 	load_bar(NULL, t);
 	load_start_menu(NULL, t);
+	load_bar_panel(NULL, t);
 	return t;
 }
 
@@ -379,6 +381,11 @@ void theme_destroy(struct theme *t) {
 		&t->start_menu.category_selected_hover.look,
 		&t->start_menu.app_selected_hover.look,
 		&t->start_menu.thumb_hover.look,
+		&t->bar_panel.look, &t->bar_panel.title.look,
+		&t->bar_panel.heading.look, &t->bar_panel.item.look,
+		&t->bar_panel.item_hover.look, &t->bar_panel.item_selected.look,
+		&t->bar_panel.item_selected_hover.look, &t->bar_panel.button.look,
+		&t->bar_panel.button_hover.look,
 		&t->start_menu.look, &t->start_menu.header.look,
 		&t->start_menu.search.look, &t->start_menu.categories.look,
 		&t->start_menu.apps.look, &t->start_menu.footer.look,
@@ -400,6 +407,12 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.arrow);
 	free(t->menu.mark);
 	free(t->menu.close);
+	free(t->bar_panel.font);
+	free(t->bar_panel.title_font);
+	free(t->bar_panel.earlier);
+	free(t->bar_panel.later);
+	free(t->bar_panel.remove);
+	free(t->bar_panel.add);
 	free(t->dialog.font);
 	free(t->dialog.title_font);
 	free(t->bar.font);
@@ -913,6 +926,26 @@ static const char *const known_keys[][16] = {
 	{"StartMenu.Scrollbar.Thumb", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Scrollbar.Thumb.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel", "Picture", "Slice", "Fill", "Padding", "Spacing",
+		"Width", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Title", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Heading", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Item", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Item.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Item.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Item.Selected.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Button", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Earlier", "Later", "Remove", "Add",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"BarPanel.Button.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Frame.Focused", "Background", "BorderColour", "BorderColor",
 		"BorderWidth"},
@@ -1617,6 +1650,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_menu_title(&ld, t);
 	load_bar(&ld, t);
 	load_start_menu(&ld, t);
+	load_bar_panel(&ld, t);
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
@@ -2073,4 +2107,59 @@ struct theme *theme_load(const char *name, const char *const *dirs,
 		warn(data, "theme", 0, msg);
 	}
 	return theme_builtin();
+}
+
+/* After load_menu. ld is NULL for the built-in theme. */
+static void load_bar_panel(struct loader *ld, struct theme *t) {
+	t->bar_panel.font = ld ? get_font(ld, "BarPanel", t->menu.font) :
+		strdup(t->menu.font);
+	t->bar_panel.title_font = ld ? get_font(ld, "BarPanel.Title",
+		t->menu.title_font) : strdup(t->menu.title_font);
+	t->bar_panel.earlier = get_label(ld, "BarPanel.Button", "Earlier",
+		"\u25b4");
+	t->bar_panel.later = get_label(ld, "BarPanel.Button", "Later", "\u25be");
+	t->bar_panel.remove = get_label(ld, "BarPanel.Button", "Remove",
+		"\u00d7");
+	t->bar_panel.add = get_label(ld, "BarPanel.Button", "Add", "+");
+	t->bar_panel.padding = t->menu.padding;
+	t->bar_panel.width = 300;
+	t->bar_panel.spacing = 6;
+	if (ld && conf_has_section(ld->conf, "BarPanel")) {
+		get_look(ld, "BarPanel", &t->bar_panel.look);
+	} else {
+		t->bar_panel.look = share_look(&t->menu.look);
+	}
+	if (ld) {
+		get_box(ld, "BarPanel", "Padding", &t->bar_panel.padding,
+			THEME_MAX_THICK);
+		get_ints(ld, "BarPanel", "Width", &t->bar_panel.width, 1, 160,
+			THEME_MAX_LENGTH);
+		get_ints(ld, "BarPanel", "Spacing", &t->bar_panel.spacing, 1, 0,
+			THEME_MAX_THICK);
+	}
+	const struct theme_box *ipad = &t->menu.item_padding;
+	struct theme_bar_item base = {t->menu.title.look, t->menu.title_padding,
+		t->menu.title.text, false};
+	get_bar_item(ld, "BarPanel.Title", false, &base, &t->bar_panel.title);
+	base = (struct theme_bar_item){{0}, *ipad, t->menu.separator.text, false};
+	get_bar_item(ld, "BarPanel.Heading", false, &base,
+		&t->bar_panel.heading);
+	base = (struct theme_bar_item){t->menu.item.look, *ipad,
+		t->menu.item.text, false};
+	get_bar_item(ld, "BarPanel.Item", false, &base, &t->bar_panel.item);
+	get_hover(ld, "BarPanel.Item.Hover", &t->bar_panel.item,
+		&t->bar_panel.item_hover);
+	base = (struct theme_bar_item){t->menu.selected.look,
+		t->bar_panel.item.padding, t->menu.selected.text, false};
+	get_bar_item(ld, "BarPanel.Item.Selected", true, &base,
+		&t->bar_panel.item_selected);
+	get_hover(ld, "BarPanel.Item.Selected.Hover", &t->bar_panel.item_selected,
+		&t->bar_panel.item_selected_hover);
+	base = (struct theme_bar_item){{0}, {8, ipad->top, 8, ipad->bottom},
+		t->menu.item.text, false};
+	get_bar_item(ld, "BarPanel.Button", false, &base, &t->bar_panel.button);
+	base = (struct theme_bar_item){t->menu.selected.look,
+		t->bar_panel.button.padding, t->menu.selected.text, false};
+	get_bar_item(ld, "BarPanel.Button.Hover", true, &base,
+		&t->bar_panel.button_hover);
 }

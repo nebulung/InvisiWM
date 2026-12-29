@@ -521,6 +521,25 @@ StartMenu {
 }
 ```
 
+### BarPanel
+
+The systembar's settings, opened by a right click on the bar: a title, a line
+for each thing on the bar with three buttons on it, a heading, and a line for
+each that can be added.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `BarPanel` | `Width` (300), `Padding`, `Spacing` (before the last line), `Font` | `Menu` |
+| `BarPanel.Title` | `Padding`, `Font`, `Text` | `Menu.Title` |
+| `BarPanel.Heading` | `Padding`, `Text` | no box, `Menu.Separator`'s text |
+| `BarPanel.Item` | `Padding`, `Text` | `Menu.Item` |
+| `BarPanel.Item.Selected` | `Text` | `Menu.Selected` |
+| `BarPanel.Item.Hover`, `BarPanel.Item.Selected.Hover` | `Text` | the block it is in, tinted |
+| `BarPanel.Button` | `Padding`, `Text`, and the marks `Earlier` (`▴`), `Later` (`▾`), `Remove` (`×`), `Add` (`+`) | no box |
+| `BarPanel.Button.Hover` | `Text` | `Menu.Selected` |
+
+`luxawm-bar --preview-panel panel.png THEME` draws it into a PNG.
+
 The glass of the bar and the start menu is blurred by the `Blur` section, as
 a menu's is. Fully opaque art shows nothing through, so it has no blur.
 `luxawm-bar --preview-start menu.png THEME`

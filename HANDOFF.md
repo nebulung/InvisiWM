@@ -76,6 +76,17 @@ Done and green in CI on `46431b2`:
   them, and `src/blur.c` blurs behind it as for a menu (`wm bar_blur`).
   Nostromo's `bar.png` is fully opaque, so its bar shows no blur until
   Stitch's art lets something through.
+- **Systembar settings, done Dec 29** (Stitch asked for them): a right click on
+  the bar, `ShowBarPanel` or Settings in the menu opens a panel to add, remove
+  and arrange what is on it. `bar/bar_panel.c` is the model and drawing; it
+  shares the start menu's window code (`app.start`, `panel` set). It writes
+  `bar-choices.conf`, read after `bar.conf`. New item: `Spacer`.
+- **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
+  Insert. `src/menu_ui.c`; a pinned menu is `server->menu` only while it is in
+  use, else it is in `server->pinned_menus`. They don't survive a restart.
+- **Shadows and hover, done Dec 29:** menus, the start menu and the bar's panel
+  have the windows' shadow (`src/shadow.c`). A `Hover` block a theme leaves out
+  is the look it stands for, tinted (`draw_item` in `src/draw.c`).
 - **Icon theme:** the start menu uses the one GTK's `settings.ini` names.
   Cinnamon keeps its choice elsewhere (gsettings), so on Mint set
   `StartMenu { IconTheme = "Mint-Y-Sand" }` in `bar.conf`.
@@ -160,7 +171,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/keyboard.c`, `src/input.c`, `src/pointer.c` | Keys, pointer and seat, pointer constraints |
 | `src/workspace.c`, `src/output.c`, `src/layer.c`, `src/foreign.c` | Workspaces, monitors, layer-shell, foreign-toplevel |
 | `src/xdg.c`, `src/xwayland.c`, `src/view.h` | The two window kinds and their shared interface |
-| `src/frame.c`, `src/parts.c`, `src/draw.c` | Frames and drawing theme parts |
+| `src/frame.c`, `src/shadow.c`, `src/parts.c`, `src/draw.c` | Frames, shadows and drawing theme parts |
 | `src/theme.c`, `src/conf.c`, `src/settings.c` | Theme loader, shared parser, settings |
 | `src/menu.c`, `src/menu_ui.c`, `src/dialog.c`, `src/popup.c` | Menus, dialogs, popups |
 | `src/choices.c` | Picks made from the menus, kept in `choices.conf` |
@@ -170,7 +181,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
-| `bar/luxawm-bar.c`, `bar/start_menu.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu, icons, and the installed apps |
+| `bar/luxawm-bar.c`, `bar/start_menu.c`, `bar/bar_panel.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu and settings, icons, and the installed apps |
 | `session/` | Login entry, `start-luxawm`, portals config |
 | `fuzz/` | Fuzz targets, the plain driver, corpora |
 

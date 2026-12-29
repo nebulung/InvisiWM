@@ -86,6 +86,7 @@ enum action_type {
 	ACTION_TOGGLESHOWDESKTOP,
 	ACTION_SHOWMENU,           /* arg: the menu's name */
 	ACTION_SHOWSTARTMENU,      /* the systembar's; again closes it */
+	ACTION_SHOWBARPANEL,       /* the systembar's settings; again closes */
 	ACTION_SHOWSEARCHDIALOG,   /* type to find a window, Enter goes there */
 	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */
 	ACTION_SETTHEME,           /* arg: a theme's folder name; kept in
