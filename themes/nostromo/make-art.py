@@ -6,10 +6,11 @@ rust-patched plate, cut from one of the theme's idea pictures. knot.png, the
 emblem, is cut from another. The button glyphs and the wear on the titlebar
 glass are pictures ComfyUI drew; drop one on ComfyUI for its workflow.
 
-There are two kinds of glass. Titlebars are smoked and scratched, lit from
-below by an LED line. Menus and popups are a clear green tint, because their
-middle is stretched and would smear any scratches: a faint light inside the
-edges and one hairline, brightest on the left, where it meets the metal.
+All the glass is one kind: smoked and scratched, lit green by the LED line
+beside it. That line runs along the bottom of a titlebar or a lit bar button,
+and down the left of a menu or popup, where the glass meets the metal. The
+middle of a menu is stretched, not tiled, so its picture is drawn at about the
+size of a real one: that keeps the scratches from smearing.
 
 All art is 2x (ImageScale = "2"). Sizes here are logical pixels, and must
 match theme.conf. How the pieces fit together:
@@ -23,9 +24,12 @@ match theme.conf. How the pieces fit together:
                   its right end is cut on a slant, with a lit edge.
   *-shaded-*      The frame of a rolled-up window (its own bottom rim).
   *-max-*         The frame of a maximised window (square, titlebar only).
-  menu.png        The slab as a wide spine, then green glass in one thin line.
+  menu.png        The slab as a wide spine, then the glass in one thin line.
   popup.png       The same with a narrow spine, for hints and lists.
-  menu-selected.png  The chosen row, in menus and popups.
+  menu-selected.png  The chosen row, in menus and popups: light on the glass.
+  bar-task-focused.png, bar-workspace-current.png
+                  The lit buttons in the bar. Its metal ones, bar.png,
+                  bar-task.png and bar-workspace.png, are not drawn here.
 """
 import os
 import numpy as np
@@ -45,9 +49,9 @@ ROUND = 7.5               # corner radius of menus and popups, as on the slab
 LED = (126, 224, 92)
 AMBER = (255, 176, 64)
 BONE = (222, 214, 188)
-GLASS = (22, 82, 34)      # menus and popups
-SMOKED = (27, 30, 23)     # titlebars
-LIT = 14                  # how far the light reaches in from the glass's edges
+SMOKED = (27, 30, 23)     # the glass
+SPILL = (6, 26, 4)        # the LED's light in it
+EDGE = 14                 # slice top, right and bottom of menus and popups
 DIM = 0.72                # the hairline, away from its bright left side
 OUT = os.path.dirname(os.path.abspath(__file__))
 
@@ -182,27 +186,38 @@ def make_wear():
 WEAR = make_wear()
 
 
+def wear(w, h, lap=32):
+    """w x h raw pixels of that wear, for glass taller than a titlebar: bands
+    of it, each shifted and turned another way, faded into one another."""
+    rng = np.random.default_rng(79)
+    n = WEAR.shape[0]
+    out = np.zeros((h + n, w))
+    for y in range(0, h, n - lap):
+        band = np.roll(WEAR, rng.integers(WEAR.shape[1]), axis=1)[:, :w]
+        band = band[::rng.choice((-1, 1)), ::rng.choice((-1, 1))]
+        t = np.clip((np.arange(n) + 0.5) / lap, 0, 1) if y else np.ones(n)
+        t = (t * np.pi / 2)[:, None]      # keeps the scratches as strong
+        out[y:y + n] = out[y:y + n] * np.cos(t) + band * np.sin(t)
+    return out[:h]
+
+
 def smoked(w, h, light):
     """Smoked glass with worn scratches that tile across. light adds green
     towards the bottom, where the LED is."""
     out = np.empty((h, w, 4))
     y = np.linspace(0, 1, h)[:, None, None]
     out[..., :3] = np.array(SMOKED) * (1.12 - 0.2 * y)
-    out[..., :3] += np.array([6, 26, 4]) * light * y ** 3
+    out[..., :3] += np.array(SPILL) * light * y ** 3
     out[..., :3] += WEAR[:h, np.arange(w) % WEAR.shape[1], None] * 1.3
     out[..., 3] = 214
     return out
 
 
-def glass(near):
-    """Clear glass, faintly lit near its edges. near is how far each pixel is
-    from the closest one, in raw pixels."""
-    s = (np.clip(1 - near / (LIT * S), 0, 1) ** 2)[..., None]
-    out = np.empty(near.shape + (4,))
-    out[..., :3] = np.array(GLASS) * (1 - 0.22 * s)
-    out[..., :3] += np.array(LED) * 0.22 * s
-    out[..., 3:] = 158 + 24 * s
-    return out
+def led_glow(a, x, led, power):
+    """The LED line's glow over glass, x raw pixels away from the line."""
+    s = (power * np.where(x < 0, 1, 0.42 * np.exp(-x / 5.0) * (x < 19)))[..., None]
+    a[..., :3] = a[..., :3] * (1 - s) + np.array(led) * s
+    a[..., 3:] = a[..., 3:] * (1 - s) + 255 * s
 
 
 def to_image(a):
@@ -345,11 +360,7 @@ def frame(state, kind):
     a[:top] = dim(np.roll(smoked(w, top, power), CELL * S, axis=1), k)
 
     # The LED line along the bottom of the glass, with its glow above.
-    for i in range(22):
-        y = top - 1 - i
-        s = power * (1.0 if i < 3 else 0.42 * np.exp(-(i - 3) / 5.0))
-        a[y, :, :3] = a[y, :, :3] * (1 - s) + np.array(led) * s
-        a[y, :, 3] = a[y, :, 3] * (1 - s) + 255 * s
+    led_glow(a[:top], np.arange(top)[::-1, None] - 3.0, led, power)
 
     # The hull plate in the corner.
     c = CELL * S
@@ -457,30 +468,30 @@ def button(kind, state):
 # ---- Popup ----------------------------------------------------------------
 
 POPUP_SPINE, MENU_SPINE = 28, 46
-SLAB_H = 331              # the slab between its end caps, which tiles
+MENU_H, POPUP_H = 331, 120    # the slab between its end caps, which tiles
+MENU_W, POPUP_W = 220, 180    # the glass
 
 
-def slab(wide):
+def slab(wide, tall):
     """The slab, wide raw pixels across, with its own edges and corners. A
-    narrow one loses its middle. The part between the 14px end caps tiles."""
-    a = SLAB
+    small one loses its middle. The part between the 14px end caps tiles."""
+    a, cap, m = SLAB, EDGE * S, 14
     lost = a.shape[1] - wide
     if lost:
         t = np.clip((np.arange(wide) - wide / 2) / 12 + 0.5, 0, 1)[:, None]
         a = a[:, :wide] * (1 - t) + a[:, lost:] * t
-    cap, m = 14 * S, 14
-    a = a.copy()
-    end = a.shape[0] - cap                # runs on into its own start
-    t = np.linspace(0, 1, m)[:, None, None]
+    end = cap + tall * S
+    a = np.concatenate([a[:end], a[-cap:]])
+    t = np.linspace(0, 1, m)[:, None, None]    # runs on into its own start
     a[end - m:end] = a[end - m:end] * (1 - t) + a[cap - m:cap] * t
     return a
 
 
-def panel(spine):
-    """The slab, then clear glass with one hairline round it, brightest where
-    the glass meets the slab. The spine tiles downwards.
-    Slice spine + 14, 14 14 14: the faint light inside the edges fits there."""
-    lw, lh = spine + LIT + 32 + LIT, 14 + SLAB_H + 14
+def panel(spine, wide, tall):
+    """The slab, then smoked glass with one hairline round it, brightest where
+    the glass meets the slab and lights it. The spine tiles downwards.
+    Slice spine + 1, 14 14 14: all the glass stretches as one piece."""
+    lw, lh = spine + wide, tall + 2 * EDGE
     w, h, sp = lw * S, lh * S, spine * S
 
     def pane(d, q, inset, fill):          # square where it meets the slab
@@ -488,32 +499,49 @@ def panel(spine):
                              (lw - inset) * q - 1, (lh - inset) * q - 1],
                             (ROUND - inset) * q, fill,
                             corners=(False, True, True, False))
-    yy, xx = np.mgrid[0:h, 0:w] + 0.5
-    left, right, ends = xx - sp, w - xx, np.minimum(yy, h - yy)
-    r = LIT * S
-    near = np.where((right < r) & (ends < r), r - np.hypot(r - right, r - ends),
-                    np.minimum(np.minimum(left, right), ends))
-    im = to_image(glass(near))
+    x = np.arange(w - sp)[None, :]
+    a = np.zeros((h, w, 4))
+    g = a[:, sp:]
+    g[..., :3] = SMOKED + wear(w - sp, h)[..., None] * 1.3
+    # A titlebar's light, but never less than its average.
+    g[..., :3] += np.array(SPILL) * np.maximum(
+        np.clip(1 - x / (TOP * S), 0, 1) ** 3, 0.35)[..., None]
+    g[..., 3] = 214
+    led_glow(g, np.broadcast_to(x, g.shape[:2]) - 1.0, LED, 1.0)
+    im = to_image(a)
     paint(im, shape(w, h, lambda d, q: (pane(d, q, 0, 255),
                                         pane(d, q, 1 / S, 0))),
           [round(v * DIM) for v in LED])
     a = pixels(im)
     a[:, sp] = LED + (255,)
-    a[:, :sp, :3] = slab(sp)              # it has its own worn outline
+    a[:, :sp, :3] = slab(sp, tall)        # it has its own worn outline
     a[:, :sp, 3] = 255
     return clip(to_image(a), shape(w, h, lambda d, q: d.rounded_rectangle(
         [0, 0, lw * q - 1, lh * q - 1], ROUND * q, 255)))
 
 
 def menu_selected():
-    """The chosen row: lit glass, fading to the right, with a thin outline and
-    a bar on the left. Slice 4 1 4 1."""
+    """The chosen row: light on the glass, fading to the right, with a thin
+    outline and a bar on the left. The glass's scratches show through it.
+    Slice 4 1 4 1."""
     w, h = 64 * S, 16 * S
     a = np.zeros((h, w, 4))
-    a[..., :3] = (84, 176, 66)
-    a[..., 3] = np.linspace(150, 70, w)
-    a[:1] = a[-1:] = a[:, -1:] = LED + (170,)
+    a[..., :3] = (70, 150, 54)
+    a[..., 3] = np.linspace(120, 36, w)
+    a[:1] = a[-1:] = a[:, -1:] = LED + (130,)
     a[:, :3 * S - 1] = LED + (255,)
+    return to_image(a)
+
+
+# ---- Bar ------------------------------------------------------------------
+
+def bar_lit(wide):
+    """A lit button in the bar: a small titlebar's glass, LED line and all.
+    Slice 8 8 8 8."""
+    a = smoked(wide * S, 26 * S, 1.0)
+    h = a.shape[0]
+    led_glow(a, np.arange(h)[::-1, None] - 3.0, LED, 1.0)
+    a[:1, :, :3] = a[:, :1, :3] = a[:, -1:, :3] = [v * 0.5 for v in LED]
     return to_image(a)
 
 
@@ -533,7 +561,9 @@ if __name__ == "__main__":
                                "hover", "pressed")):
         strip.paste(button("restore", state), (i * n, 0))
     save(strip, "restore-strip.png")
-    save(panel(POPUP_SPINE), "popup.png")
-    save(panel(MENU_SPINE), "menu.png")
+    save(panel(POPUP_SPINE, POPUP_W, POPUP_H), "popup.png")
+    save(panel(MENU_SPINE, MENU_W, MENU_H), "menu.png")
     save(menu_selected(), "menu-selected.png")
+    save(bar_lit(180), "bar-task-focused.png")
+    save(bar_lit(32), "bar-workspace-current.png")
     print("art done")
