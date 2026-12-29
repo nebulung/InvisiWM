@@ -3,18 +3,20 @@
 
 All the metal and its worn edges come from source/slab.png: dark, scratched,
 rust-patched plate, cut from one of the theme's idea pictures. knot.png, the
-emblem, is cut from another. The button glyphs are a picture ComfyUI drew;
-drop it on ComfyUI for its workflow.
+emblem, is cut from another. The button glyphs and the wear on the titlebar
+glass are pictures ComfyUI drew; drop one on ComfyUI for its workflow.
 
-All the glass is the same: a clear green tint, a faint light inside its edges
-and one hairline round it, brightest on the left, where it meets the metal.
+There are two kinds of glass. Titlebars are smoked and scratched, lit from
+below by an LED line. Menus and popups are a clear green tint, because their
+middle is stretched and would smear any scratches: a faint light inside the
+edges and one hairline, brightest on the left, where it meets the metal.
 
 All art is 2x (ImageScale = "2"). Sizes here are logical pixels, and must
 match theme.conf. How the pieces fit together:
 
-  frame-*.png     Green glass titlebar, a hull metal rim with brackets and a
-                  thin light along the bottom, and the emblem on a
-                  hull plate in the top-left corner, which never stretches.
+  frame-*.png     Smoked glass titlebar with the LED line, a hull metal rim
+                  with brackets and a thin light along the bottom, and the
+                  emblem on a hull plate in the top-left corner, which never stretches.
                   The middle is fully clear.
   titlebar-*.png  The hull plate behind the title, laid over the glass. With
                   Width = "Title" it hugs the title. Its metal tiles, and
@@ -35,14 +37,16 @@ TOP, SIDE, BOTTOM = 48, 6, 8
 CUT = 10                  # how much of each corner is cut off
 END, SLANT = 30, 18       # titlebar slice right, and the slant inside it
 CELL, RIGHT = 48, 24      # frame slice left and right
-HULL_W, HULL_H = 256, 160 # the hull plate repeats every 256 x 160 logical px
+HULL_W, HULL_H = 256, 160 # the hull plate repeats every 256 x 160 logical px,
+                          # and the wear on the glass every 256
 HULL_LIGHT = 40           # the metal's average brightness
 ROUND = 7.5               # corner radius of menus and popups, as on the slab
 
 LED = (126, 224, 92)
 AMBER = (255, 176, 64)
 BONE = (222, 214, 188)
-GLASS = {LED: (22, 82, 34), AMBER: (104, 58, 14)}   # the glass each one lights
+GLASS = (22, 82, 34)      # menus and popups
+SMOKED = (27, 30, 23)     # titlebars
 LIT = 14                  # how far the light reaches in from the glass's edges
 DIM = 0.72                # the hairline, away from its bright left side
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -166,14 +170,37 @@ def hull(w, h, x0=0, y0=0):
     return out
 
 
-def glass(near, led, k=1.0):
+def make_wear():
+    """Scratches and smudges on the glass, as light to add. Tiles across."""
+    a = pixels(source("glass.png").crop((300, 60, 1452, 252)).resize(
+        (HULL_W * S + 64, TOP * S), Image.LANCZOS)).mean(2)
+    soft = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    a = a - pixels(soft.filter(ImageFilter.GaussianBlur(16)))
+    return wrap(a, HULL_W * S, 1)
+
+
+WEAR = make_wear()
+
+
+def smoked(w, h, light):
+    """Smoked glass with worn scratches that tile across. light adds green
+    towards the bottom, where the LED is."""
+    out = np.empty((h, w, 4))
+    y = np.linspace(0, 1, h)[:, None, None]
+    out[..., :3] = np.array(SMOKED) * (1.12 - 0.2 * y)
+    out[..., :3] += np.array([6, 26, 4]) * light * y ** 3
+    out[..., :3] += WEAR[:h, np.arange(w) % WEAR.shape[1], None] * 1.3
+    out[..., 3] = 214
+    return out
+
+
+def glass(near):
     """Clear glass, faintly lit near its edges. near is how far each pixel is
     from the closest one, in raw pixels."""
     s = (np.clip(1 - near / (LIT * S), 0, 1) ** 2)[..., None]
     out = np.empty(near.shape + (4,))
-    out[..., :3] = np.array(GLASS[led]) * (1 - 0.22 * s)
-    out[..., :3] += np.array(led) * 0.22 * s
-    out[..., :3] *= k
+    out[..., :3] = np.array(GLASS) * (1 - 0.22 * s)
+    out[..., :3] += np.array(LED) * 0.22 * s
     out[..., 3:] = 158 + 24 * s
     return out
 
@@ -198,9 +225,8 @@ def cut_box(d, q, w, h, inset, fill):
                (a + c, t), (a, t - c), (a, b + c)], fill=fill)
 
 
-def outline(im, lw, lh, k, line_colour):
-    """Give a frame its cut corners and thin worn outline, which is a hairline
-    of light where it goes round the glass."""
+def outline(im, lw, lh, k):
+    """Give a frame its cut corners and thin worn outline."""
     w, h = im.size
     line = shape(w, h, lambda d, q: (cut_box(d, q, lw, lh, 0, 255),
                                      cut_box(d, q, lw, lh, 1, 0)))
@@ -211,11 +237,6 @@ def outline(im, lw, lh, k, line_colour):
     worn[4:h - 4, :4, :3] = worn[4:h - 4, w - 4:, :3] = side[4:h - 4]
     worn[..., :3] *= k
     worn[..., 3] = np.asarray(line)
-    hair = shape(w, h, lambda d, q: (cut_box(d, q, lw, lh, 0, 255),
-                                     cut_box(d, q, lw, lh, 1 / S, 0)))
-    pane = (slice(0, TOP * S), slice(CELL * S, w))
-    worn[pane + (slice(0, 3),)] = line_colour
-    worn[pane + (3,)] = np.asarray(hair)[pane]
     im.alpha_composite(to_image(worn))
     return clip(im, shape(w, h, lambda d, q: cut_box(d, q, lw, lh, 0, 255)))
 
@@ -320,17 +341,15 @@ def frame(state, kind):
     a = np.zeros((h, w, 4))
     if kind != "max":
         rim(a, k, led, power, kind == "normal")
-    line = np.array(led) * DIM * (0.35 + 0.65 * power)
-    yy, xx = np.mgrid[0:top, 0:w] + 0.5
-    near = np.minimum(yy, top - yy)
-    if kind != "max":                     # lit at the right and the cut too
-        right = w - xx
-        near = np.minimum(near, np.minimum(
-            right, (right + yy - CUT * S) / np.sqrt(2)))
-    a[:top] = glass(near, led, k)
-    a[top - 1] = tuple(line) + (255,)
-    if kind == "max":
-        a[0] = tuple(line) + (255,)
+    # Glass first, so its wear lines up with the tiled top strip.
+    a[:top] = dim(np.roll(smoked(w, top, power), CELL * S, axis=1), k)
+
+    # The LED line along the bottom of the glass, with its glow above.
+    for i in range(22):
+        y = top - 1 - i
+        s = power * (1.0 if i < 3 else 0.42 * np.exp(-(i - 3) / 5.0))
+        a[y, :, :3] = a[y, :, :3] * (1 - s) + np.array(led) * s
+        a[y, :, 3] = a[y, :, 3] * (1 - s) + 255 * s
 
     # The hull plate in the corner.
     c = CELL * S
@@ -341,7 +360,7 @@ def frame(state, kind):
 
     # Outline and cut corners; then clear the middle completely.
     if kind != "max":
-        im = outline(im, lw, lh, k, line)
+        im = outline(im, lw, lh, k)
     a = np.asarray(im).copy()
     if kind == "max":
         a[top:] = 0
@@ -474,7 +493,7 @@ def panel(spine):
     r = LIT * S
     near = np.where((right < r) & (ends < r), r - np.hypot(r - right, r - ends),
                     np.minimum(np.minimum(left, right), ends))
-    im = to_image(glass(near, LED))
+    im = to_image(glass(near))
     paint(im, shape(w, h, lambda d, q: (pane(d, q, 0, 255),
                                         pane(d, q, 1 / S, 0))),
           [round(v * DIM) for v in LED])
