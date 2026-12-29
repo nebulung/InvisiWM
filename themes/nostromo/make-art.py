@@ -27,9 +27,13 @@ match theme.conf. How the pieces fit together:
   menu.png        The slab as a wide spine, then the glass in one thin line.
   popup.png       The same with a narrow spine, for hints and lists.
   menu-selected.png  The chosen row, in menus and popups: light on the glass.
-  bar-task-focused.png, bar-workspace-current.png
-                  The lit buttons in the bar. Its metal ones, bar.png,
-                  bar-task.png and bar-workspace.png, are not drawn here.
+  bar.png         The bar: a titlebar's glass upside down, the LED line on top.
+  bar-start*.png  A hull plate with the emblem, its right end on a slant.
+  bar-clock.png   The same at the other end, slanted on its left.
+  bar-pane.png, bar-hover.png, bar-lit.png
+                  A window's button, one under the pointer, and the focused
+                  window or current workspace: only light, so the bar's glass
+                  shows through.
 """
 import os
 import numpy as np
@@ -298,18 +302,19 @@ def bevel(a, x0=0):
     return a
 
 
-def emblem(im, state):
-    """The knot, in the same worn paint as the hull markings."""
+def emblem(im, state, wide=33, cx=CELL / 2, cy=22, ink=None):
+    """The knot, in the same worn paint as the hull markings, wide logical
+    pixels across and centred on cx, cy."""
     k = STATES[state][2]
-    wide = 33 * S
+    wide *= S
     tall = round(wide * KNOT.height / KNOT.width)
     a = pixels(KNOT.resize((wide, tall), Image.LANCZOS))
     out = np.empty((tall, wide, 4))
-    ink = AMBER if state == "attention" else BONE
+    ink = ink or (AMBER if state == "attention" else BONE)
     shade = np.clip(a.mean(2, keepdims=True) / 175, 0.6, 1.08)
     out[..., :3] = np.array(ink) * shade * (k if k == 1 else 0.6)
     out[..., 3] = np.clip((a.mean(2) - 62) / 75, 0, 1) * 255
-    x, y = (CELL * S - wide) // 2, 22 * S - tall // 2
+    x, y = int(cx * S - wide / 2), cy * S - tall // 2
     shadow = np.zeros_like(out)
     shadow[..., 3] = out[..., 3] * 0.7
     im.alpha_composite(to_image(shadow), (x, y + 2))
@@ -380,18 +385,9 @@ def frame(state, kind):
     return Image.fromarray(a, "RGBA")
 
 
-def titlebar(state):
-    """The title panel: slice 4 | 256 tiled | 30, all of it the top strip.
-    The right end is cut on a slant, and the glass shows beside it."""
-    led, power, k = STATES[state]
-    w, h = (4 + HULL_W + END) * S, TOP * S
-    a = bevel(hull(w, h))
-    a = dim(a, k)
-
-    # How far each pixel is to the right of the slant.
-    yy, xx = np.mgrid[0:h, 0:w] + 0.5
-    edge = w - (6 + SLANT) * S + SLANT * S * yy / h
-    d = (xx - edge) / np.hypot(1, SLANT / TOP)
+def slant(a, d, yy, out, led, power, k):
+    """End a hull plate on a slant with a lit edge. d is how far each pixel is
+    past the slant, out how far from the picture's edge beyond it."""
     lip = LIP_SPINE[np.clip(-d - 3, 0, LIP_SPINE.shape[0] - 1).astype(int),
                     yy.astype(int)] * k
     m = (np.clip(d + 3 + LIP_SPINE.shape[0], 0, 1) * (yy > S))[..., None]
@@ -399,11 +395,23 @@ def titlebar(state):
     a[..., :3] *= 1 - 0.8 * np.clip(d + 3, 0, 1)[..., None]
     # Past the plate there is only light: the hairline, then its faint glow.
     light = np.where(d < 1.5, 1, 0.22 * np.clip(1 - d / 12, 0, 1) ** 2)
-    light *= np.clip((w - xx) / 4, 0, 1) * (0.35 + 0.65 * power)
+    light *= np.clip(out / 4, 0, 1) * (0.35 + 0.65 * power)
     m = np.clip(d + 0.5, 0, 1)[..., None]
     a[..., :3] = a[..., :3] * (1 - m) + np.array(led) * m
     a[..., 3] = 255 * (1 - m[..., 0]) + 255 * light * m[..., 0]
-    return to_image(a)
+    return a
+
+
+def titlebar(state):
+    """The title panel: slice 4 | 256 tiled | 30, all of it the top strip.
+    The right end is cut on a slant, and the glass shows beside it."""
+    led, power, k = STATES[state]
+    w, h = (4 + HULL_W + END) * S, TOP * S
+    a = dim(bevel(hull(w, h)), k)
+    yy, xx = np.mgrid[0:h, 0:w] + 0.5
+    edge = w - (6 + SLANT) * S + SLANT * S * yy / h
+    d = (xx - edge) / np.hypot(1, SLANT / TOP)
+    return to_image(slant(a, d, yy, w - xx, led, power, k))
 
 
 # ---- Buttons --------------------------------------------------------------
@@ -535,13 +543,51 @@ def menu_selected():
 
 # ---- Bar ------------------------------------------------------------------
 
-def bar_lit(wide):
-    """A lit button in the bar: a small titlebar's glass, LED line and all.
-    Slice 8 8 8 8."""
-    a = smoked(wide * S, 26 * S, 1.0)
-    h = a.shape[0]
-    led_glow(a, np.arange(h)[::-1, None] - 3.0, LED, 1.0)
-    a[:1, :, :3] = a[:, :1, :3] = a[:, -1:, :3] = [v * 0.5 for v in LED]
+BAR = 40                  # its height
+BAR_CELL = 46             # the emblem's part of the Menu plate
+
+
+def bar():
+    """The bar: slice 0 40 0 0, all of it the top strip, which tiles."""
+    a = smoked(HULL_W * S, BAR * S, 1.0)[::-1].copy()
+    led_glow(a, np.arange(BAR * S)[:, None] - 3.0, LED, 1.0)
+    return to_image(a)
+
+
+def bar_plate(first, last, right, lit=False):
+    """A hull plate the bar's height: first | 256 tiled | last, all of it the
+    top strip. It is slanted at its right end or its left, the way the LED
+    line on top of the glass runs into it."""
+    w, h = (first + HULL_W + last) * S, BAR * S
+    a = bevel(hull(w, h, x0=-first * S), -first * S)
+    if lit:
+        a[..., :3] = a[..., :3] * 1.25 + np.array(LED) * 0.07
+    yy, xx = np.mgrid[0:h, 0:w] + 0.5
+    lean = SLANT / TOP
+    out = w - xx if right else xx
+    d = (6 * S + lean * yy - out) / np.hypot(1, lean)
+    return to_image(slant(a, d, yy, out, LED, 1.0, 1.0))
+
+
+def bar_start(lit):
+    im = bar_plate(BAR_CELL, END, True, lit)
+    emblem(im, "focused", 28, BAR_CELL / 2, 19, LED if lit else None)
+    return im
+
+
+def bar_light(line, top, base, side):
+    """Light on the bar's glass, falling from the LED line. line is how much
+    of a brighter line there is, top and base the light's opacity under the
+    line and at the bottom, side that of a hairline at each end.
+    Slice 4 4 4 4."""
+    w, h = 32 * S, BAR * S
+    y = np.linspace(0, 1, h)[:, None]
+    a = np.empty((h, w, 4))
+    a[..., :3] = LED
+    a[..., 3] = base + (top - base) * (1 - y) ** 2.2
+    a[:, :1, 3] = a[:, -1:, 3] = (side * (1 - 0.6 * y))
+    if line:
+        a[:5] = (190, 255, 165, 255 * line)
     return to_image(a)
 
 
@@ -564,6 +610,11 @@ if __name__ == "__main__":
     save(panel(POPUP_SPINE, POPUP_W, POPUP_H), "popup.png")
     save(panel(MENU_SPINE, MENU_W, MENU_H), "menu.png")
     save(menu_selected(), "menu-selected.png")
-    save(bar_lit(180), "bar-task-focused.png")
-    save(bar_lit(32), "bar-workspace-current.png")
+    save(bar(), "bar.png")
+    save(bar_start(False), "bar-start.png")
+    save(bar_start(True), "bar-start-hover.png")
+    save(bar_plate(END, 8, False), "bar-clock.png")
+    save(bar_light(0, 10, 4, 60), "bar-pane.png")
+    save(bar_light(0, 60, 14, 110), "bar-hover.png")
+    save(bar_light(1, 88, 22, 150), "bar-lit.png")
     print("art done")
