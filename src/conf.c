@@ -35,8 +35,11 @@ struct conf_var {
 
 struct conf_template {
 	char *name;
-	struct conf_entry *entries; /* section is relative to the template */
+	/* section is relative to the template, and so is block: 0 is the
+	 * template itself, and each section in it has a number above that. */
+	struct conf_entry *entries;
 	size_t len;
+	unsigned nblocks; /* the highest block among the entries */
 };
 
 struct parser {
@@ -275,9 +278,15 @@ static void push_entry(struct conf_entry **entries, size_t *len,
 	(*len)++;
 }
 
+/* The number of the section being read, or 0 outside any. */
+static unsigned cur_block(const struct parser *p) {
+	return p->depth > 0 ? p->block[p->depth - 1] : 0;
+}
+
 /* Add an entry, or store it in the template being defined. */
 static void emit(struct parser *p, const char *section, const char *key,
-		size_t key_len, const char *value, const char *file, int line) {
+		size_t key_len, const char *value, const char *file, int line,
+		unsigned block) {
 	if (!spend(p, ENTRY_COST + strlen(section) + key_len + strlen(value))) {
 		return;
 	}
@@ -287,8 +296,12 @@ static void emit(struct parser *p, const char *section, const char *key,
 			rel++;
 		}
 		struct conf_template *t = &p->out->templates[p->tmpl];
+		block -= p->block[p->define_depth - 1];
+		if (block > t->nblocks) {
+			t->nblocks = block;
+		}
 		push_entry(&t->entries, &t->len, file, rel, key, key_len, value,
-			line, 0);
+			line, block);
 		return;
 	}
 	if (section[0] == '\0') {
@@ -296,7 +309,7 @@ static void emit(struct parser *p, const char *section, const char *key,
 		return;
 	}
 	push_entry(&p->out->entries, &p->out->len, file, section, key, key_len,
-		value, line, p->depth > 0 ? p->block[p->depth - 1] : 0);
+		value, line, block);
 }
 
 static bool open_section(struct parser *p, const char *name, size_t len) {
@@ -374,6 +387,7 @@ static void start_define(struct parser *p, const char *name, size_t len) {
 			free(t->entries[i].value);
 		}
 		t->len = 0;
+		t->nblocks = 0;
 	} else {
 		t = grow(c->templates, c->ntemplates, sizeof(*t));
 		if (t == NULL) {
@@ -382,7 +396,7 @@ static void start_define(struct parser *p, const char *name, size_t len) {
 		}
 		c->templates = t;
 		t = &t[c->ntemplates];
-		*t = (struct conf_template){strndup(name, len), NULL, 0};
+		*t = (struct conf_template){.name = strndup(name, len)};
 		if (t->name == NULL) {
 			p->skip_depth++;
 			return;
@@ -412,12 +426,21 @@ static void use_template(struct parser *p, const char *name, size_t len) {
 		warnf(p, "template %s uses itself; skipped", shown);
 		return;
 	}
+	/* Each section in the template gets a new number each time it is pasted,
+	 * so it is a section of its own, as if it were written there. They count
+	 * towards the limit, which also keeps the numbers from running out. */
+	if (!spend(p, t->nblocks)) {
+		return;
+	}
+	unsigned base = p->out->nblocks;
+	p->out->nblocks += t->nblocks;
 	for (size_t i = 0; i < t->len && *p->left > 0; i++) {
 		const struct conf_entry *e = &t->entries[i];
 		char section[MAX_PATH * 2];
 		snprintf(section, sizeof(section), "%s%s%s", p->path,
 			p->path[0] && e->section[0] ? "." : "", e->section);
-		emit(p, section, e->key, strlen(e->key), e->value, e->file, e->line);
+		emit(p, section, e->key, strlen(e->key), e->value, e->file, e->line,
+			e->block > 0 ? base + e->block : cur_block(p));
 	}
 }
 
@@ -747,7 +770,8 @@ static void parse_line(struct parser *p, const char *s) {
 			}
 			continue;
 		}
-		emit(p, p->path, name, name_len, value, p->name, p->line);
+		emit(p, p->path, name, name_len, value, p->name, p->line,
+			cur_block(p));
 	}
 }
 

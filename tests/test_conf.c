@@ -218,6 +218,28 @@ static void test_templates(void) {
 	CHECK(eq(conf_get(&c, "Other.Close", "Size"), "16 16"));
 	conf_finish(&c);
 
+	/* Each section in a template gets its own block each time it is pasted;
+	 * what is outside them is in the block it is pasted into. */
+	parse(&c,
+		"Define T { a = \"1\" S { b = \"2\" N { c = \"3\" } d = \"4\" } "
+		"S { e = \"5\" } f = \"6\" }\n"
+		"X { g = \"7\" @T @T h = \"8\" }\n");
+	CHECK(warnings == 0);
+	CHECK(c.len == 14);
+	if (c.len == 14) {
+		const struct conf_entry *e = c.entries;
+		unsigned x = e[0].block;
+		CHECK(x != 0 && e[13].block == x);
+		for (int i = 1; i <= 7; i += 6) {
+			CHECK(e[i].block == x && e[i + 5].block == x);
+			CHECK(e[i + 1].block > x && e[i + 3].block == e[i + 1].block);
+			CHECK(e[i + 2].block > e[i + 1].block);
+			CHECK(e[i + 4].block > e[i + 2].block);
+		}
+		CHECK(e[8].block > e[5].block);
+	}
+	conf_finish(&c);
+
 	parse(&c, "A { @Missing }\nDefine S { @S }\n");
 	CHECK(warnings == 2);
 	conf_finish(&c);

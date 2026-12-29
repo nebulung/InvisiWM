@@ -23,7 +23,8 @@
  * Including a file that is already being read is refused.
  *
  * Templates: Define Name { ... } stores entries without adding them. @Name
- * inside a section adds a copy of them there, nested sections included.
+ * inside a section adds a copy of them there, nested sections included; each
+ * copy of a nested section gets its own block number.
  *
  * Layering: conf_add_file can be called many times on one conf, such as the
  * system file then the user's. Later entries win, and variables and templates
@@ -57,7 +58,7 @@ struct conf_template;
 struct conf {
 	struct conf_entry *entries; /* in file order */
 	size_t len;
-	unsigned nblocks; /* sections opened so far */
+	unsigned nblocks; /* sections opened or pasted so far */
 	/* Set before adding text that a program wrote, such as a pipe menu's
 	 * output: INCLUDE and $_NAME are then refused with a warning. */
 	bool untrusted;

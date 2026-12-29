@@ -147,8 +147,8 @@ static void test_layering(void) {
 	menu_set_finish(&set);
 }
 
-/* A template used at the top level puts its menus in block 0 (found by
- * fuzzing: this read a NULL section name). */
+/* Menus from a template used at the top level (found by fuzzing: this read a
+ * NULL section name), where a later one replaces the first whole, as usual. */
 static void test_template_top_level(void) {
 	struct menu_set set;
 	load(&set,
@@ -156,6 +156,14 @@ static void test_template_top_level(void) {
 		"@T\n");
 	const struct menu *m = menu_find(&set, "Mine");
 	CHECK(m && m->len == 1 && strcmp(m->items[0].label, "A") == 0);
+	menu_set_finish(&set);
+
+	load(&set,
+		"Define T { Mine { Entry = \"A\" Actions = \"Close\" }\n"
+		"           Mine { Entry = \"B\" Actions = \"Close\" } }\n"
+		"@T\n");
+	m = menu_find(&set, "Mine");
+	CHECK(m && m->len == 1 && strcmp(m->items[0].label, "B") == 0);
 	menu_set_finish(&set);
 }
 

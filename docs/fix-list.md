@@ -247,6 +247,11 @@ checks that it is, and sends each kind of window from behind the other.
 - **Done when:** that is a test and runs clean.
 
 #### 6. Rules from one template merge
+**Done.** Reproduced, and worse with `Rules { ... }` itself in a template pasted
+outside any section: `rules_load()` then wrote before the start of its list, a
+crash. Each section in a template now gets a new block number each time it is
+pasted. That also makes a menu named twice in a template replace the first, as
+it does when written out.
 - **Where:** `use_template()` in `src/conf.c`, `rules_load()` in `src/rules.c`.
 - **Cause:** pasted entries all get the block number of the place they are
   pasted, and `rules_load()` starts a rule only when that number changes.
@@ -317,3 +322,13 @@ theme guide.
 
 #### 12. `trinitywm-ctl help` leaves out `layers` and `session`
 - **Where:** the `help` reply in `src/trinitywm.c`.
+
+#### 13. A theme section pasted from a template is taken as missing
+Found while fixing 6. The parser half is reproduced; its effect on a drawn
+theme isn't yet.
+- **Where:** `use_template()` in `src/conf.c` adds a section's entries but not
+  its name, so `conf_has_section()` says no. `src/theme.c` asks it about `Menu`,
+  `Dialog`, `Bar` and others.
+- **Reproduce:** in `tests/test_conf.c`,
+  `Define T { Menu { Color = "#fff" } }`, then `@T`: the entry is there, but
+  `conf_has_section("Menu")` is false.

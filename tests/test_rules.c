@@ -220,6 +220,62 @@ static void test_title(void) {
 	rules_finish(&r);
 }
 
+/* Each rule in a template is a rule of its own wherever it is pasted. */
+static void test_templates(void) {
+	struct rules r;
+	load(&r, "Define Two {\n"
+		"  \"app_id=a\" { Focus = \"no\" }\n"
+		"  \"app_id=b\" { Layer = \"above\" }\n"
+		"}\n"
+		"Rules { @Two }\n");
+	CHECK(warnings == 0);
+	CHECK(r.len == 2);
+	struct rule_props p = match(&r, "a", "", RULE_ON_NEW, false);
+	CHECK(p.focus == 0 && p.layer == -1);
+	p = match(&r, "b", "", RULE_ON_NEW, false);
+	CHECK(p.focus == -1 && p.layer == RULE_LAYER_ABOVE);
+	rules_finish(&r);
+
+	/* Through another template, twice, and between rules written out. */
+	load(&r, "Define Two {\n"
+		"  \"app_id=a\" { Focus = \"no\" }\n"
+		"  \"app_id=b\" { Layer = \"above\" }\n"
+		"}\n"
+		"Define More { \"app_id=c\" { Shaded = \"yes\" } @Two @Two }\n"
+		"Rules {\n"
+		"  \"app_id=d\" { Decor = \"no\" }\n"
+		"  @More\n"
+		"  \"app_id=e\" { Sticky = \"yes\" }\n"
+		"}\n");
+	CHECK(warnings == 0);
+	CHECK(r.len == 7);
+	p = match(&r, "b", "", RULE_ON_NEW, false);
+	CHECK(p.focus == -1 && p.layer == RULE_LAYER_ABOVE && p.shaded == -1 &&
+		p.decor == -1 && p.sticky == -1);
+	rules_finish(&r);
+
+	/* Settings pasted inside a rule belong to that rule. */
+	load(&r, "Define Float { Layer = \"above\" Decor = \"no\" }\n"
+		"Rules { \"app_id=a\" { Focus = \"no\" @Float Shaded = \"yes\" } }\n");
+	CHECK(warnings == 0);
+	CHECK(r.len == 1);
+	p = match(&r, "a", "", RULE_ON_NEW, false);
+	CHECK(p.focus == 0 && p.layer == RULE_LAYER_ABOVE && p.decor == 0 &&
+		p.shaded == 1);
+	rules_finish(&r);
+
+	/* The whole Rules section from a template, outside any section. */
+	load(&r, "Define All { Rules {\n"
+		"  \"app_id=a\" { Focus = \"no\" }\n"
+		"  \"app_id=b\" { Layer = \"above\" }\n"
+		"} }\n@All\n");
+	CHECK(warnings == 0);
+	CHECK(r.len == 2);
+	p = match(&r, "a", "", RULE_ON_NEW, false);
+	CHECK(p.focus == 0 && p.layer == -1);
+	rules_finish(&r);
+}
+
 int main(void) {
 	test_workspace();
 	test_match();
@@ -230,6 +286,7 @@ int main(void) {
 	test_geometry();
 	test_new_props();
 	test_title();
+	test_templates();
 	if (failures) {
 		fprintf(stderr, "%d failure%s\n", failures, failures == 1 ? "" : "s");
 		return 1;
