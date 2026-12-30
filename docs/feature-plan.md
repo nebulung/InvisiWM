@@ -366,6 +366,8 @@ the settings files, and everything drawn is skinnable, hover included.
    window picked.
 6. Browse for a wallpaper anywhere on the disk. There now: the Wallpapers
    menu, which starts only from a few set folders and lists file names.
+7. Systembar placement, as an option in the systembar's settings.
+   There now: `Position = "Top"` or `"Bottom"` in the settings file only.
 
 ### Milestone E: desktop essentials (Stitch, Dec 30)
 
