@@ -367,26 +367,27 @@ static void test_menu(void) {
 	t = theme_builtin();
 	CHECK(t->menu.font && t->menu.title_font && t->menu.arrow &&
 		t->menu.separator_height == 2);
-	/* A groove, never a plain line, wherever there is one. */
+	/* Only a gap, wherever there is one. */
 	const struct theme_look *seps[] = {&t->menu.separator.look,
 		&t->start_menu.separator, &t->calendar.separator, &t->bar.separator};
 	for (size_t i = 0; i < 4; i++) {
 		CHECK(seps[i]->background.a == 0 && seps[i]->border_width == 0 &&
-			seps[i]->bevel == THEME_BEVEL_SUNKEN);
+			seps[i]->bevel == THEME_BEVEL_NONE && !seps[i]->picture);
 	}
 	CHECK(t->bar.separator_width == 2);
 	theme_destroy(t);
 
-	/* A block that only moves it keeps the groove; a boxed clock has none
+	/* A block that only moves it leaves it empty; a boxed clock has none
 	 * beside it, unless the theme asks. */
-	write_conf("Menu { Separator { Bevel = \"None\" } }\n"
+	write_conf("Menu { Separator { Background = \"#ff0000\" } }\n"
 		"StartMenu { Separator { Height = \"4\" } }\n"
 		"Bar { Clock { Background = \"#112233\" } }\n");
 	t = load(tmp);
 	CHECK(warnings == 1);
-	CHECK(t->menu.separator.look.bevel == THEME_BEVEL_NONE &&
-		t->calendar.separator.bevel == THEME_BEVEL_NONE &&
-		t->start_menu.separator.bevel == THEME_BEVEL_SUNKEN &&
+	CHECK(t->menu.separator.look.background.a == 1 &&
+		t->calendar.separator.background.a == 1 &&
+		t->start_menu.separator.background.a == 0 &&
+		t->start_menu.separator.bevel == THEME_BEVEL_NONE &&
 		t->start_menu.separator_height == 4 && t->bar.separator_width == 0);
 	theme_destroy(t);
 	write_conf("Bar { Clock { Background = \"#112233\" }\n"
@@ -394,7 +395,30 @@ static void test_menu(void) {
 	t = load(tmp);
 	CHECK(warnings == 1);
 	CHECK(t->bar.separator_width == 2 && t->bar.separator_padding.top == 2 &&
-		t->bar.separator.bevel == THEME_BEVEL_SUNKEN);
+		t->bar.separator.bevel == THEME_BEVEL_NONE);
+	theme_destroy(t);
+
+	/* What the start menu borrows from the menus is roomy and round, with no
+	 * strip behind its header; what the theme draws is left alone. */
+	t = theme_builtin();
+	CHECK(t->start_menu.padding.left == 10 && t->start_menu.look.radius == 10 &&
+		t->start_menu.header.look.background.a == 0 &&
+		t->start_menu.search.look.radius == 6 &&
+		t->start_menu.app_selected.look.radius == 6 &&
+		t->start_menu.category_selected.look.radius == 6);
+	CHECK(t->menu.look.radius == 0 && t->menu.selected.look.radius == 0);
+	theme_destroy(t);
+	write_conf("Menu { Selected { Background = \"#112233\"  Radius = \"0\" } }\n"
+		"StartMenu { Background = \"#112233\"  Padding = \"1 2 3 4\"\n"
+		"  Search { Background = \"#000000\"  Padding = \"1 2 3 4\" }\n"
+		"  Header { Background = \"#ff0000\" } }\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->start_menu.padding.left == 1 && t->start_menu.look.radius == 0 &&
+		t->start_menu.search.padding.left == 1 &&
+		t->start_menu.search.look.radius == 0 &&
+		t->start_menu.header.look.background.a == 1 &&
+		t->start_menu.app_selected.look.radius == 0);
 	theme_destroy(t);
 }
 

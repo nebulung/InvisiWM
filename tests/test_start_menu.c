@@ -237,6 +237,47 @@ static void test_tiny(struct theme *t) {
 	start_menu_finish(&m);
 }
 
+static cairo_surface_t *any_icon(void *data, const char *const *names,
+		int px, bool *tint) {
+	(void)names;
+	(void)px;
+	*tint = true;
+	return data;
+}
+
+/* The buttons, as room gets short: less padding, then only icons; never past
+ * the menu's edge. And no row of apps is cut in two. */
+static void test_buttons(struct theme *t) {
+	struct start_menu m;
+	fill(&m);
+	start_menu_open(&m);
+	CHECK(m.nbuttons > 0);
+	for (int i = 0; i < m.nbuttons; i++) {
+		free(m.buttons[i].icon);
+		m.buttons[i].icon = strdup("x");
+	}
+	m.icon_data = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 16, 16);
+	m.named_icon = any_icon;
+	int pad = t->start_menu.button.padding.left, before = pad;
+	bool labels = true, less = false;
+	for (int w = 900; w >= 200; w--) {
+		start_menu_layout(&m, t, w, 300);
+		const struct start_rect *last = &m.button_at[m.nbuttons - 1];
+		CHECK(last->x + last->w <= m.footer.x + m.footer.w);
+		CHECK(labels || !m.button_labels);
+		labels = m.button_labels;
+		if (labels) {
+			CHECK(m.button_padding.left <= before);
+			before = m.button_padding.left;
+			less = less || before < pad;
+		}
+		CHECK(m.apps_in.h % m.cell_h == 0 || m.bar.h == 0);
+	}
+	CHECK(less && before >= 6);
+	cairo_surface_destroy(m.icon_data);
+	start_menu_finish(&m);
+}
+
 int main(void) {
 	struct theme *t = theme_builtin();
 	test_lists(t);
@@ -245,6 +286,7 @@ int main(void) {
 	test_keys(t, 4);
 	test_hits(t, 1, 480, 480);
 	test_hits(t, 3, 400, 300);
+	test_buttons(t);
 	test_tiny(t);
 	theme_destroy(t);
 	if (failures) {

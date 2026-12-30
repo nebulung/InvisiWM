@@ -108,8 +108,8 @@ Done and green in CI on `46431b2`:
   code-drawn look with a `Picture` key takes `Radius`; tints over nothing are
   rounded (`draw_item`). A menu's labelled separator is `Menu.Heading`, and
   "No iconified windows" and the like `Menu.Note`. Separators are
-  grooves of 2 px at most (`draw_separator`), never plain lines: Stitch's rule
-  (Dec 30). Tests: `calendar`,
+  empty gaps, no line and no groove: Stitch's rule (Dec 30). A theme with no
+  `StartMenu` gets a roomy, round one (`widen_box`, `rounded`). Tests: `calendar`,
   `wm calendar`, `tests/wm/calendar.sh`. Not done: events in the calendar.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
   Insert. `src/menu_ui.c`; a pinned menu is `server->menu` only while it is in

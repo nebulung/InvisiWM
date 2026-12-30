@@ -1055,7 +1055,7 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 	double h = bar->height - t->bar.padding.top - t->bar.padding.bottom;
 	for (int i = 0; i < bar->nseparators; i++) {
 		const struct theme_box *p = &t->bar.separator_padding;
-		draw_separator(cr, t, &t->bar.separator, bar->separator_x[i],
+		draw_look(cr, t, &t->bar.separator, bar->separator_x[i],
 			y + p->top, t->bar.separator_width, h - p->top - p->bottom);
 	}
 	char clock[256];

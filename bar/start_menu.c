@@ -9,6 +9,10 @@
 
 #include "draw.h"
 
+static int min(int a, int b) {
+	return a < b ? a : b;
+}
+
 static int max(int a, int b) {
 	return a > b ? a : b;
 }
@@ -245,6 +249,8 @@ static const char *category_name(const struct start_menu *m, int index) {
 
 #define ICON_GAP 8  /* between an icon and its words */
 
+#define BUTTON_MIN_PADDING 6  /* beside a button's label, if room is short */
+
 /* The icon for a category: the plain shapes first, then the coloured ones
  * that older icon themes have. */
 static const char *const *category_icon(const struct start_menu *m,
@@ -344,23 +350,43 @@ void start_menu_layout(struct start_menu *m, const struct theme *theme,
 				theme->start_menu.separator_height};
 			bottom -= s->top;
 		}
-		/* As wide as their labels; all narrower if they don't fit. */
+		/* As wide as their labels. If they don't fit: with less padding, or
+		 * else only the icons, or else all narrower. */
 		struct start_rect f = inside(m->footer, p);
 		int space = theme->start_menu.footer_spacing, total = 0;
+		int bare = 0, icon = theme->start_menu.button_icon_size;
+		int widths[START_MAX_BUTTONS];
+		bool all_icons = true;
+		m->button_padding = *b;
+		m->button_labels = true;
 		for (int i = 0; i < m->nbuttons; i++) {
 			PangoLayout *l = draw_layout(cr, theme->start_menu.font,
 				m->buttons[i].label, -1);
 			int w, h;
 			pango_layout_get_pixel_size(l, &w, &h);
 			g_object_unref(l);
-			bool tint;
-			int icon = theme->start_menu.button_icon_size;
-			w += button_icon(m, i, icon, &tint) ? icon + ICON_GAP : 0;
-			m->button_at[i] = (struct start_rect){0, f.y,
-				w + b->left + b->right, f.h};
-			total += m->button_at[i].w;
+			bool tint, has = button_icon(m, i, icon, &tint) != NULL;
+			all_icons = all_icons && has;
+			widths[i] = w + (has ? icon + ICON_GAP : 0);
+			bare += widths[i];
 		}
 		int room = max(f.w - space * (m->nbuttons - 1), 0);
+		int sides = (room - bare) / m->nbuttons;
+		if (sides < b->left + b->right) {
+			int least = BUTTON_MIN_PADDING * 2;
+			if (sides >= least) {
+				m->button_padding.left = min(b->left, sides / 2);
+				m->button_padding.right = min(b->right, sides / 2);
+			} else {
+				m->button_labels = !all_icons;
+			}
+		}
+		for (int i = 0; i < m->nbuttons; i++) {
+			m->button_at[i] = (struct start_rect){0, f.y,
+				(m->button_labels ? widths[i] : icon) +
+				m->button_padding.left + m->button_padding.right, f.h};
+			total += m->button_at[i].w;
+		}
 		int x = f.x;
 		for (int i = 0; i < m->nbuttons; i++) {
 			struct start_rect *at = &m->button_at[i];
@@ -401,6 +427,9 @@ void start_menu_layout(struct start_menu *m, const struct theme *theme,
 	if (m->cell_h * 2 <= m->apps_in.h) {
 		/* A little higher, so that the last row in sight isn't cut. */
 		m->cell_h = m->apps_in.h / (m->apps_in.h / m->cell_h);
+	}
+	if (scroll_room(m) > 0 && m->apps_in.h > m->cell_h) {
+		m->apps_in.h -= m->apps_in.h % m->cell_h;
 	}
 	m->bar = (struct start_rect){0};
 	int bar = theme->start_menu.scrollbar_width;
@@ -866,8 +895,7 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 	}
 
 	if (m->footer.h) {
-		draw_separator(cr, t, &t->start_menu.separator, m->separator.x,
-			m->separator.y, m->separator.w, m->separator.h);
+		draw_box(cr, m, &t->start_menu.separator, m->separator);
 		draw_box(cr, m, &t->start_menu.footer.look, m->footer);
 		for (int i = 0; i < m->nbuttons; i++) {
 			const struct theme_bar_item *look = hovered(m, START_BUTTON, i) ||
@@ -875,13 +903,16 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 				&t->start_menu.button_hover : &t->start_menu.button;
 			draw_state(cr, m, look, m->button_at[i]);
 			struct start_rect r = inside(m->button_at[i],
-				&t->start_menu.button.padding);
+				&m->button_padding);
 			size = t->start_menu.button_icon_size;
 			icon = button_icon(m, i, size * scale, &tint);
 			if (icon && r.w >= size) {
 				icon_beside(cr, icon, size, tint, &look->text, &r);
 			}
-			draw_text(cr, font, m->buttons[i].label, &look->text, r, !icon);
+			if (m->button_labels) {
+				draw_text(cr, font, m->buttons[i].label, &look->text, r,
+					!icon);
+			}
 		}
 	}
 }

@@ -69,6 +69,8 @@ struct start_menu {
 		apps_box, apps_in, separator, footer, bar;
 	bool category_icons;   /* there are some, so the names make room */
 	struct start_rect button_at[START_MAX_BUTTONS];
+	struct theme_box button_padding;  /* the theme's, or less to fit */
+	bool button_labels;    /* false: no room, so only the icons */
 	int category_h, cell_w, cell_h, text_h;
 	int scroll, categories_scroll;
 };

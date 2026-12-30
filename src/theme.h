@@ -270,8 +270,8 @@ struct theme {
 		struct theme_box title_padding;
 		char *title_font;
 		char *close;                /* what closes a pinned menu */
-		/* A separator: a box Height high, with Padding around it, drawn by
-		 * draw_separator: a groove unless the theme says otherwise. Text is the colour
+		/* A separator: a box Height high, with Padding around it. Only a
+		 * gap unless the theme draws something in it. Text is the colour
 		 * of headings that have none of their own. */
 		struct theme_item separator;
 		struct theme_box separator_padding;
