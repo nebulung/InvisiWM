@@ -7,13 +7,12 @@
 #include "draw.h"
 
 const char *const item_names[ITEM_KINDS] = {
-	"Start", "Workspaces", "Tasks", "Clock", "Tray", "Network", "Volume",
-	"Battery", "Spacer",
+	"Start", "Workspaces", "Tasks", "Clock", "Tray", "Spacer",
 };
 
 static const char *const labels[ITEM_KINDS] = {
-	"Start button", "Workspaces", "Windows", "Clock", "Tray icons",
-	"Network", "Volume", "Battery", "Empty space",
+	"Start button", "Workspaces", "Windows", "Clock", "System Tray",
+	"Empty space",
 };
 
 bool bar_items_parse(struct bar_items *items, const char *text, char *bad,
@@ -27,7 +26,23 @@ bool bar_items_parse(struct bar_items *items, const char *text, char *bad,
 				strncasecmp(text, item_names[k], len) != 0)) {
 			k++;
 		}
-		if (k < ITEM_KINDS && items->n < BAR_MAX_ITEMS) {
+		/* Older names for parts of the tray, and its full name. */
+		static const char *const tray_names[] = {
+			"SystemTray", "Network", "Volume", "Battery",
+		};
+		for (size_t a = 0; k == ITEM_KINDS && a < 4; a++) {
+			if (strlen(tray_names[a]) == len &&
+					strncasecmp(text, tray_names[a], len) == 0) {
+				k = ITEM_TRAY;
+			}
+		}
+		bool again = false;
+		for (int i = 0; k == ITEM_TRAY && i < items->n; i++) {
+			again |= items->kind[i] == ITEM_TRAY;
+		}
+		if (again) {
+			/* Network Volume Battery: one tray. */
+		} else if (k < ITEM_KINDS && items->n < BAR_MAX_ITEMS) {
 			items->kind[items->n++] = (enum item_kind)k;
 		} else if (ok) {
 			ok = false;

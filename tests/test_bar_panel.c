@@ -65,6 +65,12 @@ static void test_parse(void) {
 	CHECK(!bar_items_parse(&items, "Start Clocks Cloc Tasks", bad,
 		sizeof(bad)));
 	CHECK(items.n == 2 && strcmp(bad, "Clocks") == 0);
+	/* The tray's old parts and full name are the one tray. */
+	CHECK(bar_items_parse(&items, "Tray Network Volume Battery Clock", bad,
+		sizeof(bad)) && items.n == 2 && items.kind[0] == ITEM_TRAY &&
+		items.kind[1] == ITEM_CLOCK);
+	CHECK(bar_items_parse(&items, "volume systemtray", bad, sizeof(bad)) &&
+		items.n == 1 && items.kind[0] == ITEM_TRAY);
 	char many[400] = "";
 	for (int i = 0; i < 40; i++) {
 		strcat(many, "Spacer ");

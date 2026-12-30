@@ -451,12 +451,11 @@ static bool load_settings(void) {
 	app.icons = NULL;
 	char items[256];
 	copy(items, sizeof(items), conf_get(&conf, "Bar", "Items"),
-		"Start Workspaces Tasks Tray Network Volume Battery Clock");
+		"Start Workspaces Tasks Tray Clock");
 	char bad[80];
 	if (!bar_items_parse(&app.items, items, bad, sizeof(bad))) {
 		fprintf(stderr, "invisiwm-bar: Items: \"%s\" is not Start, Workspaces, "
-			"Tasks, Clock, Tray, Network, Volume, Battery or Spacer, or is "
-			"one too many\n", bad);
+			"Tasks, Clock, Tray or Spacer, or is one too many\n", bad);
 	}
 	conf_finish(&conf);
 	return enabled;
@@ -594,6 +593,14 @@ static void add_hit(struct bar *bar, int x0, int x1, enum item_kind kind,
 	}
 }
 
+/* The status icons at the end of the tray, in order. */
+static const enum status_kind tray_status[STATUS_KINDS] = {
+	STATUS_NETWORK, STATUS_VOLUME, STATUS_BATTERY,
+};
+static const enum item_kind tray_part[STATUS_KINDS] = {
+	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY,
+};
+
 /* The status icon an item shows. */
 static enum status_kind status_of(enum item_kind kind) {
 	return kind == ITEM_VOLUME ? STATUS_VOLUME : kind == ITEM_NETWORK ?
@@ -721,13 +728,11 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		case ITEM_TRAY:
 			fixed += tray_w * ntray;
 			nparts += ntray;
-			break;
-		case ITEM_NETWORK:
-		case ITEM_VOLUME:
-		case ITEM_BATTERY:
-			if (status_present(status_of(app.items.kind[i]))) {
-				fixed += status_w[status_of(app.items.kind[i])];
-				nparts++;
+			for (int k = 0; k < STATUS_KINDS; k++) {
+				if (status_present(tray_status[k])) {
+					fixed += status_w[tray_status[k]];
+					nparts++;
+				}
 			}
 			break;
 		case ITEM_WORKSPACES:
@@ -743,6 +748,9 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		case ITEM_SPACER:
 			nspacers++;
 			break;
+		case ITEM_NETWORK: /* parts of the tray, never items */
+		case ITEM_VOLUME:
+		case ITEM_BATTERY:
 		case ITEM_KINDS:
 			break;
 		}
@@ -773,17 +781,14 @@ static void layout(struct bar *bar, cairo_t *cr) {
 				add_hit(bar, x, x + tray_w, ITEM_TRAY, k, NULL);
 				x += tray_w + gap;
 			}
-			break;
-		case ITEM_NETWORK:
-		case ITEM_VOLUME:
-		case ITEM_BATTERY: {
-			enum status_kind k = status_of(app.items.kind[i]);
-			if (status_present(k)) {
-				add_hit(bar, x, x + status_w[k], app.items.kind[i], 0, NULL);
-				x += status_w[k] + gap;
+			for (int k = 0; k < STATUS_KINDS; k++) {
+				enum status_kind sk = tray_status[k];
+				if (status_present(sk)) {
+					add_hit(bar, x, x + status_w[sk], tray_part[k], 0, NULL);
+					x += status_w[sk] + gap;
+				}
 			}
 			break;
-		}
 		case ITEM_WORKSPACES:
 			for (int w = 0; w < app.nworkspaces; w++) {
 				add_hit(bar, x, x + ws_w[w], ITEM_WORKSPACES, w, NULL);
@@ -804,6 +809,9 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		case ITEM_SPACER:
 			x += spacer_w;
 			break;
+		case ITEM_NETWORK: /* parts of the tray, never items */
+		case ITEM_VOLUME:
+		case ITEM_BATTERY:
 		case ITEM_KINDS:
 			break;
 		}

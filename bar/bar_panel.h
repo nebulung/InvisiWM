@@ -11,11 +11,14 @@
 #include "theme.h"
 
 /* What the bar can hold. A spacer takes the room the others leave, so there
- * can be several; of the others one is enough. */
+ * can be several; of the others one is enough. The tray holds the apps'
+ * icons and the network, volume and battery icons; those three come after
+ * ITEM_KINDS as they are parts of it, not items of their own. */
 enum item_kind {
 	ITEM_START, ITEM_WORKSPACES, ITEM_TASKS, ITEM_CLOCK, ITEM_TRAY,
-	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY, ITEM_SPACER,
-	ITEM_KINDS
+	ITEM_SPACER,
+	ITEM_KINDS,
+	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY,
 };
 #define BAR_MAX_ITEMS 16
 

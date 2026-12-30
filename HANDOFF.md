@@ -97,6 +97,9 @@ Done and green in CI on `46431b2`:
   Tests: `tray`, `tray_takeover` (Python fakes in tests/wm), `test_tray.c`;
   the wm tests now run their own session bus with no activation. Not done:
   tooltips (the bar has none yet), XEmbed icons, menu icons in tray menus.
+  Stitch then wanted it as one item: Items' `Tray` ("System Tray" in the
+  panel) holds the apps' icons and the three status icons; the old names
+  Network/Volume/Battery and `SystemTray` read as Tray.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
   Insert. `src/menu_ui.c`; a pinned menu is `server->menu` only while it is in
   use, else it is in `server->pinned_menus`. They don't survive a
