@@ -400,6 +400,9 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
      and following workspaces. It has a frame without a titlebar, flush with
      the top (`Variant Borderless`); Stitch calls it a good start that needs
      beautifying. No slide yet.
+   - It shares the theme's pixmap borders (Stitch, Dec 30): the sides, bottom
+     and corners come from the same frame images as the windows, without the
+     titlebar part. Code-drawn borders only where a theme has no images.
    - It matches the theme's GTK theme, as in Imperial Amber: a GTK app loads
      it, and a terminal, which can't, takes colours that match it.
 7. Monitor settings in the menu: resolution, scale and arrangement.
