@@ -3,11 +3,10 @@
 itself. Needs Pillow. Everything is 2x art (ImageScale = "2"), and the sizes
 here must match theme.conf.
 
-source/logo.png is the InvisiWM logo; wallpaper.jpg also makes the workspace
-thumbnails on the bar."""
+source/logo.png is the InvisiWM logo."""
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 S = 2                   # the art's scale
@@ -231,31 +230,35 @@ def pane(fill, line, underline=False):
     return shrink(big)
 
 
-def thumb(line, wide, dark):
-    """The wallpaper, small, for a workspace. Its number is drawn on it."""
-    w, h = 30, 40
-    wall = Image.open(HERE / "wallpaper.jpg").convert("RGB")
-    cut = round(wall.height * w / h)
-    x = (wall.width - cut) // 2
-    im = wall.crop((x, 0, x + cut, wall.height)).resize((w * S, h * S), Image.LANCZOS)
-    im = Image.blend(im, Image.new("RGB", im.size, (10, 13, 16)), dark).convert("RGBA")
-    # Darker behind the number, so it reads on any part of the picture.
-    spot = Image.new("L", im.size)
-    ImageDraw.Draw(spot).ellipse([w * S // 2 - 22, h * S // 2 - 22,
-                                  w * S // 2 + 22, h * S // 2 + 22], fill=150)
-    im.paste((8, 11, 14, 255), (0, 0), spot.filter(ImageFilter.GaussianBlur(10)))
-    # The outline follows the rounded corners.
-    big = (im.width * AA, im.height * AA)
-    edge = [0, 0, big[0] - 1, big[1] - 1]
-    if line:
-        ring = Image.new("L", big)
-        ImageDraw.Draw(ring).rounded_rectangle(edge, 5 * S * AA, outline=255,
-                                               width=wide * AA)
-        im.paste(line + (255,), (0, 0), ring.resize(im.size, Image.BOX))
-    shape = Image.new("L", big)
-    ImageDraw.Draw(shape).rounded_rectangle(edge, 5 * S * AA, fill=255)
-    im.putalpha(shape.resize(im.size, Image.BOX))
-    return im
+def tile(top, bottom, edge, light, dark):
+    """A workspace's button: a small tile in the middle of the bar's height,
+    top to bottom in colour, with a 1 px inner bevel. light is the bevel's
+    upper edge and dark its lower one; swap them and the tile is sunken."""
+    w, h, size, r = 30, 40, 28, 7
+    x, y = (w - size) / 2, (h - size) / 2
+    big = canvas(w, h)
+
+    def shape(inset, dy=0):
+        m = Image.new("L", big.size)
+        ImageDraw.Draw(m).rounded_rectangle(
+            [v - (i > 1) for i, v in enumerate(px(
+                x + inset, y + inset + dy, x + size - inset, y + size - inset + dy))],
+            px(r - inset)[0], fill=255)
+        return m
+
+    def paint(colour, mask):
+        layer = Image.new("RGBA", big.size, colour[:3] + (0,))
+        layer.putalpha(mask.point(lambda a: a * colour[3] // 255))
+        big.alpha_composite(layer)
+
+    paint(edge, shape(0))
+    inner = shape(1)
+    face = Image.new("RGBA", big.size)
+    face.paste(gradient(big.width, px(size)[0], top, bottom), (0, px(y)[0]))
+    big.paste(face, (0, 0), inner)
+    paint(light, ImageChops.subtract(inner, shape(1, 1)))
+    paint(dark, ImageChops.subtract(inner, shape(1, -1)))
+    return shrink(big)
 
 
 def main():
@@ -278,9 +281,15 @@ def main():
     save(pane((26, 30, 34, 255), (58, 66, 74, 255)), "bar-task.png")
     save(pane((40, 46, 52, 255), (96, 108, 120, 255)), "bar-task-hover.png")
     save(pane((38, 40, 42, 255), (92, 84, 70, 255), True), "bar-task-focused.png")
-    save(thumb(None, 0, .35), "bar-workspace.png")
-    save(thumb((150, 118, 74), S, .15), "bar-workspace-hover.png")
-    save(thumb(AMBER, 2 * S, 0), "bar-workspace-current.png")
+    save(tile((17, 19, 22), (27, 30, 34), (52, 60, 68, 255),
+              (0, 0, 0, 150), (255, 255, 255, 22)), "bar-workspace.png")
+    save(tile((52, 58, 65), (35, 40, 45), (150, 118, 74, 255),
+              (255, 255, 255, 46), (0, 0, 0, 90)), "bar-workspace-hover.png")
+    save(tile((246, 186, 92), (214, 134, 42), (112, 66, 18, 255),
+              (255, 240, 205, 190), (120, 62, 10, 120)), "bar-workspace-current.png")
+    save(tile((255, 204, 120), (230, 152, 58), (140, 86, 28, 255),
+              (255, 248, 225, 210), (120, 62, 10, 100)),
+         "bar-workspace-current-hover.png")
 
 
 if __name__ == "__main__":
