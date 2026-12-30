@@ -340,7 +340,7 @@ Each milestone is a set of small commits that build and run nested.
 | H | Rest of §19: control socket audit (once Y settles the command set); image decoding and pipe-menu scripts isolated so a hang or crash can't wedge the compositor. | — |
 | V | More Nostromo finish (§15). Day/night variants were cut (Stitch, Dec 29). | — |
 | D | Daily use: window positions, icon-only window buttons, pinned shortcuts, a fuller Alt-Tab, a wallpaper browser (Stitch, Dec 30). Details below. | Theme keys for each new part |
-| E | Desktop essentials, after D: notifications, volume and brightness pop-ups, power menu, screenshots, overview, drop-down terminal, monitor settings, media controls (Stitch, Dec 30). Details below. | Theme keys for each new part |
+| E | Desktop essentials, after D: notifications, volume and brightness pop-ups, power menu, screenshots, overview, drop-down apps, monitor settings, media controls (Stitch, Dec 30). Details below. | Theme keys for each new part |
 
 Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added Dec 27 in that order
 (Stitch). The letters are just labels.
@@ -383,9 +383,11 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
 5. An overview: one key shows every window as a live thumbnail, across
    workspaces, to click or drag. The same thumbnails when hovering over a
    systembar window button.
-6. A drop-down terminal: one key slides it down from the top of the screen
-   and hides it again. No terminal of our own: it shows and hides the
-   user's, foot by default. Nothing starts until the key is first pressed.
+6. Drop-down apps: one key slides an app down from the top of the screen and
+   hides it again. Works for any app, each with its own key, size and
+   position; a terminal (foot by default) is the ready-made one. No terminal
+   of our own. Nothing starts until its key is first pressed. Built without
+   the slide first; the slide is then an option that can be switched off.
 7. Monitor settings in the menu: resolution, scale and arrangement.
 8. Media controls in the tray: song title, play/pause and skip, beside the
    volume slider.
