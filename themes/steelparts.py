@@ -2,7 +2,7 @@
 slots, inset panels, round buttons and the knot. Needs Pillow and numpy.
 
 A theme's make-art.py imports this and puts the parts together; hull-plating
-is the first. Everything is drawn at 2x (ImageScale = "2"). Positions and
+and gunmetal do. Everything is drawn at 2x (ImageScale = "2"). Positions and
 sizes are logical pixels, and may be fractions. A picture under construction
 is an RGBA Image; every function here draws onto it in place, except the ones
 that return a mask or a new picture.
