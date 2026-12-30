@@ -388,6 +388,16 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    position; a terminal (foot by default) is the ready-made one. No terminal
    of our own. Nothing starts until its key is first pressed. Built without
    the slide first; the slide is then an option that can be switched off.
+   Looks decide whether this succeeds (Stitch, Dec 30):
+   - It follows the theme closely, with its own skinnable frame: border,
+     rounded corners, shadow, blur and opacity, plus the theme's terminal
+     colours and padding. Unset keys fall back to the theme's window look.
+   - Settings, in the menus as well as the file: key, app, width, height,
+     screen edge, alignment along it (left, centre, right), gap from the
+     edge, and which monitor. It keeps clear of the systembar and is left
+     out of its window buttons and Alt-Tab.
+   - The key binding and window rule tried on Dec 30 worked for show, hide
+     and following workspaces, but had no frame, shadow or slide.
 7. Monitor settings in the menu: resolution, scale and arrangement.
 8. Media controls in the tray: song title, play/pause and skip, beside the
    volume slider.
