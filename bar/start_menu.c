@@ -866,7 +866,8 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 	}
 
 	if (m->footer.h) {
-		draw_box(cr, m, &t->start_menu.separator, m->separator);
+		draw_separator(cr, t, &t->start_menu.separator, m->separator.x,
+			m->separator.y, m->separator.w, m->separator.h);
 		draw_box(cr, m, &t->start_menu.footer.look, m->footer);
 		for (int i = 0; i < m->nbuttons; i++) {
 			const struct theme_bar_item *look = hovered(m, START_BUTTON, i) ||

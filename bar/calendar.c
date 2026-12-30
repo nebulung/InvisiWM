@@ -531,7 +531,7 @@ void calendar_paint(const struct calendar *c, cairo_t *cr) {
 		c->hover.kind == CALENDAR_DATE ? &t->calendar.date_hover :
 		&t->calendar.date, c->date, false);
 	if (c->separator.w > 0 && c->separator.h > 0) {
-		draw_look(cr, t, &t->calendar.separator, c->separator.x,
+		draw_separator(cr, t, &t->calendar.separator, c->separator.x,
 			c->separator.y, c->separator.w, c->separator.h);
 	}
 

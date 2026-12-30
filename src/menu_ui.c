@@ -1030,7 +1030,7 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 			continue;
 		}
 		if (r->kind == MENU_SEPARATOR && !r->label[0]) {
-			draw_look(cr, t, &t->menu.separator.look, pad->left + spad->left,
+			draw_separator(cr, t, &t->menu.separator.look, pad->left + spad->left,
 				r->y + spad->top, inner_w - spad->left - spad->right,
 				t->menu.separator_height);
 			continue;

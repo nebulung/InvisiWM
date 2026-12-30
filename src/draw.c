@@ -91,6 +91,51 @@ void draw_item(cairo_t *cr, const struct theme *theme,
 	cairo_restore(cr);
 }
 
+/* A strip in colour, clear at both ends. */
+static void fading_strip(cairo_t *cr, const struct theme_colour *c, double x,
+		double y, double w, double h, bool upright) {
+	cairo_pattern_t *p = cairo_pattern_create_linear(x, y,
+		upright ? x : x + w, upright ? y + h : y);
+	const double fade = 0.25;
+	cairo_pattern_add_color_stop_rgba(p, 0, c->r, c->g, c->b, 0);
+	cairo_pattern_add_color_stop_rgba(p, fade, c->r, c->g, c->b, c->a);
+	cairo_pattern_add_color_stop_rgba(p, 1 - fade, c->r, c->g, c->b, c->a);
+	cairo_pattern_add_color_stop_rgba(p, 1, c->r, c->g, c->b, 0);
+	cairo_set_source(cr, p);
+	cairo_rectangle(cr, x, y, w, h);
+	cairo_fill(cr);
+	cairo_pattern_destroy(p);
+}
+
+void draw_separator(cairo_t *cr, const struct theme *theme,
+		const struct theme_look *look, double x, double y, double w,
+		double h) {
+	if (look->picture || !look_is_open(look) || look->border_width > 0 ||
+			look->bevel == THEME_BEVEL_NONE) {
+		draw_look(cr, theme, look, x, y, w, h);
+		return;
+	}
+	if (w <= 0 || h <= 0) {
+		return;
+	}
+	bool upright = h > w, sunken = look->bevel == THEME_BEVEL_SUNKEN;
+	const struct theme_colour *first = sunken ? &look->bevel_dark :
+		&look->bevel_light;
+	const struct theme_colour *second = sunken ? &look->bevel_light :
+		&look->bevel_dark;
+	/* An edge is 1 px; in a box only 1 px thick, half that. */
+	double thick = upright ? w : h, edge = thick < 2 ? thick / 2 : 1;
+	if (upright) {
+		x += (int)((thick - 2 * edge) / 2);
+		fading_strip(cr, first, x, y, edge, h, true);
+		fading_strip(cr, second, x + edge, y, edge, h, true);
+	} else {
+		y += (int)((thick - 2 * edge) / 2);
+		fading_strip(cr, first, x, y, w, edge, false);
+		fading_strip(cr, second, x, y + edge, w, edge, false);
+	}
+}
+
 /* A line of text, cut short with an ellipsis past width (-1: never). */
 PangoLayout *draw_layout(cairo_t *cr, const char *font_name,
 		const char *text, int width) {

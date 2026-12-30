@@ -376,7 +376,7 @@ the current theme in the Themes menu, ends in `Mark`.
 | `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the title, tinted with its text colour |
 | `Menu.Heading` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | no box, the item's padding, the menu's font, `Menu.Separator`'s text |
 | `Menu.Note` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | no box, the item's padding and text, half as strong |
-| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | nothing drawn, only a gap: 1 px high, padding `6 4 6 4`, text as the title's |
+| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | an engraved groove 2 px high, padding `6 4 6 4`, text as the title's |
 
 - `Arrow` and `Mark` are text, up to 32 bytes each, so any character in the menu font works
   (`›`, `→`, `»`).
@@ -388,9 +388,12 @@ the current theme in the Themes menu, ends in `Mark`.
   When any line of a menu has an icon, every line makes room for one, with
   the item padding's left side as the gap before the text. A line is at
   least `IconSize` high. `IconSize = "0"` draws no icons.
-- A separator with no label is only a gap: its box is `Height` high, sits
-  inside `Padding`, and is empty. For something in it, give it a `Picture`
-  or a `Background`; the start menu and the calendar then have it too.
+- A separator with no label is a groove: a dark edge (`BevelDark`) over a
+  light one (`BevelLight`), 2 px at most, fading out at both ends.
+  `Bevel = "Raised"` makes it a ridge, and `Bevel = "None"` only a gap. Its
+  box is `Height` high and sits inside `Padding`; a `Picture` or a
+  `Background` there is drawn instead of the groove. The start menu, the
+  calendar and the bar follow it.
 
 A menu too tall for the screen shows the lines that fit. The arrow keys and
 the mouse wheel scroll it.
@@ -468,6 +471,7 @@ number if the user gave it none.
 | `Bar.Clock` | `Font`, `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Tray`, each app's icon | `IconSize` (0: 16, or less if the bar is lower), `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Status`, the network, volume and battery icons | `Icons`, `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
+| `Bar.Separator`, between the tray and the clock | `Width` (0: none), `Padding` | `Menu.Separator` upright, 2 px wide (a groove if that is a `Picture`); none if `Bar.Clock` has a box |
 | `Bar.Workspace.Current`, `Bar.Task.Focused` | `Text` | `Menu.Selected` |
 | `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`, `Bar.Tray.Hover`, `Bar.Status.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
 | `Bar.Task.Iconified` | `Text` | `Bar.Task`, text half as strong |
@@ -528,7 +532,7 @@ menus. A `StartMenu` block of your own starts with no look, so give it its
 | `StartMenu.Apps` | `Columns` (1: a list; up to 16: a grid, the names under the icons), `Padding` | no box |
 | `StartMenu.App` | `IconSize` (0: no icons), `Padding`, `Text` | `Menu.Item` |
 | `StartMenu.Footer` | `Height` (0: fit the font), `Padding`, `Spacing` | no box |
-| `StartMenu.Separator`, the gap above the buttons | `Height` (0: none), `Padding` | `Menu.Separator` |
+| `StartMenu.Separator`, above the buttons | `Height` (0: none), `Padding` | `Menu.Separator` |
 | `StartMenu.Button` | `Padding`, `Text`, `IconSize` (16; 0: no icons) | `Menu.Item` |
 | `StartMenu.Category.Selected`, `StartMenu.App.Selected`, `StartMenu.Button.Hover` | `Text` | `Menu.Selected` |
 | `StartMenu.Category.Hover`, `StartMenu.App.Hover` | `Text` | the block it is in, tinted |

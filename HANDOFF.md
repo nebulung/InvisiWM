@@ -107,8 +107,9 @@ Done and green in CI on `46431b2`:
   search, categories and buttons, a tint for hover, no cut last row. Every
   code-drawn look with a `Picture` key takes `Radius`; tints over nothing are
   rounded (`draw_item`). A menu's labelled separator is `Menu.Heading`, and
-  "No iconified windows" and the like `Menu.Note`. A plain separator is
-  only a gap: Stitch doesn't like plain lines (Dec 30). Tests: `calendar`,
+  "No iconified windows" and the like `Menu.Note`. Separators are
+  grooves of 2 px at most (`draw_separator`), never plain lines: Stitch's rule
+  (Dec 30). Tests: `calendar`,
   `wm calendar`, `tests/wm/calendar.sh`. Not done: events in the calendar.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
   Insert. `src/menu_ui.c`; a pinned menu is `server->menu` only while it is in

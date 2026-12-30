@@ -270,8 +270,8 @@ struct theme {
 		struct theme_box title_padding;
 		char *title_font;
 		char *close;                /* what closes a pinned menu */
-		/* A separator: a box Height high, with Padding around it. Only a
-		 * gap unless the theme draws something in it. Text is the colour
+		/* A separator: a box Height high, with Padding around it, drawn by
+		 * draw_separator: a groove unless the theme says otherwise. Text is the colour
 		 * of headings that have none of their own. */
 		struct theme_item separator;
 		struct theme_box separator_padding;
@@ -333,6 +333,10 @@ struct theme {
 		struct theme_bar_item status, status_hover;
 		int status_icon_size;
 		char *status_icons;
+		/* Between the tray and the clock, upright. */
+		struct theme_look separator;
+		struct theme_box separator_padding;
+		int separator_width;      /* 0: none */
 	} bar;
 
 	/* The systembar's start menu: a box (StartMenu) with a header line, a
@@ -353,7 +357,7 @@ struct theme {
 		int gap;                  /* between it and the bar */
 		char *icons;
 		int search_icon_size, category_icon_size, button_icon_size;
-		struct theme_look separator;  /* the line above the buttons */
+		struct theme_look separator;  /* above the buttons */
 		struct theme_box separator_padding;
 		int separator_height;     /* 0: none */
 		struct theme_bar_item header;

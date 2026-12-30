@@ -86,6 +86,8 @@ struct bar {
 	int hover;            /* index into hits, or -1 */
 	struct hit hits[MAX_HITS];
 	int nhits;
+	int separator_x[BAR_MAX_ITEMS];  /* upright ones */
+	int nseparators;
 };
 
 struct output {
@@ -708,6 +710,26 @@ static cairo_surface_t *status_surface(enum status_kind kind, int px,
 		tint);
 }
 
+/* The room a separator before item i takes, or 0: there is one where the
+ * tray, with something in it, and the clock meet. */
+static int separator_room(int i) {
+	const struct theme *t = app.theme;
+	if (i < 1 || t->bar.separator_width <= 0) {
+		return 0;
+	}
+	int a = app.items.kind[i - 1], b = app.items.kind[i];
+	if (!((a == ITEM_TRAY && b == ITEM_CLOCK) ||
+			(a == ITEM_CLOCK && b == ITEM_TRAY))) {
+		return 0;
+	}
+	bool any = tray_count() > 0;
+	for (int k = 0; k < STATUS_KINDS; k++) {
+		any = any || status_present(tray_status[k]);
+	}
+	return any ? t->bar.separator_padding.left + t->bar.separator_width +
+		t->bar.separator_padding.right : 0;
+}
+
 /* Work out where everything goes: bar->hits, left to right. */
 static void layout(struct bar *bar, cairo_t *cr) {
 	const struct theme *t = app.theme;
@@ -764,6 +786,9 @@ static void layout(struct bar *bar, cairo_t *cr) {
 			t->bar.workspace.padding.left + t->bar.workspace.padding.right;
 	}
 	for (int i = 0; i < app.items.n; i++) {
+		int sep = separator_room(i);
+		fixed += sep;
+		nparts += sep > 0;
 		switch (app.items.kind[i]) {
 		case ITEM_START:
 			fixed += start_w;
@@ -813,8 +838,15 @@ static void layout(struct bar *bar, cairo_t *cr) {
 	int spare = max(room - (tasks ? task_w * ntasks : 0), 0);
 	int spacer_w = nspacers ? spare / nspacers : 0;
 	bar->nhits = 0;
+	bar->nseparators = 0;
 	int x = x0;
 	for (int i = 0; i < app.items.n; i++) {
+		int sep = separator_room(i);
+		if (sep > 0) {
+			bar->separator_x[bar->nseparators++] =
+				x + t->bar.separator_padding.left;
+			x += sep + gap;
+		}
 		switch (app.items.kind[i]) {
 		case ITEM_START:
 			add_hit(bar, x, x + start_w, ITEM_START, 0, NULL);
@@ -1021,6 +1053,11 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 	layout(bar, cr);
 	double y = t->bar.padding.top;
 	double h = bar->height - t->bar.padding.top - t->bar.padding.bottom;
+	for (int i = 0; i < bar->nseparators; i++) {
+		const struct theme_box *p = &t->bar.separator_padding;
+		draw_separator(cr, t, &t->bar.separator, bar->separator_x[i],
+			y + p->top, t->bar.separator_width, h - p->top - p->bottom);
+	}
 	char clock[256];
 	clock_text(clock, sizeof(clock));
 	for (int i = 0; i < bar->nhits; i++) {

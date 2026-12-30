@@ -12,6 +12,14 @@
 #include "png.h"
 #include "wallpaper.h"
 
+/* A separator the theme says nothing about: cut into what is behind it. */
+static const struct theme_look groove = {
+	.bevel = THEME_BEVEL_SUNKEN,
+	.bevel_width = 1,
+	.bevel_dark = {0, 0, 0, 0.6},
+	.bevel_light = {1, 1, 1, 0.16},
+};
+
 /* ---- The plain built-in theme ----------------------------------------- */
 
 /* The built-in pictures are drawn at double size, like Smoke's. */
@@ -238,10 +246,10 @@ static void set_builtin_menu(struct theme *t) {
 	t->menu.title.look.background = (struct theme_colour){1, 1, 1, 0.08};
 	t->menu.title.text = (struct theme_colour){0.7, 0.7, 0.7, 1};
 	t->menu.title_padding = (struct theme_box){12, 4, 12, 4};
-	t->menu.separator.look = (struct theme_look){0};  /* a gap, no line */
+	t->menu.separator.look = groove;
 	t->menu.separator.text = t->menu.title.text;
 	t->menu.separator_padding = (struct theme_box){6, 4, 6, 4};
-	t->menu.separator_height = 1;
+	t->menu.separator_height = 2;
 	set_builtin_dialog(t);
 }
 
@@ -380,7 +388,7 @@ void theme_destroy(struct theme *t) {
 		&t->bar.task_focused_hover.look, &t->bar.task_iconified_hover.look,
 		&t->bar.clock_hover.look,
 		&t->bar.tray.look, &t->bar.tray_hover.look,
-		&t->bar.status.look, &t->bar.status_hover.look,
+		&t->bar.status.look, &t->bar.status_hover.look, &t->bar.separator,
 		&t->start_menu.category_selected_hover.look,
 		&t->start_menu.app_selected_hover.look,
 		&t->start_menu.thumb_hover.look,
@@ -920,6 +928,8 @@ static const char *const known_keys[][16] = {
 	{"Bar.Status", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
 		"Icons", "Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Status.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Separator", "Picture", "Slice", "Fill", "Padding", "Width",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Clock.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -1904,6 +1914,25 @@ static void load_bar(struct loader *ld, struct theme *t) {
 			256);
 	}
 	t->bar.status_icons = get_icons(ld, "Bar.Status");
+	/* A clock with a box of its own already stands apart. */
+	const struct theme_look *clock = &t->bar.clock.look;
+	bool boxed = clock->picture || clock->background.a > 0 ||
+		clock->background_to.a > 0 || clock->border_width > 0;
+	t->bar.separator_width = boxed ? 0 : 2;
+	t->bar.separator_padding = (struct theme_box){4, 4, 4, 4};
+	if (ld && conf_has_section(ld->conf, "Bar.Separator")) {
+		t->bar.separator_width = 2;
+		t->bar.separator = groove;
+		get_look(ld, "Bar.Separator", &t->bar.separator);
+		get_box(ld, "Bar.Separator", "Padding", &t->bar.separator_padding,
+			THEME_MAX_THICK);
+		get_ints(ld, "Bar.Separator", "Width", &t->bar.separator_width, 1, 0,
+			64);
+	} else {
+		/* Not a Picture: that one is drawn to lie flat. */
+		const struct theme_look *menu = &t->menu.separator.look;
+		t->bar.separator = menu->picture ? groove : *menu;
+	}
 }
 
 /* After load_menu and load_dialog. ld is NULL for the built-in theme. */
@@ -1927,6 +1956,7 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	t->start_menu.separator_padding = t->menu.separator_padding;
 	t->start_menu.separator_height = t->menu.separator_height;
 	if (ld && conf_has_section(ld->conf, "StartMenu.Separator")) {
+		t->start_menu.separator = groove;
 		get_look(ld, "StartMenu.Separator", &t->start_menu.separator);
 	} else {
 		t->start_menu.separator = share_look(&t->menu.separator.look);
@@ -2358,6 +2388,7 @@ static void load_calendar(struct loader *ld, struct theme *t) {
 		t->calendar.look = share_look(&t->menu.look);
 	}
 	if (ld && conf_has_section(ld->conf, "Calendar.Separator")) {
+		t->calendar.separator = groove;
 		get_look(ld, "Calendar.Separator", &t->calendar.separator);
 	} else {
 		t->calendar.separator = share_look(&t->menu.separator.look);
