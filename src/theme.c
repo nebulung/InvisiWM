@@ -2019,6 +2019,27 @@ static struct theme_look rounded(struct theme_look look, int radius) {
 	return look;
 }
 
+/* The look of one of the bar's panels. One that names no Background or
+ * Picture of its own keeps the menus', with whatever else it sets (a border,
+ * a Radius) on top, so a block that only sets a size isn't see-through. */
+static struct theme_look panel_look(struct loader *ld, const char *section,
+		const struct theme_look *menu, int radius) {
+	struct theme_look look = {0};
+	if (ld && (find(ld, section, "Background") ||
+			find(ld, section, "BackgroundTo") ||
+			find(ld, section, "Picture"))) {
+		get_look(ld, section, &look);
+		return look;
+	}
+	look = share_look(menu);
+	if (ld) {
+		get_texture(ld, section, &look);
+		look.radius_set = look.radius_set || find(ld, section, "Radius");
+		get_ints(ld, section, "Radius", &look.radius, 1, 0, THEME_MAX_THICK);
+	}
+	return rounded(look, radius);
+}
+
 /* After load_menu and load_dialog. ld is NULL for the built-in theme.
  * What the theme leaves out is drawn as its menus are, but roomier and with
  * round corners: a panel, not a list of lines. */
@@ -2053,11 +2074,7 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	t->start_menu.icon_size = 24;
 	t->start_menu.footer_spacing = 4;
 	t->start_menu.scrollbar_width = 6;
-	if (ld && conf_has_section(ld->conf, "StartMenu")) {
-		get_look(ld, "StartMenu", &t->start_menu.look);
-	} else {
-		t->start_menu.look = rounded(share_look(&t->menu.look), 10);
-	}
+	t->start_menu.look = panel_look(ld, "StartMenu", &t->menu.look, 10);
 	if (ld) {
 		get_box(ld, "StartMenu", "Padding", &t->start_menu.padding,
 			THEME_MAX_THICK);
@@ -2596,11 +2613,7 @@ static void load_calendar(struct loader *ld, struct theme *t) {
 	t->calendar.spacing = 4;
 	t->calendar.separator_padding = t->menu.separator_padding;
 	t->calendar.separator_height = t->menu.separator_height;
-	if (ld && conf_has_section(ld->conf, "Calendar")) {
-		get_look(ld, "Calendar", &t->calendar.look);
-	} else {
-		t->calendar.look = share_look(&t->menu.look);
-	}
+	t->calendar.look = panel_look(ld, "Calendar", &t->menu.look, 0);
 	if (ld && conf_has_section(ld->conf, "Calendar.Separator")) {
 		get_look(ld, "Calendar.Separator", &t->calendar.separator);
 	} else {
@@ -2693,11 +2706,7 @@ static void load_status_panel(struct loader *ld, struct theme *t) {
 	t->status_panel.separator_height = t->menu.separator_height;
 	t->status_panel.track_height = 6;
 	t->status_panel.knob_width = t->status_panel.knob_height = 14;
-	if (ld && conf_has_section(ld->conf, "StatusPanel")) {
-		get_look(ld, "StatusPanel", &t->status_panel.look);
-	} else {
-		t->status_panel.look = rounded(share_look(&t->menu.look), 10);
-	}
+	t->status_panel.look = panel_look(ld, "StatusPanel", &t->menu.look, 10);
 	if (ld && conf_has_section(ld->conf, "StatusPanel.Separator")) {
 		get_look(ld, "StatusPanel.Separator", &t->status_panel.separator);
 	} else {

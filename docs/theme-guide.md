@@ -554,8 +554,9 @@ The systembar's start menu: a header line, a line to search in, the
 categories beside the apps, and a row of buttons. Every block takes the usual
 look keys. A block the theme leaves out is drawn as shown in the last
 column, so a theme with no `StartMenu` block still gets one that matches its
-menus. A `StartMenu` block of your own starts with no look, so give it its
-`Picture` or `Background` too, even if you only want to change `Width`.
+menus. A `StartMenu`, `Calendar` or `StatusPanel` block that names no
+`Picture` or `Background` keeps the menus', so you can change only its `Width`
+or `Padding`. For no background at all, set `Background = "#00000000"`.
 
 What it borrows from the menus is made roomier (a padding of at least 10
 around it, and more in its parts unless your theme sets theirs) and, where

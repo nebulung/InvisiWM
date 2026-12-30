@@ -950,6 +950,23 @@ static void test_start_menu(void) {
 		t->start_menu.thumb.look.background.g == 1);
 	theme_destroy(t);
 
+	/* Panels that name no background keep the menus', under what they do
+	 * set; one that asks for a clear background gets it. */
+	fresh_copy();
+	write_conf("Menu { Background = \"#0000ff\" }\n"
+		"StartMenu { Width = \"500\"  BorderWidth = \"3\" }\n"
+		"Calendar { Radius = \"7\" }\n"
+		"StatusPanel { Background = \"#00000000\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->start_menu.look.background.b == 1 &&
+		t->start_menu.look.background.a == 1 &&
+		t->start_menu.look.border_width == 3 &&
+		t->start_menu.look.radius == 10 && t->menu.look.border_width != 3);
+	CHECK(t->calendar.look.background.b == 1 && t->calendar.look.radius == 7);
+	CHECK(t->status_panel.look.background.a == 0);
+	theme_destroy(t);
+
 	/* The calendar's blocks, a radius, and one where there is none. */
 	fresh_copy();
 	write_conf("Menu { Selected { Background = \"#ff0000\"  Radius = \"5\" }\n"
