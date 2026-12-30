@@ -2619,6 +2619,9 @@ def menu_boxes(wm):
 Wallpaper { Image = "nothing-here.png" Colour = "#ff00ff" }''')
 def menu_shadow(wm):
     """Menus, submenus and the start menu have the windows' shadow."""
+    if not shutil.which("grim"):
+        print("      menu_shadow skipped: needs grim")
+        return
     themes = os.path.join(wm.dir, "config", "luxawm", "themes", "shadowy")
     os.makedirs(themes)
     def theme(radius):
