@@ -19,7 +19,9 @@ ALERT = (240, 74, 80)   # a window that wants attention
 TEXT = (164, 168, 172)
 WHITE = (255, 255, 255)
 
-STRIPE, LEFT = 18, 20   # the stripe, and the stripe with its clear gap
+STRIPE = 18             # a window's stripe
+MENU_STRIPE = 8         # a menu's
+GAP = 2                 # clear, between the stripe and the rest
 R = 4                   # corner radius of everything
 BAR = 40                # systembar height
 
@@ -46,16 +48,17 @@ def save(im, name):
     im.save(HERE / name, optimize=True)
 
 
-def frame(stripe, name):
+def frame(colour, name, stripe=STRIPE):
     """The stripe with its 45 degree foot, a clear gap, then the window."""
-    w, h = 42, 40
+    left = stripe + GAP
+    w, h = left + 22, 40
     im, d = canvas(w, h)
-    d.rounded_rectangle(box(0, 0, STRIPE, h), px(R)[0], fill=stripe,
+    d.rounded_rectangle(box(0, 0, stripe, h), px(R)[0], fill=colour,
                         corners=(True, False, False, False))
     # The cut: from the stripe's left edge down to its bottom right corner.
-    d.polygon([tuple(px(0, h - STRIPE)), tuple(px(STRIPE, h)), tuple(px(0, h))],
+    d.polygon([tuple(px(0, h - stripe)), tuple(px(stripe, h)), tuple(px(0, h))],
               fill=(0, 0, 0, 0))
-    d.rounded_rectangle(box(LEFT, 0, w - LEFT, h), px(R)[0], fill=NAVY,
+    d.rounded_rectangle(box(left, 0, w - left, h), px(R)[0], fill=NAVY,
                         corners=(False, True, True, False))
     save(im, name)
 
@@ -116,6 +119,7 @@ def task(back, name):
 def main():
     frame(ORANGE, "frame.png")
     frame(ALERT, "frame-attention.png")
+    frame(ORANGE, "menu.png", MENU_STRIPE)
     plain("frame-max.png")
     for glyph in "close", "max", "restore", "min":
         button(glyph, CONTROL, TEXT, f"{glyph}-normal.png")
