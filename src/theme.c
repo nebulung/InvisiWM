@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "theme.h"
 #include "png.h"
@@ -327,6 +329,7 @@ static void set_builtin_wallpaper(struct theme *t) {
 struct loader;
 static void load_wallpaper(struct loader *ld);
 static void load_gtk(struct loader *ld);
+static void load_terminal(struct loader *ld);
 static void load_menu_title(struct loader *ld, struct theme *t);
 static void load_bar_panel(struct loader *ld, struct theme *t);
 static void load_bar(struct loader *ld, struct theme *t);
@@ -857,7 +860,8 @@ static void get_look(struct loader *ld, const char *section,
 }
 
 /* Each known section and its keys; anything else gets a warning. */
-static const char *const known_keys[][16] = {
+#define KNOWN_KEYS 24 /* the most in a row, with its name and a NULL */
+static const char *const known_keys[][KNOWN_KEYS] = {
 	{"Theme", "Name", "Format"},
 	{"Frame", "Focused", "Unfocused", "ImageScale", "Border", "Slice",
 		"MinimumSize", "ClickThrough", "Fill", "Attention"},
@@ -870,6 +874,11 @@ static const char *const known_keys[][16] = {
 	{"Lock", "Colour", "Color", "Abandoned"},
 	{"Wallpaper", "Image", "Mode", "Focus", "Colour", "Color"},
 	{"Gtk", "Theme", "Colours", "Colors"},
+	{"Terminal", "Background", "Text", "Cursor", "CursorText", "Selection",
+		"SelectionText", "Black", "Red", "Green", "Yellow", "Blue",
+		"Magenta", "Cyan", "White", "BrightBlack", "BrightRed",
+		"BrightGreen", "BrightYellow", "BrightBlue", "BrightMagenta",
+		"BrightCyan", "BrightWhite"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
@@ -1185,10 +1194,11 @@ static void check_entry(struct loader *ld, const struct conf_entry *e,
 		}
 		known_section = true;
 		bool textured = false, pictured = false;
-		for (int k = 1; k < 16 && known_keys[s][k]; k++) {
+		for (int k = 1; k < KNOWN_KEYS && known_keys[s][k]; k++) {
 			known = known || strcasecmp(e->key, known_keys[s][k]) == 0;
-			textured = textured ||
-				strcmp(known_keys[s][k], "Background") == 0;
+			/* A terminal's Background is only a colour. */
+			textured = textured || (strcasecmp(section, "Terminal") != 0 &&
+				strcmp(known_keys[s][k], "Background") == 0);
 			pictured = pictured || strcmp(known_keys[s][k], "Picture") == 0;
 		}
 		known = known || (textured && pictured &&
@@ -1809,6 +1819,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
 	load_gtk(&ld);
+	load_terminal(&ld);
 	return t;
 }
 
@@ -2229,6 +2240,112 @@ static void load_gtk(struct loader *ld) {
 				"\"%s\"; skipped", e->value);
 		}
 	}
+}
+
+/* The most of a GTK theme's CSS that is read for its colours. */
+#define GTK_CSS_MAX (1024 * 1024)
+
+/* The theme's own GTK theme's CSS, without comments; NULL if there is none.
+ * Not a plain fopen: a theme's file may be a pipe, or endless. */
+static char *read_gtk_css(const char *dir) {
+	char path[4200];
+	int n = snprintf(path, sizeof(path), "%s/gtk-3.0/gtk.css", dir);
+	int fd = n > 0 && (size_t)n < sizeof(path) ?
+		open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC) : -1;
+	struct stat st;
+	char *css = NULL;
+	if (fd >= 0 && fstat(fd, &st) == 0 && S_ISREG(st.st_mode) &&
+			st.st_size <= GTK_CSS_MAX) {
+		css = malloc(st.st_size + 1);
+	}
+	size_t len = 0;
+	while (css && len < (size_t)st.st_size) {
+		ssize_t got = read(fd, css + len, st.st_size - len);
+		if (got <= 0) {
+			break;
+		}
+		len += got;
+	}
+	if (fd >= 0) {
+		close(fd);
+	}
+	if (!css) {
+		return NULL;
+	}
+	css[len] = '\0';
+	for (char *p = css; (p = strstr(p, "/*")); ) {
+		char *end = strstr(p + 2, "*/");
+		if (!end) {
+			*p = '\0';
+			break;
+		}
+		memset(p, ' ', end + 2 - p);
+		p = end + 2;
+	}
+	return css;
+}
+
+/* The colour CSS gives name with @define-color, straight or by another name.
+ * Only "#rgb" and "#rrggbb" are read: the rest is GTK's to work out. */
+static bool gtk_colour(const char *css, const char *name, size_t name_len,
+		int depth, struct theme_colour *out) {
+	static const char define[] = "@define-color";
+	const char *value = NULL;
+	for (const char *p = css; (p = strstr(p, define)); ) {
+		p += sizeof(define) - 1;
+		const char *word = p + strspn(p, " \t\r\n");
+		size_t len = strcspn(word, " \t\r\n;");
+		if (len == name_len && strncmp(word, name, len) == 0) {
+			value = word + len; /* the last one counts */
+		}
+	}
+	if (!value) {
+		return false;
+	}
+	value += strspn(value, " \t\r\n");
+	size_t len = strcspn(value, " \t\r\n;");
+	if (value[0] == '@') {
+		return depth > 0 &&
+			gtk_colour(css, value + 1, len - 1, depth - 1, out);
+	}
+	if (len == 4 && value[0] == '#') {
+		const char full[] = {'#', value[1], value[1], value[2], value[2],
+			value[3], value[3]};
+		return parse_colour(full, sizeof(full), out);
+	}
+	return len == 7 && parse_colour(value, len, out);
+}
+
+static void load_terminal(struct loader *ld) {
+	struct theme *t = ld->theme;
+	/* In the order of enum theme_terminal_colour. */
+	static const struct {
+		const char *key, *gtk;
+	} colours[THEME_TERMINAL_COLOURS] = {
+		{"Background", "theme_base_color"},
+		{"Text", "theme_text_color"},
+		{"Cursor", NULL}, {"CursorText", NULL},
+		{"Selection", "theme_selected_bg_color"},
+		{"SelectionText", "theme_selected_fg_color"},
+		{"Black", NULL}, {"Red", NULL}, {"Green", NULL}, {"Yellow", NULL},
+		{"Blue", NULL}, {"Magenta", NULL}, {"Cyan", NULL}, {"White", NULL},
+		{"BrightBlack", NULL}, {"BrightRed", NULL}, {"BrightGreen", NULL},
+		{"BrightYellow", NULL}, {"BrightBlue", NULL},
+		{"BrightMagenta", NULL}, {"BrightCyan", NULL}, {"BrightWhite", NULL},
+	};
+	char *css = t->gtk.dir ? read_gtk_css(t->gtk.dir) : NULL;
+	for (int i = 0; i < THEME_TERMINAL_COLOURS; i++) {
+		struct theme_colour c = {.a = -1};
+		get_colour(ld, "Terminal", colours[i].key, &c);
+		if (c.a < 0 && css && colours[i].gtk) {
+			gtk_colour(css, colours[i].gtk, strlen(colours[i].gtk), 8, &c);
+		}
+		if (c.a >= 0) {
+			t->terminal.colour[i] = c;
+			t->terminal.set[i] = true;
+		}
+	}
+	free(css);
 }
 
 /* The sections a Variant block empties: those it has a block for with nothing

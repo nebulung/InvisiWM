@@ -3076,6 +3076,95 @@ def gtk_theme(wm):
         "nothing left to give back: %s" % left)
 
 
+@test('General { Theme = "amber" }')
+def terminal_colours(wm):
+    """New foot windows get the theme's colours, or its GTK theme's; foot's
+    own come back with TerminalColours off and when InvisiWM exits."""
+    if not shutil.which("foot"):
+        print("      terminal_colours skipped: needs foot")
+        return
+    themes = os.path.join(wm.dir, "config", "invisiwm", "themes")
+    frame = 'Frame { Border = "2 20 2 2" Focused { Background = "#405060" } }'
+    for name, more in (
+            ("amber", 'Gtk { Theme = "A" } Terminal { Red = "#c01020" '
+                'Cursor = "#e8a13a" Selection = "#112233" }'),
+            ("glass", 'Terminal { Background = "#01020380" Text = "#a0b0c0" }'),
+            ("bare", "")):
+        os.makedirs(os.path.join(themes, name))
+        with open(os.path.join(themes, name, "theme.conf"), "w") as f:
+            f.write(frame + "\n" + more + "\n")
+    css = os.path.join(themes, "amber", "gtk", "A", "gtk-3.0")
+    os.makedirs(css)
+    with open(os.path.join(css, "gtk.css"), "w") as f:
+        f.write("@define-color view #0e1318;\n"
+            "@define-color theme_base_color @view;\n"
+            "@define-color theme_text_color #e0e5ea;\n")
+    # Asks the terminal it runs in for its background, text and red.
+    ask = os.path.join(wm.dir, "ask.py")
+    with open(ask, "w") as f:
+        f.write("""import os, re, sys, termios, tty
+tty.setraw(0, termios.TCSANOW)
+os.write(1, b"\\x1b]11;?\\x1b\\\\\\x1b]10;?\\x1b\\\\\\x1b]4;1;?\\x1b\\\\\\x1b[c")
+got = b""
+while not re.search(rb"\\x1b\\[\\?[0-9;]*c", got):
+    got += os.read(0, 1000)
+found = re.findall(rb"rgba?:([0-9a-f/]+)", got)
+found = [b"".join(p[:2] for p in f.split(b"/")[-3:]) for f in found]
+with open(sys.argv[1] + ".new", "wb") as f:
+    f.write(b" ".join(found))
+os.rename(sys.argv[1] + ".new", sys.argv[1])
+""")
+    count = [0]
+
+    def colours():
+        """As a program started by InvisiWM, so with its environment."""
+        count[0] += 1
+        out = os.path.join(wm.dir, "colours%d" % count[0])
+        wm.action("Exec foot %s %s %s 2>>%s/foot.log" %
+            (sys.executable, ask, out, wm.dir))
+        wait_for("foot's colours", lambda: os.path.exists(out))
+        with open(out) as f:
+            return f.read()
+
+    def use(name, more=""):
+        wm.write_config('General { Theme = "%s" %s }' % (name, more))
+        wm.ctl("reload")
+    own = colours()
+    check(len(own.split()) == 3, "foot answers: %s" % own)
+    use("amber")
+    check(colours() == "0e1318 e0e5ea c01020", "the theme's")
+    use("glass")
+    now = colours().split()
+    check(now[1:] == ["a0b0c0", own.split()[2]], "only what is set: %s" % now)
+    state = os.path.join(wm.dir, "state", "invisiwm", "foot-colours.ini")
+    with open(state) as f:
+        text = f.read()
+    check("background=010203\nalpha=0.502\n" in text, text)
+    use("bare")
+    check(colours() == own, "a theme without any")
+    use("amber")
+    check(colours() == "0e1318 e0e5ea c01020", "back again")
+    use("amber", 'TerminalColours = "no"')
+    check(colours() == own, "turned off")
+    # With a foot.ini of the user's, only its include line brings them.
+    mine = os.path.join(wm.dir, "config", "foot")
+    os.makedirs(mine)
+    use("amber")
+    with open(os.path.join(mine, "foot.ini"), "w") as f:
+        f.write("[colors]\nbackground=334455\n")
+    check(colours() == "334455 " + own.split(" ", 1)[1], "the user's file")
+    with open(os.path.join(mine, "foot.ini"), "w") as f:
+        f.write("include=%s\n[colors]\nbackground=334455\n" % state)
+    check(colours() == "334455 e0e5ea c01020", "the user's, with the line")
+    with open(os.path.join(wm.dir, "foot.log")) as f:
+        log = f.read()
+    check(" err:" not in log, "foot takes the file whole: %s" % log)
+    wm.action("Exit")
+    wm.proc.wait(TIMEOUT)
+    with open(state) as f:
+        check("[colors]" not in f.read(), "given back on exit")
+
+
 BAR_GLASS_THEME = GLASS_THEME + """
 Bar { Background = "#203040c0" Height = "30" }
 StartMenu { Background = "#203040c0" Width = "300" Height = "200" }

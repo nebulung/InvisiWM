@@ -25,6 +25,19 @@ struct theme_colour {
 	double r, g, b, a;
 };
 
+/* A terminal's colours: its own, then the 16 that programs choose from. */
+enum theme_terminal_colour {
+	THEME_TERMINAL_BACKGROUND, /* the only one that may be see-through */
+	THEME_TERMINAL_TEXT,
+	THEME_TERMINAL_CURSOR,
+	THEME_TERMINAL_CURSOR_TEXT,
+	THEME_TERMINAL_SELECTION,
+	THEME_TERMINAL_SELECTION_TEXT,
+	THEME_TERMINAL_BLACK, /* then red, green, yellow, blue, magenta, cyan
+	                       * and white, and the same eight, bright */
+	THEME_TERMINAL_COLOURS = THEME_TERMINAL_BLACK + 16,
+};
+
 enum theme_align {
 	THEME_ALIGN_LEFT,
 	THEME_ALIGN_CENTER,
@@ -465,6 +478,14 @@ struct theme {
 	struct {
 		char *name, *colours, *dir;
 	} gtk;
+
+	/* The colours for terminals. What the theme leaves out comes from its
+	 * GTK theme's own colours, if it holds one; a colour neither has is not
+	 * set, and stays the terminal's. */
+	struct {
+		struct theme_colour colour[THEME_TERMINAL_COLOURS];
+		bool set[THEME_TERMINAL_COLOURS];
+	} terminal;
 };
 
 /* What reads a theme's PNGs: png_load (png.h), which decodes them here,

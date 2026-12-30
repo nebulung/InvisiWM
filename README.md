@@ -296,6 +296,7 @@ Three themes are included:
 - Nostromo, the default: gunmetal and green glass.
 - Imperial Amber, which brings a matching GTK theme. InvisiWM switches GTK apps
   to it with the theme; `GtkThemes = "no"` in `invisiwm.conf` turns that off.
+  New foot terminals take its colours too (`TerminalColours = "no"`).
 - Smoke, a plain sheet of dark glass.
 
 Their pictures are drawn by the `make-art.py` in each folder.

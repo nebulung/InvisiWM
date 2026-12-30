@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#define _GNU_SOURCE
+#include <errno.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <wlr/util/log.h>
+
+#include "terminal.h"
+#include "theme.h"
+
+/* Two files, in $XDG_STATE_HOME/invisiwm or ~/.local/state/invisiwm:
+ *
+ *   foot-colours.ini     the colours. It is there even when there are none:
+ *                        foot complains about an include that is missing.
+ *   config/foot/foot.ini includes the system's foot.ini and the colours.
+ *
+ * "config" goes first in XDG_CONFIG_DIRS, so foot finds that one unless the
+ * user has a foot.ini, which is never touched. */
+
+/* The state folder; false if there is none, or a path that can't stand in a
+ * list of folders or a line of foot.ini. */
+static bool state_folder(char *out, size_t size) {
+	const char *state = getenv("XDG_STATE_HOME");
+	const char *home = getenv("HOME");
+	int n = -1;
+	if (state && state[0] == '/') {
+		n = snprintf(out, size, "%s/invisiwm", state);
+	} else if (home && home[0] == '/') {
+		n = snprintf(out, size, "%s/.local/state/invisiwm", home);
+	}
+	return n > 0 && (size_t)n < size && !strpbrk(out, ":\n\"'#");
+}
+
+/* Put text in path, making its folders. A reader sees the old file or the
+ * new one, never half of one. */
+static bool write_file(const char *path, const char *text) {
+	char tmp[4300];
+	snprintf(tmp, sizeof(tmp), "%s", path);
+	for (char *q = tmp + 1; (q = strchr(q, '/')); q++) {
+		*q = '\0';
+		mkdir(tmp, 0700); /* already there is fine */
+		*q = '/';
+	}
+	snprintf(tmp, sizeof(tmp), "%s.new", path);
+	FILE *f = fopen(tmp, "we");
+	bool ok = f && fputs(text, f) >= 0;
+	if (f && fclose(f) != 0) {
+		ok = false;
+	}
+	ok = ok && rename(tmp, path) == 0;
+	if (!ok) {
+		wlr_log_errno(WLR_ERROR, "can't write %s", path);
+		unlink(tmp);
+	}
+	return ok;
+}
+
+/* Write foot.ini into the config folder and put that first in
+ * XDG_CONFIG_DIRS. */
+static void set_up(const char *state) {
+	char ours[4200], path[4300];
+	snprintf(ours, sizeof(ours), "%s/config", state);
+	const char *dirs = getenv("XDG_CONFIG_DIRS");
+	if (!dirs || !dirs[0]) {
+		dirs = "/etc/xdg";
+	}
+	char *list = strdup(dirs), *system = NULL, *all = NULL, *text = NULL;
+	if (!list || !(all = strdup(ours))) {
+		goto out;
+	}
+	char *save;
+	for (char *d = strtok_r(list, ":", &save); d;
+			d = strtok_r(NULL, ":", &save)) {
+		if (strcmp(d, ours) == 0) {
+			continue; /* started from inside another InvisiWM */
+		}
+		char *more;
+		if (asprintf(&more, "%s:%s", all, d) < 0) {
+			goto out;
+		}
+		free(all);
+		all = more;
+		snprintf(path, sizeof(path), "%s/foot/foot.ini", d);
+		if (!system && d[0] == '/' && access(path, R_OK) == 0) {
+			system = strdup(path);
+		}
+	}
+	if (asprintf(&text, "# Written by InvisiWM. Your own goes in "
+			"~/.config/foot/foot.ini.\n%s%s%sinclude=%s/foot-colours.ini\n",
+			system ? "include=" : "", system ? system : "",
+			system ? "\n" : "", state) < 0) {
+		text = NULL;
+		goto out;
+	}
+	snprintf(path, sizeof(path), "%s/foot/foot.ini", ours);
+	if (write_file(path, text)) {
+		setenv("XDG_CONFIG_DIRS", all, true);
+	}
+out:
+	free(list);
+	free(system);
+	free(all);
+	free(text);
+}
+
+static unsigned hex(struct theme_colour c) {
+	return (unsigned)(c.r * 255 + 0.5) << 16 |
+		(unsigned)(c.g * 255 + 0.5) << 8 | (unsigned)(c.b * 255 + 0.5);
+}
+
+/* foot takes these two only as a pair; the half that is missing is the
+ * terminal's own text or background, or foot's. */
+static void write_pair(FILE *f, const struct theme *t, const char *format,
+		enum theme_terminal_colour under, enum theme_terminal_colour text) {
+	const struct theme_colour *c = t->terminal.colour;
+	const bool *set = t->terminal.set;
+	if (!set[under] && !set[text]) {
+		return;
+	}
+	unsigned u = set[under] ? hex(c[under]) : set[THEME_TERMINAL_TEXT] ?
+		hex(c[THEME_TERMINAL_TEXT]) : 0xffffff;
+	unsigned x = set[text] ? hex(c[text]) : set[THEME_TERMINAL_BACKGROUND] ?
+		hex(c[THEME_TERMINAL_BACKGROUND]) : 0x242424;
+	fprintf(f, format, x, u);
+}
+
+static void write_colours(FILE *f, const struct theme *t) {
+	const struct theme_colour *c = t->terminal.colour;
+	const bool *set = t->terminal.set;
+	fputs("[colors]\n", f);
+	if (set[THEME_TERMINAL_BACKGROUND]) {
+		int a = c[THEME_TERMINAL_BACKGROUND].a * 1000 + 0.5;
+		/* Not %f, which would follow the locale. */
+		fprintf(f, "background=%06x\nalpha=%d.%03d\n",
+			hex(c[THEME_TERMINAL_BACKGROUND]), a / 1000, a % 1000);
+	}
+	if (set[THEME_TERMINAL_TEXT]) {
+		fprintf(f, "foreground=%06x\n", hex(c[THEME_TERMINAL_TEXT]));
+	}
+	write_pair(f, t, "cursor=%06x %06x\n", THEME_TERMINAL_CURSOR,
+		THEME_TERMINAL_CURSOR_TEXT);
+	write_pair(f, t, "selection-foreground=%06x\nselection-background=%06x\n",
+		THEME_TERMINAL_SELECTION, THEME_TERMINAL_SELECTION_TEXT);
+	for (int i = 0; i < 16; i++) {
+		if (set[THEME_TERMINAL_BLACK + i]) {
+			fprintf(f, "%s%d=%06x\n", i < 8 ? "regular" : "bright", i % 8,
+				hex(c[THEME_TERMINAL_BLACK + i]));
+		}
+	}
+}
+
+void terminal_apply(const struct theme *theme) {
+	static bool ready;
+	char state[4096], path[4200];
+	if (!state_folder(state, sizeof(state))) {
+		return;
+	}
+	char *text = NULL;
+	size_t len;
+	FILE *f = open_memstream(&text, &len);
+	if (!f) {
+		return;
+	}
+	fputs("# Written by InvisiWM from the theme.\n", f);
+	bool any = false;
+	for (int i = 0; theme && i < THEME_TERMINAL_COLOURS; i++) {
+		any = any || theme->terminal.set[i];
+	}
+	if (any) {
+		write_colours(f, theme);
+	}
+	snprintf(path, sizeof(path), "%s/foot-colours.ini", state);
+	bool ok = fclose(f) == 0 && write_file(path, text);
+	free(text);
+	if (ok && !ready) {
+		ready = true;
+		set_up(state);
+	}
+}

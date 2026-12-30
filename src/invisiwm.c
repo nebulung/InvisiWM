@@ -35,6 +35,7 @@
 #include "blur.h"
 #include "choices.h"
 #include "gtk_theme.h"
+#include "terminal.h"
 #include "decode.h"
 #include "server.h"
 #include "shm_allocator.h"
@@ -218,6 +219,7 @@ static int reconfigure(struct invisiwm_server *server) {
 	struct theme *old = server->theme;
 	server->theme = theme;
 	gtk_theme_apply(settings.gtk_themes ? theme : NULL);
+	terminal_apply(settings.terminal_colours ? theme : NULL);
 	workspaces_configure(server);
 	wallpaper_reload(server);
 	struct invisiwm_keyboard *keyboard;
@@ -854,6 +856,8 @@ int main(int argc, char *argv[]) {
 		setenv("INVISIWM_SOCK", ctl_path(server.ctl), true);
 	}
 	gtk_theme_apply(server.settings.gtk_themes ? server.theme : NULL);
+	/* Before anything is started: it sets the environment. */
+	terminal_apply(server.settings.terminal_colours ? server.theme : NULL);
 	if (startup_cmd) {
 		spawn(startup_cmd);
 	}
@@ -908,6 +912,7 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	gtk_theme_restore();
+	terminal_apply(NULL);
 	shut_down(&server);
 	return 0;
 }

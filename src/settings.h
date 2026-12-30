@@ -135,6 +135,7 @@ struct settings {
 	bool cycle_popup;         /* list the windows while NextWindow cycles */
 	bool blur;                /* blur behind glass, where the theme asks */
 	bool gtk_themes;          /* GTK apps follow the theme */
+	bool terminal_colours;    /* and so do new terminals */
 	bool live_blur;           /* and blur windows behind it, not just the
 	                           * wallpaper */
 };

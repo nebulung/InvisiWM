@@ -283,6 +283,38 @@ InvisiWM changes `gtk-theme` and `color-scheme` in GNOME's settings
 change at once. New GNOME apps (libadwaita) take only the dark or light
 choice. X11 apps don't read these settings.
 
+### Terminal — the colours for terminals
+
+Terminals aren't GTK apps, so a GTK theme doesn't reach them. InvisiWM gives
+these colours to foot instead. A window that is already open keeps its
+colours; one opened after the theme is chosen gets the new ones (with
+`foot --server`, once the server is restarted). `TerminalColours = "no"` in
+invisiwm.conf turns this off.
+
+| Key | Type | Default | What it does |
+|---|---|---|---|
+| `Background` | colour | the GTK theme's `theme_base_color` | Behind the text. The one colour that may be see-through (`#rrggbbaa`). |
+| `Text` | colour | the GTK theme's `theme_text_color` | Text with no colour of its own. |
+| `Cursor`, `CursorText` | colour | text and background, swapped | The cursor, and the letter under it. |
+| `Selection`, `SelectionText` | colour | the GTK theme's `theme_selected_bg_color` and `theme_selected_fg_color` | Selected text. |
+| `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White` | colour | foot's own | The colours programs such as `ls` choose from. |
+| `BrightBlack` … `BrightWhite` | colour | foot's own | The same eight, brighter. |
+
+The GTK defaults are read from `gtk/<name>/gtk-3.0/gtk.css` in the theme:
+`@define-color` lines that hold `#rgb`, `#rrggbb` or another colour's
+`@name`. Without a GTK theme there, foot's own colours stay. foot's 16 colours
+are made for dark backgrounds, so a light theme should set its own.
+
+**With your own `~/.config/foot/foot.ini`,** foot reads only that. Add this as
+its first line; colours you set below it win:
+
+```
+include=~/.local/state/invisiwm/foot-colours.ini
+```
+
+Without one, there is nothing to do: InvisiWM puts a folder of its own first
+in `XDG_CONFIG_DIRS`, whose `foot.ini` includes the system's and the colours.
+
 ### Buttons
 
 There's one block per button inside `Buttons { }`. A button whose block is

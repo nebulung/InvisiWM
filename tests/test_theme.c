@@ -4,9 +4,11 @@
 #define _POSIX_C_SOURCE 200809L
 #include "../src/theme.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int failures;
@@ -691,6 +693,80 @@ static void test_gtk(void) {
 	}
 }
 
+static bool terminal_is(const struct theme *t, int which, int r, int g, int b) {
+	const struct theme_colour *c = &t->terminal.colour[which];
+	return t->terminal.set[which] && (int)(c->r * 255 + 0.5) == r &&
+		(int)(c->g * 255 + 0.5) == g && (int)(c->b * 255 + 0.5) == b;
+}
+
+static void write_css(const char *css) {
+	char path[512];
+	snprintf(path, sizeof(path), "%s/gtk", tmp);
+	mkdir(path, 0700);
+	snprintf(path, sizeof(path), "%s/gtk/T", tmp);
+	mkdir(path, 0700);
+	snprintf(path, sizeof(path), "%s/gtk/T/gtk-3.0", tmp);
+	mkdir(path, 0700);
+	snprintf(path, sizeof(path), "%s/gtk/T/gtk-3.0/gtk.css", tmp);
+	unlink(path);
+	FILE *f = css ? fopen(path, "w") : NULL;
+	if (f) {
+		fputs(css, f);
+		fclose(f);
+	} else {
+		CHECK(mkfifo(path, 0600) == 0);
+	}
+}
+
+static void remove_css(void) {
+	static const char *const paths[] = {"gtk/T/gtk-3.0/gtk.css",
+		"gtk/T/gtk-3.0", "gtk/T", "gtk"};
+	for (int i = 0; i < 4; i++) {
+		char path[512];
+		snprintf(path, sizeof(path), "%s/%s", tmp, paths[i]);
+		remove(path);
+	}
+}
+
+/* A terminal's colours: the theme's, then its GTK theme's, then none. */
+static void test_terminal(void) {
+	fresh_copy();
+	write_css("/* @define-color theme_text_color #ff0000; */\n"
+		"@define-color ink #102030;\n@define-color theme_base_color @ink;\n"
+		"@define-color theme_text_color #abc;\n"
+		"@define-color theme_selected_bg_color @loop;\n"
+		"@define-color loop @loop;\n"
+		"@define-color theme_selected_fg_color shade(@ink, 1.2);\n");
+	write_conf("Gtk { Theme = \"T\" }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(terminal_is(t, THEME_TERMINAL_BACKGROUND, 0x10, 0x20, 0x30));
+	CHECK(terminal_is(t, THEME_TERMINAL_TEXT, 0xaa, 0xbb, 0xcc));
+	CHECK(!t->terminal.set[THEME_TERMINAL_SELECTION]);
+	CHECK(!t->terminal.set[THEME_TERMINAL_SELECTION_TEXT]);
+	CHECK(!t->terminal.set[THEME_TERMINAL_CURSOR]);
+	theme_destroy(t);
+	write_conf("Gtk { Theme = \"T\" }\n"
+		"Terminal { Background = \"#01020380\" Text = \"red\" "
+		"BackgroundTo = \"#000000\" Red = \"#c00000\" BrightWhite = \"#fefefe\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 3); /* and Text and BackgroundTo */
+	CHECK(terminal_is(t, THEME_TERMINAL_BACKGROUND, 1, 2, 3));
+	CHECK(fabs(t->terminal.colour[THEME_TERMINAL_BACKGROUND].a - 0.5) < 0.01);
+	CHECK(terminal_is(t, THEME_TERMINAL_TEXT, 0xaa, 0xbb, 0xcc));
+	CHECK(terminal_is(t, THEME_TERMINAL_BLACK + 1, 0xc0, 0, 0));
+	CHECK(terminal_is(t, THEME_TERMINAL_BLACK + 15, 0xfe, 0xfe, 0xfe));
+	CHECK(!t->terminal.set[THEME_TERMINAL_BLACK]);
+	theme_destroy(t);
+	/* A pipe must not hang the load. */
+	write_css(NULL);
+	write_conf("Gtk { Theme = \"T\" }\n");
+	t = load(tmp);
+	CHECK(!t->terminal.set[THEME_TERMINAL_BACKGROUND]);
+	theme_destroy(t);
+	remove_css();
+}
+
 static void test_title_colours(void) {
 	fresh_copy();
 	write_conf("Title { Focused = \"#ff0000\" }\n");
@@ -955,6 +1031,7 @@ int main(int argc, char *argv[]) {
 	test_variants();
 	test_title_colours();
 	test_gtk();
+	test_terminal();
 	test_template_blocks();
 	test_many_blocks();
 	test_bar();
