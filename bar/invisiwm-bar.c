@@ -51,6 +51,7 @@
 #include "icons.h"
 #include "start_menu.h"
 #include "status.h"
+#include "status_view.h"
 #include "theme.h"
 #include "tray.h"
 #include "invisiwm-glass-client-protocol.h"
@@ -114,7 +115,11 @@ struct workspace {
 	bool shown;
 };
 
-enum popup { POPUP_START, POPUP_PANEL, POPUP_CALENDAR };
+/* The last three in status_kind's order, from POPUP_STATUS on. */
+enum popup {
+	POPUP_START, POPUP_PANEL, POPUP_CALENDAR,
+	POPUP_STATUS,
+};
 
 static struct {
 	struct wl_display *display;
@@ -145,13 +150,16 @@ static struct {
 	char start_action[1024];
 	/* What a left click on each status icon does; "" nothing. */
 	char status_action[STATUS_KINDS][1024];
-	bool status_text;        /* the percent beside volume and battery */
+	/* What the last line of their panels and menus does; "" none. */
+	char status_settings[STATUS_KINDS][1024];
+	bool status_words[STATUS_KINDS];  /* the percent beside the icon */
 	double scrolled;         /* the wheel, not yet a step of the volume */
 	struct bar_items items;
 
 	struct start_menu menu;
 	struct bar_panel panel;
 	struct calendar calendar;
+	struct status_panel status;
 	char clock_action[1024];
 	struct icons *icons;     /* read when the menu first opens */
 	char icon_theme[256];
@@ -166,6 +174,7 @@ static struct {
 		struct zwlr_layer_surface_v1 *layer;
 		bool configured, redraw;
 		int height;          /* as configured */
+		int most;            /* the room there is beside the bar */
 		bool pointer, dragging;
 		double x, y;
 	} start;
@@ -482,15 +491,28 @@ static bool load_settings(void) {
 	copy(app.icon_theme, sizeof(app.icon_theme),
 		conf_get(&conf, "StartMenu", "IconTheme"), "");
 	static const char *const status_keys[STATUS_KINDS][2] = {
-		[STATUS_VOLUME] = {"VolumeAction", "Execute pavucontrol"},
-		[STATUS_NETWORK] = {"NetworkAction", "Execute nm-connection-editor"},
-		[STATUS_BATTERY] = {"BatteryAction", ""},
+		[STATUS_VOLUME] = {"VolumeAction", "ShowVolume"},
+		[STATUS_NETWORK] = {"NetworkAction", "ShowNetwork"},
+		[STATUS_BATTERY] = {"BatteryAction", "ShowBattery"},
+	};
+	static const char *const settings_keys[STATUS_KINDS][2] = {
+		[STATUS_VOLUME] = {"VolumeSettings", "Execute pavucontrol"},
+		[STATUS_NETWORK] = {"NetworkSettings",
+			"Execute nm-connection-editor"},
+		[STATUS_BATTERY] = {"BatterySettings", ""},
 	};
 	for (int k = 0; k < STATUS_KINDS; k++) {
 		copy(app.status_action[k], sizeof(app.status_action[k]),
 			conf_get(&conf, "Bar", status_keys[k][0]), status_keys[k][1]);
+		copy(app.status_settings[k], sizeof(app.status_settings[k]),
+			conf_get(&conf, "Bar", settings_keys[k][0]), settings_keys[k][1]);
 	}
-	app.status_text = yes(conf_get(&conf, "Bar", "StatusText"), false);
+	const char *text = conf_get(&conf, "Bar", "StatusText");
+	bool volume = text && strcasestr(text, "Volume");
+	bool battery = !text || strcasestr(text, "Battery");
+	bool named = !text || volume || battery;
+	app.status_words[STATUS_VOLUME] = named ? volume : yes(text, false);
+	app.status_words[STATUS_BATTERY] = named ? battery : yes(text, false);
 	tray_forget_icons();
 	icons_destroy(app.icons);
 	app.icons = NULL;
@@ -670,7 +692,7 @@ static int icon_size(const struct bar *bar, int size,
 static void status_words(enum status_kind kind, char *out, size_t size) {
 	int percent = status_percent(kind);
 	out[0] = '\0';
-	if (app.status_text && percent >= 0) {
+	if (app.status_words[kind] && percent >= 0) {
 		snprintf(out, size, "%d%%", percent);
 	}
 }
@@ -1338,6 +1360,7 @@ static void start_close(void) {
 	memset(&app.start, 0, sizeof(app.start));
 	app.on_shield = false;
 	app.repeat_key = 0;
+	status_view_close(&app.status);
 	app.menu.nshown = 0;
 	apps_finish(&app.menu.apps);
 }
@@ -1349,6 +1372,8 @@ static void paint_start(void *data, cairo_surface_t *s, int scale) {
 		bar_panel_paint(&app.panel, cr);
 	} else if (app.start.popup == POPUP_CALENDAR) {
 		calendar_paint(&app.calendar, cr);
+	} else if (app.start.popup >= POPUP_STATUS) {
+		status_panel_paint(&app.status, cr, scale);
 	} else {
 		start_menu_paint(&app.menu, cr, scale);
 	}
@@ -1363,17 +1388,29 @@ static void draw_start(void) {
 		calendar_layout(&app.calendar, app.theme);
 		present(app.start.surface, app.calendar.width, app.calendar.height,
 			app.start.output->scale, paint_start, NULL);
-	} else if (app.start.configured && app.start.popup == POPUP_PANEL) {
-		bar_panel_layout(&app.panel, app.theme);
-		if (app.panel.height != app.start.height) {
+	} else if (app.start.configured && (app.start.popup == POPUP_PANEL ||
+			app.start.popup >= POPUP_STATUS)) {
+		int w, h;
+		if (app.start.popup == POPUP_PANEL) {
+			bar_panel_layout(&app.panel, app.theme);
+			w = app.panel.width;
+			h = app.panel.height;
+		} else {
+			status_panel_layout(&app.status, app.theme);
+			w = app.status.width;
+			h = app.status.height;
+			if (app.start.most > 0 && h > app.start.most) {
+				h = app.start.most;   /* the rest is off the monitor */
+			}
+		}
+		if (h != app.start.height) {
 			/* Drawn once InvisiWM has made room. */
-			zwlr_layer_surface_v1_set_size(app.start.layer, app.panel.width,
-				app.panel.height);
+			zwlr_layer_surface_v1_set_size(app.start.layer, w, h);
 			wl_surface_commit(app.start.surface);
 			return;
 		}
-		present(app.start.surface, app.panel.width, app.panel.height,
-			app.start.output->scale, paint_start, NULL);
+		present(app.start.surface, w, h, app.start.output->scale, paint_start,
+			NULL);
 	} else if (app.start.configured) {
 		/* The scroll bar comes and goes with what is listed. */
 		start_menu_layout(m, app.theme, m->width, m->height);
@@ -1419,7 +1456,12 @@ static void start_create(int w, int h) {
 		calendar_layout(&app.calendar, t);
 		width = app.calendar.width;
 		height = app.calendar.height;
+	} else if (app.start.popup >= POPUP_STATUS) {
+		status_panel_layout(&app.status, t);
+		width = app.status.width;
+		height = app.status.height;
 	}
+	app.start.most = h - edge;
 	if (height > h - edge) {
 		height = h - edge;
 	}
@@ -1429,8 +1471,8 @@ static void start_create(int w, int h) {
 	}
 	int left = app.start.left < 0 ? (w - width) / 2 :
 		app.start.left;
-	if (app.start.popup == POPUP_CALENDAR && app.start.left >= 0) {
-		left -= width / 2;  /* its middle at the clock's */
+	if (app.start.popup >= POPUP_CALENDAR && app.start.left >= 0) {
+		left -= width / 2;  /* its middle at the clock's or the icon's */
 		int most = w - width - t->bar.padding.right;
 		left = left > most ? most : left;  /* in line with the bar's end */
 	}
@@ -1443,6 +1485,7 @@ static void start_create(int w, int h) {
 		app.start.surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
 		app.start.popup == POPUP_PANEL ? "invisiwm-bar-panel" :
 		app.start.popup == POPUP_CALENDAR ? "invisiwm-calendar" :
+		app.start.popup >= POPUP_STATUS ? "invisiwm-status" :
 		"invisiwm-start-menu");
 	struct zwlr_layer_surface_v1 *layer = app.start.layer;
 	zwlr_layer_surface_v1_add_listener(layer, &start_listener, NULL);
@@ -1476,6 +1519,24 @@ static const struct zwlr_layer_surface_v1_listener shield_listener = {
 	.closed = start_closed,
 };
 
+static bool is_status(enum item_kind kind) {
+	return kind == ITEM_VOLUME || kind == ITEM_NETWORK || kind == ITEM_BATTERY;
+}
+
+static cairo_surface_t *panel_icon(void *data, const char *const *names,
+		int px, bool *tint) {
+	(void)data;
+	return named_icon(names, app.theme->status_panel.icons, px, tint);
+}
+
+/* Something in the open status panel is no longer as it shows. */
+static void status_news(void) {
+	if (app.start.open && app.start.popup >= POPUP_STATUS) {
+		status_view_fill(&app.status);
+		app.start.redraw = true;
+	}
+}
+
 static void time_now(struct tm *tm) {
 	time_t now = time(NULL);
 	localtime_r(&now, tm);
@@ -1505,6 +1566,9 @@ static void start_toggle(struct output *o, enum popup popup, int left) {
 			app.start.left = h->x0;
 		} else if (popup == POPUP_CALENDAR && h->kind == ITEM_CLOCK) {
 			app.start.left = (h->x0 + h->x1) / 2;
+		} else if (popup >= POPUP_STATUS && is_status(h->kind) &&
+				status_of(h->kind) == (enum status_kind)(popup - POPUP_STATUS)) {
+			app.start.left = (h->x0 + h->x1) / 2;
 		}
 	}
 	if (popup == POPUP_PANEL) {
@@ -1514,6 +1578,11 @@ static void start_toggle(struct output *o, enum popup popup, int left) {
 		time_now(&now);
 		calendar_open(&app.calendar, &now);
 		arm_clock();  /* it may show seconds where the bar doesn't */
+	} else if (popup >= POPUP_STATUS) {
+		enum status_kind kind = (enum status_kind)(popup - POPUP_STATUS);
+		app.status.named_icon = panel_icon;
+		status_view_open(&app.status, kind, app.status_settings[kind],
+			status_news);
 	} else {
 		apps_load(&app.menu.apps);
 		prepare_icons();
@@ -1626,7 +1695,34 @@ static void panel_done(enum panel_result result) {
 	}
 }
 
+/* Something was done in a status panel. */
+static void status_done(struct status_event event) {
+	if (event.what == STATUS_SAME) {
+		return;
+	}
+	app.start.redraw = true;
+	const char *settings = app.status_settings[app.start.popup - POPUP_STATUS];
+	if (status_view_do(&app.status, event) && settings[0]) {
+		free(app.pending);
+		app.pending = strdup(settings);
+		start_close();
+	}
+}
+
 static void start_button(uint32_t button, bool pressed) {
+	if (app.start.popup >= POPUP_STATUS) {
+		if (button == BTN_LEFT && pressed) {
+			status_done(status_panel_press(&app.status, app.start.x,
+				app.start.y));
+		} else if (button == BTN_LEFT) {
+			status_panel_release(&app.status);
+			app.start.redraw = true;
+		} else if (button == BTN_MIDDLE && pressed &&
+				app.start.popup == POPUP_STATUS + STATUS_VOLUME) {
+			status_volume_mute();
+		}
+		return;
+	}
 	if (app.start.popup == POPUP_CALENDAR) {
 		if (button == BTN_LEFT && pressed &&
 				calendar_press(&app.calendar, app.start.x, app.start.y)) {
@@ -1679,6 +1775,8 @@ static void start_motion(double x, double y) {
 				calendar_hit(&app.calendar, x, y))) {
 			app.start.redraw = true;
 		}
+	} else if (app.start.popup >= POPUP_STATUS) {
+		status_done(status_panel_motion(&app.status, x, y));
 	} else if (app.start.dragging) {
 		start_menu_drag(&app.menu, y);
 		app.start.redraw = true;
@@ -1755,7 +1853,48 @@ static void calendar_sym(xkb_keysym_t sym) {
 	}
 }
 
+static void status_sym(xkb_keysym_t sym, const char *text) {
+	static const struct {
+		xkb_keysym_t sym;
+		enum status_key key;
+	} keys[] = {
+		{XKB_KEY_Up, STATUS_KEY_UP}, {XKB_KEY_KP_Up, STATUS_KEY_UP},
+		{XKB_KEY_ISO_Left_Tab, STATUS_KEY_UP},
+		{XKB_KEY_Down, STATUS_KEY_DOWN}, {XKB_KEY_KP_Down, STATUS_KEY_DOWN},
+		{XKB_KEY_Tab, STATUS_KEY_DOWN},
+		{XKB_KEY_Left, STATUS_KEY_LEFT}, {XKB_KEY_KP_Left, STATUS_KEY_LEFT},
+		{XKB_KEY_Right, STATUS_KEY_RIGHT},
+		{XKB_KEY_KP_Right, STATUS_KEY_RIGHT},
+		{XKB_KEY_Return, STATUS_KEY_ENTER},
+		{XKB_KEY_KP_Enter, STATUS_KEY_ENTER},
+		{XKB_KEY_BackSpace, STATUS_KEY_BACKSPACE},
+	};
+	if (sym == XKB_KEY_Escape) {
+		struct status_event e = status_panel_key(&app.status,
+			STATUS_KEY_ESCAPE);
+		if (e.what == STATUS_SAME) {
+			start_close();
+		} else {
+			status_done(e);
+		}
+		return;
+	}
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (keys[i].sym == sym) {
+			status_done(status_panel_key(&app.status, keys[i].key));
+			return;
+		}
+	}
+	if (text[0]) {
+		status_done(status_panel_type(&app.status, text));
+	}
+}
+
 static void start_sym(xkb_keysym_t sym, const char *text) {
+	if (app.start.popup >= POPUP_STATUS) {
+		status_sym(sym, text);
+		return;
+	}
 	if (app.start.popup == POPUP_PANEL) {
 		panel_sym(sym);
 		return;
@@ -2231,6 +2370,8 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 		} else if (app.start.popup == POPUP_CALENDAR) {
 			app.start.redraw = calendar_set_hover(&app.calendar,
 				(struct calendar_hit){0}) || app.start.redraw;
+		} else if (app.start.popup >= POPUP_STATUS) {
+			status_done(status_panel_leave(&app.status));
 		} else if (start_menu_set_hover(&app.menu, (struct start_hit){0})) {
 			app.start.redraw = true;
 		}
@@ -2247,6 +2388,14 @@ static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time,
 		set_hover(app.pointer_bar, hit_at(app.pointer_bar, app.pointer_x));
 	}
 }
+
+/* The actions that open their panels: on the bar clicked, not where the
+ * focus is. */
+static const char *const status_show[STATUS_KINDS] = {
+	[STATUS_VOLUME] = "ShowVolume",
+	[STATUS_NETWORK] = "ShowNetwork",
+	[STATUS_BATTERY] = "ShowBattery",
+};
 
 static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		uint32_t time, uint32_t button, uint32_t state) {
@@ -2270,6 +2419,17 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		if (h->generation == tray_generation()) {
 			tray_click(h->workspace, button == BTN_LEFT ? 1 :
 				button == BTN_MIDDLE ? 2 : button == BTN_RIGHT ? 3 : 0);
+		}
+		return;
+	}
+	if (button == BTN_RIGHT && h && is_status(h->kind)) {
+		char self[2048], menu[2200];
+		if (tray_self(self, sizeof(self))) {
+			snprintf(menu, sizeof(menu), "ShowPipeMenu %s --status-menu %s",
+				self, status_kind_name(status_of(h->kind)));
+			app.clicked = bar->output;   /* it leads to the settings too */
+			app.clicked_x = (int)app.pointer_x;
+			run_action(menu);
 		}
 		return;
 	}
@@ -2315,6 +2475,9 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		enum status_kind k = status_of(h->kind);
 		if (button == BTN_MIDDLE && k == STATUS_VOLUME) {
 			status_volume_mute();
+		} else if (button == BTN_LEFT && strcasecmp(app.status_action[k],
+				status_show[k]) == 0) {
+			start_toggle(bar->output, POPUP_STATUS + k, 0);
 		} else if (button == BTN_LEFT && app.status_action[k][0]) {
 			run_action(app.status_action[k]);
 		}
@@ -2344,6 +2507,10 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 				app.start.x, app.start.y));
 			app.start.redraw = true;
 		}
+	} else if (app.start.pointer && app.start.popup >= POPUP_STATUS &&
+			axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
+		status_done(status_panel_wheel(&app.status,
+			wl_fixed_to_double(value)));
 	} else if (app.start.pointer && app.start.popup == POPUP_START &&
 			axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
 		start_menu_wheel(&app.menu, app.start.x, app.start.y,
@@ -2573,6 +2740,12 @@ static bool read_watch(void) {
 			open_asked(line + 6, POPUP_PANEL);
 		} else if (strncmp(line, "calendar ", 9) == 0) {
 			open_asked(line + 9, POPUP_CALENDAR);
+		} else if (strncmp(line, "volume ", 7) == 0) {
+			open_asked(line + 7, POPUP_STATUS + STATUS_VOLUME);
+		} else if (strncmp(line, "network ", 8) == 0) {
+			open_asked(line + 8, POPUP_STATUS + STATUS_NETWORK);
+		} else if (strncmp(line, "battery ", 8) == 0) {
+			open_asked(line + 8, POPUP_STATUS + STATUS_BATTERY);
 		} else if (strcmp(line, "menu") == 0) {
 			start_close();
 		}
@@ -2607,7 +2780,7 @@ static int write_preview(cairo_surface_t *s, const char *file) {
 /* --preview: the bar with made-up windows, or with --preview-calendar the
  * calendar, or with --preview-start the start menu with the apps there are, as a PNG, for theme makers. */
 static int preview(const char *file, const char *theme_name, bool start,
-		bool panel, bool calendar) {
+		bool panel, bool calendar, enum status_kind status) {
 	char user[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
@@ -2630,6 +2803,18 @@ static int preview(const char *file, const char *theme_name, bool start,
 			c->width, c->height);
 		cairo_t *cr = cairo_create(s);
 		calendar_paint(c, cr);
+		cairo_destroy(cr);
+		return write_preview(s, file);
+	}
+	if (status < STATUS_KINDS) {
+		app.icons = icons_create(app.icon_theme);
+		app.status.named_icon = panel_icon;
+		status_view_sample(&app.status, status);
+		status_panel_layout(&app.status, app.theme);
+		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+			app.status.width, app.status.height);
+		cairo_t *cr = cairo_create(s);
+		status_panel_paint(&app.status, cr, 1);
 		cairo_destroy(cr);
 		return write_preview(s, file);
 	}
@@ -2691,6 +2876,11 @@ static void tray_changed(void) {
 	app.redraw = true;
 }
 
+static void status_changed(void) {
+	app.redraw = true;
+	status_news();
+}
+
 static void tray_menu(const char *bus, const char *path) {
 	char self[2048], action[3800];
 	if (!tray_self(self, sizeof(self)) ||
@@ -2741,20 +2931,35 @@ int main(int argc, char *argv[]) {
 	if (argc == 5 && strcmp(argv[1], "--tray-event") == 0) {
 		return tray_event_main(argv[2], argv[3], atoi(argv[4]));
 	}
+	if (argc == 3 && strcmp(argv[1], "--status-menu") == 0) {
+		enum status_kind kind = status_kind_of(argv[2]);
+		load_settings();
+		return status_menu_main(kind, kind < STATUS_KINDS ?
+			app.status_settings[kind] : "");
+	}
+	if (argc == 4 && strcmp(argv[1], "--status-do") == 0) {
+		return status_do_main(argv[2], argv[3]);
+	}
+	/* --preview-volume, --preview-network and --preview-battery */
+	enum status_kind status = argc > 1 && strncmp(argv[1], "--preview-",
+		10) == 0 ? status_kind_of(argv[1] + 10) : STATUS_KINDS;
 	bool start = argc > 1 && strcmp(argv[1], "--preview-start") == 0;
 	bool panel = argc > 1 && strcmp(argv[1], "--preview-panel") == 0;
 	if (argc >= 3 && argc <= 4 &&
-			(start || panel || calendar || strcmp(argv[1], "--preview") == 0)) {
+			(start || panel || calendar || status < STATUS_KINDS || strcmp(argv[1], "--preview") == 0)) {
 		load_settings();  /* the Items and Clock; Enabled doesn't matter */
 		return preview(argv[2], argc == 4 ? argv[3] : NULL, start, panel,
-			calendar);
+			calendar, status);
 	}
 	if (argc > 1) {
 		fprintf(stderr, "Usage: %s [--preview|--preview-start|--preview-panel|"
-			"--preview-calendar FILE.png [THEME]]\n"
-			"       %s --tray-menu BUS PATH [ID] | --tray-event BUS PATH ID\n"
+			"--preview-calendar|\n"
+			"           --preview-volume|--preview-network|--preview-battery "
+			"FILE.png [THEME]]\n"
+			"       %s --tray-menu BUS PATH [ID] | --tray-event BUS PATH ID |\n"
+			"           --status-menu KIND | --status-do WHAT ARG\n"
 			"Settings: ~/.config/invisiwm/bar.conf; the look: the theme's "
-			"Bar, StartMenu, Calendar and BarPanel blocks.\n", argv[0], argv[0]);
+			"Bar, StartMenu, Calendar, StatusPanel and BarPanel blocks.\n", argv[0], argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
 	}
@@ -2793,7 +2998,7 @@ int main(int argc, char *argv[]) {
 	signal(SIGPIPE, SIG_IGN);
 	g_main_context_acquire(g_main_context_default());
 	tray_start(&(struct tray_callbacks){tray_changed, tray_menu});
-	status_start(tray_changed);
+	status_start(status_changed);
 
 	app.running = true;
 	while (app.running) {

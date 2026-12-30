@@ -376,7 +376,7 @@ the current theme in the Themes menu, ends in `Mark`.
 | `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the title, tinted with its text colour |
 | `Menu.Heading` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | no box, the item's padding, the menu's font, `Menu.Separator`'s text |
 | `Menu.Note` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | no box, the item's padding and text, half as strong |
-| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | nothing drawn, only a gap: 2 px high, padding `6 4 6 4`, text as the title's |
+| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | nothing drawn, only a gap: 2 px high, padding `6 1 6 1`, text as the title's |
 
 - `Arrow` and `Mark` are text, up to 32 bytes each, so any character in the menu font works
   (`›`, `→`, `»`).
@@ -390,8 +390,12 @@ the current theme in the Themes menu, ends in `Mark`.
   least `IconSize` high. `IconSize = "0"` draws no icons.
 - A separator with no label is only a gap: its box is `Height` high, sits
   inside `Padding`, and is empty. For something in it, give it a `Picture`
-  or a `Background`; the start menu, the calendar and the bar then have it
-  too (the bar not a `Picture`).
+  or a `Background`; the start menu, the calendar, the status panels and the
+  bar then have it too (the bar not a `Picture`). The size of the gap is
+  `Height` and the top and bottom of `Padding`, 4 px in all if you say
+  nothing. Set here, it holds for the start menu, the calendar and the status
+  panels too, unless their own `Separator` says otherwise; the bar's gap is
+  `Bar.Separator`'s `Width` and the sides of its `Padding`.
 
 A menu too tall for the screen shows the lines that fit. The arrow keys and
 the mouse wheel scroll it.
@@ -469,7 +473,7 @@ number if the user gave it none.
 | `Bar.Clock` | `Font`, `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Tray`, each app's icon | `IconSize` (0: 16, or less if the bar is lower), `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Status`, the network, volume and battery icons | `Icons`, `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
-| `Bar.Separator`, between the tray and the clock | `Width` (0: none), `Padding` | a gap 2 px wide, in `Menu.Separator`'s colours if it has any; none if `Bar.Clock` has a box |
+| `Bar.Separator`, between the tray and the clock | `Width` (0: none), `Padding` | a gap 2 px wide, `Padding` `0 4 0 4`, beside the bar's own `Spacing`; in `Menu.Separator`'s colours if it has any; none if `Bar.Clock` has a box |
 | `Bar.Workspace.Current`, `Bar.Task.Focused` | `Text` | `Menu.Selected` |
 | `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`, `Bar.Tray.Hover`, `Bar.Status.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
 | `Bar.Task.Iconified` | `Text` | `Bar.Task`, text half as strong |
@@ -595,6 +599,42 @@ block takes the usual look keys.
 | `Hover` in `Date`, `Title`, `Button`, `Day` and each kind of day | `Text` | the block it is in, tinted |
 
 `invisiwm-bar --preview-calendar calendar.png THEME` draws it into a PNG.
+
+### StatusPanel
+
+What a click on the volume, network or battery icon opens. All three are made
+of the same parts: a title with a few words at its right, a slider with a
+button beside it (the volume, and mute), lines to choose from (outputs and
+networks), and a line to type a password in. The battery's charge is drawn as
+the slider with no knob. Every block takes the usual look keys.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `StatusPanel` | `Width` (300), `Padding`, `Spacing` (2, between lines), `Font`, `Icons`, `IconSize` (16; 0: no icons) | `Menu`, with a padding of at least 10 and round corners |
+| `StatusPanel.Title` | `Padding`, `Font`, `Text` | no box, `Menu.Title`'s font and text |
+| `StatusPanel.Heading` | `Padding`, `Text` | no box, `Menu.Separator`'s text |
+| `StatusPanel.Note`, a line that only says something | `Padding`, `Text` | no box, `Menu.Item`'s text, fainter |
+| `StatusPanel.Separator`, a gap | `Height` (0: none), `Padding` | `Menu.Separator` |
+| `StatusPanel.Item` | `Padding`, `Text` | `Menu.Item` |
+| `StatusPanel.Item.Current`, the output or network in use | `Text` | `Menu.Selected` |
+| `StatusPanel.Button`, the speaker that mutes | `Padding`, `Text` | no box |
+| `StatusPanel.Track`, the slider's groove | `Height` (6) | `Menu.Item`'s text colour, faint |
+| `StatusPanel.Fill`, as much of it as is on | | `Menu.Selected`'s `Background`; the text colour if that is a `Picture` or hardly shows |
+| `StatusPanel.Fill.Muted` | | the text colour, faint |
+| `StatusPanel.Knob` | `Width`, `Height` (14; `Width` 0: none) | a disc in the text colour |
+| `StatusPanel.Input`, the password | `Padding`, `Text`, `Cursor` | `Dialog.Input` |
+| `Hover` in `Item`, `Item.Current`, `Button`, `Track`, `Fill` and `Knob`: under the pointer, or chosen with the keys | `Text` | the block it is in, tinted |
+
+A `Fill` is drawn along the whole groove and shown up to the knob, so a
+`Picture` or a gradient in it is uncovered as the volume rises. `Icons` is a
+folder of pictures as `Bar.Status`'s is, and is that one if left out; besides
+those names the panels look for `audio-speakers-symbolic`,
+`audio-headphones-symbolic`, `video-display-symbolic`,
+`network-wireless-symbolic` and `preferences-system-symbolic`.
+
+`invisiwm-bar --preview-volume volume.png THEME` draws one into a PNG, and so
+do `--preview-network` and `--preview-battery`. The menus that a right click on
+the icons opens are drawn from the `Menu` blocks.
 
 ### BarPanel
 

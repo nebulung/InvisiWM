@@ -134,6 +134,16 @@ static void test_status(void) {
 	CHECK(status_parse_volume("Volume: 0 /   0% / -inf dB") == 0);
 	CHECK(status_parse_volume("Connection failure") == -1);
 	CHECK(status_parse_volume(NULL) == -1);
+	struct status_sink sinks[2];
+	const char *list = "Sink #1\n\tState: RUNNING\n\tName: a.one\n"
+		"\tDescription: First: one\n\tMute: no\n\nSink #2\n\tName: b\n"
+		"\tProperties:\n\t\tName: not this\nSink #3\n\tName: c\n";
+	CHECK(status_parse_sinks(list, "b", sinks, 2) == 2);
+	CHECK(strcmp(sinks[0].name, "a.one") == 0 && !sinks[0].current &&
+		strcmp(sinks[0].label, "First: one") == 0);
+	CHECK(strcmp(sinks[1].name, "b") == 0 && sinks[1].current &&
+		strcmp(sinks[1].label, "b") == 0);
+	CHECK(status_parse_sinks(NULL, NULL, sinks, 2) == 0);
 	status_volume_names(40, false, n);
 	CHECK(strcmp(n[0], "audio-volume-medium-symbolic") == 0);
 	status_volume_names(80, true, n);

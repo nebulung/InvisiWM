@@ -37,7 +37,8 @@ static bool has_namespace(const struct layer_surface *ls, const char *name) {
 static bool is_bar_popup(const struct layer_surface *ls) {
 	return has_namespace(ls, "invisiwm-start-menu") ||
 		has_namespace(ls, "invisiwm-bar-panel") ||
-		has_namespace(ls, "invisiwm-calendar");
+		has_namespace(ls, "invisiwm-calendar") ||
+		has_namespace(ls, "invisiwm-status");
 }
 
 static struct invisiwm_output *find_output(struct invisiwm_server *server,

@@ -65,6 +65,8 @@ char *tray_menu_text(GVariant *layout, const char *self, const char *bus,
 /* invisiwm-bar --tray-menu BUS PATH [ID] and --tray-event BUS PATH ID. */
 int tray_menu_main(const char *bus, const char *path, int id);
 int tray_event_main(const char *bus, const char *path, int id);
+/* text as a quoted word of a pipe menu. */
+void tray_quote(GString *s, const char *text);
 /* This program's path, quoted for the shell, into out; false if it can't
  * be. */
 bool tray_self(char *out, size_t size);

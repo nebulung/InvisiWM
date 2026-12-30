@@ -240,7 +240,7 @@ static void set_builtin_menu(struct theme *t) {
 	t->menu.title_padding = (struct theme_box){12, 4, 12, 4};
 	t->menu.separator.look = (struct theme_look){0};  /* a gap, no line */
 	t->menu.separator.text = t->menu.title.text;
-	t->menu.separator_padding = (struct theme_box){6, 4, 6, 4};
+	t->menu.separator_padding = (struct theme_box){6, 1, 6, 1};
 	t->menu.separator_height = 2;
 	set_builtin_dialog(t);
 }
@@ -332,6 +332,7 @@ static void load_bar_panel(struct loader *ld, struct theme *t);
 static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
 static void load_calendar(struct loader *ld, struct theme *t);
+static void load_status_panel(struct loader *ld, struct theme *t);
 
 struct theme *theme_builtin(void) {
 	struct theme *t = calloc(1, sizeof(*t));
@@ -351,6 +352,7 @@ struct theme *theme_builtin(void) {
 	load_start_menu(NULL, t);
 	load_bar_panel(NULL, t);
 	load_calendar(NULL, t);
+	load_status_panel(NULL, t);
 	return t;
 }
 
@@ -384,6 +386,25 @@ void theme_destroy(struct theme *t) {
 		&t->start_menu.category_selected_hover.look,
 		&t->start_menu.app_selected_hover.look,
 		&t->start_menu.thumb_hover.look,
+		&t->status_panel.look,
+		&t->status_panel.separator,
+		&t->status_panel.title.look,
+		&t->status_panel.heading.look,
+		&t->status_panel.note.look,
+		&t->status_panel.item.look,
+		&t->status_panel.item_hover.look,
+		&t->status_panel.current.look,
+		&t->status_panel.current_hover.look,
+		&t->status_panel.button.look,
+		&t->status_panel.button_hover.look,
+		&t->status_panel.input.look,
+		&t->status_panel.track.look,
+		&t->status_panel.track_hover.look,
+		&t->status_panel.fill.look,
+		&t->status_panel.fill_hover.look,
+		&t->status_panel.fill_muted.look,
+		&t->status_panel.knob.look,
+		&t->status_panel.knob_hover.look,
 		&t->bar_panel.look, &t->bar_panel.title.look,
 		&t->bar_panel.heading.look, &t->bar_panel.item.look,
 		&t->bar_panel.item_hover.look, &t->bar_panel.item_selected.look,
@@ -424,6 +445,9 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.heading_font);
 	free(t->bar_panel.font);
 	free(t->bar_panel.title_font);
+	free(t->status_panel.font);
+	free(t->status_panel.title_font);
+	free(t->status_panel.icons);
 	free(t->bar_panel.earlier);
 	free(t->bar_panel.later);
 	free(t->bar_panel.remove);
@@ -1013,6 +1037,44 @@ static const char *const known_keys[][16] = {
 	{"Calendar.Day.Selected", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Calendar.Day.Selected.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel", "Picture", "Slice", "Fill",
+		"Padding", "Spacing", "Width", "Font", "Icons", "IconSize", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Separator", "Picture", "Slice", "Fill",
+		"Padding", "Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Title", "Picture", "Slice", "Fill",
+		"Padding", "Font", "Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Heading", "Picture", "Slice", "Fill",
+		"Padding", "Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Note", "Picture", "Slice", "Fill",
+		"Padding", "Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Item", "Picture", "Slice", "Fill",
+		"Padding", "Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Button", "Picture", "Slice", "Fill",
+		"Padding", "Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Item.Hover", "Picture", "Slice", "Fill",
+		"Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Item.Current", "Picture", "Slice", "Fill",
+		"Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Item.Current.Hover", "Picture", "Slice", "Fill",
+		"Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Button.Hover", "Picture", "Slice", "Fill",
+		"Text", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Input", "Picture", "Slice", "Fill",
+		"Padding", "Text", "Cursor", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Track", "Picture", "Slice", "Fill",
+		"Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Track.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Fill", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Fill.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Fill.Muted", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Knob", "Picture", "Slice", "Fill",
+		"Width", "Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StatusPanel.Knob.Hover", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"BarPanel", "Picture", "Slice", "Fill", "Padding", "Spacing",
 		"Width", "Font",
@@ -1742,6 +1804,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_start_menu(&ld, t);
 	load_bar_panel(&ld, t);
 	load_calendar(&ld, t);
+	load_status_panel(&ld, t);
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
@@ -1911,7 +1974,7 @@ static void load_bar(struct loader *ld, struct theme *t) {
 	bool boxed = clock->picture || clock->background.a > 0 ||
 		clock->background_to.a > 0 || clock->border_width > 0;
 	t->bar.separator_width = boxed ? 0 : 2;
-	t->bar.separator_padding = (struct theme_box){4, 4, 4, 4};
+	t->bar.separator_padding = (struct theme_box){0, 4, 0, 4};
 	if (ld && conf_has_section(ld->conf, "Bar.Separator")) {
 		t->bar.separator_width = 2;
 		get_look(ld, "Bar.Separator", &t->bar.separator);
@@ -2473,4 +2536,129 @@ static void load_calendar(struct loader *ld, struct theme *t) {
 	base.look.radius = 6;
 	get_with_hover(ld, "Calendar.Day.Selected", true, &base,
 		&t->calendar.selected, &t->calendar.selected_hover);
+}
+
+/* A part of a slider: drawn in code with round ends unless the theme has it. */
+static struct theme_bar_item slider_part(struct theme_colour colour,
+		int radius) {
+	struct theme_bar_item part = {.text = colour};
+	part.look.background = colour;
+	part.look.radius = radius;
+	return part;
+}
+
+/* After load_menu, load_dialog and load_bar. ld is NULL for the built-in
+ * theme. Left out, it is drawn as the start menu is: the menus' colours,
+ * with room around things and round corners. */
+static void load_status_panel(struct loader *ld, struct theme *t) {
+	t->status_panel.font = ld ? get_font(ld, "StatusPanel", t->menu.font) :
+		strdup(t->menu.font);
+	t->status_panel.title_font = ld ? get_font(ld, "StatusPanel.Title",
+		t->menu.title_font) : strdup(t->menu.title_font);
+	t->status_panel.icons = get_icons(ld, "StatusPanel");
+	if (!t->status_panel.icons && t->bar.status_icons) {
+		t->status_panel.icons = strdup(t->bar.status_icons);
+	}
+	t->status_panel.padding = t->menu.padding;
+	widen_box(&t->status_panel.padding, 10, 10);
+	t->status_panel.width = 300;
+	t->status_panel.spacing = 2;
+	t->status_panel.icon_size = 16;
+	t->status_panel.separator_padding = t->menu.separator_padding;
+	t->status_panel.separator_height = t->menu.separator_height;
+	t->status_panel.track_height = 6;
+	t->status_panel.knob_width = t->status_panel.knob_height = 14;
+	if (ld && conf_has_section(ld->conf, "StatusPanel")) {
+		get_look(ld, "StatusPanel", &t->status_panel.look);
+	} else {
+		t->status_panel.look = rounded(share_look(&t->menu.look), 10);
+	}
+	if (ld && conf_has_section(ld->conf, "StatusPanel.Separator")) {
+		get_look(ld, "StatusPanel.Separator", &t->status_panel.separator);
+	} else {
+		t->status_panel.separator = share_look(&t->menu.separator.look);
+	}
+	if (ld) {
+		get_box(ld, "StatusPanel", "Padding", &t->status_panel.padding,
+			THEME_MAX_THICK);
+		get_ints(ld, "StatusPanel", "Width", &t->status_panel.width, 1, 160,
+			THEME_MAX_LENGTH);
+		get_ints(ld, "StatusPanel", "Spacing", &t->status_panel.spacing, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "StatusPanel", "IconSize", &t->status_panel.icon_size, 1,
+			0, 256);
+		get_box(ld, "StatusPanel.Separator", "Padding",
+			&t->status_panel.separator_padding, THEME_MAX_THICK);
+		get_ints(ld, "StatusPanel.Separator", "Height",
+			&t->status_panel.separator_height, 1, 0, 64);
+		get_ints(ld, "StatusPanel.Track", "Height",
+			&t->status_panel.track_height, 1, 1, 128);
+		get_ints(ld, "StatusPanel.Knob", "Width",
+			&t->status_panel.knob_width, 1, 0, 128);
+		get_ints(ld, "StatusPanel.Knob", "Height",
+			&t->status_panel.knob_height, 1, 0, 128);
+	}
+	struct theme_box pad = t->menu.item_padding;
+	widen_box(&pad, 10, 5);
+	struct theme_bar_item base = {{0}, pad, t->menu.title.text, false};
+	get_bar_item(ld, "StatusPanel.Title", false, &base,
+		&t->status_panel.title);
+	base.text = t->menu.separator.text;
+	get_bar_item(ld, "StatusPanel.Heading", false, &base,
+		&t->status_panel.heading);
+	base.text = t->menu.item.text;
+	base.text.a *= 0.6;
+	get_bar_item(ld, "StatusPanel.Note", false, &base, &t->status_panel.note);
+	base = (struct theme_bar_item){rounded(t->menu.item.look, 6), pad,
+		t->menu.item.text, false};
+	get_with_hover(ld, "StatusPanel.Item", false, &base,
+		&t->status_panel.item, &t->status_panel.item_hover);
+	base = (struct theme_bar_item){rounded(t->menu.selected.look, 6),
+		t->status_panel.item.padding, t->menu.selected.text, false};
+	get_with_hover(ld, "StatusPanel.Item.Current", true, &base,
+		&t->status_panel.current, &t->status_panel.current_hover);
+	base = (struct theme_bar_item){{0}, {6, 5, 6, 5}, t->menu.item.text,
+		false};
+	base.look.radius = 6;
+	get_with_hover(ld, "StatusPanel.Button", false, &base,
+		&t->status_panel.button, &t->status_panel.button_hover);
+	base = (struct theme_bar_item){rounded(t->dialog.input.look, 6),
+		t->dialog.input_padding, t->dialog.input.text, false};
+	widen_box(&base.padding, 10, 6);
+	get_bar_item(ld, "StatusPanel.Input", false, &base,
+		&t->status_panel.input);
+	t->status_panel.cursor = t->status_panel.input.text;
+	if (ld) {
+		get_colour(ld, "StatusPanel.Input", "Cursor",
+			&t->status_panel.cursor);
+	}
+	/* The slider: the chosen line's colour over a faint groove, if that
+	 * colour is one that shows. */
+	const struct theme_colour text = t->menu.item.text;
+	int round = t->status_panel.track_height / 2;
+	struct theme_colour colour = text;
+	colour.a *= 0.2;
+	base = slider_part(colour, round);
+	base.text = text;
+	get_with_hover(ld, "StatusPanel.Track", true, &base,
+		&t->status_panel.track, &t->status_panel.track_hover);
+	colour = t->menu.selected.look.background;
+	if (t->menu.selected.look.picture || colour.a < 0.5) {
+		colour = text;
+		colour.a *= 0.7;
+	}
+	base = slider_part(colour, round);
+	base.text = text;
+	get_with_hover(ld, "StatusPanel.Fill", true, &base,
+		&t->status_panel.fill, &t->status_panel.fill_hover);
+	base = slider_part(text, round);
+	base.look.background.a *= 0.3;
+	get_bar_item(ld, "StatusPanel.Fill.Muted", true, &base,
+		&t->status_panel.fill_muted);
+	base = slider_part(text, t->status_panel.knob_height / 2);
+	/* Hover's tint is drawn in the text's colour, which would not show. */
+	base.text = t->menu.selected.look.background;
+	base.text.a = 1;
+	get_with_hover(ld, "StatusPanel.Knob", true, &base,
+		&t->status_panel.knob, &t->status_panel.knob_hover);
 }

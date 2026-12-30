@@ -375,6 +375,10 @@ static void test_menu(void) {
 			seps[i]->bevel == THEME_BEVEL_NONE && !seps[i]->picture);
 	}
 	CHECK(t->bar.separator_width == 2);
+	/* And a small one: Stitch found 10 px too wide. */
+	CHECK(t->menu.separator_padding.top + t->menu.separator_height +
+		t->menu.separator_padding.bottom == 4 &&
+		t->bar.separator_padding.left + t->bar.separator_padding.right == 0);
 	theme_destroy(t);
 
 	/* A block that only moves it leaves it empty; a boxed clock has none
@@ -879,6 +883,38 @@ static void test_start_menu(void) {
 	t = load(tmp);
 	CHECK(t->start_menu.look.background.b == 1 &&
 		t->start_menu.columns == 1);
+	theme_destroy(t);
+
+	/* The status panels: blocks of their own, then the menu's look. */
+	write_conf("StatusPanel { Width = \"400\"  Background = \"#ff0000\"\n"
+		"  Item { Current { Background = \"#00ff00\" Hover { Text = "
+		"\"#0000ff\" } } }\n"
+		"  Track { Height = \"10\" }  Fill { Background = \"#0000ff\" }\n"
+		"  Knob { Width = \"0\" }  Input { Cursor = \"#00ff00\" }\n"
+		"  Separator { Height = \"9\"  Padding = \"1 2 3 4\" } }\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->status_panel.width == 400 &&
+		t->status_panel.look.background.r == 1 &&
+		t->status_panel.current.look.background.g == 1 &&
+		!t->status_panel.current_hover.tint &&
+		t->status_panel.current_hover.text.b == 1 &&
+		t->status_panel.item_hover.tint);
+	CHECK(t->status_panel.track_height == 10 &&
+		t->status_panel.fill.look.background.b == 1 &&
+		t->status_panel.knob_width == 0 && t->status_panel.cursor.g == 1);
+	CHECK(t->status_panel.separator_height == 9 &&
+		t->status_panel.separator_padding.bottom == 4 &&
+		t->start_menu.separator_height == 2);
+	theme_destroy(t);
+	write_conf("Menu { Background = \"#0000ff\"\n"
+		"  Selected { Background = \"#00ff00\" }\n"
+		"  Separator { Height = \"7\" } }\n");
+	t = load(tmp);
+	CHECK(t->status_panel.look.background.b == 1 &&
+		t->status_panel.current.look.background.g == 1 &&
+		t->status_panel.fill.look.background.g == 1 &&
+		t->status_panel.separator_height == 7);
 	theme_destroy(t);
 
 	struct theme *b = theme_builtin();

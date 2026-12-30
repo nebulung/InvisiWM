@@ -3,6 +3,7 @@
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <dirent.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +34,16 @@ static struct {
 	GSubprocess *subscribe;
 	GDataInputStream *events;
 	bool muted, reading, read_again;
+	bool setting;            /* a pactl that sets the volume is running */
+	int want;                /* the volume to set after it, or -1 */
 	guint retry;
+	bool sinks_watch, sinks_reading, sinks_again;
+	struct status_sink sinks[STATUS_SINKS];
+	int nsinks;
+	char *sinks_current;
+	/* Battery */
+	bool charging;
+	int minutes;
 	/* Network */
 	GDBusConnection *system;
 	bool nm;
@@ -189,9 +199,20 @@ static void let_go(GObject *source, GAsyncResult *res, gpointer data) {
 	g_object_unref(source);
 }
 
+/* A program, its output for reading or for nobody. In English: pactl says
+ * "yes" and "Name:" in the user's language otherwise. */
+static GSubprocess *run(const char *const *argv, bool read) {
+	GSubprocessLauncher *l = g_subprocess_launcher_new((read ?
+		G_SUBPROCESS_FLAGS_STDOUT_PIPE : G_SUBPROCESS_FLAGS_STDOUT_SILENCE) |
+		G_SUBPROCESS_FLAGS_STDERR_SILENCE);
+	g_subprocess_launcher_setenv(l, "LC_ALL", "C.UTF-8", true);
+	GSubprocess *p = g_subprocess_launcher_spawnv(l, argv, NULL);
+	g_object_unref(l);
+	return p;
+}
+
 static void run_quietly(const char *const *argv) {
-	GSubprocess *p = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_SILENCE |
-		G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
+	GSubprocess *p = run(argv, false);
 	if (p) {
 		/* Kept until it ends, then let go. */
 		g_subprocess_wait_async(p, NULL, let_go,
@@ -200,6 +221,7 @@ static void run_quietly(const char *const *argv) {
 }
 
 static void volume_read(void);
+static void sinks_read(void);
 
 static void got_mute(GObject *source, GAsyncResult *res, gpointer data) {
 	(void)data;
@@ -233,10 +255,11 @@ static void got_volume(GObject *source, GAsyncResult *res, gpointer data) {
 	struct state *s = &st.s[STATUS_VOLUME];
 	bool was = s->present;
 	s->present = percent >= 0;
-	s->percent = percent;
-	GSubprocess *p = s->present ? g_subprocess_new(
-		G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
-		NULL, "pactl", "get-sink-mute", "@DEFAULT_SINK@", NULL) : NULL;
+	if (!st.setting) {   /* else it is old news: read again after that */
+		s->percent = percent;
+	}
+	const char *argv[] = {"pactl", "get-sink-mute", "@DEFAULT_SINK@", NULL};
+	GSubprocess *p = s->present ? run(argv, true) : NULL;
 	if (p) {
 		g_subprocess_communicate_utf8_async(p, NULL, NULL, got_mute, NULL);
 		return;
@@ -252,14 +275,123 @@ static void volume_read(void) {
 		st.read_again = true;
 		return;
 	}
-	GSubprocess *p = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE |
-		G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "pactl", "get-sink-volume",
-		"@DEFAULT_SINK@", NULL);
+	const char *argv[] = {"pactl", "get-sink-volume", "@DEFAULT_SINK@", NULL};
+	GSubprocess *p = run(argv, true);
 	if (!p) {
 		return;
 	}
 	st.reading = true;
 	g_subprocess_communicate_utf8_async(p, NULL, NULL, got_volume, NULL);
+}
+
+/* ---- Outputs ------------------------------------------------------------ */
+
+int status_parse_sinks(const char *out, const char *current,
+		struct status_sink *sinks, int max) {
+	int n = 0;
+	struct status_sink *s = NULL;
+	for (const char *line = out; line && *line; ) {
+		const char *end = strchrnul(line, '\n');
+		int len = (int)(end - line);
+		if (strncmp(line, "Sink #", 6) == 0) {
+			s = n < max ? &sinks[n++] : NULL;
+			if (s) {
+				*s = (struct status_sink){0};
+			}
+		} else if (s && !s->name[0] && strncmp(line, "\tName: ", 7) == 0) {
+			snprintf(s->name, sizeof(s->name), "%.*s", len - 7, line + 7);
+			s->current = current && strcmp(s->name, current) == 0;
+		} else if (s && !s->label[0] &&
+				strncmp(line, "\tDescription: ", 14) == 0) {
+			snprintf(s->label, sizeof(s->label), "%.*s", len - 14, line + 14);
+		}
+		line = *end ? end + 1 : end;
+	}
+	for (int i = 0; i < n; i++) {
+		if (!sinks[i].label[0]) {
+			snprintf(sinks[i].label, sizeof(sinks[i].label), "%.*s",
+				(int)sizeof(sinks[i].label) - 1, sinks[i].name);
+		}
+	}
+	return n;
+}
+
+static void sinks_read(void);
+
+static void sinks_done(void) {
+	st.sinks_reading = false;
+	if (st.sinks_again) {
+		st.sinks_again = false;
+		sinks_read();
+	}
+}
+
+static void got_sinks(GObject *source, GAsyncResult *res, gpointer data) {
+	(void)data;
+	char *out = NULL;
+	if (g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), res, &out,
+			NULL, NULL)) {
+		st.nsinks = status_parse_sinks(out, st.sinks_current, st.sinks,
+			STATUS_SINKS);
+	}
+	g_free(out);
+	g_object_unref(source);
+	sinks_done();
+	changed();
+}
+
+static void got_current(GObject *source, GAsyncResult *res, gpointer data) {
+	(void)data;
+	char *out = NULL;
+	g_clear_pointer(&st.sinks_current, g_free);
+	if (g_subprocess_communicate_utf8_finish(G_SUBPROCESS(source), res, &out,
+			NULL, NULL) && out) {
+		st.sinks_current = g_strdup(g_strchomp(out));
+	}
+	g_free(out);
+	g_object_unref(source);
+	const char *argv[] = {"pactl", "list", "sinks", NULL};
+	GSubprocess *p = run(argv, true);
+	if (p) {
+		g_subprocess_communicate_utf8_async(p, NULL, NULL, got_sinks, NULL);
+	} else {
+		sinks_done();
+	}
+}
+
+static void sinks_read(void) {
+	if (!st.sinks_watch) {
+		return;
+	}
+	if (st.sinks_reading) {
+		st.sinks_again = true;
+		return;
+	}
+	const char *argv[] = {"pactl", "get-default-sink", NULL};
+	GSubprocess *p = run(argv, true);
+	if (p) {
+		st.sinks_reading = true;
+		g_subprocess_communicate_utf8_async(p, NULL, NULL, got_current, NULL);
+	}
+}
+
+void status_sinks_watch(bool on) {
+	st.sinks_watch = on;
+	sinks_read();
+}
+
+int status_sinks(const struct status_sink **sinks) {
+	*sinks = st.sinks;
+	return st.nsinks;
+}
+
+void status_sink_use(const char *name) {
+	const char *argv[] = {"pactl", "set-default-sink", name, NULL};
+	run_quietly(argv);
+	for (int i = 0; i < st.nsinks; i++) {
+		st.sinks[i].current = strcmp(st.sinks[i].name, name) == 0;
+	}
+	changed();
 }
 
 static void subscribe_start(void);
@@ -302,6 +434,7 @@ static void got_event(GObject *source, GAsyncResult *res, gpointer data) {
 	}
 	if (strstr(line, "sink") || strstr(line, "server")) {
 		volume_read();
+		sinks_read();
 	}
 	g_free(line);
 	g_data_input_stream_read_line_async(st.events, G_PRIORITY_DEFAULT, NULL,
@@ -309,8 +442,8 @@ static void got_event(GObject *source, GAsyncResult *res, gpointer data) {
 }
 
 static void subscribe_start(void) {
-	st.subscribe = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE |
-		G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "pactl", "subscribe", NULL);
+	const char *argv[] = {"pactl", "subscribe", NULL};
+	st.subscribe = run(argv, true);
 	if (!st.subscribe) {
 		subscribe_stop();
 		return;
@@ -322,31 +455,70 @@ static void subscribe_start(void) {
 	volume_read();
 }
 
-void status_volume_step(int delta) {
-	struct state *s = &st.s[STATUS_VOLUME];
-	if (!s->present) {
+static void volume_apply(int percent);
+
+static void volume_applied(GObject *source, GAsyncResult *res,
+		gpointer data) {
+	(void)res;
+	(void)data;
+	g_object_unref(source);
+	st.setting = false;
+	int want = st.want;
+	st.want = -1;
+	if (want >= 0) {
+		volume_apply(want);
+	} else {
+		volume_read();   /* what it really came to */
+	}
+}
+
+static void volume_apply(int percent) {
+	if (st.setting) {
+		st.want = percent;
 		return;
 	}
-	int v = s->percent + delta;
-	v = v < 0 ? 0 : v > 100 ? 100 : v;
 	char arg[16];
-	snprintf(arg, sizeof(arg), "%d%%", v);
+	snprintf(arg, sizeof(arg), "%d%%", percent);
 	const char *argv[] = {"pactl", "set-sink-volume", "@DEFAULT_SINK@", arg,
 		NULL};
-	run_quietly(argv);
-	s->percent = v;   /* shown now; pactl's event confirms it */
+	GSubprocess *p = run(argv, false);
+	if (p) {
+		st.setting = true;
+		g_subprocess_wait_async(p, NULL, volume_applied, NULL);
+	}
+}
+
+void status_volume_set(int percent) {
+	struct state *s = &st.s[STATUS_VOLUME];
+	percent = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+	if (!s->present || percent == s->percent) {
+		return;
+	}
+	if (st.muted && percent > s->percent) {
+		status_volume_mute();
+	}
+	s->percent = percent;   /* shown now; pactl confirms it */
+	volume_apply(percent);
 	volume_show();
+}
+
+void status_volume_step(int delta) {
+	status_volume_set(st.s[STATUS_VOLUME].percent + delta);
 }
 
 void status_volume_mute(void) {
 	if (!st.s[STATUS_VOLUME].present) {
 		return;
 	}
-	const char *argv[] = {"pactl", "set-sink-mute", "@DEFAULT_SINK@",
-		"toggle", NULL};
-	run_quietly(argv);
 	st.muted = !st.muted;
+	const char *argv[] = {"pactl", "set-sink-mute", "@DEFAULT_SINK@",
+		st.muted ? "1" : "0", NULL};
+	run_quietly(argv);
 	volume_show();
+}
+
+bool status_volume_muted(void) {
+	return st.muted;
 }
 
 /* ---- Network ------------------------------------------------------------ */
@@ -622,9 +794,11 @@ static void got_system(GObject *source, GAsyncResult *res, gpointer data) {
 /* ---- Battery ------------------------------------------------------------ */
 
 static void battery_read(void) {
-	DIR *d = opendir("/sys/class/power_supply");
+	const char *dir = getenv("INVISIWM_POWER_SUPPLY");   /* for tests */
+	dir = dir && dir[0] ? dir : "/sys/class/power_supply";
+	DIR *d = opendir(dir);
 	int n = 0;
-	double sum = 0, weights = 0;
+	double sum = 0, weights = 0, rate = 0;
 	bool charging = false, plugged = false, filled = true;
 	struct dirent *e;
 	while (d && (e = readdir(d))) {
@@ -632,14 +806,14 @@ static void battery_read(void) {
 			continue;
 		}
 		char path[512], value[64];
-		snprintf(path, sizeof(path), "/sys/class/power_supply/%s/type",
-			e->d_name);
+		snprintf(path, sizeof(path), "%s/%s/type",
+			dir, e->d_name);
 		if (!read_line(path, value, sizeof(value))) {
 			continue;
 		}
 		if (strcmp(value, "Mains") == 0 || strcmp(value, "USB") == 0) {
-			snprintf(path, sizeof(path), "/sys/class/power_supply/%s/online",
-				e->d_name);
+			snprintf(path, sizeof(path), "%s/%s/online",
+				dir, e->d_name);
 			plugged = plugged || (read_line(path, value, sizeof(value)) &&
 				strcmp(value, "1") == 0);
 			continue;
@@ -648,19 +822,19 @@ static void battery_read(void) {
 			continue;
 		}
 		/* A mouse's or a headset's: not the computer's. */
-		snprintf(path, sizeof(path), "/sys/class/power_supply/%s/scope",
-			e->d_name);
+		snprintf(path, sizeof(path), "%s/%s/scope",
+			dir, e->d_name);
 		if (read_line(path, value, sizeof(value)) &&
 				strcmp(value, "Device") == 0) {
 			continue;
 		}
-		snprintf(path, sizeof(path), "/sys/class/power_supply/%s/present",
-			e->d_name);
+		snprintf(path, sizeof(path), "%s/%s/present",
+			dir, e->d_name);
 		if (read_line(path, value, sizeof(value)) && strcmp(value, "0") == 0) {
 			continue;
 		}
-		snprintf(path, sizeof(path), "/sys/class/power_supply/%s/capacity",
-			e->d_name);
+		snprintf(path, sizeof(path), "%s/%s/capacity",
+			dir, e->d_name);
 		if (!read_line(path, value, sizeof(value))) {
 			continue;
 		}
@@ -668,18 +842,27 @@ static void battery_read(void) {
 		double weight = 1;
 		const char *full[] = {"energy_full", "charge_full"};
 		for (int i = 0; i < 2; i++) {
-			snprintf(path, sizeof(path), "/sys/class/power_supply/%s/%s",
+			snprintf(path, sizeof(path), "%s/%s/%s", dir,
 				e->d_name, full[i]);
 			if (read_line(path, value, sizeof(value)) && atof(value) > 0) {
 				weight = atof(value);
 				break;
 			}
 		}
+		/* What it draws or takes now, in the unit of its size. */
+		const char *flow[] = {"power_now", "current_now"};
+		for (int i = 0; i < 2 && weight > 1; i++) {
+			snprintf(path, sizeof(path), "%s/%s/%s", dir, e->d_name, flow[i]);
+			if (read_line(path, value, sizeof(value))) {
+				rate += fabs(atof(value));
+				break;
+			}
+		}
 		sum += capacity * weight;
 		weights += weight;
 		n++;
-		snprintf(path, sizeof(path), "/sys/class/power_supply/%s/status",
-			e->d_name);
+		snprintf(path, sizeof(path), "%s/%s/status",
+			dir, e->d_name);
 		if (read_line(path, value, sizeof(value))) {
 			charging = charging || strcmp(value, "Charging") == 0;
 			filled = filled && (strcmp(value, "Full") == 0 ||
@@ -694,8 +877,18 @@ static void battery_read(void) {
 	bool full = n && plugged && !charging && filled;
 	char names[STATUS_NAMES][STATUS_NAME_SIZE];
 	status_battery_names(percent, charging, full, names);
+	int minutes = -1;
+	if (rate > 0 && !full && (charging || !plugged)) {
+		/* capacity is a percent, so sum is 100 times what is in them. */
+		double left = charging ? weights - sum / 100 : sum / 100;
+		double m = left / rate * 60;
+		minutes = m < 0 || m > 5999 ? -1 : (int)(m + 0.5);
+	}
 	bool same = s->present == (n > 0) && s->percent == percent &&
+		st.minutes == minutes && st.charging == charging &&
 		s->list[0] && strcmp(s->names[0], names[0]) == 0;
+	st.minutes = minutes;
+	st.charging = charging;
 	s->present = n > 0;
 	s->percent = percent;
 	set_names(s, names);
@@ -725,7 +918,7 @@ void status_start(void (*changed_fn)(void)) {
 	for (int k = 0; k < STATUS_KINDS; k++) {
 		st.s[k].percent = -1;
 	}
-	st.strength = -1;
+	st.strength = st.minutes = st.want = -1;
 	battery_read();
 	network_show(network_sysfs());
 	g_bus_get(G_BUS_TYPE_SYSTEM, NULL, got_system, NULL);
@@ -747,4 +940,55 @@ int status_percent(enum status_kind kind) {
 
 const char *status_text(enum status_kind kind) {
 	return st.s[kind].text;
+}
+
+int status_battery_minutes(void) {
+	return st.minutes;
+}
+
+bool status_battery_charging(void) {
+	return st.charging;
+}
+
+/* What argv prints, or NULL. Free it with g_free. */
+static char *output_of(const char *const *argv) {
+	GSubprocess *p = run(argv, true);
+	char *out = NULL;
+	if (p) {
+		g_subprocess_communicate_utf8(p, NULL, NULL, &out, NULL, NULL);
+		g_object_unref(p);
+	}
+	return out;
+}
+
+void status_read_now(enum status_kind kind) {
+	if (kind == STATUS_BATTERY) {
+		battery_read();
+		return;
+	}
+	if (kind != STATUS_VOLUME) {
+		return;
+	}
+	struct state *s = &st.s[STATUS_VOLUME];
+	const char *volume[] = {"pactl", "get-sink-volume", "@DEFAULT_SINK@", NULL};
+	const char *mute[] = {"pactl", "get-sink-mute", "@DEFAULT_SINK@", NULL};
+	const char *current[] = {"pactl", "get-default-sink", NULL};
+	const char *list[] = {"pactl", "list", "sinks", NULL};
+	char *out = output_of(volume);
+	s->percent = status_parse_volume(out);
+	s->present = s->percent >= 0;
+	g_free(out);
+	if (!s->present) {
+		return;
+	}
+	out = output_of(mute);
+	st.muted = out && strstr(out, "yes");
+	g_free(out);
+	volume_show();
+	char *name = output_of(current);
+	out = output_of(list);
+	st.nsinks = status_parse_sinks(out, name ? g_strchomp(name) : NULL,
+		st.sinks, STATUS_SINKS);
+	g_free(name);
+	g_free(out);
 }

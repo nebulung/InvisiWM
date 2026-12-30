@@ -2110,6 +2110,64 @@ def calendar(wm):
     check(int(box[2].split("+")[1]) < cx, "in the middle: " + box[2])
 
 
+@test()
+def status_panels(wm):
+    """The volume, network and battery panels open, one at a time, and their
+    menus say what there is. status.sh does the rest, with a pointer."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    power = os.path.join(wm.dir, "power", "BAT0")
+    for folder in (power, wm.dir + "/sound", wm.dir + "/bin"):
+        os.makedirs(folder)
+    for name, value in (("type", "Battery"), ("capacity", "80"),
+            ("status", "Charging"), ("energy_full", "50000000"),
+            ("power_now", "10000000")):
+        with open(os.path.join(power, name), "w") as f:
+            f.write(value + "\n")
+    os.symlink(here + "/fake-pactl", wm.dir + "/bin/pactl")
+    wm.env.update(FAKE_PACTL=wm.dir + "/sound",
+        PATH=wm.dir + "/bin:" + wm.env.get("PATH", "/usr/bin:/bin"),
+        INVISIWM_POWER_SUPPLY=os.path.dirname(power),
+        # No NetworkManager: never the computer's own.
+        DBUS_SYSTEM_BUS_ADDRESS="unix:path=" + wm.dir + "/no-such-bus")
+
+    def shown(name):
+        return [l for l in layers(wm) if l[0] == name and l[3] == "mapped"]
+
+    def menu(kind):
+        return subprocess.run([wm.build + "/invisiwm-bar", "--status-menu",
+            kind], env=wm.env, capture_output=True, text=True,
+            timeout=TIMEOUT).stdout
+    write_bar_conf(wm, 'Bar { BatterySettings = "Execute true" }\n')
+    start_bar(wm)
+    w, h, x, y = wait_for("the bar to map", lambda: bar_layer(wm))
+    for action in ("ShowVolume", "ShowNetwork", "ShowBattery"):
+        wm.action(action)
+        box = wait_for(action, lambda: shown("invisiwm-status"))[0]
+        check(box[4] == "keyboard", "it has the keyboard")
+        bw, bh, bx, by = map(int, re.fullmatch(
+            r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", box[2]).groups())
+        check(by + bh == y and bx + bw <= SCREEN[0],
+            "it stands on the bar: " + box[2])
+        wm.action(action)
+        wait_for("it to close", lambda: not shown("invisiwm-status"))
+    wm.action("ShowVolume")
+    wait_for("the volume", lambda: shown("invisiwm-status"))
+    wm.action("ShowCalendar")
+    wait_for("the calendar in its place", lambda: shown("invisiwm-calendar")
+        and not shown("invisiwm-status"))
+    wm.action("ShowCalendar")
+    text = menu("volume")
+    check('Entry = "Fake Speakers" Actions = "Execute pactl set-default-sink '
+        'speakers" Mark = "yes"' in text and "pavucontrol" in text and
+        "Fake Headphones" in text, "the volume's menu: " + text)
+    text = menu("battery")
+    check("1 h 0 min until full" in text and "Execute true" in text,
+        "the battery's: " + text)
+    text = menu("network")
+    check("ShowNetwork" in text and "Wi-Fi" not in text,
+        "the network's, with no NetworkManager: " + text)
+
+
 @test('Workspaces { Count = "2" }')
 def taskbar(wm):
     bar = wm.client("bar")

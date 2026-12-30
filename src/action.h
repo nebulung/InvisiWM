@@ -88,6 +88,9 @@ enum action_type {
 	ACTION_SHOWSTARTMENU,      /* the systembar's; again closes it */
 	ACTION_SHOWBARPANEL,       /* the systembar's settings; again closes */
 	ACTION_SHOWCALENDAR,       /* the systembar's; again closes it */
+	ACTION_SHOWVOLUME,         /* the systembar's too, over their icons */
+	ACTION_SHOWNETWORK,
+	ACTION_SHOWBATTERY,
 	ACTION_SHOWPIPEMENU,       /* the menu a command prints, at the pointer */
 	ACTION_SHOWSEARCHDIALOG,   /* type to find a window, Enter goes there */
 	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */

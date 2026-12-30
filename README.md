@@ -150,7 +150,14 @@ Milestone Y (the systembar):
   menu, drawn as an InvisiWM menu, so the theme, keys and pinning all work.
 - Network (NetworkManager, else `/sys`), volume (`pactl`, for PulseAudio or
   PipeWire) and battery are the bar's own icons, from the icon theme or the
-  theme's own. The wheel over the volume changes it; a middle click mutes.
+  theme's own, the battery with its percent beside it. The wheel over the
+  volume changes it; a middle click mutes.
+- A click on one of them opens its panel (`ShowVolume`, `ShowNetwork` and
+  `ShowBattery` on a key do too): a volume slider with mute and the outputs to
+  choose from; the Wi-Fi networks, cable and VPNs to join or leave, with a
+  password asked for where one is needed; the charge and the time left. A right
+  click opens a menu with the same at hand. The look is the theme's
+  `StatusPanel` and `Menu` blocks.
 - Right-click the bar and pick Configure..., or pick Systembar... in the
   Settings menu, to add, remove and arrange what is on it. That is kept in
   `~/.config/invisiwm/bar-choices.conf`; Reset goes back to `bar.conf`.

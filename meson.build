@@ -233,8 +233,18 @@ test('calendar', executable('test_calendar',
 test('tray', executable('test_tray',
     ['tests/test_tray.c', 'bar/tray.c', 'bar/status.c'],
     include_directories: include_directories('src'),
-    dependencies: [cairo, gio],
+    dependencies: [cairo, gio, m],
     link_with: icons_lib))
+
+test('status_panel', executable('test_status_panel',
+    ['tests/test_status_panel.c', 'bar/status_panel.c', 'src/draw.c'],
+    include_directories: include_directories('src'),
+    dependencies: [cairo, pangocairo, m],
+    link_with: [theme_lib, parts_lib, conf_lib]))
+
+test('network', executable('test_network',
+    ['tests/test_network.c', 'bar/network.c'],
+    dependencies: gio))
 
 test('icons', executable('test_icons', 'tests/test_icons.c',
     dependencies: cairo, link_with: icons_lib,
@@ -290,7 +300,8 @@ endforeach
 # manager down. Its settings file is read like the window manager's.
 bar_src = ['bar/invisiwm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c',
   'bar/calendar.c',
-  'bar/tray.c', 'bar/status.c', 'src/draw.c',
+  'bar/tray.c', 'bar/status.c', 'bar/status_panel.c', 'bar/status_view.c',
+  'bar/network.c', 'src/draw.c',
   'src/blur_math.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',
     'invisiwm-glass']

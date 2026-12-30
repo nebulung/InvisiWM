@@ -406,6 +406,34 @@ struct theme {
 		int day_height;           /* 0: fit the font */
 	} calendar;
 
+	/* What a click on the volume, network or battery icon opens
+	 * (StatusPanel): a title, a slider with a button beside it, headings,
+	 * lines to choose from, a line to type a password in, and a gauge that
+	 * is drawn as the slider without its Knob. A part left out is drawn as
+	 * its Menu counterpart, Input as Dialog.Input. Hover is the keys' choice
+	 * too. Icons is a folder in the theme (or NULL: Bar.Status's). */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font, *title_font;
+		int width, spacing;
+		char *icons;
+		int icon_size;
+		struct theme_look separator;
+		struct theme_box separator_padding;
+		int separator_height;     /* 0: none */
+		struct theme_bar_item title, heading, note;
+		struct theme_bar_item item, item_hover;
+		struct theme_bar_item current, current_hover; /* the one in use */
+		struct theme_bar_item button, button_hover;
+		struct theme_bar_item input;
+		struct theme_colour cursor;
+		struct theme_bar_item track, track_hover;     /* text: the tint */
+		struct theme_bar_item fill, fill_hover, fill_muted;
+		struct theme_bar_item knob, knob_hover;
+		int track_height, knob_width, knob_height;
+	} status_panel;
+
 	/* The systembar's settings (BarPanel): a title, a line for each thing on
 	 * the bar with buttons to move it or take it off, a heading, and those
 	 * that can be put on. A part left out is drawn as its Menu counterpart:

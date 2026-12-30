@@ -32,12 +32,40 @@ int status_percent(enum status_kind kind);
 const char *status_text(enum status_kind kind);
 
 void status_volume_step(int delta);  /* in percent, kept to 0..100 */
+/* Louder than it was also unmutes. As often as one likes: pactl is run once
+ * at a time, with the latest. */
+void status_volume_set(int percent);
 void status_volume_mute(void);       /* or unmute */
+bool status_volume_muted(void);
+
+/* Where sound can come out. */
+#define STATUS_SINKS 12
+struct status_sink {
+	char name[256];          /* pactl's */
+	char label[128];         /* for people */
+	bool current;
+};
+/* Keep the list fresh from now on, or stop; changed is called with news. */
+void status_sinks_watch(bool on);
+int status_sinks(const struct status_sink **sinks);
+void status_sink_use(const char *name);
+
+/* Minutes until the battery is empty, or while it charges until it is full;
+ * -1 if that isn't known. */
+int status_battery_minutes(void);
+bool status_battery_charging(void);
+
+/* For a helper that prints a menu and ends: read kind now, and wait for it.
+ * Not the network, which is network.h's. */
+void status_read_now(enum status_kind kind);
 
 /* What the readings turn into, for tests. names: STATUS_NAMES of size
  * each; the unused ones are "". */
 #define STATUS_NAME_SIZE 64
 int status_parse_volume(const char *pactl_output);  /* -1 if none */
+/* "pactl list sinks" in English; returns how many. current: the default. */
+int status_parse_sinks(const char *pactl_output, const char *current,
+	struct status_sink *sinks, int max);
 void status_volume_names(int percent, bool muted,
 	char names[STATUS_NAMES][STATUS_NAME_SIZE]);
 /* charging: plugged in and filling; full: plugged in and done. */

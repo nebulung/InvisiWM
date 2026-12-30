@@ -88,7 +88,7 @@ bool tray_safe_path(const char *path) {
 	return path && g_variant_is_object_path(path);
 }
 
-static void quoted(GString *s, const char *text) {
+void tray_quote(GString *s, const char *text) {
 	g_string_append_c(s, '"');
 	for (const char *p = text; *p; p++) {
 		char c = *p;
@@ -154,7 +154,7 @@ char *tray_menu_text(GVariant *layout, const char *self, const char *bus,
 				}
 				/* A line that can't be picked: shown as a heading. */
 				g_string_append(s, "Separator = ");
-				quoted(s, label);
+				tray_quote(s, label);
 				g_string_append_c(s, '\n');
 				any = true;
 			}
@@ -167,14 +167,14 @@ char *tray_menu_text(GVariant *layout, const char *self, const char *bus,
 			snprintf(command, sizeof(command), "%s --tray-%s %s %s %d", self,
 				submenu ? "menu" : "event", bus, path, id);
 			g_string_append(s, submenu ? "Pipe = " : "Entry = ");
-			quoted(s, label);
+			tray_quote(s, label);
 			g_string_append(s, submenu ? " Command = " : " Actions = ");
 			if (!submenu) {
 				char action[sizeof(command) + 16];
 				snprintf(action, sizeof(action), "Execute %s", command);
-				quoted(s, action);
+				tray_quote(s, action);
 			} else {
-				quoted(s, command);
+				tray_quote(s, command);
 			}
 			if (!submenu && prop_string(props, "toggle-type", "")[0] &&
 					prop_int(props, "toggle-state", 0) == 1) {

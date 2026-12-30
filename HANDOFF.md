@@ -100,6 +100,18 @@ Done and green in CI on `46431b2`:
   Stitch then wanted it as one item: Items' `Tray` ("System Tray" in the
   panel) holds the apps' icons and the three status icons; the old names
   Network/Volume/Battery and `SystemTray` read as Tray.
+- **Status panels, done Dec 30** (Stitch asked for a volume slider, a network
+  list, the battery's percent and right-click menus). `bar/status_panel.c`:
+  rows, layout, drawing, no Wayland and no idea what they mean.
+  `bar/status_view.c`: which rows, what a choice does, and the menus
+  (`--status-menu KIND` prints a pipe menu, `--status-do` runs a line).
+  `bar/network.c`: NetworkManager's `GetManagedObjects`, only while the panel
+  is open. A network joined with a password that fails is deleted again, else
+  NetworkManager would keep the wrong one. 802.1X and WEP go to the settings
+  program. Theme: `StatusPanel`. Tests: `status_panel`, `network`,
+  `wm status_panels`, `tests/wm/status.sh` (fakes for all three). Not tried on
+  real Wi-Fi or a real battery: the VM has neither. Not done: per-app volume,
+  the microphone, hidden networks.
 - **Calendar and a prettier start menu, done Dec 30** (Stitch asked).
   `bar/calendar.c` is the calendar's model, layout and drawing, with no
   Wayland in it; it shares the start menu's window code (`app.start.popup`).
@@ -108,7 +120,7 @@ Done and green in CI on `46431b2`:
   code-drawn look with a `Picture` key takes `Radius`; tints over nothing are
   rounded (`draw_item`). A menu's labelled separator is `Menu.Heading`, and
   "No iconified windows" and the like `Menu.Note`. Separators are
-  empty gaps, no line and no groove: Stitch's rule (Dec 30). A theme with no
+  empty gaps, no line and no groove, 4 px in all: Stitch's rule (Dec 30). A theme with no
   `StartMenu` gets a roomy, round one (`widen_box`, `rounded`). Tests: `calendar`,
   `wm calendar`, `tests/wm/calendar.sh`. Not done: events in the calendar.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
@@ -220,8 +232,8 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 - **Name:** InvisiWM since 2026-12-30. It was LuxaWM for a day, and TrinityWM
   until 2026-12-29, which was too close to the Trinity Desktop Environment.
-  The GitHub repo is still `nebulung/LuxaWM` and the checkout folder still
-  `TrinityWM`, until Stitch renames them.
+  The GitHub repo is `nebulung/InvisiWM` since the same day; the checkout
+  folder is still `TrinityWM`.
 - **Formats:** settings and themes use `Section { Key = "value" }`, one parser.
   Theme format 2 is approved; key names are Claude's to choose.
 - **Errors:** a bad file logs a warning and falls back; on reload it changes

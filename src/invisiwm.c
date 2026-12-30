@@ -477,7 +477,8 @@ static void handle_ctl(void *data, const char *request,
 		/* For the bar: the connection stays open and gets "changed" when
 		 * windows or workspaces change, "reload" after a reload, "start
 		 * MONITOR" for ShowStartMenu, "panel MONITOR" for ShowBarPanel,
-		 * "calendar MONITOR" for ShowCalendar, and "menu" when a menu or
+		 * "calendar MONITOR" for ShowCalendar, "volume", "network" and
+		 * "battery MONITOR" for ShowVolume and the like, and "menu" when a menu or
 		 * dialog opens, which closes any of those. */
 		ctl_printf(reply, "ok\n");
 		reply->watch = true;

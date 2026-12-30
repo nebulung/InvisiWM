@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# A pactl with two outputs and a volume, kept in the folder $FAKE_PACTL, so
+# the tests never touch the computer's own sound.
+cd "$FAKE_PACTL" || exit 1
+[ -e volume ] || echo 40 >volume
+[ -e mute ] || keep mute no
+[ -e sink ] || echo speakers >sink
+[ -e events ] || mkfifo events 2>/dev/null
+# Whole at once: a reader never finds it empty.
+keep() { echo "$2" >"$1.$$" && mv "$1.$$" "$1"; }
+case "$1" in
+subscribe) exec cat <>events ;;
+get-sink-volume) echo "Volume: front-left: 1 /  $(cat volume)% / 0 dB" ;;
+get-sink-mute) echo "Mute: $(cat mute)" ;;
+get-default-sink) cat sink ;;
+list) printf 'Sink #1\n\tName: speakers\n\tDescription: Fake Speakers\nSink #2\n\tName: phones\n\tDescription: Fake Headphones\n' ;;
+set-*)
+	echo "$*" >>calls
+	case "$1:$3" in
+	set-sink-volume:*) keep volume "${3%\%}" ;;
+	set-sink-mute:toggle) [ "$(cat mute)" = yes ] && keep mute no || keep mute yes ;;
+	set-sink-mute:1) keep mute yes ;;
+	set-sink-mute:0) keep mute no ;;
+	set-default-sink:*) keep sink "$2" ;;
+	esac
+	echo "Event 'change' on sink #1" 1<>events >events ;;
+esac
