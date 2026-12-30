@@ -340,6 +340,7 @@ Each milestone is a set of small commits that build and run nested.
 | H | Rest of §19: control socket audit (once Y settles the command set); image decoding and pipe-menu scripts isolated so a hang or crash can't wedge the compositor. | — |
 | V | More Nostromo finish (§15). Day/night variants were cut (Stitch, Dec 29). | — |
 | D | Daily use: window positions, icon-only window buttons, pinned shortcuts, a fuller Alt-Tab, a wallpaper browser (Stitch, Dec 30). Details below. | Theme keys for each new part |
+| E | Desktop essentials, after D: notifications, volume and brightness pop-ups, power menu, screenshots, overview, drop-down terminal, monitor settings, media controls (Stitch, Dec 30). Details below. | Theme keys for each new part |
 
 Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added Dec 27 in that order
 (Stitch). The letters are just labels.
@@ -365,6 +366,29 @@ the settings files, and everything drawn is skinnable, hover included.
    window picked.
 6. Browse for a wallpaper anywhere on the disk. There now: the Wallpapers
    menu, which starts only from a few set folders and lists file names.
+
+### Milestone E: desktop essentials (Stitch, Dec 30)
+
+Asked for by Stitch; not started, and comes after D. Everything drawn is
+skinnable, hover included. Items 1 to 3 are the suggested start.
+
+1. Notifications of our own, in the theme's style, with a history opened
+   from the tray and a do-not-disturb switch.
+2. Volume and brightness pop-ups: a themed bar shown briefly when those keys
+   are pressed.
+3. A power menu in the start menu: lock, log out, suspend, restart, shut
+   down. The `SessionLogout` action is planned but not built.
+4. A screenshot tool: an area, a window or the whole screen, saved or
+   copied. Today it takes an outside program (grim).
+5. An overview: one key shows every window as a live thumbnail, across
+   workspaces, to click or drag. The same thumbnails when hovering over a
+   systembar window button.
+6. A drop-down terminal: one key slides it down from the top of the screen
+   and hides it again. No terminal of our own: it shows and hides the
+   user's, foot by default. Nothing starts until the key is first pressed.
+7. Monitor settings in the menu: resolution, scale and arrangement.
+8. Media controls in the tray: song title, play/pause and skip, beside the
+   volume slider.
 
 ### Milestones W and B (Stitch, Dec 27)
 
