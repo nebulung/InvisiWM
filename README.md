@@ -292,12 +292,17 @@ explains every key. Copy that folder, rename it, change its pictures or
 numbers, and run `invisiwm-ctl reload` to see the change. `docs/theme-guide.md`
 is the guide to making one. The Themes menu switches between them.
 
-Three themes are included:
+Four themes are included:
 - Nostromo, the default: gunmetal and green glass.
-- Imperial Amber, which brings a matching GTK theme. InvisiWM switches GTK apps
-  to it with the theme; `GtkThemes = "no"` in `invisiwm.conf` turns that off.
-  New foot terminals take its colours and padding too (`TerminalColours = "no"`).
+- Imperial Amber, which brings a matching GTK theme.
+- DieHard4, dark navy with a burnt orange stripe down each window's left edge.
+  It brings a matching GTK theme too.
 - Smoke, a plain sheet of dark glass.
+
+InvisiWM switches GTK apps to a theme's own GTK theme along with it;
+`GtkThemes = "no"` in `invisiwm.conf` turns that off. New foot terminals take
+the colours and padding of the themes that set them (`TerminalColours = "no"`
+turns that off).
 
 Their pictures are drawn by the `make-art.py` in each folder.
 
