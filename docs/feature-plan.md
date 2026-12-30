@@ -303,7 +303,7 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
   futuristic geometry, minimal bar. Palettes: amber/gold, Nostromo green.
 - Systembar: its own advanced start menu, pixmap-skinnable, separate from
   the root menu. Pixmap support throughout the bar. Done Dec 29.
-- Day/night theme variants. (PK `pekwm_sys` idea)
+- No day/night theme variants (Stitch, 2026-12-29).
 - Theme-set wallpaper, optional. (PK)
 - We never bundle third-party themes or unlicensed theme artwork.
 
@@ -338,7 +338,7 @@ Each milestone is a set of small commits that build and run nested.
 | Y | Systembar with its own advanced start menu, separate from the root menu; pixmap-skinnable throughout (§15). | Theme keys for the bar and start menu |
 | P | Port from wlroots 0.17 to 0.19 (Stitch, Dec 29), one version only. | — |
 | H | Rest of §19: control socket audit (once Y settles the command set); image decoding and pipe-menu scripts isolated so a hang or crash can't wedge the compositor. | — |
-| V | Day/night theme variants; more Nostromo finish (§15). | Variant switching |
+| V | More Nostromo finish (§15). Day/night variants were cut (Stitch, Dec 29). | — |
 
 Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added Dec 27 in that order
 (Stitch). The letters are just labels.

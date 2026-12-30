@@ -83,7 +83,8 @@ Done and green in CI on `46431b2`:
   `bar-choices.conf`, read after `bar.conf`. New item: `Spacer`.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
   Insert. `src/menu_ui.c`; a pinned menu is `server->menu` only while it is in
-  use, else it is in `server->pinned_menus`. They don't survive a restart.
+  use, else it is in `server->pinned_menus`. They don't survive a
+  restart, on purpose (Stitch, Dec 29).
 - **Shadows and hover, done Dec 29:** menus, the start menu and the bar's panel
   have the windows' shadow (`src/shadow.c`). A `Hover` block a theme leaves out
   is the look it stands for, tinted (`draw_item` in `src/draw.c`).

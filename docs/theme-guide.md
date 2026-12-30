@@ -607,7 +607,7 @@ art there is see-through.
 
 ## 5. Colour, transparency, fonts and blur: the Nostromo checklist
 
-What the Nostromo look can use **today**, and what it can't yet:
+What the Nostromo look can use **today**:
 
 | Nostromo feature | Status | How |
 |---|---|---|
@@ -625,7 +625,6 @@ What the Nostromo look can use **today**, and what it can't yet:
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
 | **Systembar** | Works today | The `Bar` blocks in §3: start button, workspaces, window buttons and clock. The start menu has its own `StartMenu` blocks. |
 | **Theme wallpaper** | Works today | The `Wallpaper` section in §3. The user's settings win over it. |
-| **Day and night variants** | **NOT YET**, no milestone set | Planned in §15 of the feature plan. |
 
 **Practical Nostromo recipe for today.** Draw one 2× frame PNG with:
 
