@@ -6,7 +6,7 @@ m() { ctl popups | grep -c '^menu'; }
 xdotool mousemove 500 400; sleep .3
 xdotool key Super_L; sleep .3; echo "tap Super_L (want rows): $(m)"; import -window root $R/tap.png
 xdotool key Escape; sleep .2; echo "Esc (want 0): $(m)"
-# By name, xdotool picks a keycode that is not Super_R in LuxaWM's keymap.
+# By name, xdotool picks a keycode that is not Super_R in InvisiWM's keymap.
 xdotool keydown 134; sleep .1; xdotool keyup 134; sleep .3; echo "tap Super_R (want rows): $(m)"; xdotool key Escape; sleep .2
 xdotool key super+x; sleep .3; echo "Super+x (want 0): $(m)"
 xdotool keydown Super_L click 1; sleep .1; xdotool keyup Super_L; sleep .3; echo "Super+click (want 0): $(m)"

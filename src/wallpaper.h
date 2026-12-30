@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Wallpapers: LuxaWM's own, one per monitor and workspace.
+/* Wallpapers: InvisiWM's own, one per monitor and workspace.
  *
- * In luxawm.conf:
+ * In invisiwm.conf:
  *
  *   Wallpaper {                  # every monitor, every workspace
  *       Image  = "~/Pictures/hull.jpg"
@@ -24,8 +24,8 @@
  * section; the user's settings win over it. A picture that can't be read
  * leaves the colour, never black and never a crash. Pictures are decoded in
  * the background; the monitor keeps what it shows until one is ready. */
-#ifndef LUXAWM_WALLPAPER_H
-#define LUXAWM_WALLPAPER_H
+#ifndef INVISIWM_WALLPAPER_H
+#define INVISIWM_WALLPAPER_H
 
 #include <stdbool.h>
 #include <stdlib.h>

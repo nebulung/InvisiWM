@@ -1,12 +1,12 @@
-# LuxaWM: brief for Claude
+# InvisiWM: brief for Claude
 
 Paste this into Claude Code on the Linux Mint laptop, in a new empty folder
 with its own git repository.
 
 ---
 
-We're starting a new project: **LuxaWM** (working title; TrinityWM until
-2026-12-29), a Wayland compositor / stacking window manager built
+We're starting a new project: **InvisiWM** (working title; LuxaWM on 2026-12-29,
+TrinityWM before), a Wayland compositor / stacking window manager built
 on wlroots, in C.
 
 ## What it is
@@ -21,7 +21,7 @@ A successor to three X11 projects, combining:
   for Openbox themes (themerc + XBM masks).
 
 **Licence and source policy (decided 2026-12-25, supersedes the earlier
-independent-implementation rule): LuxaWM is GPL-2.0-or-later.** PekWM, Openbox and
+independent-implementation rule): InvisiWM is GPL-2.0-or-later.** PekWM, Openbox and
 Emerald are all GPL-2.0 family, so their source may be opened, studied and
 adapted where it helps make the best window manager possible. Keep original
 copyright notices on adapted code and mark changes, per GPL-2.0. The LICENSE
@@ -54,7 +54,7 @@ write parsers for them:
   Cinnamon doesn't grab it,
 - the proposed test applications.
 
-The config and theme formats are LuxaWM's public surface. I theme
+The config and theme formats are InvisiWM's public surface. I theme
 window managers; I get a say in these formats before they're code.
 
 ## First milestone (keep it this small)
@@ -94,11 +94,11 @@ window managers; I get a say in these formats before they're code.
    titlebar height, button size and placement, title alignment, text
    colour and font, and resize-zone widths. It also names the image
    files: no hardcoded asset filenames in compositor code. Themes are
-   looked up in `$XDG_CONFIG_HOME/luxawm/themes/<name>/` (falling
+   looked up in `$XDG_CONFIG_HOME/invisiwm/themes/<name>/` (falling
    back to `~/.config/...`), then in the bundled themes. A missing or
    broken asset logs a warning and falls back; it must never crash the
    compositor.
-8. **A small config file** in `~/.config/luxawm/`: theme name,
+8. **A small config file** in `~/.config/invisiwm/`: theme name,
    terminal command, the modifier key, and keybindings for opening a
    terminal, closing a window and quitting. Plain text in the PekWM
    spirit. A missing or invalid config falls back to defaults.

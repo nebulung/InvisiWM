@@ -10,7 +10,7 @@
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 	static char dir[64], path[96];
 	if (!dir[0]) {
-		snprintf(dir, sizeof(dir), "/tmp/luxawm-fuzz-theme-XXXXXX");
+		snprintf(dir, sizeof(dir), "/tmp/invisiwm-fuzz-theme-XXXXXX");
 		if (!mkdtemp(dir)) {
 			return 0;
 		}

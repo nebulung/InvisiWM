@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* A wlroots buffer that shows a Cairo image surface without copying it. */
-#ifndef LUXAWM_CAIRO_BUFFER_H
-#define LUXAWM_CAIRO_BUFFER_H
+#ifndef INVISIWM_CAIRO_BUFFER_H
+#define INVISIWM_CAIRO_BUFFER_H
 
 #include <cairo.h>
 
@@ -20,7 +20,7 @@ cairo_surface_t *cairo_from_buffer(struct wlr_buffer *buffer);
  * shown. wlroots lets go of a buffer once it has made a texture of it, and
  * node->buffer is NULL from then on; blur and the wallpaper look at that.
  * damage: what changed in the buffer, or NULL for all of it. Every buffer of
- * LuxaWM's own goes through here. */
+ * InvisiWM's own goes through here. */
 void node_show_buffer(struct wlr_scene_buffer *node, struct wlr_buffer *buffer,
 	const struct pixman_region32 *damage);
 

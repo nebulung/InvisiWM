@@ -1,4 +1,4 @@
-# How LuxaWM themes are built
+# How InvisiWM themes are built
 
 This guide is for making a theme by hand. It covers where themes live, every
 key the theme loader reads, how pictures are cut and stretched, what the loader
@@ -19,34 +19,34 @@ A theme is a folder holding a `theme.conf` and its PNG pictures. The folder's
 name is the theme's name.
 
 Your settings pick the theme by folder name. That's `Theme = "..."` in the
-first section of `~/.config/luxawm/luxawm.conf`, and the default is
-`"smoke"`. LuxaWM looks in these places in order, and the first folder that
+first section of `~/.config/invisiwm/invisiwm.conf`, and the default is
+`"smoke"`. InvisiWM looks in these places in order, and the first folder that
 holds a `theme.conf` wins:
 
-1. `~/.config/luxawm/themes/<name>/` (or `$XDG_CONFIG_HOME/luxawm/themes/`).
+1. `~/.config/invisiwm/themes/<name>/` (or `$XDG_CONFIG_HOME/invisiwm/themes/`).
 2. `themes/<name>/` in the source tree, so a build can run without installing.
-3. The installed themes: `/usr/local/share/luxawm/themes/<name>/` with the
+3. The installed themes: `/usr/local/share/invisiwm/themes/<name>/` with the
    default prefix.
 
 A theme name can't contain `/` or be `..`. If you give a bad name, or no
-folder matches, LuxaWM logs a warning and uses the plain built-in theme.
+folder matches, InvisiWM logs a warning and uses the plain built-in theme.
 
 **To start Nostromo:**
 
 ```sh
-mkdir -p ~/.config/luxawm/themes
-cp -r ~/Projects/TrinityWM/themes/smoke ~/.config/luxawm/themes/nostromo
+mkdir -p ~/.config/invisiwm/themes
+cp -r ~/Projects/TrinityWM/themes/smoke ~/.config/invisiwm/themes/nostromo
 ```
 
-Then set `Theme = "nostromo"` in `~/.config/luxawm/luxawm.conf`. You
+Then set `Theme = "nostromo"` in `~/.config/invisiwm/invisiwm.conf`. You
 only need the keys you change there; the installed file supplies the rest.
 
 ### Reloading after an edit
 
-LuxaWM can reload while it runs, with no need to log out:
+InvisiWM can reload while it runs, with no need to log out:
 
 ```sh
-luxawm-ctl reload
+invisiwm-ctl reload
 ```
 
 The `Reload` action does the same, so you can bind a key to it. No key is
@@ -57,12 +57,12 @@ A reload re-reads both the settings and the theme, and redraws every window
 frame with the new theme.
 
 **A reload is all or nothing.** If the settings or the theme have even one
-mistake, nothing changes. `luxawm-ctl` prints
+mistake, nothing changes. `invisiwm-ctl` prints
 `error: N mistakes in the settings or theme; nothing changed`, and the log
 lists each mistake. Fix them and reload again. This lets you edit a theme
 without ever being left with a half-applied one.
 
-Startup works differently. When LuxaWM starts, it loads what it can and
+Startup works differently. When InvisiWM starts, it loads what it can and
 skips the bad parts, so you always get a desktop.
 
 ---
@@ -135,7 +135,7 @@ the built-in frame's colours (`#334a63`, a 1 px `#0d0d0f` border).
 
 ### Textures — boxes drawn in code
 
-Every box LuxaWM draws without a picture is a texture: the frame and
+Every box InvisiWM draws without a picture is a texture: the frame and
 titlebar when they use blocks, and every popup, menu and dialog box that has
 no `Picture`. These keys work in all of them:
 
@@ -201,7 +201,7 @@ Any solid part of the frame outside the resize zones also moves the window.
 | `Attention` | colour | `Focused` | The text colour of an urgent window. |
 | `Shadow` | `"#colour X Y"` or `none` | `none` | A copy of the text in this colour, moved X and Y pixels and drawn underneath. X and Y must be between -100 and 100. |
 
-### Shadow — a soft shadow drawn by LuxaWM
+### Shadow — a soft shadow drawn by InvisiWM
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
@@ -211,7 +211,7 @@ Any solid part of the frame outside the resize zones also moves the window.
 
 Menus, the systembar's start menu included, have the same shadow as windows.
 The shadow never takes clicks. It isn't drawn under fullscreen windows, under
-fully maximised windows, or under windows without a LuxaWM frame. A shadow
+fully maximised windows, or under windows without a InvisiWM frame. A shadow
 painted into the frame picture works too. Smoke paints its own and leaves this
 section out.
 
@@ -252,7 +252,7 @@ through a locked screen, whatever a theme says.
 ### Wallpaper — the picture the theme suggests
 
 A theme may suggest a wallpaper. The user's own `Wallpaper` settings in
-luxawm.conf win over it, key by key, so a theme suggests and the user
+invisiwm.conf win over it, key by key, so a theme suggests and the user
 decides.
 
 | Key | Type | Default | What it does |
@@ -267,17 +267,17 @@ it never stops the theme loading.
 
 ### Gtk — the GTK theme for apps
 
-A theme can bring a GTK theme, so apps match the frames. LuxaWM switches GTK
+A theme can bring a GTK theme, so apps match the frames. InvisiWM switches GTK
 apps to it when the theme is chosen, and gives the user's own GTK theme back
-when a theme without one is chosen or LuxaWM exits. `GtkThemes = "no"` in
-luxawm.conf leaves GTK apps alone.
+when a theme without one is chosen or InvisiWM exits. `GtkThemes = "no"` in
+invisiwm.conf leaves GTK apps alone.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `Theme` | text | none | The GTK theme's name. Put its folder in the theme, as `gtk/<name>/` (holding `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`), and LuxaWM links it into `~/.local/share/themes`; or name one that is installed. A copy already there is used as it is. |
+| `Theme` | text | none | The GTK theme's name. Put its folder in the theme, as `gtk/<name>/` (holding `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`), and InvisiWM links it into `~/.local/share/themes`; or name one that is installed. A copy already there is used as it is. |
 | `Colours` | word | none | `Dark` or `Light`: what apps that choose their own colours, such as new GNOME apps and web pages, are told to use. |
 
-LuxaWM changes `gtk-theme` and `color-scheme` in GNOME's settings
+InvisiWM changes `gtk-theme` and `color-scheme` in GNOME's settings
 (`org.gnome.desktop.interface`), so it needs `gsettings`. Open Wayland apps
 change at once. New GNOME apps (libadwaita) take only the dark or light
 choice. X11 apps don't read these settings.
@@ -322,7 +322,7 @@ theme can never make a window impossible to resize.
 
 ### Popup — key-chain hints, the workspace popup and the Alt-Tab list
 
-One section styles every popup LuxaWM draws today:
+One section styles every popup InvisiWM draws today:
 
 - the keys typed so far in a key chain;
 - the workspace popup, which shows a name above a grid of workspaces;
@@ -348,7 +348,7 @@ all the texture keys.
 
 ### Menu — the root menu, the window menu and the rest
 
-Menus are drawn by LuxaWM: the root menu (right-click the desktop), the
+Menus are drawn by InvisiWM: the root menu (right-click the desktop), the
 window menu (right-click a titlebar, or the `Menu` button), the window list
 (middle-click the desktop) and any menu in `menu.conf`.
 
@@ -444,7 +444,7 @@ Variant Shaded    { Shadow { Radius = "4" } }
 
 ### Bar
 
-The systembar, `luxawm-bar`, draws itself from the `Bar` blocks. It
+The systembar, `invisiwm-bar`, draws itself from the `Bar` blocks. It
 holds a start button, the workspaces, a button for each window and a clock,
 in the order its own settings give (`bar.conf`). Each box takes the usual
 look keys: a `Picture` with `Slice` and `Fill`, or a texture (`Background`,
@@ -480,7 +480,7 @@ Bar {
 }
 ```
 
-`luxawm-bar --preview bar.png THEME` draws the bar with made-up windows
+`invisiwm-bar --preview bar.png THEME` draws the bar with made-up windows
 into a PNG, to check a theme without logging in.
 
 ### StartMenu
@@ -495,7 +495,7 @@ menus. A `StartMenu` block of your own starts with no look, so give it its
 | Block | Keys besides the look | Left out: drawn as |
 |---|---|---|
 | `StartMenu` | `Width`, `Height` (both 480), `Gap` (from the bar), `Padding`, `Spacing`, `Font`, `Text` | `Menu` |
-| `StartMenu.Header` | `Label` (default `LuxaWM`; `""` for none), `Height` (0: fit the font), `Padding`, `Font`, `Text` | `Menu.Title` |
+| `StartMenu.Header` | `Label` (default `InvisiWM`; `""` for none), `Height` (0: fit the font), `Padding`, `Font`, `Text` | `Menu.Title` |
 | `StartMenu.Search` | `Hint` (shown while it's empty), `HintText`, `Padding`, `Text`, `Cursor` | `Dialog.Input`, the hint half as strong |
 | `StartMenu.Categories` | `Width` (0: no categories), `Padding` | no box |
 | `StartMenu.Category` | `Padding`, `Text` | `Menu.Item` |
@@ -538,11 +538,11 @@ each that can be added.
 | `BarPanel.Button` | `Padding`, `Text`, and the marks `Earlier` (`▴`), `Later` (`▾`), `Remove` (`×`), `Add` (`+`) | no box |
 | `BarPanel.Button.Hover` | `Text` | `Menu.Selected` |
 
-`luxawm-bar --preview-panel panel.png THEME` draws it into a PNG.
+`invisiwm-bar --preview-panel panel.png THEME` draws it into a PNG.
 
 The glass of the bar and the start menu is blurred by the `Blur` section, as
 a menu's is. Fully opaque art shows nothing through, so it has no blur.
-`luxawm-bar --preview-start menu.png THEME`
+`invisiwm-bar --preview-start menu.png THEME`
 draws it, with the apps installed here, into a PNG.
 
 ---
@@ -600,7 +600,7 @@ art there is see-through.
    leaves `16 14 16 20`). Include that room in `Border`, mark the frame's real
    edges with `Resize Sides`, and set a `ClickThrough` value so the shadow
    doesn't take clicks.
-2. **Let LuxaWM draw it** with the `Shadow` section. It's drawn in code,
+2. **Let InvisiWM draw it** with the `Shadow` section. It's drawn in code,
    takes no clicks, and is hidden when a window is maximised or fullscreen.
 
 ---
@@ -722,7 +722,7 @@ Resize {
 
 The theme parser treats every theme as possibly hostile, as the hardening
 plan (§19 of the feature plan) asks. A broken or malicious theme can't crash
-LuxaWM or leave you without frames.
+InvisiWM or leave you without frames.
 
 **What the loader does with each kind of mistake:**
 
@@ -747,21 +747,21 @@ LuxaWM or leave you without frames.
 `file:line: message`, for example:
 
 ```
-/home/stitch/.config/luxawm/themes/nostromo/theme.conf:23: Title Align: expected Left, Center or Right, got "Middle"; skipped
+/home/stitch/.config/invisiwm/themes/nostromo/theme.conf:23: Title Align: expected Left, Center or Right, got "Middle"; skipped
 ```
 
-LuxaWM writes its log to standard error:
+InvisiWM writes its log to standard error:
 
 - **Started from the login screen:** LightDM sends the session's output to
   `~/.xsession-errors`. At the next login that file is renamed
-  `~/.xsession-errors.old`, so after going back to Cinnamon, the LuxaWM
+  `~/.xsession-errors.old`, so after going back to Cinnamon, the InvisiWM
   session's log is in the `.old` file.
 - **Started nested in a window, or from a console:** the messages appear in
   the terminal you started it from.
-- **On reload:** `luxawm-ctl reload` prints how many mistakes there were,
+- **On reload:** `invisiwm-ctl reload` prints how many mistakes there were,
   and the details go to the same log.
 
-For quick checking while you work, run a nested copy of LuxaWM from a
+For quick checking while you work, run a nested copy of InvisiWM from a
 terminal inside Cinnamon, and watch its output as you edit and reload.
 
 **Size limits.** Sizes are capped so that a slip such as an extra zero can't
@@ -787,7 +787,7 @@ pictures may be at most 4096x4096; skipped`.
 A tap of **Super** (pressed and let go with no other key or button in
 between) opens the root menu, the way Cinnamon's Super opens its menu; a second tap closes it. Super
 in a combination, such as `Mod+Return` for a terminal, works as before. The
-installed `/usr/local/share/luxawm/luxawm.conf` binds the tap like
+installed `/usr/local/share/invisiwm/invisiwm.conf` binds the tap like
 this:
 
 ```
@@ -799,13 +799,13 @@ Keys {
 
 Any modifier key can be bound on its own this way, such as `Alt_R`, to any
 action. To switch the tap off, bind it to nothing in
-`~/.config/luxawm/luxawm.conf`: `Super_L = ""`.
+`~/.config/invisiwm/invisiwm.conf`: `Super_L = ""`.
 
 Right-clicking the desktop also opens the root menu. Its contents come from
-`menu.conf`; copy `/usr/local/share/luxawm/menu.conf` to
-`~/.config/luxawm/menu.conf` to change them.
+`menu.conf`; copy `/usr/local/share/invisiwm/menu.conf` to
+`~/.config/invisiwm/menu.conf` to change them.
 
-When LuxaWM runs in a window inside another desktop, that desktop may
+When InvisiWM runs in a window inside another desktop, that desktop may
 catch Super first.
 
 For a searchable app launcher as well, install one such as fuzzel

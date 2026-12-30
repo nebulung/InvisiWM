@@ -351,7 +351,7 @@ struct icons *icons_create(const char *theme) {
 	if (theme && theme[0]) {
 		add_theme(icons, theme, strlen(theme));
 		if (!icons->nthemes) {
-			fprintf(stderr, "luxawm-bar: no icon theme called \"%s\"\n",
+			fprintf(stderr, "invisiwm-bar: no icon theme called \"%s\"\n",
 				theme);
 		}
 	}

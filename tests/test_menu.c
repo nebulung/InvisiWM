@@ -47,7 +47,7 @@ static void test_system_file(const char *path) {
 	conf_finish(&conf);
 	CHECK(warnings == 0);
 	const struct menu *root = menu_find(&set, "root");
-	CHECK(root && root->title && strcmp(root->title, "LuxaWM") == 0);
+	CHECK(root && root->title && strcmp(root->title, "InvisiWM") == 0);
 	CHECK(root && root->len >= 3);
 	if (root) {
 		const struct menu_item *last = &root->items[root->len - 1];

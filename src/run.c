@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * LuxaWM. Running action lists, from keys, the mouse, rules and luxawm-ctl.
+ * InvisiWM. Running action lists, from keys, the mouse, rules and invisiwm-ctl.
  *
- * Split from luxawm.c, which was adapted from tinywl (wlroots 0.17.1).
+ * Split from invisiwm.c, which was adapted from tinywl (wlroots 0.17.1).
  * See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -57,7 +57,7 @@ void spawn(const char *command) {
 }
 
 /* Keep a SetTheme or SetWallpaper choice for idle_reconfigure. */
-static void choose(struct luxawm_server *server, const struct action *a) {
+static void choose(struct invisiwm_server *server, const struct action *a) {
 	struct pending_choice *c = calloc(1, sizeof(*c));
 	if (a->type == ACTION_SETTHEME) {
 		c->section = strdup("General");
@@ -69,7 +69,7 @@ static void choose(struct luxawm_server *server, const struct action *a) {
 		char name[80];
 		snprintf(name, sizeof(name), "%.*s",
 			tab ? (int)(tab - a->arg) : (int)strlen(a->arg), a->arg);
-		const struct luxa_option *o = option_find(name);
+		const struct invisi_option *o = option_find(name);
 		if (!o) {
 			free(c);
 			return;
@@ -112,12 +112,12 @@ static bool test_view(const struct action *a, struct view *view) {
 	return action_test(a, &w);
 }
 
-static bool run_list(struct luxawm_server *server,
+static bool run_list(struct invisiwm_server *server,
 	const struct action_list *list, struct view *view, int context);
 
 /* ForEach: the windows are listed first, as running actions may reorder
  * or close them. Returns true on Stop. */
-static bool run_foreach(struct luxawm_server *server,
+static bool run_foreach(struct invisiwm_server *server,
 		const struct action *a, int context) {
 	size_t n = wl_list_length(&server->views), i = 0;
 	unsigned int *ids = calloc(n ? n : 1, sizeof(*ids));
@@ -141,8 +141,8 @@ static bool run_foreach(struct luxawm_server *server,
 
 /* Run a list of actions in order. view is the window they act on, or NULL
  * if there is none; actions that need one then do nothing. context is the
- * mouse context clicked, or -1 for keys and luxawm-ctl. */
-void run_actions(struct luxawm_server *server,
+ * mouse context clicked, or -1 for keys and invisiwm-ctl. */
+void run_actions(struct invisiwm_server *server,
 		const struct action_list *list, struct view *view, int context) {
 	run_list(server, list, view, context);
 }
@@ -177,7 +177,7 @@ static unsigned rule_action_kind(enum action_type type) {
 }
 
 /* run_actions; returns true if a Stop ended the list. */
-static bool run_list(struct luxawm_server *server,
+static bool run_list(struct invisiwm_server *server,
 		const struct action_list *list, struct view *view, int context) {
 	for (size_t i = 0; i < list->len; i++) {
 		const struct action *a = &list->v[i];

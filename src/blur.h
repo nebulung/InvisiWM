@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Blur behind glass (milestone B, step 1).
  *
- * Glass is any part of a picture LuxaWM draws (frames, menus, popups,
+ * Glass is any part of a picture InvisiWM draws (frames, menus, popups,
  * dialogs, and the systembar and its start menu, which say where theirs is
- * through protocols/luxawm-glass-v1.xml) that is neither clear nor opaque. Beneath each such picture sits
+ * through protocols/invisiwm-glass-v1.xml) that is neither clear nor opaque. Beneath each such picture sits
  * a tree of backdrop pieces, cut to its glass. Where only the desktop is
- * behind the glass, a piece shows a blurred copy of LuxaWM's wallpaper;
+ * behind the glass, a piece shows a blurred copy of InvisiWM's wallpaper;
  * where anything else is (a window, a panel, another program's wallpaper),
  * it shows the theme's frost instead, never the wallpaper: glass must not
  * show what isn't behind it. The theme's Blur section turns it on; the
@@ -22,16 +22,16 @@
  * Nothing in the scene is replaced: the pieces are ordinary scene buffers
  * of our own, so screencopy and the lock screen see them like any other
  * node. They take no input. */
-#ifndef LUXAWM_BLUR_H
-#define LUXAWM_BLUR_H
+#ifndef INVISIWM_BLUR_H
+#define INVISIWM_BLUR_H
 
 #include <pixman.h>
 
-struct luxawm_server;
+struct invisiwm_server;
 struct wlr_scene_buffer;
 
 /* Once, at startup. */
-void blur_init(struct luxawm_server *server);
+void blur_init(struct invisiwm_server *server);
 
 /* node has just been given a picture from buffer_from_cairo, and its
  * destination size: find its glass again, leaving out hole (from node's
@@ -41,7 +41,7 @@ struct wlr_box;
 void blur_glass_drawn(struct wlr_scene_buffer *node,
 	const struct wlr_box *hole);
 
-/* The same for a picture another of LuxaWM's programs drew, the systembar:
+/* The same for a picture another of InvisiWM's programs drew, the systembar:
  * its glass is region, in logical pixels from node's corner, copied. */
 void blur_glass_set(struct wlr_scene_buffer *node,
 	const pixman_region32_t *region);
@@ -50,15 +50,15 @@ void blur_glass_set(struct wlr_scene_buffer *node,
  * (NULL: no output's damage known). Live blur draws again what output's
  * damage touches behind glass. Cheap when nothing moved, and then it
  * changes nothing, so an idle desktop stays idle. */
-struct luxawm_output;
-void blur_update(struct luxawm_server *server,
-	struct luxawm_output *output);
+struct invisiwm_output;
+void blur_update(struct invisiwm_server *server,
+	struct invisiwm_output *output);
 
-/* For luxawm-ctl glass: on or off, then each glass picture shown, its
+/* For invisiwm-ctl glass: on or off, then each glass picture shown, its
  * place and size, and how many backdrop pieces show the wallpaper and how
  * many the frost. */
 struct ctl_reply;
-void blur_describe(struct luxawm_server *server, struct ctl_reply *reply);
+void blur_describe(struct invisiwm_server *server, struct ctl_reply *reply);
 
 /* Every glass forgotten and its backdrop removed, at shutdown. */
 void blur_finish(void);

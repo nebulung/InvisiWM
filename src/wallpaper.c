@@ -39,7 +39,7 @@ struct wallpaper_image {
 
 /* A picture being decoded. */
 struct wallpaper_load {
-	struct luxawm_server *server;
+	struct invisiwm_server *server;
 	char *path;
 	struct decode_job *job;
 	struct wl_event_source *readable, *timer;
@@ -65,7 +65,7 @@ struct wallpaper_output {
 };
 
 struct wallpaper_show {
-	struct luxawm_server *server;
+	struct invisiwm_server *server;
 	char *dir;
 	double interval, fade;
 	enum wallpaper_order order;
@@ -113,10 +113,10 @@ static bool is_folder(const char *path) {
 	return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-static void arrange(struct luxawm_server *server, double fade);
+static void arrange(struct invisiwm_server *server, double fade);
 
 /* The entry for a picture decoded or found unreadable, or NULL. */
-static struct wallpaper_image *find_image(struct luxawm_server *server,
+static struct wallpaper_image *find_image(struct invisiwm_server *server,
 		const char *path) {
 	for (size_t i = 0; i < server->nwallpaper_images; i++) {
 		if (strcmp(server->wallpaper_images[i].path, path) == 0) {
@@ -127,7 +127,7 @@ static struct wallpaper_image *find_image(struct luxawm_server *server,
 }
 
 /* Keep what came of a picture: s, or NULL and why. */
-static void add_image(struct luxawm_server *server, const char *path,
+static void add_image(struct invisiwm_server *server, const char *path,
 		cairo_surface_t *s, const char *err) {
 	if (!s) {
 		wlr_log(WLR_ERROR, "Wallpaper \"%s\": %s; showing the colour "
@@ -139,7 +139,7 @@ static void add_image(struct luxawm_server *server, const char *path,
 		(struct wallpaper_image){ strdup(path), s };
 }
 
-static struct wallpaper_load *find_load(struct luxawm_server *server,
+static struct wallpaper_load *find_load(struct invisiwm_server *server,
 		const char *path) {
 	for (size_t i = 0; i < server->nwallpaper_loads; i++) {
 		if (strcmp(server->wallpaper_loads[i]->path, path) == 0) {
@@ -152,7 +152,7 @@ static struct wallpaper_load *find_load(struct luxawm_server *server,
 /* End ld. The picture, if it was ready. */
 static cairo_surface_t *load_end(struct wallpaper_load *ld, char *err,
 		size_t err_len) {
-	struct luxawm_server *server = ld->server;
+	struct invisiwm_server *server = ld->server;
 	for (size_t i = 0; i < server->nwallpaper_loads; i++) {
 		if (server->wallpaper_loads[i] == ld) {
 			server->wallpaper_loads[i] =
@@ -173,7 +173,7 @@ static cairo_surface_t *load_end(struct wallpaper_load *ld, char *err,
 }
 
 static void load_done(struct wallpaper_load *ld) {
-	struct luxawm_server *server = ld->server;
+	struct invisiwm_server *server = ld->server;
 	char *path = strdup(ld->path), err[256];
 	cairo_surface_t *s = load_end(ld, err, sizeof(err));
 	add_image(server, path, s, err);
@@ -196,7 +196,7 @@ static int load_timeout(void *data) {
 
 /* Have a picture decoded, if it isn't being already. False if that can't
  * start: the picture then counts as unreadable. */
-static bool load_image(struct luxawm_server *server, const char *path) {
+static bool load_image(struct invisiwm_server *server, const char *path) {
 	struct wallpaper_load *ld = find_load(server, path);
 	if (ld) {
 		ld->wanted = true;
@@ -224,7 +224,7 @@ static bool load_image(struct luxawm_server *server, const char *path) {
 }
 
 /* Stop decoding what no monitor waits for any more, or everything. */
-static void drop_loads(struct luxawm_server *server, bool wanted_too) {
+static void drop_loads(struct invisiwm_server *server, bool wanted_too) {
 	for (size_t i = server->nwallpaper_loads; i-- > 0;) {
 		struct wallpaper_load *ld = server->wallpaper_loads[i];
 		if (wanted_too || !ld->wanted) {
@@ -238,7 +238,7 @@ static void drop_loads(struct luxawm_server *server, bool wanted_too) {
 }
 
 /* Let go of the pictures decoded, keeping the ones that failed. */
-static void drop_images(struct luxawm_server *server, bool failed_too) {
+static void drop_images(struct invisiwm_server *server, bool failed_too) {
 	size_t kept = 0;
 	for (size_t i = 0; i < server->nwallpaper_images; i++) {
 		struct wallpaper_image *im = &server->wallpaper_images[i];
@@ -258,7 +258,7 @@ static void drop_images(struct luxawm_server *server, bool failed_too) {
 	}
 }
 
-static bool failed(struct luxawm_server *server, const char *path) {
+static bool failed(struct invisiwm_server *server, const char *path) {
 	struct wallpaper_image *im = find_image(server, path);
 	return im && !im->surface;
 }
@@ -349,7 +349,7 @@ static int show_tick(void *data) {
 }
 
 /* The slideshow for a folder and its timing, started if it isn't. */
-static struct wallpaper_show *get_show(struct luxawm_server *server,
+static struct wallpaper_show *get_show(struct invisiwm_server *server,
 		const struct wallpaper_props *p) {
 	for (size_t i = 0; i < server->nwallpaper_shows; i++) {
 		struct wallpaper_show *sh = server->wallpaper_shows[i];
@@ -371,7 +371,7 @@ static struct wallpaper_show *get_show(struct luxawm_server *server,
 	return sh;
 }
 
-static void drop_shows(struct luxawm_server *server) {
+static void drop_shows(struct invisiwm_server *server) {
 	for (size_t i = 0; i < server->nwallpaper_shows; i++) {
 		struct wallpaper_show *sh = server->wallpaper_shows[i];
 		wl_event_source_remove(sh->timer);
@@ -431,7 +431,7 @@ static void paint_image(cairo_t *cr, cairo_surface_t *img, int w, int h,
 	cairo_pattern_destroy(pat);
 }
 
-static struct wlr_buffer *draw(struct luxawm_server *server, int w, int h,
+static struct wlr_buffer *draw(struct invisiwm_server *server, int w, int h,
 		const struct wallpaper_props *p) {
 	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
 		w, h);
@@ -475,7 +475,7 @@ static void forget_drawn(struct wallpaper_output *wo) {
 
 /* The buffer drawn earlier for these, or a new one. draw_it false: NULL
  * instead of a new one. */
-static struct wlr_buffer *find_or_draw(struct luxawm_server *server,
+static struct wlr_buffer *find_or_draw(struct invisiwm_server *server,
 		struct wallpaper_output *wo, int w, int h,
 		const struct wallpaper_props *p, bool draw_it) {
 	char key[sizeof(wo->drawn[0].key)];
@@ -505,7 +505,7 @@ static struct wlr_buffer *find_or_draw(struct luxawm_server *server,
 
 /* What monitor wo is to show, or NULL if its picture is still being
  * decoded. A slideshow's picture that can't be read is passed over. */
-static struct wlr_buffer *get_buffer(struct luxawm_server *server,
+static struct wlr_buffer *get_buffer(struct invisiwm_server *server,
 		struct wallpaper_output *wo, int w, int h,
 		struct wallpaper_props *p, struct wallpaper_show *show) {
 	while (true) {
@@ -534,10 +534,10 @@ static void end_fade(struct wallpaper_output *wo) {
 }
 
 static int fade_tick(void *data) {
-	struct luxawm_server *server = data;
+	struct invisiwm_server *server = data;
 	int64_t now = now_ms();
 	bool running = false;
-	struct luxawm_output *output;
+	struct invisiwm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wallpaper_output *wo = output->wallpaper;
 		if (!wo || !wo->fade_ms) {
@@ -561,7 +561,7 @@ static int fade_tick(void *data) {
 }
 
 /* Show b, crossfading from what's shown over fade seconds. */
-static void show_buffer(struct luxawm_server *server,
+static void show_buffer(struct invisiwm_server *server,
 		struct wallpaper_output *wo, struct wlr_buffer *b, double fade,
 		const struct wlr_box *box) {
 	struct wlr_buffer *was = wo->node->buffer;
@@ -593,7 +593,7 @@ static void show_buffer(struct luxawm_server *server,
 }
 
 /* The picture to draw: the Image, or a slideshow's current one. */
-static const char *picture(struct luxawm_server *server,
+static const char *picture(struct invisiwm_server *server,
 		const struct wallpaper_props *p, struct wallpaper_show **show) {
 	*show = NULL;
 	if (!p->image || !is_folder(p->image)) {
@@ -603,11 +603,11 @@ static const char *picture(struct luxawm_server *server,
 	return (*show)->current;
 }
 
-static void arrange(struct luxawm_server *server, double fade) {
+static void arrange(struct invisiwm_server *server, double fade) {
 	for (size_t i = 0; i < server->nwallpaper_loads; i++) {
 		server->wallpaper_loads[i]->wanted = false;
 	}
-	struct luxawm_output *output;
+	struct invisiwm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		struct wlr_box box;
 		wlr_output_layout_get_box(server->output_layout, output->wlr_output,
@@ -693,7 +693,7 @@ static struct wlr_buffer *blur_copy(cairo_surface_t *src, int radius) {
 	return b;
 }
 
-struct wlr_buffer *wallpaper_blurred(struct luxawm_output *output,
+struct wlr_buffer *wallpaper_blurred(struct invisiwm_output *output,
 		int radius) {
 	struct wallpaper_output *wo = output->wallpaper;
 	if (!wo || radius < 1 || !wo->node->node.enabled || !wo->node->buffer) {
@@ -722,15 +722,15 @@ struct wlr_buffer *wallpaper_blurred(struct luxawm_output *output,
 	return NULL;
 }
 
-void wallpaper_arrange(struct luxawm_server *server) {
+void wallpaper_arrange(struct invisiwm_server *server) {
 	arrange(server, 0);
 }
 
-void wallpaper_reload(struct luxawm_server *server) {
+void wallpaper_reload(struct invisiwm_server *server) {
 	drop_loads(server, true);
 	drop_images(server, true);
 	drop_shows(server);
-	struct luxawm_output *output;
+	struct invisiwm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wallpaper) {
 			forget_drawn(output->wallpaper);
@@ -739,8 +739,8 @@ void wallpaper_reload(struct luxawm_server *server) {
 	wallpaper_arrange(server);
 }
 
-void wallpaper_finish(struct luxawm_server *server) {
-	struct luxawm_output *output;
+void wallpaper_finish(struct invisiwm_server *server) {
+	struct invisiwm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		wallpaper_output_gone(output);
 	}
@@ -753,7 +753,7 @@ void wallpaper_finish(struct luxawm_server *server) {
 	}
 }
 
-void wallpaper_output_gone(struct luxawm_output *output) {
+void wallpaper_output_gone(struct invisiwm_output *output) {
 	struct wallpaper_output *wo = output->wallpaper;
 	if (!wo) {
 		return;
@@ -769,8 +769,8 @@ void wallpaper_output_gone(struct luxawm_output *output) {
 	output->wallpaper = NULL;
 }
 
-size_t wallpaper_describe(struct luxawm_server *server,
-		struct luxawm_output *output, char *out, size_t len) {
+size_t wallpaper_describe(struct invisiwm_server *server,
+		struct invisiwm_output *output, char *out, size_t len) {
 	struct wallpaper_props p = wallpaper_resolve(&server->settings.wallpaper,
 		server->theme, output->wlr_output->name, server->workspace);
 	struct wallpaper_show *show;

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<protocol name="luxawm_glass_v1">
+<protocol name="invisiwm_glass_v1">
   <copyright>
     SPDX-License-Identifier: GPL-2.0-or-later
   </copyright>
 
-  <description summary="blur behind LuxaWM's own panels">
-    How the systembar tells LuxaWM where its pictures are glass, so what
-    is behind them can be blurred. Private to LuxaWM's own programs: the
+  <description summary="blur behind InvisiWM's own panels">
+    How the systembar tells InvisiWM where its pictures are glass, so what
+    is behind them can be blurred. Private to InvisiWM's own programs: the
     standard ext-background-effect protocol would promise every app a blur,
-    and LuxaWM blurs only behind what it draws itself.
+    and InvisiWM blurs only behind what it draws itself.
   </description>
 
-  <interface name="luxawm_glass_manager_v1" version="1">
+  <interface name="invisiwm_glass_manager_v1" version="1">
     <request name="destroy" type="destructor">
       <description summary="done with it; glass already set stays"/>
     </request>

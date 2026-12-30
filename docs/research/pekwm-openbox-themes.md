@@ -96,8 +96,8 @@ Paths are relative to scratchpad/src/pekwm and scratchpad/src/openbox.
 **Reuse**
 - No include or inheritance. Only `*` wildcards, built-in key fallbacks, and whole-theme fallback to the default theme (theme.c:150-170).
 
-## Worth borrowing for LuxaWM
-LuxaWM today: one whole-frame picture per focus state, nine-sliced; Close only; no shadow, variables or variants (src/theme.c:333-375).
+## Worth borrowing for InvisiWM
+InvisiWM today: one whole-frame picture per focus state, nine-sliced; Close only; no shadow, variables or variants (src/theme.c:333-375).
 
 1. Attention state for urgent windows (PekWM ATTENTION decor): an optional third frame/text set.
 2. Named variants with fallback to the default (dialog, utility, borderless/titlebarless, maximized), writing only what differs.
@@ -109,4 +109,4 @@ LuxaWM today: one whole-frame picture per focus state, nine-sliced; Close only; 
 8. Colour variants of one theme: `theme-<name>.conf` files (PekWM), optionally with an image recolour map.
 9. Lower priority: image-free solid/gradient fallback surfaces so a simple theme needs no art (Openbox); middle ellipsis for long titles; user-set button order.
 
-LuxaWM is already ahead on nine-slice whole-frame art, click-through by opacity, explicit resize zones and title-hugging width (PekWM's tabs are the nearest thing).
+InvisiWM is already ahead on nine-slice whole-frame art, click-through by opacity, explicit resize zones and title-hugging width (PekWM's tabs are the nearest thing).

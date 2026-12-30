@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Milestone 7: LuxaWM's own menus, driven by the pointer and keys.
+# Milestone 7: InvisiWM's own menus, driven by the pointer and keys.
 B=$1 N=$2; . "$(dirname "$0")/nest.sh"
 m() { ctl popups | grep '^menu' | cut -f2- | tr '\t' ' ' | paste -sd'|' -; }
 st() { ctl windows | tail -n +2 | awk -F'\t' '{printf "%s%s[%s] ", $5, ($2=="focused"?"*":""), $4}'; echo; }

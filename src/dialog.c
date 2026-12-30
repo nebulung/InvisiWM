@@ -7,7 +7,7 @@
  *
  * ShowCmdDialog runs what is typed: as an action list if it starts with an
  * action's name, else as a command through /bin/sh. Up and Down walk the
- * history, kept in $XDG_STATE_HOME/luxawm/command-history. Tab completes
+ * history, kept in $XDG_STATE_HOME/invisiwm/command-history. Tab completes
  * the word before the cursor: the first word from the action names and the
  * programs in $PATH, later ones from file names. With more than one match,
  * Tab again goes through them.
@@ -36,7 +36,7 @@
 #define HISTORY_FILE_MAX (256 * 1024)
 
 struct dialog {
-	struct luxawm_server *server;
+	struct invisiwm_server *server;
 	enum dialog_kind kind;
 	char text[DIALOG_MAX_TEXT + 1]; /* valid UTF-8, no control characters */
 	size_t len, cursor;             /* in bytes; cursor on a character */
@@ -60,7 +60,7 @@ static bool never_accepts_input(struct wlr_scene_buffer *buffer,
 	return false;
 }
 
-static struct view *view_by_id(struct luxawm_server *server,
+static struct view *view_by_id(struct invisiwm_server *server,
 		unsigned id) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
@@ -163,7 +163,7 @@ static void find_windows(struct dialog *d) {
 
 /* ---- History ---------------------------------------------------------- */
 
-/* $XDG_STATE_HOME/luxawm/command-history, or under ~/.local/state.
+/* $XDG_STATE_HOME/invisiwm/command-history, or under ~/.local/state.
  * False if neither is set. mkdirs: make the folders on the way. */
 static bool history_path(char *out, size_t size, bool mkdirs) {
 	const char *state = getenv("XDG_STATE_HOME");
@@ -171,9 +171,9 @@ static bool history_path(char *out, size_t size, bool mkdirs) {
 	char dir[4096];
 	int n;
 	if (state && state[0] == '/') {
-		n = snprintf(dir, sizeof(dir), "%s/luxawm", state);
+		n = snprintf(dir, sizeof(dir), "%s/invisiwm", state);
 	} else if (home && home[0] == '/') {
-		n = snprintf(dir, sizeof(dir), "%s/.local/state/luxawm", home);
+		n = snprintf(dir, sizeof(dir), "%s/.local/state/invisiwm", home);
 	} else {
 		return false;
 	}
@@ -215,7 +215,7 @@ static bool history_line_ok(const char *line, size_t len) {
 
 /* Read the history file once: newest line first, at most HISTORY_MAX. A
  * line that couldn't have been typed is skipped. */
-static void history_load(struct luxawm_server *server) {
+static void history_load(struct invisiwm_server *server) {
 	if (server->cmd_history_loaded) {
 		return;
 	}
@@ -268,7 +268,7 @@ static void history_load(struct luxawm_server *server) {
 	server->ncmd_history = n;
 }
 
-static void history_save(struct luxawm_server *server) {
+static void history_save(struct invisiwm_server *server) {
 	char path[4200], tmp[4300];
 	if (!history_path(path, sizeof(path), true)) {
 		return;
@@ -293,7 +293,7 @@ static void history_save(struct luxawm_server *server) {
 }
 
 /* Put line first, taking it out of where it was. */
-static void history_add(struct luxawm_server *server, const char *line) {
+static void history_add(struct invisiwm_server *server, const char *line) {
 	char *keep = NULL;
 	for (size_t i = 0; i < server->ncmd_history; i++) {
 		if (strcmp(server->cmd_history[i], line) == 0) {
@@ -465,7 +465,7 @@ static void redraw(struct dialog *d) {
 
 /* ---- Opening and closing ---------------------------------------------- */
 
-void dialog_close(struct luxawm_server *server) {
+void dialog_close(struct invisiwm_server *server) {
 	struct dialog *d = server->dialog;
 	if (!d) {
 		return;
@@ -479,7 +479,7 @@ void dialog_close(struct luxawm_server *server) {
 	server->dialog = NULL;
 }
 
-void dialog_show(struct luxawm_server *server, enum dialog_kind kind) {
+void dialog_show(struct invisiwm_server *server, enum dialog_kind kind) {
 	if (session_locked(server)) {
 		return;
 	}
@@ -505,7 +505,7 @@ void dialog_show(struct luxawm_server *server, enum dialog_kind kind) {
 	redraw(d);
 }
 
-void dialog_finish_all(struct luxawm_server *server) {
+void dialog_finish_all(struct invisiwm_server *server) {
 	dialog_close(server);
 	for (size_t i = 0; i < server->ncmd_history; i++) {
 		free(server->cmd_history[i]);
@@ -518,7 +518,7 @@ void dialog_finish_all(struct luxawm_server *server) {
 /* ---- Running ---------------------------------------------------------- */
 
 static void go_to_window(struct dialog *d) {
-	struct luxawm_server *server = d->server;
+	struct invisiwm_server *server = d->server;
 	if (d->selected < 0 || d->message) {
 		return;
 	}
@@ -537,7 +537,7 @@ static void go_to_window(struct dialog *d) {
 }
 
 static void run_command(struct dialog *d) {
-	struct luxawm_server *server = d->server;
+	struct invisiwm_server *server = d->server;
 	char text[DIALOG_MAX_TEXT + 1];
 	const char *s = d->text;
 	while (*s == ' ') {
@@ -800,7 +800,7 @@ static void set_text(struct dialog *d, const char *s) {
 
 /* Up (older > 0) or Down through the history. */
 static void walk_history(struct dialog *d, int older) {
-	struct luxawm_server *server = d->server;
+	struct invisiwm_server *server = d->server;
 	int pos = d->history_pos + older;
 	if (pos < -1 || pos >= (int)server->ncmd_history) {
 		return;
@@ -825,7 +825,7 @@ static void move_selection(struct dialog *d, int step) {
 	}
 }
 
-bool dialog_key(struct luxawm_server *server, xkb_keysym_t sym,
+bool dialog_key(struct invisiwm_server *server, xkb_keysym_t sym,
 		uint32_t mods) {
 	struct dialog *d = server->dialog;
 	if (!d) {
@@ -928,7 +928,7 @@ bool dialog_key(struct luxawm_server *server, xkb_keysym_t sym,
 		int n = xkb_keysym_to_utf8(sym, utf8, sizeof(utf8));
 		if (n <= 1 || (unsigned char)utf8[0] < 0x20 || utf8[0] == 0x7f ||
 				!g_utf8_validate(utf8, -1, NULL)) {
-			return true; /* no text: a key LuxaWM has no use for */
+			return true; /* no text: a key InvisiWM has no use for */
 		}
 		insert(d, utf8);
 		break;
@@ -939,7 +939,7 @@ bool dialog_key(struct luxawm_server *server, xkb_keysym_t sym,
 
 /* ---- Pointer ---------------------------------------------------------- */
 
-bool dialog_button(struct luxawm_server *server,
+bool dialog_button(struct invisiwm_server *server,
 		struct wlr_pointer_button_event *event) {
 	struct dialog *d = server->dialog;
 	if (!d) {
@@ -972,9 +972,9 @@ bool dialog_button(struct luxawm_server *server,
 	return true;
 }
 
-/* ---- luxawm-ctl ------------------------------------------------------ */
+/* ---- invisiwm-ctl ------------------------------------------------------ */
 
-void dialog_describe(struct luxawm_server *server,
+void dialog_describe(struct invisiwm_server *server,
 		struct ctl_reply *reply) {
 	struct dialog *d = server->dialog;
 	if (!d) {

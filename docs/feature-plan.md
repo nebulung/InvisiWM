@@ -1,11 +1,11 @@
-# LuxaWM feature plan
+# InvisiWM feature plan
 
 Status: **approved 2026-12-25**, with the choices in
 [feature-plan-decisions.md](feature-plan-decisions.md); where the two differ,
 the decisions win. This is the plan as it was approved, so it doesn't track
 what is built: see [README.md](../README.md) and [HANDOFF.md](../HANDOFF.md).
 
-LuxaWM takes the best idea from PekWM, Openbox and Emerald in every
+InvisiWM takes the best idea from PekWM, Openbox and Emerald in every
 area, and puts them in one skinnable Wayland window manager. It should also
 load all three WMs' themes.
 
@@ -269,7 +269,7 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 
 ## 14. Control, session, startup
 
-- `luxawm-ctl` over a Unix socket, using the same action parser. It can
+- `invisiwm-ctl` over a Unix socket, using the same action parser. It can
   run actions, list windows and reload. Build it early, since it helps
   testing. (PK + OB)
 - Autostart: a `start` script, then XDG autostart. (PK + OB)
@@ -277,7 +277,7 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 - Remember window geometry per app_id, optional. (OB idea, portable part)
 - A UI scale factor for the WM's own UI, on top of per-output scale. (PK)
 - Running as a login session (milestone S):
-  - `luxawm.desktop` in `wayland-sessions` and a `start-luxawm`
+  - `invisiwm.desktop` in `wayland-sessions` and a `start-invisiwm`
     script that sets the environment and imports it into systemd/dbus.
   - XWayland, with the X11 window types and size hints mapped to rules.
   - ext-session-lock (swaylock), idle-notify and idle-inhibit.
@@ -326,7 +326,7 @@ Each milestone is a set of small commits that build and run nested.
 
 | # | Milestone | Theme steps alongside |
 |---|---|---|
-| 2 | Config parser upgrade (comments, INCLUDE, variables, templates, layering); action lists + one parser; reload; `luxawm-ctl` | Step 2: Fill, Attention key |
+| 2 | Config parser upgrade (comments, INCLUDE, variables, templates, layering); action lists + one parser; reload; `invisiwm-ctl` | Step 2: Fill, Attention key |
 | 3 | Keys (chains, chroot, popup); mouse contexts × events; context fallback; If/ForEach | — |
 | 4 | Frame/client split, tabs, grouping; shade, maximise, iconify, sticky, above | Step 3: buttons and states |
 | 5 | Per-app rules; placement list + Smart; snapping; keyboard move/resize; layers; focus policy; urgency | Step 4: variants |
@@ -353,7 +353,7 @@ Requirements for both:
   it, a setting off) the glass is drawn plain, never a failure.
 - The scene code under screencopy and the lock screen is not replaced or
   patched. Blur adds nodes of our own; wlroots still renders the frame.
-- Blur touches only surfaces LuxaWM draws, the systembar and its start
+- Blur touches only surfaces InvisiWM draws, the systembar and its start
   menu included (required by Stitch, Dec 29; done). Glass where text is read
   stays near-opaque or frosted.
 
@@ -366,12 +366,12 @@ W, wallpaper (whole list approved; all done Dec 27):
 3. Per monitor and per workspace, most specific section wins.
 4. Fallback: a missing or broken image gives a solid colour, the user's,
    else the theme's; never black, never a crash. A theme may suggest a
-   wallpaper; the user's setting wins. Live through `luxawm-ctl reload`.
+   wallpaper; the user's setting wins. Live through `invisiwm-ctl reload`.
 5. Optional slideshow: a folder on a timer, with a crossfade.
 
 B, blur:
 1. Wallpaper blur: each glass part gets a backdrop node beneath it showing
-   a blurred copy of LuxaWM's own wallpaper, computed once per image on
+   a blurred copy of InvisiWM's own wallpaper, computed once per image on
    the CPU. Works with every renderer. Done Dec 27 (src/blur.c): the
    picture is shrunk and box-blurred three times each way, kept with the
    drawn wallpaper; each glass picture's glass (pixels Glass% opaque or
@@ -379,14 +379,14 @@ B, blur:
    most 96 rectangles, each a scene buffer of ours that takes no input.
    Before each output draws, one walk of the scene in drawing order tells,
    per rectangle, desktop (blurred wallpaper) from anything else (theme
-   Frost). Unchanged scenes cause no damage. `luxawm-ctl glass` shows
+   Frost). Unchanged scenes cause no damage. `invisiwm-ctl glass` shows
    it; `General { Blur = "no" }` turns it off.
 2. Live blur: on the GLES2 renderer, what lies under the glass (windows
    included) is rendered off screen and blurred with our own shader.
    Elsewhere step 1 stays. Done Dec 27, without a shader of our own: for
    each glass picture, everything drawn before it (the walk's list, its
    own backdrop left out) is drawn again at half size into buffers from
-   LuxaWM's allocator through wlroots' public render passes, then
+   InvisiWM's allocator through wlroots' public render passes, then
    halved and doubled with bilinear draws (about log2 of the radius
    times), which blurs. So it runs on any renderer that can read back
    what it draws, pixman (the tests) and GLES2 checked, likely Vulkan.
@@ -405,16 +405,16 @@ behind it). Blurred wallpaper only where the desktop is what's behind.
 "It'll need a theme selector in the menu. bbLean had great configuration
 options in its menus."
 
-1. A Themes submenu: every theme in ~/.config/luxawm/themes/ and the
+1. A Themes submenu: every theme in ~/.config/invisiwm/themes/ and the
    installed themes folder, the current one marked. A click applies it
    live, no restart and no config editing; the choice is kept. Done Dec
-   27: the SetTheme action writes choices.conf, which LuxaWM reads after
-   luxawm.conf (never editing the user's file), and puts it back if the
+   27: the SetTheme action writes choices.conf, which InvisiWM reads after
+   invisiwm.conf (never editing the user's file), and puts it back if the
    theme doesn't load. Later choices go in the same file.
 2. The same pattern for wallpaper, per monitor. Done Dec 27: a Wallpapers
    menu per monitor (a line per monitor when there are several) with
    "From the settings", "Colour only" and the picture folders
-   (~/.config/luxawm/wallpapers, the shown picture's folder,
+   (~/.config/invisiwm/wallpapers, the shown picture's folder,
    /usr/share/backgrounds), browsable, each with "Slideshow of this
    folder". SetWallpaper writes `Wallpaper.<monitor> Image` to choices.conf;
    the way to the choice is marked. Thumbnails as icons are later work.
@@ -440,7 +440,7 @@ options in its menus."
    (PekWM)?
 5. Workspaces: one set shared by all monitors (both WMs) or one set per
    monitor (the usual Wayland way)?
-6. Dialogs and menus drawn by LuxaWM (themeable, recommended), or as
+6. Dialogs and menus drawn by InvisiWM (themeable, recommended), or as
    separate layer-shell apps?
 7. XWayland: which milestone? It makes X11 apps, window types and size
    hints work. Recommended: after milestone 5.
@@ -474,10 +474,10 @@ session.
   as tests and has a crude mutator (-mutate SECONDS). First finds, all
   fixed: names with spaces printed without quotes; SetTheme took a path
   where only a folder's name belongs; and "If;" (or "ForEach;") parsed
-  as an action with no lists, which crashed LuxaWM when run.
+  as an action with no lists, which crashed InvisiWM when run.
 - Risky work (image decode, pipe-menu scripts) isolated where practical; a
   hanging or spewing script must not wedge the compositor. Done Dec 29:
-  pictures are decoded by luxawm-decode, one run each, with limits on
+  pictures are decoded by invisiwm-decode, one run each, with limits on
   memory, CPU time and time in all; its answer is checked as hostile, and
   the compositor never decodes one itself (src/decode.h).
 - No setuid or root, ever. Lock and idle (milestone S) are treated as

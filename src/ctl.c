@@ -144,7 +144,7 @@ static int client_timeout(void *data) {
 		wl_event_source_timer_update(client->timer, CLIENT_GRACE);
 		return 0;
 	}
-	wlr_log(WLR_INFO, "Closed a luxawm-ctl connection that did nothing for "
+	wlr_log(WLR_INFO, "Closed a invisiwm-ctl connection that did nothing for "
 		"%d ms", CLIENT_TIMEOUT);
 	client_close(client);
 	return 0;
@@ -213,7 +213,7 @@ static int ctl_acceptable(int fd, uint32_t mask, void *data) {
 		if (errno != EAGAIN && errno != EINTR && errno != ECONNABORTED) {
 			/* The connection still waits, so the socket stays readable:
 			 * without a pause this would run again at once, for ever. */
-			wlr_log_errno(WLR_ERROR, "luxawm-ctl can't connect");
+			wlr_log_errno(WLR_ERROR, "invisiwm-ctl can't connect");
 			wl_event_source_fd_update(ctl->source, 0);
 			wl_event_source_timer_update(ctl->resume, ACCEPT_PAUSE);
 		}
@@ -228,7 +228,7 @@ static int ctl_acceptable(int fd, uint32_t mask, void *data) {
 		static const char full[] = "error: too many connections\n";
 		if (send(cfd, full, sizeof(full) - 1,
 				MSG_DONTWAIT | MSG_NOSIGNAL) < 0) {
-			wlr_log_errno(WLR_DEBUG, "luxawm-ctl left");
+			wlr_log_errno(WLR_DEBUG, "invisiwm-ctl left");
 		}
 		close(cfd);
 		return 0;
@@ -258,17 +258,17 @@ struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 		ctl_handler handler, void *data) {
 	const char *dir = getenv("XDG_RUNTIME_DIR");
 	if (dir == NULL || dir[0] == '\0') {
-		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is not set; no luxawm-ctl");
+		wlr_log(WLR_ERROR, "XDG_RUNTIME_DIR is not set; no invisiwm-ctl");
 		return NULL;
 	}
 	struct ctl *ctl = calloc(1, sizeof(*ctl));
 	if (ctl == NULL) {
 		return NULL;
 	}
-	int n = snprintf(ctl->path, sizeof(ctl->path), "%s/luxawm.%s.sock",
+	int n = snprintf(ctl->path, sizeof(ctl->path), "%s/invisiwm.%s.sock",
 		dir, name);
 	if (n < 0 || (size_t)n >= sizeof(ctl->path)) {
-		wlr_log(WLR_ERROR, "Control socket path too long; no luxawm-ctl");
+		wlr_log(WLR_ERROR, "Control socket path too long; no invisiwm-ctl");
 		free(ctl);
 		return NULL;
 	}
@@ -280,7 +280,7 @@ struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 	struct sockaddr_un addr = {.sun_family = AF_UNIX};
 	memcpy(addr.sun_path, ctl->path, sizeof(addr.sun_path));
 	/* The Wayland socket of the same name is ours, so any old file here was
-	 * left by a LuxaWM that crashed. */
+	 * left by a InvisiWM that crashed. */
 	unlink(ctl->path);
 	mode_t old = umask(0077);
 	bool ok = ctl->fd >= 0 &&
@@ -293,7 +293,7 @@ struct ctl *ctl_create(struct wl_event_loop *loop, const char *name,
 		ctl->resume = wl_event_loop_add_timer(loop, ctl_resume, ctl);
 	}
 	if (!ok || ctl->source == NULL || ctl->resume == NULL) {
-		wlr_log_errno(WLR_ERROR, "Can't open %s; no luxawm-ctl", ctl->path);
+		wlr_log_errno(WLR_ERROR, "Can't open %s; no invisiwm-ctl", ctl->path);
 		if (ctl->source) {
 			wl_event_source_remove(ctl->source);
 		}

@@ -1601,7 +1601,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	if ((e = find(&ld, "Theme", "Format")) && strcmp(e->value, "1") != 0 &&
 			strcmp(e->value, "2") != 0) {
 		warnf(&ld, e, "Theme Format \"%s\" is newer than this "
-			"LuxaWM understands (2); loading what it can", e->value);
+			"InvisiWM understands (2); loading what it can", e->value);
 	}
 	t->title.font = get_font(&ld, "Title", "Sans Bold 10");
 	get_title_shadow(&ld, t);
@@ -1783,7 +1783,7 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	t->start_menu.header_font = ld ? get_font(ld, "StartMenu.Header",
 		t->menu.title_font) : strdup(t->menu.title_font);
 	t->start_menu.header_label = get_label(ld, "StartMenu.Header", "Label",
-		"LuxaWM");
+		"InvisiWM");
 	t->start_menu.search_hint = get_label(ld, "StartMenu.Search", "Hint",
 		"Type to search");
 	t->start_menu.padding = t->menu.padding;

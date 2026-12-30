@@ -66,7 +66,7 @@ static double draw_title(cairo_t *cr, const struct theme *theme,
 }
 
 /* Not under a fullscreen or fully maximised window, nor a window without
- * LuxaWM's frame. */
+ * InvisiWM's frame. */
 static void update_shadow(struct frame *frame, int width, int height) {
 	if (!frame->decorated || frame->fullscreen ||
 			frame->maximized == (FRAME_MAX_HORIZONTAL | FRAME_MAX_VERTICAL)) {

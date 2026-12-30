@@ -7,12 +7,12 @@
  * the keys after it, up to the next item, belong to it:
  *
  *   Root {
- *       Title     = "LuxaWM"
+ *       Title     = "InvisiWM"
  *       Entry     = "_Terminal"   Actions = "Terminal"
  *       Entry     = "_Files"      Actions = "Execute nautilus"
  *       Separator = "Apps"
  *       Submenu   = "_Graphics"   Menu = "Graphics"
- *       Pipe      = "_Places"     Command = "luxawm-places"
+ *       Pipe      = "_Places"     Command = "invisiwm-places"
  *       Separator = ""
  *       Entry     = "E_xit"       Actions = "Exit"
  *   }
@@ -32,8 +32,8 @@
  * system's) replaces the earlier one whole. Window, Windows, Iconified,
  * Themes, Wallpapers and Settings are built in and can't be defined.
  */
-#ifndef LUXAWM_MENU_H
-#define LUXAWM_MENU_H
+#ifndef INVISIWM_MENU_H
+#define INVISIWM_MENU_H
 
 #include <stdbool.h>
 #include <stddef.h>

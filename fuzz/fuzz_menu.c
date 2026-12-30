@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Menus: a pipe menu's output, the most hostile text LuxaWM reads, and
+/* Menus: a pipe menu's output, the most hostile text InvisiWM reads, and
  * menu.conf. */
 #include "fuzz.h"
 #include "../src/conf.h"

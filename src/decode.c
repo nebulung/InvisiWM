@@ -47,10 +47,10 @@ int64_t decode_now(void) {
 	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
-/* Where the program is: LUXAWM_DECODE, for tests; or next to this one, as
+/* Where the program is: INVISIWM_DECODE, for tests; or next to this one, as
  * in the build folder; or where it's installed. */
 static const char *program(char *buf, size_t size) {
-	const char *env = getenv("LUXAWM_DECODE");
+	const char *env = getenv("INVISIWM_DECODE");
 	if (env && env[0]) {
 		return env;
 	}
@@ -61,13 +61,13 @@ static const char *program(char *buf, size_t size) {
 		char *slash = strrchr(self, '/');
 		if (slash) {
 			*slash = '\0';
-			int len = snprintf(buf, size, "%s/luxawm-decode", self);
+			int len = snprintf(buf, size, "%s/invisiwm-decode", self);
 			if (len > 0 && (size_t)len < size && access(buf, X_OK) == 0) {
 				return buf;
 			}
 		}
 	}
-	return LUXAWM_INSTALLED_DECODE;
+	return INVISIWM_INSTALLED_DECODE;
 }
 
 static bool limit(pid_t pid, int what, rlim_t most) {
@@ -107,7 +107,7 @@ static int run(pid_t *pid, enum decode_kind kind, int max_side, int file,
 	char buf[4200], side[16];
 	const char *path = program(buf, sizeof(buf));
 	snprintf(side, sizeof(side), "%d", max_side);
-	char *argv[] = {"luxawm-decode", kind == DECODE_PNG ? "png" : "any",
+	char *argv[] = {"invisiwm-decode", kind == DECODE_PNG ? "png" : "any",
 		side, NULL};
 	posix_spawn_file_actions_t files;
 	posix_spawnattr_t attr;
@@ -162,7 +162,7 @@ struct decode_job *decode_start(const char *path, enum decode_kind kind,
 		goto failed;
 	}
 	answer[1] = out_of_the_way(answer[1]);
-	pixels = out_of_the_way(memfd_create("luxawm-picture",
+	pixels = out_of_the_way(memfd_create("invisiwm-picture",
 		MFD_CLOEXEC | MFD_ALLOW_SEALING));
 	if (answer[1] < 0 || pixels < 0 ||
 			fcntl(answer[0], F_SETFL, O_NONBLOCK) != 0) {
@@ -186,7 +186,7 @@ struct decode_job *decode_start(const char *path, enum decode_kind kind,
 	return job;
 
 failed:
-	snprintf(err, err_len, "can't run luxawm-decode: %s", strerror(errno));
+	snprintf(err, err_len, "can't run invisiwm-decode: %s", strerror(errno));
 	int fds[] = {file, answer[0], answer[1], pixels};
 	for (size_t i = 0; i < sizeof(fds) / sizeof(fds[0]); i++) {
 		if (fds[i] >= 0) {
@@ -278,13 +278,13 @@ cairo_surface_t *decode_finish(struct decode_job *job, char *err,
 		if (sig == SIGXCPU) {
 			snprintf(err, err_len, "decoding it took too long");
 		} else if (sig && sig != SIGKILL) {
-			snprintf(err, err_len, "it crashed luxawm-decode (%s)",
+			snprintf(err, err_len, "it crashed invisiwm-decode (%s)",
 				strsignal(sig));
 		} else {
-			snprintf(err, err_len, "luxawm-decode gave no answer");
+			snprintf(err, err_len, "invisiwm-decode gave no answer");
 		}
 	} else if (r->magic != DECODE_MAGIC) {
-		snprintf(err, err_len, "luxawm-decode gave a wrong answer");
+		snprintf(err, err_len, "invisiwm-decode gave a wrong answer");
 	} else if (r->w == 0 && r->h == 0) {
 		/* Into the log and no further, but kept to one line of text. */
 		r->err[sizeof(r->err) - 1] = '\0';
@@ -296,7 +296,7 @@ cairo_surface_t *decode_finish(struct decode_job *job, char *err,
 		snprintf(err, err_len, "%s", r->err);
 	} else if (r->w < 1 || r->h < 1 || r->w > job->max_side ||
 			r->h > job->max_side || !(s = take_pixels(job))) {
-		snprintf(err, err_len, "luxawm-decode gave a wrong answer");
+		snprintf(err, err_len, "invisiwm-decode gave a wrong answer");
 	}
 	close(job->fd);
 	close(job->pixels);

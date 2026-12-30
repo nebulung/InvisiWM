@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* luxawm.conf turned into settings: the terminal, the Mod key, keys and
+/* invisiwm.conf turned into settings: the terminal, the Mod key, keys and
  * key chains, mouse bindings and the keyboard layout. Knows nothing about wlroots, so it can be tested alone.
  *
  * Every setting starts at its default. A bad value is reported through the
  * warn callback with its line number and leaves the default in place.
  */
-#ifndef LUXAWM_SETTINGS_H
-#define LUXAWM_SETTINGS_H
+#ifndef INVISIWM_SETTINGS_H
+#define INVISIWM_SETTINGS_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -19,7 +19,7 @@
 #include "rules.h"
 #include "wallpaper.h"
 
-/* The same values as wlroots' WLR_MODIFIER_*; luxawm.c checks this. */
+/* The same values as wlroots' WLR_MODIFIER_*; invisiwm.c checks this. */
 #define SETTINGS_MOD_SHIFT 1u
 #define SETTINGS_MOD_CTRL  4u
 #define SETTINGS_MOD_ALT   8u

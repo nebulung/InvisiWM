@@ -17,10 +17,10 @@
 /* How long exiting waits for the script, in ms. */
 #define RESTORE_TIMEOUT 2000
 
-/* Where the script is: LUXAWM_GTK_THEME, for tests; or next to this program,
+/* Where the script is: INVISIWM_GTK_THEME, for tests; or next to this program,
  * as in the build folder; or where it's installed. */
 static const char *program(char *buf, size_t size) {
-	const char *env = getenv("LUXAWM_GTK_THEME");
+	const char *env = getenv("INVISIWM_GTK_THEME");
 	if (env && env[0]) {
 		return env;
 	}
@@ -31,13 +31,13 @@ static const char *program(char *buf, size_t size) {
 		char *slash = strrchr(self, '/');
 		if (slash) {
 			*slash = '\0';
-			int len = snprintf(buf, size, "%s/luxawm-gtk-theme", self);
+			int len = snprintf(buf, size, "%s/invisiwm-gtk-theme", self);
 			if (len > 0 && (size_t)len < size && access(buf, X_OK) == 0) {
 				return buf;
 			}
 		}
 	}
-	return LUXAWM_INSTALLED_GTK_THEME;
+	return INVISIWM_INSTALLED_GTK_THEME;
 }
 
 /* Run the script. In the background it is adopted by init, so it is never

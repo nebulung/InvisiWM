@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* luxawm.conf: keys, mouse, rules, placement, workspaces, wallpapers. */
+/* invisiwm.conf: keys, mouse, rules, placement, workspaces, wallpapers. */
 #include "fuzz.h"
 #include "../src/conf.h"
 #include "../src/settings.h"

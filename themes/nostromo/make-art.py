@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nostromo theme art for LuxaWM. Needs Pillow and numpy.
+"""Nostromo theme art for InvisiWM. Needs Pillow and numpy.
 
 All the metal and its worn edges come from source/slab.png: dark, scratched,
 rust-patched plate, cut from one of the theme's idea pictures. knot.png, the

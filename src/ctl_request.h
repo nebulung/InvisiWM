@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Reading a request from the control socket. Kept apart from ctl.c, with no
  * Wayland in it, so tests and the fuzzer can feed it anything. */
-#ifndef LUXAWM_CTL_REQUEST_H
-#define LUXAWM_CTL_REQUEST_H
+#ifndef INVISIWM_CTL_REQUEST_H
+#define INVISIWM_CTL_REQUEST_H
 
 #include <stdbool.h>
 #include <stddef.h>

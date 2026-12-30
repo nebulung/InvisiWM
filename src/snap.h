@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Snapping a moved or resized window to screen edges and other windows.
  * No wlroots here, so it can be tested on its own. */
-#ifndef LUXAWM_SNAP_H
-#define LUXAWM_SNAP_H
+#ifndef INVISIWM_SNAP_H
+#define INVISIWM_SNAP_H
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -5,8 +5,8 @@
 Usage: test_wm.py BUILD_DIR [TEST...]     run these tests, or all of them
        test_wm.py --list
 
-Each test starts its own LuxaWM without a display (headless wlroots), opens
-scripted clients, drives it with luxawm-ctl and checks "luxawm-ctl
+Each test starts its own InvisiWM without a display (headless wlroots), opens
+scripted clients, drives it with invisiwm-ctl and checks "invisiwm-ctl
 windows". Every test also ends with a clean exit: status 0, no socket left
 behind and nothing from a sanitizer in the log.
 """
@@ -64,7 +64,7 @@ class Client:
             return f.read().split("\n")[:-1]
 
     def send(self, *commands):
-        """Send commands and wait until LuxaWM has handled them all."""
+        """Send commands and wait until InvisiWM has handled them all."""
         before = self.lines().count("synced")
         text = "".join(c + "\n" for c in commands) + "sync\n"
         self.proc.stdin.write(text.encode())
@@ -81,13 +81,13 @@ class Client:
 class WM:
     def __init__(self, build, config="", own_decode=False):
         self.build = build
-        self.dir = tempfile.mkdtemp(prefix="luxawm-test.")
+        self.dir = tempfile.mkdtemp(prefix="invisiwm-test.")
         self.config = os.path.join(self.dir, "test.conf")
         self.clients = []
         self.write_config(config)
         # Nothing of the user's: no display, settings, themes or layout.
         env = {k: v for k, v in os.environ.items()
-            if not k.startswith(("WLR_", "XKB_", "LUXAWM_")) and
+            if not k.startswith(("WLR_", "XKB_", "INVISIWM_")) and
             k not in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET")}
         env.update(XDG_RUNTIME_DIR=self.dir, HOME=self.dir,
             XDG_CONFIG_HOME=self.dir + "/config",
@@ -100,31 +100,31 @@ class WM:
         # The picture helper, for tests that put another in its place.
         self.decode = os.path.join(self.dir, "decode")
         if own_decode:
-            env["LUXAWM_DECODE"] = self.decode
+            env["INVISIWM_DECODE"] = self.decode
             self.set_decode('exec "$REAL" "$@"')
         self.log_path = os.path.join(self.dir, "log")
         with open(self.log_path, "wb") as log:
             self.proc = subprocess.Popen(
-                [build + "/luxawm", "-c", self.config],
+                [build + "/invisiwm", "-c", self.config],
                 stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env)
-        sock = wait_for("LuxaWM to start", self.find_socket)
-        env["WAYLAND_DISPLAY"] = sock[len("luxawm."):-len(".sock")]
+        sock = wait_for("InvisiWM to start", self.find_socket)
+        env["WAYLAND_DISPLAY"] = sock[len("invisiwm."):-len(".sock")]
         # The socket's file is there just before it takes connections.
-        wait_for("LuxaWM to answer", lambda: subprocess.run(
-            [build + "/luxawm-ctl", "help"], env=env, capture_output=True,
+        wait_for("InvisiWM to answer", lambda: subprocess.run(
+            [build + "/invisiwm-ctl", "help"], env=env, capture_output=True,
             timeout=TIMEOUT).returncode == 0)
 
     def find_socket(self):
-        check(self.proc.poll() is None, "LuxaWM exited while starting")
+        check(self.proc.poll() is None, "InvisiWM exited while starting")
         for name in os.listdir(self.dir):
-            if name.startswith("luxawm.") and name.endswith(".sock"):
+            if name.startswith("invisiwm.") and name.endswith(".sock"):
                 return name
         return None
 
     def set_decode(self, script):
         """Run this shell script as the picture helper from now on."""
         with open(self.decode + ".new", "w") as f:
-            f.write("#!/bin/sh\nREAL='%s/luxawm-decode'\n%s\n" %
+            f.write("#!/bin/sh\nREAL='%s/invisiwm-decode'\n%s\n" %
                 (self.build, script))
         os.chmod(self.decode + ".new", 0o755)
         os.rename(self.decode + ".new", self.decode)
@@ -138,7 +138,7 @@ class WM:
             return f.read()
 
     def ctl(self, *request, fails=False):
-        r = subprocess.run([self.build + "/luxawm-ctl", *request],
+        r = subprocess.run([self.build + "/invisiwm-ctl", *request],
             env=self.env, capture_output=True, text=True, timeout=TIMEOUT)
         check(r.returncode == (1 if fails else 0), "ctl %s: status %d: %s" %
             (request, r.returncode, (r.stdout + r.stderr).strip()))
@@ -203,15 +203,15 @@ class WM:
         try:
             status = self.proc.wait(TIMEOUT)
         except subprocess.TimeoutExpired:
-            raise Failure("LuxaWM didn't exit")
-        check(status == 0, "LuxaWM exited with status %d" % status)
+            raise Failure("InvisiWM didn't exit")
+        check(status == 0, "InvisiWM exited with status %d" % status)
         check(not [n for n in os.listdir(self.dir) if n.endswith(".sock")],
             "the control socket was left behind")
         for c in self.clients:
             try:
                 c.proc.wait(TIMEOUT)
             except subprocess.TimeoutExpired:
-                raise Failure(c.name + " outlived LuxaWM")
+                raise Failure(c.name + " outlived InvisiWM")
 
     def cleanup(self):
         for p in [self.proc] + [c.proc for c in self.clients]:
@@ -335,8 +335,8 @@ def menu_titles(wm):
 
 
 def write_menus(wm, text):
-    os.makedirs(wm.dir + "/config/luxawm", exist_ok=True)
-    with open(wm.dir + "/config/luxawm/menu.conf", "w") as f:
+    os.makedirs(wm.dir + "/config/invisiwm", exist_ok=True)
+    with open(wm.dir + "/config/invisiwm/menu.conf", "w") as f:
         f.write(text)
 
 
@@ -344,7 +344,7 @@ def write_menus(wm, text):
 def menu_root(wm):
     wm.ctl("menukey", "Down", fails=True)  # no menu open
     wm.action("ShowMenu Root")
-    check(menu_titles(wm) == ["LuxaWM"], "the system Root menu's title")
+    check(menu_titles(wm) == ["InvisiWM"], "the system Root menu's title")
     rows = menu_rows(wm)
     check(rows[0] == (1, "entry", "*", "Terminal"),
         "opened from a key: the first line picked, not %s" % (rows[0],))
@@ -447,7 +447,7 @@ More {
 
 @test()
 def menu_icons(wm):
-    conf = wm.dir + "/config/luxawm"
+    conf = wm.dir + "/config/invisiwm"
     os.makedirs(conf + "/icons", exist_ok=True)
     shutil.copy(SOURCE + "/themes/smoke/close-normal.png", conf + "/icons/x.png")
     os.mkfifo(conf + "/fifo.png")
@@ -537,7 +537,7 @@ def wallpaper(wm):
     check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Fit colour=#123456 "
         "image=%s/text.png" % pics], "after the fix: %s" % wallpaper_lines(wm))
     # A theme suggests; the user's setting wins.
-    theme = wm.dir + "/config/luxawm/themes/walled"
+    theme = wm.dir + "/config/invisiwm/themes/walled"
     shutil.copytree(SOURCE + "/themes/smoke", theme)
     shutil.copy(pics + "/a.png", theme + "/wall.png")
     with open(theme + "/theme.conf", "a") as f:
@@ -576,7 +576,7 @@ def wallpaper_helper(wm):
 
     use("a")
     check(wallpaper_lines(wm)[0].endswith("a.png"), "a real one")
-    # Never answers, for wallpapers only. LuxaWM must go on as if nothing.
+    # Never answers, for wallpapers only. InvisiWM must go on as if nothing.
     pid = wm.dir + "/pid"
     hang = '[ "$1" = any ] && echo $$ >"%s" && exec sleep 100\n' \
         'exec "$REAL" "$@"' % pid
@@ -605,15 +605,15 @@ def wallpaper_helper(wm):
     use("c")
     check(not running(), "a helper nobody waits for was left running")
     check(wallpaper_lines(wm)[0].endswith("c.png"), "c")
-    # Crashes: that picture only, and LuxaWM lives.
+    # Crashes: that picture only, and InvisiWM lives.
     wm.set_decode('[ "$1" = any ] && kill -SEGV $$\nexec "$REAL" "$@"')
     use("a")
     check(wallpaper_lines(wm)[0].endswith("a.png (unreadable)"), "crash")
-    check("a.png\": it crashed luxawm-decode" in wm.log(), "logged")
+    check("a.png\": it crashed invisiwm-decode" in wm.log(), "logged")
     # No helper: a reload that needs one for the theme changes nothing.
     os.unlink(wm.decode)
     wm.ctl("reload", fails=True)
-    check("can't run luxawm-decode: No such file" in wm.log(), "missing")
+    check("can't run invisiwm-decode: No such file" in wm.log(), "missing")
     # Exiting with one at work leaves nothing behind.
     os.unlink(pid)
     wm.set_decode(hang)
@@ -621,14 +621,14 @@ def wallpaper_helper(wm):
     wait_for("the helper", lambda: os.path.exists(pid) and
         os.path.getsize(pid))
     wm.finish()
-    check(not running(), "a helper outlived LuxaWM")
+    check(not running(), "a helper outlived InvisiWM")
 
 
 @test('General { Theme = "smoke" }', own_decode=True)
 def menu_icons_helper(wm):
     """A helper that hangs keeps a menu for a second at most, all its icons
     together, and it opens without them."""
-    conf = wm.dir + "/config/luxawm"
+    conf = wm.dir + "/config/invisiwm"
     os.makedirs(conf)
     lines = ""
     for i in range(10):
@@ -734,14 +734,14 @@ def slideshow(wm):
 
 @test()
 def menu_themes(wm):
-    theme = wm.dir + "/config/luxawm/themes/walled"
+    theme = wm.dir + "/config/invisiwm/themes/walled"
     shutil.copytree(SOURCE + "/themes/smoke", theme)
     with open(theme + "/theme.conf") as f:
         text = f.read().replace('Name   = "Smoke"', 'Name   = "Walled"')
     with open(theme + "/theme.conf", "w") as f:
         f.write(text)
-    os.makedirs(wm.dir + "/config/luxawm/themes/.hidden")
-    os.makedirs(wm.dir + "/config/luxawm/themes/no-conf")
+    os.makedirs(wm.dir + "/config/invisiwm/themes/.hidden")
+    os.makedirs(wm.dir + "/config/invisiwm/themes/no-conf")
 
     def themes():
         wm.action("ShowMenu Root")
@@ -770,11 +770,11 @@ def menu_themes(wm):
         wm.ctl("menukey", "Down")
     wm.ctl("menukey", "Return")
     wait_for("the theme to change", lambda: "Theme: Walled" in wm.log())
-    choices = wm.dir + "/config/luxawm/choices.conf"
+    choices = wm.dir + "/config/invisiwm/choices.conf"
     with open(choices) as f:
         check('General { Theme = "walled" }' in f.read(), "kept")
     check(themes()[1] == ["Walled"], "now marked: %s" % (themes()[1],))
-    # A reload keeps it, even with another theme in luxawm.conf.
+    # A reload keeps it, even with another theme in invisiwm.conf.
     wm.write_config('General { Theme = "smoke" }')
     wm.ctl("reload")
     check(themes()[1] == ["Walled"], "the menu's choice wins a reload")
@@ -790,7 +790,7 @@ def menu_themes(wm):
 
 @test('')
 def menu_wallpapers(wm):
-    pics = wm.dir + "/config/luxawm/wallpapers"
+    pics = wm.dir + "/config/invisiwm/wallpapers"
     os.makedirs(pics + "/sub")
     for name in ("b.png", "a.png", "sub/c.png", 'odd"name.png'):
         shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
@@ -800,7 +800,7 @@ def menu_wallpapers(wm):
     wm.write_config('Wallpaper { Image = "%s/b.png" }' % pics)
     wm.ctl("reload")
     monitor = wallpaper_lines(wm)[0].split(" ")[0]
-    check(shown_image(wm) == pics + "/b.png", "from luxawm.conf")
+    check(shown_image(wm) == pics + "/b.png", "from invisiwm.conf")
 
     def current(level):
         return [l.split("\t")[4] for l in wm.ctl("popups").splitlines()
@@ -814,7 +814,7 @@ def menu_wallpapers(wm):
         check([r[3] for r in rows[:2]] == ["From the settings",
             "Colour only"], "the first lines: %s" % rows)
         check(rows[3][1:] == ("submenu", "-",
-            "~/config/luxawm/wallpapers"), "the user's folder: %s" % rows)
+            "~/config/invisiwm/wallpapers"), "the user's folder: %s" % rows)
         wm.ctl("menukey", "Down")
         wm.ctl("menukey", "Down")
         wm.ctl("menukey", "Right")
@@ -830,12 +830,12 @@ def menu_wallpapers(wm):
     wm.ctl("menukey", "Return")
     wait_for("the picture to change",
         lambda: shown_image(wm) == pics + "/a.png")
-    choices = wm.dir + "/config/luxawm/choices.conf"
+    choices = wm.dir + "/config/invisiwm/choices.conf"
     with open(choices) as f:
         check('Wallpaper { %s { Image = "%s/a.png" } }' % (monitor, pics)
             in f.read(), "kept in choices.conf")
     open_folder()
-    check(current(1) == ["~/config/luxawm/wallpapers"] and
+    check(current(1) == ["~/config/invisiwm/wallpapers"] and
         current(2) == ["a.png"], "the way to it marked: %s %s"
         % (current(1), current(2)))
     wm.ctl("menukey", "Escape")
@@ -852,7 +852,7 @@ def menu_wallpapers(wm):
     wm.action("SetTheme smoke")
     wait_for("the theme", lambda: "Theme: Smoke" in wm.log())
     wm.action("SetWallpaper " + monitor)
-    wait_for("luxawm.conf again",
+    wait_for("invisiwm.conf again",
         lambda: shown_image(wm) == pics + "/b.png")
     with open(choices) as f:
         text = f.read()
@@ -862,7 +862,7 @@ def menu_wallpapers(wm):
 
 @test()
 def menu_settings(wm):
-    choices = wm.dir + "/config/luxawm/choices.conf"
+    choices = wm.dir + "/config/invisiwm/choices.conf"
 
     def current(level):
         return [l.split("\t")[4] for l in wm.ctl("popups").splitlines()
@@ -957,7 +957,7 @@ def menu_window(wm):
 
 
 PIPE_SCRIPTS = {
-    # Slow, so the menu must open without LuxaWM waiting for it.
+    # Slow, so the menu must open without InvisiWM waiting for it.
     "slow": """sleep 0.5
 echo 'Title = "Places"'
 echo 'Entry = "_Home" Actions = "ToggleMaximize"'
@@ -1001,7 +1001,7 @@ def menu_pipe(wm):
 
     wm.action("ShowMenu Root")
     wm.ctl("menukey", "Right")  # slow
-    check(sub() == [], "LuxaWM went on while the command ran")
+    check(sub() == [], "InvisiWM went on while the command ran")
     wait_for("the pipe menu to open", sub)
     check(menu_titles(wm) == ["Places"] and
         sub() == [("entry", "*", "Home"), ("pipe", "-", "Deeper")],
@@ -1044,7 +1044,7 @@ def menu_pipe(wm):
 
 @test()
 def menu_pipe_crash(wm):
-    """Pipe commands that crash, or print all they may, leave LuxaWM well."""
+    """Pipe commands that crash, or print all they may, leave InvisiWM well."""
     def run(command):
         """What the menu of a pipe line with this command shows."""
         path = os.path.join(wm.dir, "pipe-crash")
@@ -1086,7 +1086,7 @@ def menu_pipe_crash(wm):
 
 @test()
 def menu_pipe_hang_exit(wm):
-    """While a pipe command hangs LuxaWM goes on, and takes it along when it
+    """While a pipe command hangs InvisiWM goes on, and takes it along when it
     exits."""
     path = os.path.join(wm.dir, "pipe-hang")
     with open(path, "w") as f:
@@ -1174,7 +1174,7 @@ def search_dialog(wm):
 @test()
 def command_dialog(wm):
     wm.open("one")
-    history = os.path.join(wm.dir, "state", "luxawm", "command-history")
+    history = os.path.join(wm.dir, "state", "invisiwm", "command-history")
     wm.action("ShowCmdDialog")
     check(dialog(wm)[:3] == ("Run an action or a command", "", 0),
         "it opens empty: %s" % (dialog(wm),))
@@ -1268,7 +1268,7 @@ def reload(wm):
 
 @test()
 def reload_modifier(wm):
-    """A reload took LuxaWM's own WAYLAND_DISPLAY to mean it was nested."""
+    """A reload took InvisiWM's own WAYLAND_DISPLAY to mean it was nested."""
     wm.ctl("reload")
     mods = re.findall(r"Mod is (.*)", wm.log())
     check(mods == ["Super (Modifier)"] * 2, "Mod was %s" % mods)
@@ -1300,7 +1300,7 @@ def reload_broken_settings(wm):
 @test(GOOD)
 def reload_broken_theme(wm):
     wm.open("one")
-    theme = wm.dir + "/config/luxawm/themes/broken"
+    theme = wm.dir + "/config/invisiwm/themes/broken"
     os.makedirs(theme)
     with open(theme + "/theme.conf", "w") as f:
         f.write('Titlebar { Height = "tall"\n')
@@ -1441,10 +1441,10 @@ def unmapped_window(wm):
 
 @test()
 def failed_start(wm):
-    """With no place for its socket LuxaWM gives up cleanly. wlroots 0.19
+    """With no place for its socket InvisiWM gives up cleanly. wlroots 0.19
     aborts if a listener is left when the backend goes."""
     env = dict(wm.env, XDG_RUNTIME_DIR=wm.dir + "/nowhere")
-    r = subprocess.run([wm.build + "/luxawm", "-c", wm.config], env=env,
+    r = subprocess.run([wm.build + "/invisiwm", "-c", wm.config], env=env,
         stdin=subprocess.DEVNULL, capture_output=True, text=True,
         timeout=TIMEOUT)
     check(r.returncode == 1, "status %d: %s" % (r.returncode,
@@ -1576,7 +1576,7 @@ def workspace_popup(wm):
     check("workspace\ttitle\tWeb" in wm.ctl("popups"), "the popup follows")
     wait_for("the workspace popup to go",
         lambda: wm.ctl("popups") == "ok\n")
-    # From luxawm-ctl no modifier is held, so the cycle ends at once
+    # From invisiwm-ctl no modifier is held, so the cycle ends at once
     # and its list never shows.
     wm.open("one")
     wm.open("two")
@@ -1883,7 +1883,7 @@ def ctl_too_many(wm):
 @test('Workspaces { Count = "2" }')
 def watch(wm):
     sock = socket.socket(socket.AF_UNIX)
-    sock.connect(os.path.join(wm.dir, "luxawm.%s.sock" %
+    sock.connect(os.path.join(wm.dir, "invisiwm.%s.sock" %
         wm.env["WAYLAND_DISPLAY"]))
     sock.settimeout(TIMEOUT)
     sock.sendall(b"watch\n")
@@ -1899,7 +1899,7 @@ def watch(wm):
 
 
 class Program:
-    """Something run alongside LuxaWM that must exit with it."""
+    """Something run alongside InvisiWM that must exit with it."""
     def __init__(self, wm, name, args):
         self.name = name
         self.log = open(os.path.join(wm.dir, name + ".log"), "wb")
@@ -1908,13 +1908,13 @@ class Program:
 
 
 def start_bar(wm):
-    bar = Program(wm, "bar", [wm.build + "/luxawm-bar"])
+    bar = Program(wm, "bar", [wm.build + "/invisiwm-bar"])
     wm.clients.append(bar)
     return bar
 
 
 def bar_layer(wm):
-    found = [l for l in layers(wm) if l[0] == "luxawm-bar"]
+    found = [l for l in layers(wm) if l[0] == "invisiwm-bar"]
     if not found or found[0][3] != "mapped":
         return None
     w, h, x, y = map(int, re.fullmatch(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)",
@@ -1923,8 +1923,8 @@ def bar_layer(wm):
 
 
 def write_bar_conf(wm, text):
-    os.makedirs(wm.dir + "/config/luxawm", exist_ok=True)
-    with open(wm.dir + "/config/luxawm/bar.conf", "w") as f:
+    os.makedirs(wm.dir + "/config/invisiwm", exist_ok=True)
+    with open(wm.dir + "/config/invisiwm/bar.conf", "w") as f:
         f.write(text)
 
 
@@ -1962,14 +1962,14 @@ def systembar(wm):
     write_bar_conf(wm, "")
     start_bar(wm)
     wait_for("the bar to map again", lambda: bar_layer(wm))
-    # finish() checks that it exits with LuxaWM.
+    # finish() checks that it exits with InvisiWM.
 
 
 def start_menu_layers(wm):
     """The start menu's own panel, and the see-through one under it."""
     found = {l[0]: l for l in layers(wm) if l[3] == "mapped"}
-    return (found.get("luxawm-start-menu"),
-        found.get("luxawm-start-shield"))
+    return (found.get("invisiwm-start-menu"),
+        found.get("invisiwm-start-shield"))
 
 
 @test()
@@ -2010,7 +2010,7 @@ def start_menu(wm):
     keys(wm, "Escape")
     wm.action("ShowStartMenu")
     wait_for("it once more", lambda: start_menu_layers(wm)[0])
-    # finish() checks that the bar exits with LuxaWM, menu open.
+    # finish() checks that the bar exits with InvisiWM, menu open.
 
 
 @test()
@@ -2021,18 +2021,18 @@ def bar_panel(wm):
     start_bar(wm)
     wait_for("the bar to map", lambda: bar_layer(wm))
     wm.action("ShowBarPanel")
-    panel = wait_for("the panel", lambda: shown("luxawm-bar-panel"))[0]
+    panel = wait_for("the panel", lambda: shown("invisiwm-bar-panel"))[0]
     check(panel[4] == "keyboard", "it has the keyboard")
     wm.action("ShowStartMenu")
-    wait_for("the start menu in its place", lambda: shown("luxawm-start-menu")
-        and not shown("luxawm-bar-panel"))
+    wait_for("the start menu in its place", lambda: shown("invisiwm-start-menu")
+        and not shown("invisiwm-bar-panel"))
     wm.action("ShowBarPanel")
-    wait_for("the panel again", lambda: shown("luxawm-bar-panel") and
-        not shown("luxawm-start-menu"))
+    wait_for("the panel again", lambda: shown("invisiwm-bar-panel") and
+        not shown("invisiwm-start-menu"))
     wm.action("ShowBarPanel")
-    wait_for("it to close", lambda: not shown("luxawm-bar-panel"))
+    wait_for("it to close", lambda: not shown("invisiwm-bar-panel"))
     # Nothing on the bar, or nonsense, still leaves a bar.
-    folder = os.path.join(wm.dir, "config", "luxawm")
+    folder = os.path.join(wm.dir, "config", "invisiwm")
     os.makedirs(folder, exist_ok=True)
     for items in ("", "Spacer Spacer Clock Spacer", "Nonsense " * 40):
         with open(folder + "/bar-choices.conf", "w") as f:
@@ -2040,9 +2040,9 @@ def bar_panel(wm):
         wm.ctl("reload")
         wm.action("ShowBarPanel")
         wait_for("the panel with \"%s\"" % items[:20], lambda:
-            shown("luxawm-bar-panel") and bar_layer(wm))
+            shown("invisiwm-bar-panel") and bar_layer(wm))
         wm.action("ShowBarPanel")
-        wait_for("it to close", lambda: not shown("luxawm-bar-panel"))
+        wait_for("it to close", lambda: not shown("invisiwm-bar-panel"))
 
 
 @test('Workspaces { Count = "2" }')
@@ -2075,7 +2075,7 @@ def taskbar(wm):
 
 
 @test('General { MonitorHook = '
-    '"echo \\"\\$LUXAWM_MONITORS\\" > \\$HOME/hook.out" }')
+    '"echo \\"\\$INVISIWM_MONITORS\\" > \\$HOME/hook.out" }')
 def monitor_hook(wm):
     path = os.path.join(wm.dir, "hook.out")
     wait_for("MonitorHook to run at the start", lambda:
@@ -2090,7 +2090,7 @@ SESSION_GLOBALS = ("zwlr_screencopy_manager_v1", "zwlr_export_dmabuf_manager_v1"
 
 
 @test('General { MonitorHook = '
-    '"echo \\"\\$LUXAWM_MONITORS\\" > \\$HOME/hook.out" }')
+    '"echo \\"\\$INVISIWM_MONITORS\\" > \\$HOME/hook.out" }')
 def output_management(wm):
     """A wlr-randr-style client moves the monitor, switches it off and
     back on; windows still draw after."""
@@ -2459,7 +2459,7 @@ def xwayland_frame(wm):
 }''')
 def x11_window_type(wm):
     """Rules match an X11 window by its type: the first it lists that
-    LuxaWM knows."""
+    InvisiWM knows."""
     if not shutil.which("Xwayland"):
         print("      x11_window_type skipped: needs Xwayland")
         return
@@ -2493,7 +2493,7 @@ def mixed_tabs(wm):
     one = wm.open("one")
 
     def activated():
-        """Whether LuxaWM last told the Wayland window it is active."""
+        """Whether InvisiWM last told the Wayland window it is active."""
         one.send()
         return "4" in [l for l in one.lines()
             if l.startswith("top states")][-1].split()
@@ -2528,25 +2528,25 @@ def mixed_tabs(wm):
 
 @test()
 def session_script(wm):
-    """start-luxawm sets the session's environment, starts LuxaWM,
-    and runs ~/.config/luxawm/start inside it. Handing the environment
+    """start-invisiwm sets the session's environment, starts InvisiWM,
+    and runs ~/.config/invisiwm/start inside it. Handing the environment
     to systemd and D-Bus is off, so the test never touches yours."""
     home = os.path.join(wm.dir, "session")
-    conf = os.path.join(home, "config", "luxawm")
+    conf = os.path.join(home, "config", "invisiwm")
     os.makedirs(conf, mode=0o700)
     out = os.path.join(home, "start.env")
     start = os.path.join(conf, "start")
     with open(start, "w") as f:
         f.write('#!/bin/sh\nenv > "%s.part" && mv "%s.part" "%s"\n'
-            '"%s/luxawm-ctl" action Exit\n' % (out, out, out, wm.build))
+            '"%s/invisiwm-ctl" action Exit\n' % (out, out, out, wm.build))
     os.chmod(start, 0o700)
     env = {k: v for k, v in wm.env.items() if not k.startswith("DBUS_") and
-        k not in ("WAYLAND_DISPLAY", "DISPLAY", "LUXAWM_SOCK")}
+        k not in ("WAYLAND_DISPLAY", "DISPLAY", "INVISIWM_SOCK")}
     env.update(HOME=home, XDG_RUNTIME_DIR=home,
         XDG_CONFIG_HOME=os.path.join(home, "config"),
         XDG_STATE_HOME=os.path.join(home, "state"),
-        LUXAWM_BIN=wm.build + "/luxawm", LUXAWM_SESSION_IMPORT="0")
-    p = subprocess.Popen(["sh", wm.build + "/start-luxawm", "-c",
+        INVISIWM_BIN=wm.build + "/invisiwm", INVISIWM_SESSION_IMPORT="0")
+    p = subprocess.Popen(["sh", wm.build + "/start-invisiwm", "-c",
         wm.config], env=env, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL)
     try:
@@ -2555,16 +2555,16 @@ def session_script(wm):
         if p.poll() is None:
             p.kill()
             p.wait()
-    check(os.path.exists(out), "~/.config/luxawm/start did not run")
+    check(os.path.exists(out), "~/.config/invisiwm/start did not run")
     seen = dict(l.split("=", 1) for l in open(out).read().splitlines()
         if "=" in l)
-    check(seen.get("XDG_CURRENT_DESKTOP") == "LuxaWM:wlroots",
+    check(seen.get("XDG_CURRENT_DESKTOP") == "InvisiWM:wlroots",
         "XDG_CURRENT_DESKTOP: %r" % seen.get("XDG_CURRENT_DESKTOP"))
     check(seen.get("XDG_SESSION_TYPE") == "wayland", "XDG_SESSION_TYPE")
     check(seen.get("WAYLAND_DISPLAY", "").startswith("wayland-"),
         "no WAYLAND_DISPLAY")
     check(seen.get("DISPLAY", "").startswith(":"), "no DISPLAY")
-    check(seen.get("LUXAWM_SOCK"), "no LUXAWM_SOCK")
+    check(seen.get("INVISIWM_SOCK"), "no INVISIWM_SOCK")
 
 
 # ---- Theme ------------------------------------------------------------------
@@ -2577,7 +2577,7 @@ SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'
 @test('General { Theme = "shadowy" }')
 def shadows(wm):
     """The frame drawn in code, with a shadow: every state it draws in."""
-    themes = os.path.join(wm.dir, "config", "luxawm", "themes", "shadowy")
+    themes = os.path.join(wm.dir, "config", "invisiwm", "themes", "shadowy")
     smoke = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
         "..", "themes", "smoke")
     shutil.copytree(smoke, themes)
@@ -2622,7 +2622,7 @@ def menu_shadow(wm):
     if not shutil.which("grim"):
         print("      menu_shadow skipped: needs grim")
         return
-    themes = os.path.join(wm.dir, "config", "luxawm", "themes", "shadowy")
+    themes = os.path.join(wm.dir, "config", "invisiwm", "themes", "shadowy")
     os.makedirs(themes)
     def theme(radius):
         with open(os.path.join(themes, "theme.conf"), "w") as f:
@@ -2743,7 +2743,7 @@ Popup { Padding = "256 256 256 256" Font = "Sans 200"
 def thick_theme(wm):
     """The thickest theme allowed: no window is asked for a size below 1,
     even where the borders alone fill the screen."""
-    theme = os.path.join(wm.dir, "config", "luxawm", "themes", "thick")
+    theme = os.path.join(wm.dir, "config", "invisiwm", "themes", "thick")
     os.makedirs(theme)
     with open(os.path.join(theme, "theme.conf"), "w") as f:
         f.write(THICK_THEME)
@@ -2785,7 +2785,7 @@ Blur { Radius = "8" Frost = "#ffffff30" }
 def blur(wm):
     """Step 1: glass over the desktop shows the wallpaper blurred; over a
     window, the frost, never the wallpaper."""
-    theme = os.path.join(wm.dir, "config", "luxawm", "themes", "glassy")
+    theme = os.path.join(wm.dir, "config", "invisiwm", "themes", "glassy")
     os.makedirs(theme)
     with open(os.path.join(theme, "theme.conf"), "w") as f:
         f.write(GLASS_THEME)
@@ -2830,7 +2830,7 @@ def blur(wm):
 
 
 def glass(wm):
-    """luxawm-ctl glass: the state line, and each glass picture's size
+    """invisiwm-ctl glass: the state line, and each glass picture's size
     and its pieces showing the wallpaper, the frost and live blur."""
     lines = wm.ctl("glass").splitlines()[1:]
     found = []
@@ -2863,7 +2863,7 @@ def settled_captures(wm):
 def live_blur(wm):
     """Step 2: what is behind the glass, windows too, blurred live; drawn
     again only when something behind it changes."""
-    theme = os.path.join(wm.dir, "config", "luxawm", "themes", "glassy")
+    theme = os.path.join(wm.dir, "config", "invisiwm", "themes", "glassy")
     os.makedirs(theme)
     with open(os.path.join(theme, "theme.conf"), "w") as f:
         f.write(GLASS_THEME)
@@ -2900,7 +2900,7 @@ def live_blur(wm):
 @test('General { Theme = "amber" }')
 def gtk_theme(wm):
     """GTK apps get the theme's GTK theme, and the user's own back with a
-    theme that has none, with GtkThemes off and when LuxaWM exits."""
+    theme that has none, with GtkThemes off and when InvisiWM exits."""
     def gset(*args):
         return subprocess.run(["gsettings", *args[:1],
             "org.gnome.desktop.interface", *args[1:]], env=wm.env,
@@ -2918,7 +2918,7 @@ def gtk_theme(wm):
     def use(name, more=""):
         wm.write_config('General { Theme = "%s" %s }' % (name, more))
         wm.ctl("reload")
-    themes = os.path.join(wm.dir, "config", "luxawm", "themes")
+    themes = os.path.join(wm.dir, "config", "invisiwm", "themes")
     frame = 'Frame { Border = "2 20 2 2" Focused { Background = "#405060" } }'
     for name, gtk in (("amber", 'Gtk { Theme = "Amber GTK" Colours = "Dark" }'),
             ("day", 'Gtk { Theme = "Day" Colours = "Light" }'), ("bare", "")):
@@ -2948,7 +2948,7 @@ def gtk_theme(wm):
     wm.action("Exit")
     wm.proc.wait(TIMEOUT)
     has("Newer", "default")
-    left = os.listdir(os.path.join(wm.dir, "state", "luxawm"))
+    left = os.listdir(os.path.join(wm.dir, "state", "invisiwm"))
     check("gtk-theme" not in left and "color-scheme" not in left,
         "nothing left to give back: %s" % left)
 
@@ -2966,7 +2966,7 @@ def bar_workspaces(wm):
     if not shutil.which("grim"):
         print("      bar_workspaces skipped: needs grim")
         return
-    theme = os.path.join(wm.dir, "config", "luxawm", "themes", "plain")
+    theme = os.path.join(wm.dir, "config", "invisiwm", "themes", "plain")
     os.makedirs(theme)
     with open(os.path.join(theme, "theme.conf"), "w") as f:
         f.write('''Theme { Name = "Plain" Format = "2" }
@@ -3000,7 +3000,7 @@ Bar { Background = "#0000ff" Height = "30" Padding = "0 0 0 0"
 def bar_blur(wm):
     """The systembar and its start menu are another program's pictures, but
     blur behind their glass like the rest."""
-    theme = os.path.join(wm.dir, "config", "luxawm", "themes", "glassy")
+    theme = os.path.join(wm.dir, "config", "invisiwm", "themes", "glassy")
     os.makedirs(theme)
 
     def use(text):
@@ -3071,7 +3071,7 @@ Variant Maximized { Frame { Focused { Gradient = "MirrorHorizontal" } } }
 @test('General { Theme = "textured" }')
 def textured_frames(wm):
     """Frames, tabs, menus and dialogs drawn in code, with no picture."""
-    theme = os.path.join(wm.dir, "config", "luxawm", "themes", "textured")
+    theme = os.path.join(wm.dir, "config", "invisiwm", "themes", "textured")
     os.makedirs(theme)
     with open(os.path.join(theme, "theme.conf"), "w") as f:
         f.write(TEXTURE_THEME)
@@ -3115,7 +3115,7 @@ def run_test(build, name):
     if wm:
         bad = BAD_LOG.search(wm.log())
         if bad:
-            error = "%s\n  %s" % (error or "LuxaWM's log:", bad.group(0))
+            error = "%s\n  %s" % (error or "InvisiWM's log:", bad.group(0))
     if not error:
         print("ok    " + name)
         shutil.rmtree(wm.dir)

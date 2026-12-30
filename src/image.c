@@ -175,7 +175,7 @@ cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
 		fclose(f);
 		return s;
 #else
-		snprintf(err, err_len, "a JPEG file, and this LuxaWM was built "
+		snprintf(err, err_len, "a JPEG file, and this InvisiWM was built "
 			"without JPEG support; use a PNG");
 		close(fd);
 		return NULL;

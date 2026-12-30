@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Choices made in the menus, such as the theme: kept in
- * ~/.config/luxawm/choices.conf, which LuxaWM writes and reads after
- * the user's own luxawm.conf, so a choice made in a menu wins. The
+ * ~/.config/invisiwm/choices.conf, which InvisiWM writes and reads after
+ * the user's own invisiwm.conf, so a choice made in a menu wins. The
  * user's file is never touched. Deleting a line, or the file, goes back to
- * luxawm.conf. */
-#ifndef LUXAWM_CHOICES_H
-#define LUXAWM_CHOICES_H
+ * invisiwm.conf. */
+#ifndef INVISIWM_CHOICES_H
+#define INVISIWM_CHOICES_H
 
 #include <stdbool.h>
 #include <stddef.h>

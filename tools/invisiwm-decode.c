@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Decodes one picture for LuxaWM, so that a hostile or broken file can't
- * crash or stall the compositor. src/decode.h says how it is run. LuxaWM
+/* Decodes one picture for InvisiWM, so that a hostile or broken file can't
+ * crash or stall the compositor. src/decode.h says how it is run. InvisiWM
  * limits its memory and CPU time, and kills it if it takes too long. */
 #define _GNU_SOURCE
 #include <signal.h>
@@ -38,10 +38,10 @@ static bool hand_over(cairo_surface_t *s, int w, int h) {
 int main(int argc, char *argv[]) {
 	int max_side = argc == 3 ? atoi(argv[2]) : 0;
 	if (max_side < 1 || isatty(1)) {
-		fprintf(stderr, "luxawm-decode is run by LuxaWM, to read pictures\n");
+		fprintf(stderr, "invisiwm-decode is run by InvisiWM, to read pictures\n");
 		return 2;
 	}
-	/* Not to outlive LuxaWM, and never to gain rights. */
+	/* Not to outlive InvisiWM, and never to gain rights. */
 	prctl(PR_SET_PDEATHSIG, SIGKILL);
 	prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
 

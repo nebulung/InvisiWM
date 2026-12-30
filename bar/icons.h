@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Apps' icons, found by name in the installed icon themes as the
- * freedesktop icon theme specification says. PNG always; SVG if LuxaWM
+ * freedesktop icon theme specification says. PNG always; SVG if InvisiWM
  * was built with librsvg. */
-#ifndef LUXAWM_ICONS_H
-#define LUXAWM_ICONS_H
+#ifndef INVISIWM_ICONS_H
+#define INVISIWM_ICONS_H
 
 #include <cairo.h>
 #include <stdbool.h>

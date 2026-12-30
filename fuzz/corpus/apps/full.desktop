@@ -1,4 +1,4 @@
-# A made-up app with every key LuxaWM reads.
+# A made-up app with every key InvisiWM reads.
 [Desktop Entry]
 Type=Application
 Name=Hull Editor
@@ -12,7 +12,7 @@ Icon=hull-editor
 Path=/tmp
 Terminal=false
 Categories=GTK;Utility;TextEditor;
-OnlyShowIn=LuxaWM;
+OnlyShowIn=InvisiWM;
 NotShowIn=KDE;
 Actions=new;
 

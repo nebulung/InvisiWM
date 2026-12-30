@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* luxawm-bar: LuxaWM's systembar.
+/* invisiwm-bar: InvisiWM's systembar.
  *
  * A separate program, so a crash in it never takes the window manager down.
  * It's a layer-shell panel on each monitor holding, in the order bar.conf
@@ -8,7 +8,7 @@
  *
  * Windows come from wlr-foreign-toplevel, as any taskbar's would. The
  * workspaces, the theme's name and the start button's action go through
- * LuxaWM's control socket, whose "watch" request tells the bar when to
+ * InvisiWM's control socket, whose "watch" request tells the bar when to
  * look again.
  *
  * The start menu (start_menu.c) is a second panel, open only while it is
@@ -47,7 +47,7 @@
 #include "icons.h"
 #include "start_menu.h"
 #include "theme.h"
-#include "luxawm-glass-client-protocol.h"
+#include "invisiwm-glass-client-protocol.h"
 #include "wlr-foreign-toplevel-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
 
@@ -114,7 +114,7 @@ static struct {
 	struct wl_pointer *pointer;
 	struct zwlr_layer_shell_v1 *layer_shell;
 	struct zwlr_foreign_toplevel_manager_v1 *toplevels;
-	struct luxawm_glass_manager_v1 *glass; /* NULL: no blur to be had */
+	struct invisiwm_glass_manager_v1 *glass; /* NULL: no blur to be had */
 	struct wl_cursor_theme *cursor_theme;
 	int cursor_scale;
 	struct wl_surface *cursor_surface;
@@ -172,7 +172,7 @@ static struct {
 /* ---- The control socket ------------------------------------------------- */
 
 static bool socket_path(char *path, size_t size) {
-	const char *env = getenv("LUXAWM_SOCK");
+	const char *env = getenv("INVISIWM_SOCK");
 	if (env && env[0]) {
 		snprintf(path, size, "%s", env);
 		return true;
@@ -182,7 +182,7 @@ static bool socket_path(char *path, size_t size) {
 	if (!dir || !dir[0] || !display || !display[0] || strchr(display, '/')) {
 		return false;
 	}
-	snprintf(path, size, "%s/luxawm.%s.sock", dir, display);
+	snprintf(path, size, "%s/invisiwm.%s.sock", dir, display);
 	return true;
 }
 
@@ -225,7 +225,7 @@ static char *ctl(const char *request) {
 	buf[have] = '\0';
 	if (!ok || strncmp(buf, "ok\n", 3) != 0) {
 		if (have) {
-			fprintf(stderr, "luxawm-bar: %s: %s", request, buf);
+			fprintf(stderr, "invisiwm-bar: %s: %s", request, buf);
 		}
 		free(buf);
 		return NULL;
@@ -276,14 +276,14 @@ static void read_workspaces(void) {
 
 /* ---- Settings and theme ------------------------------------------------- */
 
-/* The user's file called name in LuxaWM's folder, with end after it. */
+/* The user's file called name in InvisiWM's folder, with end after it. */
 static bool config_path(char *path, size_t size, const char *name,
 		const char *end) {
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	int n = xdg && xdg[0] ?
-		snprintf(path, size, "%s/luxawm/%s%s", xdg, name, end) :
-		snprintf(path, size, "%s/.config/luxawm/%s%s", home ? home : "",
+		snprintf(path, size, "%s/invisiwm/%s%s", xdg, name, end) :
+		snprintf(path, size, "%s/.config/invisiwm/%s%s", home ? home : "",
 			name, end);
 	return n > 0 && (size_t)n < size;
 }
@@ -307,13 +307,13 @@ static void config_write(const char *name, const char *text) {
 		ok = fclose(f) == 0 && ok;
 	}
 	if (!ok || rename(tmp, path) != 0) {
-		fprintf(stderr, "luxawm-bar: can't write %s: %s\n", path,
+		fprintf(stderr, "invisiwm-bar: can't write %s: %s\n", path,
 			strerror(errno));
 	}
 }
 
 static void warn(void *data, const char *name, int line, const char *msg) {
-	fprintf(stderr, "luxawm-bar: %s:%d: %s\n", name, line, msg);
+	fprintf(stderr, "invisiwm-bar: %s:%d: %s\n", name, line, msg);
 }
 
 static bool yes(const char *v, bool otherwise) {
@@ -326,7 +326,7 @@ static bool yes(const char *v, bool otherwise) {
 	if (strcasecmp(v, "no") == 0) {
 		return false;
 	}
-	fprintf(stderr, "luxawm-bar: expected yes or no, got \"%s\"\n", v);
+	fprintf(stderr, "invisiwm-bar: expected yes or no, got \"%s\"\n", v);
 	return otherwise;
 }
 
@@ -382,7 +382,7 @@ static void load_buttons(const struct conf *conf, size_t system) {
 static bool load_settings(void) {
 	struct conf conf;
 	conf_init(&conf);
-	const char *system[] = {LUXAWM_SOURCE_BAR, LUXAWM_INSTALLED_BAR};
+	const char *system[] = {INVISIWM_SOURCE_BAR, INVISIWM_INSTALLED_BAR};
 	for (size_t i = 0; i < 2; i++) {
 		if (access(system[i], R_OK) == 0) {
 			conf_add_file(&conf, system[i], warn, NULL);
@@ -393,9 +393,9 @@ static bool load_settings(void) {
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (xdg && xdg[0]) {
-		snprintf(user, sizeof(user), "%s/luxawm/bar.conf", xdg);
+		snprintf(user, sizeof(user), "%s/invisiwm/bar.conf", xdg);
 	} else {
-		snprintf(user, sizeof(user), "%s/.config/luxawm/bar.conf",
+		snprintf(user, sizeof(user), "%s/.config/invisiwm/bar.conf",
 			home ? home : "");
 	}
 	size_t system_entries = conf.len;
@@ -412,7 +412,7 @@ static bool load_settings(void) {
 	const char *pos = conf_get(&conf, "Bar", "Position");
 	app.top = pos && strcasecmp(pos, "Top") == 0;
 	if (pos && !app.top && strcasecmp(pos, "Bottom") != 0) {
-		fprintf(stderr, "luxawm-bar: Position: Top or Bottom, not "
+		fprintf(stderr, "invisiwm-bar: Position: Top or Bottom, not "
 			"\"%s\"\n", pos);
 	}
 	app.reserve = yes(conf_get(&conf, "Bar", "Reserve"), true);
@@ -431,7 +431,7 @@ static bool load_settings(void) {
 		"Start Workspaces Tasks Clock");
 	char bad[80];
 	if (!bar_items_parse(&app.items, items, bad, sizeof(bad))) {
-		fprintf(stderr, "luxawm-bar: Items: \"%s\" is not Start, Workspaces, "
+		fprintf(stderr, "invisiwm-bar: Items: \"%s\" is not Start, Workspaces, "
 			"Tasks, Clock or Spacer, or is one too many\n", bad);
 	}
 	conf_finish(&conf);
@@ -449,13 +449,13 @@ static void load_theme(void) {
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (xdg && xdg[0]) {
-		snprintf(user, sizeof(user), "%s/luxawm/themes", xdg);
+		snprintf(user, sizeof(user), "%s/invisiwm/themes", xdg);
 	} else {
-		snprintf(user, sizeof(user), "%s/.config/luxawm/themes",
+		snprintf(user, sizeof(user), "%s/.config/invisiwm/themes",
 			home ? home : "");
 	}
-	const char *dirs[] = {user, LUXAWM_SOURCE_THEMES,
-		LUXAWM_INSTALLED_THEMES, NULL};
+	const char *dirs[] = {user, INVISIWM_SOURCE_THEMES,
+		INVISIWM_INSTALLED_THEMES, NULL};
 	theme_destroy(app.theme);
 	app.theme = name[0] ? theme_load(name, dirs, warn, NULL) :
 		theme_builtin();
@@ -693,7 +693,7 @@ static void send_glass(struct wl_surface *surface, const void *data, int pw,
 		return;
 	}
 	if (!app.theme || app.theme->blur.radius <= 0) {
-		luxawm_glass_manager_v1_set_glass(app.glass, surface, NULL);
+		invisiwm_glass_manager_v1_set_glass(app.glass, surface, NULL);
 		return;
 	}
 	pixman_region32_t px;
@@ -710,7 +710,7 @@ static void send_glass(struct wl_surface *surface, const void *data, int pw,
 		wl_region_add(region, x1, y1, x2 - x1, y2 - y1);
 	}
 	pixman_region32_fini(&px);
-	luxawm_glass_manager_v1_set_glass(app.glass, surface, region);
+	invisiwm_glass_manager_v1_set_glass(app.glass, surface, region);
 	wl_region_destroy(region);
 }
 
@@ -721,9 +721,9 @@ static void present(struct wl_surface *surface, int w, int h, int scale,
 	int pw = w * scale, ph = h * scale;
 	int stride = cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, pw);
 	size_t size = (size_t)stride * ph;
-	int fd = memfd_create("luxawm-bar", MFD_CLOEXEC);
+	int fd = memfd_create("invisiwm-bar", MFD_CLOEXEC);
 	if (fd < 0 || ftruncate(fd, size) != 0) {
-		perror("luxawm-bar: memfd");
+		perror("invisiwm-bar: memfd");
 		if (fd >= 0) {
 			close(fd);
 		}
@@ -875,7 +875,7 @@ static void bar_create(struct output *o) {
 	bar->height = bar_height();
 	bar->surface = wl_compositor_create_surface(app.compositor);
 	bar->layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
-		bar->surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "luxawm-bar");
+		bar->surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "invisiwm-bar");
 	zwlr_layer_surface_v1_add_listener(bar->layer, &layer_listener, bar);
 	zwlr_layer_surface_v1_set_size(bar->layer, 0, bar->height);
 	zwlr_layer_surface_v1_set_anchor(bar->layer,
@@ -987,7 +987,7 @@ static void draw_start(void) {
 	if (app.start.configured && app.start.panel) {
 		bar_panel_layout(&app.panel, app.theme);
 		if (app.panel.height != app.start.height) {
-			/* Drawn once LuxaWM has made room. */
+			/* Drawn once InvisiWM has made room. */
 			zwlr_layer_surface_v1_set_size(app.start.layer, app.panel.width,
 				app.panel.height);
 			wl_surface_commit(app.start.surface);
@@ -1051,7 +1051,7 @@ static void start_create(int w, int h) {
 	app.start.surface = wl_compositor_create_surface(app.compositor);
 	app.start.layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
 		app.start.surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
-		app.start.panel ? "luxawm-bar-panel" : "luxawm-start-menu");
+		app.start.panel ? "invisiwm-bar-panel" : "invisiwm-start-menu");
 	struct zwlr_layer_surface_v1 *layer = app.start.layer;
 	zwlr_layer_surface_v1_add_listener(layer, &start_listener, NULL);
 	zwlr_layer_surface_v1_set_size(layer, width, height);
@@ -1124,7 +1124,7 @@ static void start_toggle(struct output *o, bool panel, int left) {
 		shield->surface = wl_compositor_create_surface(app.compositor);
 		shield->layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
 			shield->surface, each->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
-			"luxawm-start-shield");
+			"invisiwm-start-shield");
 		zwlr_layer_surface_v1_add_listener(shield->layer, &shield_listener,
 			shield);
 		zwlr_layer_surface_v1_set_anchor(shield->layer,
@@ -1166,7 +1166,7 @@ static void start_choose(struct start_hit hit) {
 			free(reply);
 		}
 		if (a && !app_start(a, terminal)) {
-			fprintf(stderr, "luxawm-bar: couldn't start %s (%s)\n",
+			fprintf(stderr, "invisiwm-bar: couldn't start %s (%s)\n",
 				a->name, a->exec);
 		}
 		free(terminal);
@@ -1439,7 +1439,7 @@ static void keyboard_enter(void *data, struct wl_keyboard *k, uint32_t serial,
 		struct wl_surface *surface, struct wl_array *keys) {
 }
 
-/* Something else took the keyboard, such as a menu of LuxaWM's. */
+/* Something else took the keyboard, such as a menu of InvisiWM's. */
 static void keyboard_leave(void *data, struct wl_keyboard *k, uint32_t serial,
 		struct wl_surface *surface) {
 	set_repeat(0);
@@ -1940,9 +1940,9 @@ static void registry_global(void *data, struct wl_registry *r, uint32_t name,
 		zwlr_foreign_toplevel_manager_v1_add_listener(app.toplevels,
 			&mgr_listener, NULL);
 	} else if (strcmp(interface,
-			luxawm_glass_manager_v1_interface.name) == 0) {
+			invisiwm_glass_manager_v1_interface.name) == 0) {
 		app.glass = wl_registry_bind(r, name,
-			&luxawm_glass_manager_v1_interface, 1);
+			&invisiwm_glass_manager_v1_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		struct output *o = calloc(1, sizeof(*o));
 		o->global = name;
@@ -2001,7 +2001,7 @@ static bool watch(void) {
 	return true;
 }
 
-/* Lines from the watch connection. Returns false once LuxaWM has gone. */
+/* Lines from the watch connection. Returns false once InvisiWM has gone. */
 static bool read_watch(void) {
 	static char buf[4096];
 	static size_t have;
@@ -2046,7 +2046,7 @@ static int write_preview(cairo_surface_t *s, const char *file) {
 	start_menu_finish(&app.menu);
 	icons_destroy(app.icons);
 	if (status != CAIRO_STATUS_SUCCESS) {
-		fprintf(stderr, "luxawm-bar: %s: %s\n", file,
+		fprintf(stderr, "invisiwm-bar: %s: %s\n", file,
 			cairo_status_to_string(status));
 		return 1;
 	}
@@ -2060,10 +2060,10 @@ static int preview(const char *file, const char *theme_name, bool start,
 	char user[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
-	snprintf(user, sizeof(user), xdg && xdg[0] ? "%s/luxawm/themes" :
-		"%s/.config/luxawm/themes", xdg && xdg[0] ? xdg : home ? home : "");
-	const char *dirs[] = {user, LUXAWM_SOURCE_THEMES,
-		LUXAWM_INSTALLED_THEMES, NULL};
+	snprintf(user, sizeof(user), xdg && xdg[0] ? "%s/invisiwm/themes" :
+		"%s/.config/invisiwm/themes", xdg && xdg[0] ? xdg : home ? home : "");
+	const char *dirs[] = {user, INVISIWM_SOURCE_THEMES,
+		INVISIWM_INSTALLED_THEMES, NULL};
 	app.theme = theme_name ? theme_load(theme_name, dirs, warn, NULL) :
 		theme_builtin();
 	if (panel) {
@@ -2129,7 +2129,7 @@ int main(int argc, char *argv[]) {
 	if (argc > 1) {
 		fprintf(stderr, "Usage: %s [--preview|--preview-start|--preview-panel "
 			"FILE.png [THEME]]\n"
-			"Settings: ~/.config/luxawm/bar.conf; the look: the theme's "
+			"Settings: ~/.config/invisiwm/bar.conf; the look: the theme's "
 			"Bar, StartMenu and BarPanel blocks.\n", argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
@@ -2141,13 +2141,13 @@ int main(int argc, char *argv[]) {
 	wl_list_init(&app.tasks);
 	app.display = wl_display_connect(NULL);
 	if (!app.display) {
-		fprintf(stderr, "luxawm-bar: can't connect to the Wayland "
+		fprintf(stderr, "invisiwm-bar: can't connect to the Wayland "
 			"display\n");
 		return 1;
 	}
 	if (!watch()) {
-		fprintf(stderr, "luxawm-bar: can't reach LuxaWM's control "
-			"socket; is this LuxaWM?\n");
+		fprintf(stderr, "invisiwm-bar: can't reach InvisiWM's control "
+			"socket; is this InvisiWM?\n");
 		return 1;
 	}
 	load_theme();
@@ -2158,7 +2158,7 @@ int main(int argc, char *argv[]) {
 	wl_registry_add_listener(app.registry, &registry_listener, NULL);
 	wl_display_roundtrip(app.display);
 	if (!app.compositor || !app.shm || !app.layer_shell) {
-		fprintf(stderr, "luxawm-bar: the compositor lacks layer-shell\n");
+		fprintf(stderr, "invisiwm-bar: the compositor lacks layer-shell\n");
 		return 1;
 	}
 	app.clock_fd = timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK);
@@ -2230,7 +2230,7 @@ int main(int argc, char *argv[]) {
 			break;
 		}
 		if ((fds[1].revents & (POLLIN | POLLHUP | POLLERR)) && !read_watch()) {
-			break;  /* LuxaWM has gone */
+			break;  /* InvisiWM has gone */
 		}
 		if (fds[2].revents & POLLIN) {
 			/* A tick, or the time was set (ECANCELED): either way, show

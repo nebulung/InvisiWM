@@ -66,8 +66,8 @@ struct glass {
 };
 
 static struct wl_list glasses = {&glasses, &glasses};
-static struct luxawm_server *the_server;
-static unsigned long captures;  /* live blurs drawn, for luxawm-ctl */
+static struct invisiwm_server *the_server;
+static unsigned long captures;  /* live blurs drawn, for invisiwm-ctl */
 
 /* The frost's one pixel, and the colour it was made for. */
 static struct wlr_buffer *frost_buffer;
@@ -125,11 +125,11 @@ static struct glass *find(const struct wlr_scene_buffer *node) {
 }
 
 /* Whether the theme asks for blur, and whether the user lets it. */
-static bool wanted(const struct luxawm_server *server) {
+static bool wanted(const struct invisiwm_server *server) {
 	return server && server->theme && server->theme->blur.radius > 0;
 }
 
-static bool active(const struct luxawm_server *server) {
+static bool active(const struct invisiwm_server *server) {
 	return wanted(server) && server->settings.blur;
 }
 
@@ -178,12 +178,12 @@ static void live_failed(const char *what) {
 	live_broken = true;
 }
 
-static bool live_wanted(const struct luxawm_server *server) {
+static bool live_wanted(const struct invisiwm_server *server) {
 	return active(server) && server->settings.live_blur && live_format &&
 		!live_broken && server->renderer && server->allocator;
 }
 
-void blur_init(struct luxawm_server *server) {
+void blur_init(struct invisiwm_server *server) {
 	the_server = server;
 	if (server->renderer) {
 		find_live_format(server->renderer);
@@ -225,7 +225,7 @@ void blur_glass_set(struct wlr_scene_buffer *node,
 
 void blur_glass_drawn(struct wlr_scene_buffer *node,
 		const struct wlr_box *hole) {
-	struct luxawm_server *server = the_server;
+	struct invisiwm_server *server = the_server;
 	struct glass *g = follow(node);
 	pixman_region32_clear(&g->region);
 	cairo_surface_t *s = cairo_from_buffer(node->buffer);
@@ -259,7 +259,7 @@ void blur_glass_drawn(struct wlr_scene_buffer *node,
 	}
 	pixman_region32_fini(&px);
 	/* What a window shows is the window's own business: blur touches
-	 * only what LuxaWM draws. */
+	 * only what InvisiWM draws. */
 	if (hole && hole->width > 0 && hole->height > 0) {
 		pixman_region32_t cut;
 		pixman_region32_init_rect(&cut, hole->x, hole->y,
@@ -350,7 +350,7 @@ struct drawn {
 };
 
 struct walk {
-	struct luxawm_server *server;
+	struct invisiwm_server *server;
 	bool active;
 	pixman_region32_t covered;  /* anything but the desktop, so far */
 	struct drawn *drawn;
@@ -597,7 +597,7 @@ static void live_drop(struct live *l) {
 }
 
 /* Buffers for every level at these sizes, kept if they already are. */
-static bool live_buffers(struct luxawm_server *server, struct live *l,
+static bool live_buffers(struct invisiwm_server *server, struct live *l,
 		int width, int height, int levels) {
 	int w = width, h = height;
 	for (int i = 0; i <= levels; i++) {
@@ -674,7 +674,7 @@ static bool damaged(const struct glass *g, const pixman_region32_t *damage,
 
 /* Draw what is behind g into its live buffers, and blur it. */
 static bool live_capture(struct walk *w, struct glass *g, int radius) {
-	struct luxawm_server *server = w->server;
+	struct invisiwm_server *server = w->server;
 	struct live *l = &g->live;
 	struct capture c = {.renderer = server->renderer,
 		.area = live_area(g, radius), .scale = 1.0 / LIVE_DOWN};
@@ -759,7 +759,7 @@ static size_t lay_out_live(struct glass *g, bool fresh) {
 static size_t lay_out_wallpaper(struct walk *w, struct glass *g) {
 	const struct theme *theme = w->server->theme;
 	size_t n = 0;
-	struct luxawm_output *output;
+	struct invisiwm_output *output;
 	wl_list_for_each(output, &w->server->outputs, link) {
 		struct wlr_buffer *blurred = wallpaper_blurred(output,
 			theme->blur.radius);
@@ -820,8 +820,8 @@ static void place_backdrop(struct glass *g) {
 
 /* The output's damage since it last drew, in layout coordinates; empty if
  * none or no output. */
-static void layout_damage(struct luxawm_server *server,
-		struct luxawm_output *output, pixman_region32_t *out) {
+static void layout_damage(struct invisiwm_server *server,
+		struct invisiwm_output *output, pixman_region32_t *out) {
 	pixman_region32_init(out);
 	if (!output) {
 		return;
@@ -870,8 +870,8 @@ static int by_depth(const void *a, const void *b) {
 		(ga->drawn_before < gb->drawn_before);
 }
 
-void blur_update(struct luxawm_server *server,
-		struct luxawm_output *output) {
+void blur_update(struct invisiwm_server *server,
+		struct invisiwm_output *output) {
 	struct glass *g;
 	wl_list_for_each(g, &glasses, link) {
 		g->seen = false;
@@ -924,7 +924,7 @@ void blur_update(struct luxawm_server *server,
 	}
 }
 
-void blur_describe(struct luxawm_server *server, struct ctl_reply *reply) {
+void blur_describe(struct invisiwm_server *server, struct ctl_reply *reply) {
 	blur_update(server, NULL);
 	ctl_printf(reply, "blur %s radius=%d live=%s captures=%lu\n",
 		active(server) ? "on" : "off",

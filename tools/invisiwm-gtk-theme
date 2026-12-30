@@ -1,21 +1,21 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Have GTK apps use a LuxaWM theme's GTK theme. LuxaWM runs this.
+# Have GTK apps use a InvisiWM theme's GTK theme. InvisiWM runs this.
 #
-#   luxawm-gtk-theme NAME COLOURS FOLDER
+#   invisiwm-gtk-theme NAME COLOURS FOLDER
 #
 # NAME is the GTK theme, COLOURS "dark", "light" or "", and FOLDER the GTK
-# theme's own folder if the LuxaWM theme holds one, or "". An empty NAME or
+# theme's own folder if the InvisiWM theme holds one, or "". An empty NAME or
 # COLOURS gives the user's own setting back.
 #
 # These are GNOME's settings, which other desktops read too, so what the user
-# had is kept in ~/.local/state/luxawm until it is given back: when a theme
-# without a GTK theme is chosen, when LuxaWM exits, or, after a crash, when
+# had is kept in ~/.local/state/invisiwm until it is given back: when a theme
+# without a GTK theme is chosen, when InvisiWM exits, or, after a crash, when
 # it next starts.
 
 name=$1 colours=$2 folder=$3
 schema=org.gnome.desktop.interface
-state=${XDG_STATE_HOME:-${HOME:?}/.local/state}/luxawm
+state=${XDG_STATE_HOME:-${HOME:?}/.local/state}/invisiwm
 
 # Nothing to set and nothing to give back.
 [ -z "$name$colours" ] && [ ! -e "$state/gtk-theme" ] &&
@@ -41,13 +41,13 @@ if [ -n "$name" ] && [ -d "$folder" ]; then
 fi
 
 if ! gsettings get $schema gtk-theme >/dev/null 2>&1; then
-	echo "luxawm-gtk-theme: no gsettings, or not GNOME's settings;" \
+	echo "invisiwm-gtk-theme: no gsettings, or not GNOME's settings;" \
 		"GTK apps keep their theme" >&2
 	exit 0
 fi
 
 # change KEY VALUE: set it, or give the user's own back if VALUE is empty.
-# The state file holds what LuxaWM set, then what the user had.
+# The state file holds what InvisiWM set, then what the user had.
 change() {
 	now=$(gsettings get $schema "$1" 2>/dev/null) || return
 	set='' had=$now

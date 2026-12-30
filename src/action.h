@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Actions: one language for keys, mouse, menus, rules and luxawm-ctl.
+/* Actions: one language for keys, mouse, menus, rules and invisiwm-ctl.
  *
  * A binding holds a list of actions run in order, separated by ;
  * such as "Raise; Execute foot". A ; inside single or double quotes belongs
@@ -23,8 +23,8 @@
  * wrong place, or one that is planned but not built yet, with a message
  * that says why. Knows nothing about wlroots, so it can be tested alone.
  */
-#ifndef LUXAWM_ACTION_H
-#define LUXAWM_ACTION_H
+#ifndef INVISIWM_ACTION_H
+#define INVISIWM_ACTION_H
 
 #include <stdbool.h>
 #include <stddef.h>

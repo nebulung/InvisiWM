@@ -1,10 +1,10 @@
 # Imperial Amber for GTK apps
 
-`Imperial-Amber` is a GTK 3 and GTK 4 theme in the same colours. LuxaWM
+`Imperial-Amber` is a GTK 3 and GTK 4 theme in the same colours. InvisiWM
 switches GTK apps to it when Imperial Amber is chosen, and gives your own GTK
-theme back afterwards (`GtkThemes = "no"` in luxawm.conf stops that).
+theme back afterwards (`GtkThemes = "no"` in invisiwm.conf stops that).
 
-To use it in another desktop, installing LuxaWM puts it in `share/themes`.
+To use it in another desktop, installing InvisiWM puts it in `share/themes`.
 Without installing, from this folder:
 
     mkdir -p ~/.local/share/themes

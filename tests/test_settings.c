@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Tests for settings.c. With one argument, also loads that file (the shipped
- * luxawm.conf) and expects no warnings. */
+ * invisiwm.conf) and expects no warnings. */
 #define _POSIX_C_SOURCE 200809L
 #include <linux/input-event-codes.h>
 #include <stdio.h>
@@ -588,13 +588,13 @@ static char *slurp(const char *path) {
 /* choices.conf: written whole, other choices kept, read back as settings,
  * and put back as it was. */
 static void test_choices(void) {
-	char dir[] = "/tmp/luxawm-choices.XXXXXX";
+	char dir[] = "/tmp/invisiwm-choices.XXXXXX";
 	CHECK(mkdtemp(dir) != NULL);
 	setenv("XDG_CONFIG_HOME", dir, 1);
 	char path[4096];
 	choices_path(path, sizeof(path));
 	char want[4200];
-	snprintf(want, sizeof(want), "%s/luxawm/choices.conf", dir);
+	snprintf(want, sizeof(want), "%s/invisiwm/choices.conf", dir);
 	CHECK(strcmp(path, want) == 0);
 	char *old = (char *)1, err[300];
 	CHECK(choices_set(path, "General", "Theme", "smoke", &old, err,
@@ -638,7 +638,7 @@ static void test_choices(void) {
 	CHECK(slurp(path) == NULL);
 	CHECK(choices_restore(path, NULL));
 	char sub[4200];
-	snprintf(sub, sizeof(sub), "%s/luxawm", dir);
+	snprintf(sub, sizeof(sub), "%s/invisiwm", dir);
 	rmdir(sub);
 	rmdir(dir);
 	unsetenv("XDG_CONFIG_HOME");

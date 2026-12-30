@@ -2,8 +2,8 @@
 /* The systembar's own settings: a panel listing what is on the bar, to be
  * dragged into order, taken off or put on. No Wayland here, as in
  * start_menu.h. All lengths are in logical pixels. */
-#ifndef LUXAWM_BAR_PANEL_H
-#define LUXAWM_BAR_PANEL_H
+#ifndef INVISIWM_BAR_PANEL_H
+#define INVISIWM_BAR_PANEL_H
 
 #include <cairo.h>
 #include <stdbool.h>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Pictures decoded outside the compositor (§19). Each file is decoded by a
- * run of luxawm-decode, a small program with limits on its memory and CPU
+ * run of invisiwm-decode, a small program with limits on its memory and CPU
  * time; the pixels come back in shared memory. A picture that crashes a
  * decoder, or keeps it busy for ever, costs that picture and nothing else.
  * The caller's deadline is what stops a busy one: Linux doesn't always act
@@ -10,8 +10,8 @@
  *
  * This file knows nothing of Wayland. To decode in the background, watch
  * decode_fd and call decode_read when it's readable. */
-#ifndef LUXAWM_DECODE_H
-#define LUXAWM_DECODE_H
+#ifndef INVISIWM_DECODE_H
+#define INVISIWM_DECODE_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -23,7 +23,7 @@ enum decode_kind {
 	DECODE_ANY,  /* PNG or JPEG: wallpapers */
 };
 
-/* The program is run as "luxawm-decode png|any MAX_SIDE", with the file as
+/* The program is run as "invisiwm-decode png|any MAX_SIDE", with the file as
  * its standard input, a pipe for one struct decode_reply as its standard
  * output, and memory for the pixels as DECODE_PIXELS_FD: ARGB32 as Cairo
  * has it, rows w * 4 bytes apart. */

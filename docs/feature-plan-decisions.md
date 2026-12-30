@@ -14,7 +14,7 @@ From Nebulung, 2026-12-25, answering docs/feature-plan.md §18
 5. **Workspaces shared across all monitors** (PekWM/Openbox way), not one
    set per monitor.
 6. **Everything has to be skinnable** (Nebulung, 2026-12-25). Menus and
-   dialogs drawn by LuxaWM and themeable, like every other surface:
+   dialogs drawn by InvisiWM and themeable, like every other surface:
    frames, menus, dialogs, popups, Alt-Tab, search, command dialog,
    workspace popup, status popup. No unskinnable surfaces. This is a
    governing principle, not just a menu choice.
@@ -22,7 +22,7 @@ From Nebulung, 2026-12-25, answering docs/feature-plan.md §18
 8. **Yes:** texture part type and all three theme loaders (PekWM, then
    Openbox, then Emerald) added to the theme build order as in §15.
    **Reversed** (Stitch, 2026-12-26): the three theme loaders are cut.
-   LuxaWM uses its own theme format only. The texture part type stays.
+   InvisiWM uses its own theme format only. The texture part type stays.
 
 **Also reversed** (Stitch, 2026-12-27): the optional import of Openbox
 `menu.xml` and PekWM `menu` files (plan §12) is cut. Own formats only, no

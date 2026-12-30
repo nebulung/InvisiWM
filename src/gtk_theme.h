@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* The GTK theme a LuxaWM theme brings along, handed to GTK apps through
- * GNOME's settings by a helper script, luxawm-gtk-theme. */
-#ifndef LUXAWM_GTK_THEME_H
-#define LUXAWM_GTK_THEME_H
+/* The GTK theme a InvisiWM theme brings along, handed to GTK apps through
+ * GNOME's settings by a helper script, invisiwm-gtk-theme. */
+#ifndef INVISIWM_GTK_THEME_H
+#define INVISIWM_GTK_THEME_H
 
 struct theme;
 
@@ -11,7 +11,7 @@ struct theme;
  * was last asked for. */
 void gtk_theme_apply(const struct theme *theme);
 
-/* Give the user's own GTK theme back, as LuxaWM exits. Waits for it, but
+/* Give the user's own GTK theme back, as InvisiWM exits. Waits for it, but
  * not for long. */
 void gtk_theme_restore(void);
 

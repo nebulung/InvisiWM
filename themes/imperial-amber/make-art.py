@@ -3,7 +3,7 @@
 itself. Needs Pillow. Everything is 2x art (ImageScale = "2"), and the sizes
 here must match theme.conf.
 
-source/logo.png is the LuxaWM logo; wallpaper.jpg also makes the workspace
+source/logo.png is the InvisiWM logo; wallpaper.jpg also makes the workspace
 thumbnails on the bar."""
 from pathlib import Path
 

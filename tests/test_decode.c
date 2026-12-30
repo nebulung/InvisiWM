@@ -45,7 +45,7 @@ static void test_bad_helper(void) {
 	refused("spin", "took too long", 300, 1500);
 	/* The seconds left before the deadline, rounded up. */
 	refused("limits", "cpu 5 core 0", 4900, 4900);
-	refused("crash", "it crashed luxawm-decode", 5000, 5000);
+	refused("crash", "it crashed invisiwm-decode", 5000, 5000);
 #if !defined(__SANITIZE_ADDRESS__)
 	refused("eat", "stopped", 5000, 5000);
 #endif
@@ -60,12 +60,12 @@ static void test_bad_helper(void) {
 	refused("still-writing", "wrong answer", 5000, 5000);
 	refused("rude", "??eeee", 5000, 5000);
 	refused("hang", "no time left", 0, 1000);
-	setenv("LUXAWM_DECODE", "/no/such/helper", 1);
-	refused("", "can't run luxawm-decode: No such file", 5000, 5000);
+	setenv("INVISIWM_DECODE", "/no/such/helper", 1);
+	refused("", "can't run invisiwm-decode: No such file", 5000, 5000);
 }
 
 static void test_real_helper(const char *program) {
-	setenv("LUXAWM_DECODE", program, 1);
+	setenv("INVISIWM_DECODE", program, 1);
 	char err[256] = "";
 	cairo_surface_t *s = decode_wait(png, DECODE_PNG, 100,
 		decode_now() + 10000, err, sizeof(err));
@@ -127,7 +127,7 @@ int main(int argc, char *argv[]) {
 	fputs("this is not a picture, whatever its name", f);
 	fclose(f);
 
-	setenv("LUXAWM_DECODE", argv[2], 1);
+	setenv("INVISIWM_DECODE", argv[2], 1);
 	test_bad_helper();
 	test_real_helper(argv[3]);
 	unlink(png);

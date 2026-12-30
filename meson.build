@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-project('luxawm', 'c',
+project('invisiwm', 'c',
   version: '0.1.0',
   meson_version: '>=1.0',
   default_options: ['c_std=c11', 'buildtype=debugoptimized', 'warning_level=2', 'werror=true',
@@ -27,12 +27,12 @@ if get_option('fuzz') == 'libfuzzer'
   add_project_arguments('-fsanitize=fuzzer-no-link', language: 'c')
 endif
 
-# Where themes are found besides ~/.config/luxawm/themes: this source tree,
+# Where themes are found besides ~/.config/invisiwm/themes: this source tree,
 # so a build runs without installing, then the installed copy.
-theme_dir = get_option('prefix') / get_option('datadir') / 'luxawm/themes'
+theme_dir = get_option('prefix') / get_option('datadir') / 'invisiwm/themes'
 add_project_arguments(
-  '-DLUXAWM_SOURCE_THEMES="@0@"'.format(meson.project_source_root() / 'themes'),
-  '-DLUXAWM_INSTALLED_THEMES="@0@"'.format(theme_dir),
+  '-DINVISIWM_SOURCE_THEMES="@0@"'.format(meson.project_source_root() / 'themes'),
+  '-DINVISIWM_INSTALLED_THEMES="@0@"'.format(theme_dir),
   language: 'c')
 install_subdir('themes/smoke', install_dir: theme_dir)
 # The art's sources and the script that makes it stay in the tree.
@@ -45,32 +45,32 @@ install_subdir('themes/imperial-amber/gtk/Imperial-Amber',
   install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 
 # The system settings file, read before the user's own.
-config_dir = get_option('prefix') / get_option('datadir') / 'luxawm'
+config_dir = get_option('prefix') / get_option('datadir') / 'invisiwm'
 add_project_arguments(
-  '-DLUXAWM_SOURCE_CONFIG="@0@"'.format(
-    meson.project_source_root() / 'config/luxawm.conf'),
-  '-DLUXAWM_INSTALLED_CONFIG="@0@"'.format(config_dir / 'luxawm.conf'),
-  '-DLUXAWM_SOURCE_QUIRKS="@0@"'.format(
+  '-DINVISIWM_SOURCE_CONFIG="@0@"'.format(
+    meson.project_source_root() / 'config/invisiwm.conf'),
+  '-DINVISIWM_INSTALLED_CONFIG="@0@"'.format(config_dir / 'invisiwm.conf'),
+  '-DINVISIWM_SOURCE_QUIRKS="@0@"'.format(
     meson.project_source_root() / 'config/quirks.conf'),
-  '-DLUXAWM_INSTALLED_QUIRKS="@0@"'.format(config_dir / 'quirks.conf'),
-  '-DLUXAWM_SOURCE_MENU="@0@"'.format(
+  '-DINVISIWM_INSTALLED_QUIRKS="@0@"'.format(config_dir / 'quirks.conf'),
+  '-DINVISIWM_SOURCE_MENU="@0@"'.format(
     meson.project_source_root() / 'config/menu.conf'),
-  '-DLUXAWM_INSTALLED_MENU="@0@"'.format(config_dir / 'menu.conf'),
+  '-DINVISIWM_INSTALLED_MENU="@0@"'.format(config_dir / 'menu.conf'),
   language: 'c')
-install_data('config/luxawm.conf', 'config/quirks.conf', 'config/menu.conf',
+install_data('config/invisiwm.conf', 'config/quirks.conf', 'config/menu.conf',
   install_dir: config_dir)
 
 # Running as a login session: the display manager's entry, the start
 # script, and which portal backends to use.
 session_conf = configuration_data()
 session_conf.set('BINDIR', get_option('prefix') / get_option('bindir'))
-configure_file(input: 'session/start-luxawm.in', output: 'start-luxawm',
+configure_file(input: 'session/start-invisiwm.in', output: 'start-invisiwm',
   configuration: session_conf, install: true,
   install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
-configure_file(input: 'session/luxawm.desktop.in',
-  output: 'luxawm.desktop', configuration: session_conf, install: true,
+configure_file(input: 'session/invisiwm.desktop.in',
+  output: 'invisiwm.desktop', configuration: session_conf, install: true,
   install_dir: get_option('datadir') / 'wayland-sessions')
-install_data('session/luxawm-portals.conf',
+install_data('session/invisiwm-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
 
 wlroots = dependency('wlroots-0.19')
@@ -115,16 +115,16 @@ layer_shell_header = custom_target('wlr-layer-shell-unstable-v1-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
-glass_header = custom_target('luxawm-glass-v1-protocol.h',
-  input: 'protocols/luxawm-glass-v1.xml',
-  output: 'luxawm-glass-v1-protocol.h',
+glass_header = custom_target('invisiwm-glass-v1-protocol.h',
+  input: 'protocols/invisiwm-glass-v1.xml',
+  output: 'invisiwm-glass-v1-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )
 
 # wlroots brings the code of the protocols it speaks; this one is ours.
-glass_code = custom_target('luxawm-glass-v1-protocol.c',
-  input: 'protocols/luxawm-glass-v1.xml',
-  output: 'luxawm-glass-v1-protocol.c',
+glass_code = custom_target('invisiwm-glass-v1-protocol.c',
+  input: 'protocols/invisiwm-glass-v1.xml',
+  output: 'invisiwm-glass-v1-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
@@ -137,17 +137,17 @@ pointer_constraints_header = custom_target('pointer-constraints-unstable-v1-prot
 conf_lib = static_library('conf', 'src/conf.c')
 theme_lib = static_library('theme', ['src/theme.c', 'src/png.c', 'src/image.c'],
   dependencies: [cairo, m, jpeg], link_with: conf_lib)
-# Pictures read by a separate program, luxawm-decode (src/decode.h).
-installed_decode = get_option('prefix') / get_option('libexecdir') / 'luxawm-decode'
+# Pictures read by a separate program, invisiwm-decode (src/decode.h).
+installed_decode = get_option('prefix') / get_option('libexecdir') / 'invisiwm-decode'
 decode_lib = static_library('decode', 'src/decode.c',
-  c_args: '-DLUXAWM_INSTALLED_DECODE="@0@"'.format(installed_decode),
+  c_args: '-DINVISIWM_INSTALLED_DECODE="@0@"'.format(installed_decode),
   dependencies: cairo, link_with: theme_lib)
-luxawm_decode = executable('luxawm-decode', 'tools/luxawm-decode.c',
+invisiwm_decode = executable('invisiwm-decode', 'tools/invisiwm-decode.c',
   dependencies: cairo, link_with: theme_lib, install: true,
   install_dir: get_option('libexecdir'))
 # The script that hands a theme's GTK theme to GTK apps (src/gtk_theme.h).
-installed_gtk_theme = get_option('prefix') / get_option('libexecdir') / 'luxawm-gtk-theme'
-configure_file(input: 'tools/luxawm-gtk-theme', output: 'luxawm-gtk-theme',
+installed_gtk_theme = get_option('prefix') / get_option('libexecdir') / 'invisiwm-gtk-theme'
+configure_file(input: 'tools/invisiwm-gtk-theme', output: 'invisiwm-gtk-theme',
   copy: true, install: true, install_dir: get_option('libexecdir'),
   install_mode: 'rwxr-xr-x')
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
@@ -165,22 +165,22 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
     'src/wallpaper_conf.c', 'src/choices.c'],
   dependencies: [xkbcommon, cairo], link_with: [conf_lib, action_lib])
 
-luxawm = executable('luxawm',
-  ['src/luxawm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
+invisiwm = executable('invisiwm',
+  ['src/invisiwm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/shadow.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
    'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header, glass_header, glass_code],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
   link_with: [conf_lib, action_lib, settings_lib, theme_lib, decode_lib, parts_lib, menu_lib, ctl_request_lib],
-  c_args: '-DLUXAWM_INSTALLED_GTK_THEME="@0@"'.format(installed_gtk_theme),
+  c_args: '-DINVISIWM_INSTALLED_GTK_THEME="@0@"'.format(installed_gtk_theme),
   install: true,
 )
 
-luxawm_ctl = executable('luxawm-ctl', 'tools/luxawm-ctl.c', install: true)
+invisiwm_ctl = executable('invisiwm-ctl', 'tools/invisiwm-ctl.c', install: true)
 
 test('conf', executable('test_conf', 'tests/test_conf.c', link_with: conf_lib),
-  args: [meson.project_source_root() / 'config/luxawm.conf',
+  args: [meson.project_source_root() / 'config/invisiwm.conf',
          meson.project_source_root() / 'themes/smoke/theme.conf'],
 )
 
@@ -199,7 +199,7 @@ test('action', executable('test_action', 'tests/test_action.c',
 
 test('settings', executable('test_settings', 'tests/test_settings.c',
     dependencies: [xkbcommon, cairo], link_with: [settings_lib, action_lib, conf_lib]),
-  args: [meson.project_source_root() / 'config/luxawm.conf'],
+  args: [meson.project_source_root() / 'config/invisiwm.conf'],
 )
 
 test('menu', executable('test_menu', 'tests/test_menu.c',
@@ -237,7 +237,7 @@ test_decode_helper = executable('test_decode_helper',
   'tests/decode_helper.c', dependencies: cairo)
 test('decode', executable('test_decode', 'tests/test_decode.c',
     dependencies: cairo, link_with: decode_lib),
-  args: [meson.current_build_dir(), test_decode_helper, luxawm_decode])
+  args: [meson.current_build_dir(), test_decode_helper, invisiwm_decode])
 
 test('blur', executable('test_blur', ['tests/test_blur.c', 'src/blur_math.c'],
   dependencies: pixman))
@@ -261,7 +261,7 @@ foreach name, xml : {
   'wlr-layer-shell': 'protocols/wlr-layer-shell-unstable-v1.xml',
   'wlr-foreign-toplevel': 'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
   'wlr-output-management': 'protocols/wlr-output-management-unstable-v1.xml',
-  'luxawm-glass': 'protocols/luxawm-glass-v1.xml',
+  'invisiwm-glass': 'protocols/invisiwm-glass-v1.xml',
 }
   client_protocols += {name: [
     custom_target(name + '-client-protocol.h', input: xml,
@@ -275,17 +275,17 @@ endforeach
 
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
-bar_src = ['bar/luxawm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c', 'src/draw.c',
+bar_src = ['bar/invisiwm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c', 'src/draw.c',
   'src/blur_math.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',
-    'luxawm-glass']
+    'invisiwm-glass']
   bar_src += client_protocols[name]
 endforeach
-luxawm_bar = executable('luxawm-bar', bar_src,
+invisiwm_bar = executable('invisiwm-bar', bar_src,
   include_directories: include_directories('src'),
   c_args: [
-    '-DLUXAWM_SOURCE_BAR="@0@"'.format(meson.project_source_root() / 'config/bar.conf'),
-    '-DLUXAWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
+    '-DINVISIWM_SOURCE_BAR="@0@"'.format(meson.project_source_root() / 'config/bar.conf'),
+    '-DINVISIWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
     '-Wno-missing-field-initializers'],
   dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
     cairo, pangocairo, pixman, xkbcommon, m],
@@ -313,7 +313,7 @@ foreach name : run_command(python3, test_wm, '--list',
     check: true).stdout().split()
   test('wm ' + name, python3,
     args: [test_wm, meson.current_build_dir(), name],
-    depends: [luxawm, luxawm_decode, luxawm_ctl, luxawm_bar, test_client, test_xclient],
+    depends: [invisiwm, invisiwm_decode, invisiwm_ctl, invisiwm_bar, test_client, test_xclient],
     suite: 'wm')
 endforeach
 
@@ -328,13 +328,13 @@ shared_library('vt_shim', 'tests/wm/vt-shim.c',
 src = meson.project_source_root()
 fuzz_libfuzzer = get_option('fuzz') == 'libfuzzer'
 fuzz_targets = {
-  'conf': [[conf_lib], [], [src / 'config/luxawm.conf',
+  'conf': [[conf_lib], [], [src / 'config/invisiwm.conf',
     src / 'config/menu.conf', src / 'config/quirks.conf',
     src / 'fuzz/corpus/conf']],
   'action': [[action_lib], [], [src / 'fuzz/corpus/action']],
   'ctl': [[ctl_request_lib], [], [src / 'fuzz/corpus/ctl']],
   'settings': [[settings_lib, action_lib, conf_lib], [xkbcommon, cairo],
-    [src / 'config/luxawm.conf', src / 'config/quirks.conf']],
+    [src / 'config/invisiwm.conf', src / 'config/quirks.conf']],
   'menu': [[menu_lib, action_lib, conf_lib], [], [src / 'config/menu.conf',
     src / 'fuzz/corpus/menu']],
   'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',

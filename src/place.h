@@ -2,8 +2,8 @@
 /* Where a new window opens: an ordered list of methods, tried in turn
  * until one finds a spot, such as "CenteredOnParent Smart UnderMouse".
  * No wlroots here, so it can be tested on its own. */
-#ifndef LUXAWM_PLACE_H
-#define LUXAWM_PLACE_H
+#ifndef INVISIWM_PLACE_H
+#define INVISIWM_PLACE_H
 
 #include <stdbool.h>
 #include <stddef.h>

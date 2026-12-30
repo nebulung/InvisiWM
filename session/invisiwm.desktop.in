@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=LuxaWM
+Name=InvisiWM
 Comment=A themeable window manager for Wayland
-Exec=@BINDIR@/start-luxawm
+Exec=@BINDIR@/start-invisiwm
 Type=Application
-DesktopNames=LuxaWM;wlroots
+DesktopNames=InvisiWM;wlroots

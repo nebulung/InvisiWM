@@ -25,8 +25,8 @@
  *
  * Knows nothing about wlroots, so it can be tested alone.
  */
-#ifndef LUXAWM_RULES_H
-#define LUXAWM_RULES_H
+#ifndef INVISIWM_RULES_H
+#define INVISIWM_RULES_H
 
 #include <stdbool.h>
 #include "conf.h"
