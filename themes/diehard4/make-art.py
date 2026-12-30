@@ -14,6 +14,7 @@ NAVY = (13, 21, 29)     # windows, menus, the bar
 CONTROL = (26, 39, 51)  # buttons
 WELL = (12, 17, 24)     # text fields, workspaces
 ORANGE = (159, 68, 13)
+BRIGHT = (184, 84, 24)  # orange under the pointer
 ALERT = (240, 74, 80)   # a window that wants attention
 TEXT = (164, 168, 172)
 WHITE = (255, 255, 255)
@@ -124,6 +125,7 @@ def main():
     workspace(WELL, "bar-workspace.png")
     workspace(CONTROL, "bar-workspace-hover.png")
     workspace(ORANGE, "bar-workspace-current.png")
+    workspace(BRIGHT, "bar-workspace-current-hover.png")
     task(CONTROL, "bar-task-focused.png")
 
 
