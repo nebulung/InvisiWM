@@ -731,6 +731,7 @@ static void fill_from_menu(struct level *l, const struct menu *m) {
 		if (it->icon && it->kind != MENU_SEPARATOR) {
 			r->icon = strdup(it->icon);
 		}
+		r->current = it->mark;
 	}
 	if (l->nrows == 0) {
 		add_own(l, MENU_SEPARATOR, "Empty", true, NULL, NULL, 0);
@@ -1170,6 +1171,12 @@ static void close_from(struct menu_ui *ui, int index) {
 	}
 }
 
+/* A ShowPipeMenu menu whose command is still running: shown when it is
+ * done, unless another menu opens first. */
+static struct menu_ui *pending_top;
+
+static void open_ui(struct menu_ui *ui);
+
 static struct menu_ui *create_ui(struct invisiwm_server *server,
 		unsigned view_id) {
 	struct menu_ui *ui = calloc(1, sizeof(*ui));
@@ -1184,6 +1191,10 @@ static struct menu_ui *create_ui(struct invisiwm_server *server,
 
 static void destroy_ui(struct menu_ui *ui) {
 	struct invisiwm_server *server = ui->server;
+	pipe_cancel(ui, true);
+	if (pending_top == ui) {
+		pending_top = NULL;
+	}
 	close_from(ui, 0);
 	if (ui->pinned) {
 		wl_list_remove(&ui->link);
@@ -1281,6 +1292,19 @@ static void pipe_finish(struct menu_ui *ui, const char *failure) {
 		failure = "Its output was refused";
 	}
 	pipe_cancel(ui, false);
+	if (index < 0) {
+		struct level *l = &ui->levels[0];
+		if (failure) {
+			add_own(l, MENU_SEPARATOR, failure, true, NULL, NULL, 0);
+		} else {
+			fill_from_menu(l, &m);
+		}
+		level_ready(l);
+		menu_finish(&m);
+		pending_top = NULL;
+		open_ui(ui);
+		return;
+	}
 	if (index < ui->depth && ui->levels[index].selected == row &&
 			ui->depth < MENU_DEPTH) {
 		close_from(ui, index + 1);
@@ -1346,16 +1370,15 @@ static int pipe_timeout(void *data) {
 	return 0;
 }
 
-/* Run the command of pipe line row in level index. Its menu opens when it
- * is done. */
-static void pipe_start(struct menu_ui *ui, int index, int row,
-		bool keyboard) {
-	const struct row *r = &ui->levels[index].rows[row];
+/* Run command, the pipe menu of line row in level index, or with index -1
+ * the menu itself (ShowPipeMenu). Its menu opens when it is done. */
+static bool pipe_run(struct menu_ui *ui, int index, int row, bool keyboard,
+		const char *command, const char *name) {
 	pipe_cancel(ui, true);
 	int fds[2];
 	if (pipe(fds) < 0) {
-		wlr_log_errno(WLR_ERROR, "pipe menu \"%s\"", r->label);
-		return;
+		wlr_log_errno(WLR_ERROR, "pipe menu \"%s\"", name);
+		return false;
 	}
 	fcntl(fds[0], F_SETFD, FD_CLOEXEC);
 	fcntl(fds[0], F_SETFL, O_NONBLOCK);
@@ -1367,7 +1390,7 @@ static void pipe_start(struct menu_ui *ui, int index, int row,
 		wlr_log_errno(WLR_ERROR, "fork failed");
 		close(fds[0]);
 		close(fds[1]);
-		return;
+		return false;
 	}
 	if (pid == 0) {
 		setsid();
@@ -1380,7 +1403,7 @@ static void pipe_start(struct menu_ui *ui, int index, int row,
 				dup2(null, STDIN_FILENO);
 			}
 			dup2(fds[1], STDOUT_FILENO);
-			execl("/bin/sh", "/bin/sh", "-c", r->command, (void *)NULL);
+			execl("/bin/sh", "/bin/sh", "-c", command, (void *)NULL);
 			_exit(127);
 		}
 		_exit(0);
@@ -1391,7 +1414,7 @@ static void pipe_start(struct menu_ui *ui, int index, int row,
 	job->level = index;
 	job->row = row;
 	job->keyboard = keyboard;
-	job->name = strdup(r->label);
+	job->name = strdup(name);
 	job->group = pid;
 	job->fd = fds[0];
 	struct wl_event_loop *loop =
@@ -1401,6 +1424,13 @@ static void pipe_start(struct menu_ui *ui, int index, int row,
 	job->timer = wl_event_loop_add_timer(loop, pipe_timeout, ui);
 	wl_event_source_timer_update(job->timer, PIPE_TIMEOUT);
 	ui->pipe = job;
+	return true;
+}
+
+static void pipe_start(struct menu_ui *ui, int index, int row,
+		bool keyboard) {
+	const struct row *r = &ui->levels[index].rows[row];
+	pipe_run(ui, index, row, keyboard, r->command, r->label);
 }
 
 /* Open the submenu of line row in level index. */
@@ -1496,6 +1526,9 @@ bool menu_show(struct invisiwm_server *server, const char *name,
 	menu_close(server);
 	dialog_close(server);
 	menu_pinned_motion(server, NULL);
+	if (pending_top) {
+		destroy_ui(pending_top);
+	}
 	struct menu_ui *ui = create_ui(server, view ? view->id : 0);
 	struct level *l = &ui->levels[0];
 	if (!fill_level(ui, l, name)) {
@@ -1504,14 +1537,44 @@ bool menu_show(struct invisiwm_server *server, const char *name,
 		free(ui);
 		return false;
 	}
-	double cx = server->cursor->x, cy = server->cursor->y;
+	ui->open_x = server->cursor->x;
+	ui->open_y = server->cursor->y;
+	open_ui(ui);
+	return true;
+}
+
+bool menu_show_pipe(struct invisiwm_server *server, const char *command) {
+	if (session_locked(server)) {
+		return false;
+	}
+	menu_close(server);
+	dialog_close(server);
+	menu_pinned_motion(server, NULL);
+	if (pending_top) {
+		destroy_ui(pending_top);
+	}
+	struct menu_ui *ui = create_ui(server, 0);
+	ui->open_x = server->cursor->x;
+	ui->open_y = server->cursor->y;
+	if (!pipe_run(ui, -1, 0, false, command, "ShowPipeMenu")) {
+		free(ui);
+		return false;
+	}
+	pending_top = ui;
+	return true;
+}
+
+/* Show ui, its first level filled, where it was asked for. */
+static void open_ui(struct menu_ui *ui) {
+	struct invisiwm_server *server = ui->server;
+	struct level *l = &ui->levels[0];
+	menu_close(server);
+	double cx = ui->open_x, cy = ui->open_y;
 	struct wlr_output *output =
 		wlr_output_layout_output_at(server->output_layout, cx, cy);
 	ui->area = output ? output_usable(server, output) :
 		active_output_box(server);
 	ui->from_press = server->press.active;
-	ui->open_x = cx;
-	ui->open_y = cy;
 	if (server->press.active && !server->press.swallowed) {
 		/* The app saw the button go down; it mustn't be left held. */
 		struct timespec now;
@@ -1532,7 +1595,6 @@ bool menu_show(struct invisiwm_server *server, const char *name,
 	place_level(ui, 0, (int)cx, (int)cy);
 	draw_level(ui, l);
 	wlr_seat_pointer_clear_focus(server->seat);
-	return true;
 }
 
 void menu_view_gone(struct view *view) {
@@ -1550,6 +1612,9 @@ void menu_view_gone(struct view *view) {
 }
 
 void menu_finish_all(struct invisiwm_server *server) {
+	if (pending_top) {
+		destroy_ui(pending_top);
+	}
 	if (server->menu) {
 		destroy_ui(server->menu);
 	}

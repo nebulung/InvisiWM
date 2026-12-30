@@ -137,13 +137,20 @@ Milestone seven:
 
 Milestone Y (the systembar):
 - `invisiwm-bar`, a separate program, runs along each monitor with a start
-  button, the workspaces, a button for each window and a
-  clock. The login session starts it. Click a window's button to focus it,
+  button, the workspaces, a button for each window, the tray, the network,
+  volume and battery icons and a clock. The login session starts it. Click a window's button to focus it,
   again to iconify it; middle-click closes it. Scroll over the workspaces to
   switch.
 - Its settings are `config/bar.conf` (copy the lines you change to
   `~/.config/invisiwm/bar.conf`); its look is the theme's `Bar` blocks.
   `invisiwm-ctl reload` reloads both.
+- The tray needs no other program: the bar is the StatusNotifierItem
+  watcher itself (or shows another one's icons, and takes over when it
+  goes). Click an app's icon for what the app does; right-click it for its
+  menu, drawn as an InvisiWM menu, so the theme, keys and pinning all work.
+- Network (NetworkManager, else `/sys`), volume (`pactl`, for PulseAudio or
+  PipeWire) and battery are the bar's own icons, from the icon theme or the
+  theme's own. The wheel over the volume changes it; a middle click mutes.
 - Right-click the bar and pick Configure..., or pick Systembar... in the
   Settings menu, to add, remove and arrange what is on it. That is kept in
   `~/.config/invisiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
@@ -166,7 +173,8 @@ Linux Mint 27 / Ubuntu 26.04, with wlroots 0.19 from the distribution:
 
     sudo apt install meson ninja-build pkg-config libwlroots-0.19-dev \
         libwayland-dev wayland-protocols libxkbcommon-dev \
-        libcairo2-dev libpango1.0-dev libdrm-dev libpixman-1-dev libxcb1-dev
+        libcairo2-dev libpango1.0-dev libdrm-dev libpixman-1-dev libxcb1-dev \
+        libglib2.0-dev
 
 Tested with wlroots 0.19.2, Cairo 1.18.4, Pango 1.57.0 and Meson 1.10.1.
 InvisiWM needs wlroots 0.19 exactly: the wlroots API changes between
@@ -175,7 +183,9 @@ commit that builds with it is `1aa0c74`.
 
 Two more are optional: `librsvg2-dev` for SVG icons in the start menu, and
 `libjpeg-dev` for JPEG wallpapers. X11 apps need `xwayland`. The tests that
-look at the screen need `grim`, and are skipped without it.
+look at the screen need `grim`, and are skipped without it; the tray's
+need `dbus-daemon` and `python3-gi` too. The volume icon needs `pactl`
+(`pulseaudio-utils`, which PipeWire's `pipewire-pulse` works with).
 
 To run it you also want a Wayland terminal. `foot` is the default:
 

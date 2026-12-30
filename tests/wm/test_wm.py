@@ -96,6 +96,28 @@ class WM:
             XDG_DATA_HOME=self.dir + "/data",
             # GTK's settings in a file here, never the user's own.
             GSETTINGS_BACKEND="keyfile", ASAN_OPTIONS="detect_leaks=0")
+        # A session bus of its own, for the systembar's tray, never the
+        # user's: or none at all.
+        self.bus = None
+        env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        if shutil.which("dbus-daemon"):
+            # No services started on demand: gvfs and the like stay out.
+            address = "unix:path=%s/bus" % self.dir
+            with open(self.dir + "/bus.conf", "w") as f:
+                f.write('<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus'
+                    ' Bus Configuration 1.0//EN" "http://www.freedesktop.org/'
+                    'standards/dbus/1.0/busconfig.dtd"><busconfig>'
+                    '<type>session</type><listen>%s</listen>'
+                    '<auth>EXTERNAL</auth><policy context="default">'
+                    '<allow send_destination="*" eavesdrop="true"/>'
+                    '<allow eavesdrop="true"/><allow own="*"/></policy>'
+                    '</busconfig>' % address)
+            self.bus = subprocess.Popen(["dbus-daemon", "--config-file=" +
+                self.dir + "/bus.conf", "--nofork", "--nopidfile"], env=env,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL)
+            wait_for("the session bus", lambda: os.path.exists(self.dir + "/bus"))
+            env["DBUS_SESSION_BUS_ADDRESS"] = address
         self.env = env
         # The picture helper, for tests that put another in its place.
         self.decode = os.path.join(self.dir, "decode")
@@ -214,7 +236,8 @@ class WM:
                 raise Failure(c.name + " outlived InvisiWM")
 
     def cleanup(self):
-        for p in [self.proc] + [c.proc for c in self.clients]:
+        for p in [self.proc] + [c.proc for c in self.clients] + (
+                [self.bus] if self.bus else []):
             if p.poll() is None:
                 p.kill()
             p.wait()
@@ -3004,6 +3027,137 @@ Bar { Background = "#0000ff" Height = "30" Padding = "0 0 0 0"
         'Workspaces { Names = "A name of its own" }')
     wm.ctl("reload")
     wait_for("the first one's name in full", lambda: buttons() > wide + 50)
+
+
+def session_call(wm, dest, path, method, *args):
+    r = subprocess.run(["gdbus", "call", "--session", "--dest", dest,
+        "--object-path", path, "--method", method] + list(args), env=wm.env,
+        capture_output=True, text=True, timeout=TIMEOUT)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def tray_ready(wm, name):
+    """Whether this test can run: a bus, gdbus, grim and python3-gi."""
+    if not (wm.bus and shutil.which("grim") and shutil.which("gdbus")):
+        print("      %s skipped: needs dbus-daemon, gdbus and grim" % name)
+        return False
+    try:
+        import gi  # noqa: F401
+    except ImportError:
+        print("      %s skipped: needs python3-gi" % name)
+        return False
+    theme = os.path.join(wm.dir, "config", "invisiwm", "themes", "plain")
+    os.makedirs(theme)
+    with open(os.path.join(theme, "theme.conf"), "w") as f:
+        f.write('Theme { Name = "Plain" Format = "2" }\n'
+            'Frame { Border = "2 20 2 2" Focused { Background = "#405060" } }\n'
+            'Bar { Background = "#0000ff" Height = "30" }\n')
+    write_bar_conf(wm, 'Bar { Items = "Spacer Tray" }\n')
+    wm.ctl("reload")
+    return True
+
+
+def tray_program(wm, name, script):
+    """A Python program of tests/wm, talked to on stdin and stdout."""
+    p = Program.__new__(Program)
+    p.name = name
+    p.log = open(os.path.join(wm.dir, name + ".log"), "wb")
+    p.proc = subprocess.Popen([sys.executable, os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), script)],
+        env=wm.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=p.log, text=True)
+    wm.clients.append(p)
+    return p
+
+
+def red_on_bar(wm):
+    """How many of the bar's middle row of pixels are the test icon's red."""
+    w, h, x, y = bar_layer(wm)
+    width, _, pixel = screenshot(wm)
+    return sum(pixel(i, y + h // 2) == b"\xff\x00\x00" for i in range(width))
+
+
+@test('General { Theme = "plain" }')
+def tray_takeover(wm):
+    """Another tray program holds the watcher's name: the bar shows its
+    icons, and takes the name when it goes, the apps coming along."""
+    if not tray_ready(wm, "tray_takeover"):
+        return
+    other = tray_program(wm, "watcher", "sni-watcher.py")
+    check(other.proc.stdout.readline().strip() == "watching",
+        "the other watcher has the name")
+    item = tray_program(wm, "item", "sni-item.py")
+    check(item.proc.stdout.readline().strip() == "registered",
+        "the app registered with it")
+    start_bar(wm)
+    wait_for("the bar to map", lambda: bar_layer(wm))
+    wait_for("the other watcher's icon on the bar", lambda:
+        red_on_bar(wm) >= 8)
+    other.proc.stdin.close()
+    check(other.proc.wait(TIMEOUT) == 0, "the other watcher quit")
+    check(item.proc.stdout.readline().strip() == "registered",
+        "the app registered again, with the bar")
+    wait_for("the icon still there", lambda: red_on_bar(wm) >= 8)
+    owner = session_call(wm, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+        "org.freedesktop.DBus.GetNameOwner", "org.kde.StatusNotifierWatcher")
+    check(owner is not None, "someone is the watcher")
+    item.proc.stdin.close()
+    check(item.proc.wait(TIMEOUT) == 0, "the app quit")
+    wait_for("its icon to go", lambda: red_on_bar(wm) == 0)
+
+
+@test('General { Theme = "plain" }')
+def tray(wm):
+    """An app's tray icon, with no other tray program: the bar is the
+    watcher, shows the icon, and opens its menu as an InvisiWM menu."""
+    if not tray_ready(wm, "tray"):
+        return
+    start_bar(wm)
+    w, h, x, y = wait_for("the bar to map", lambda: bar_layer(wm))
+    wait_for("the bar to be the watcher", lambda: session_call(wm,
+        "org.freedesktop.DBus", "/org/freedesktop/DBus",
+        "org.freedesktop.DBus.NameHasOwner", "org.kde.StatusNotifierWatcher")
+        == "(true,)")
+
+    def red():
+        return red_on_bar(wm)
+    check(red() == 0, "no icon before there is an app")
+    item = tray_program(wm, "item", "sni-item.py")
+    check(item.proc.stdout.readline().strip() == "registered",
+        "the app registered its icon")
+    wait_for("its red icon on the bar", lambda: red() >= 8)
+    items = session_call(wm, "org.kde.StatusNotifierWatcher",
+        "/StatusNotifierWatcher", "org.freedesktop.DBus.Properties.Get",
+        "org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")
+    name = "org.kde.StatusNotifierItem-%d-1" % item.proc.pid
+    check(items and name + "/StatusNotifierItem" in items,
+        "the watcher lists it: %s" % items)
+    # Its menu, as the bar opens it on a right click.
+    wm.action("ShowPipeMenu %s/invisiwm-bar --tray-menu %s /Menu 0" %
+        (wm.build, name))
+    rows = wait_for("its menu", lambda: menu_rows(wm))
+    check([(r[1], r[3]) for r in rows] == [
+        ("entry", 'Open "it" $HOME'), ("separator", ""), ("entry", "Check"),
+        ("separator", "Disabled"), ("pipe", "Sub")],
+        "the app's lines: %s" % rows)
+    marked = [l.split("\t")[4] for l in wm.ctl("popups").splitlines()
+        if l.startswith("menu\t") and l.endswith("\tcurrent")]
+    check(marked == ["Check"], "Check marked: %s" % marked)
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Return")
+    check(item.proc.stdout.readline().strip() == "event 3 clicked",
+        "Check, chosen, is told to the app")
+    # Passive icons are left out; the app going takes its icon.
+    item.proc.stdin.write("status Passive\n")
+    item.proc.stdin.flush()
+    wait_for("the passive icon to go", lambda: red() == 0)
+    item.proc.stdin.write("status Active\n")
+    item.proc.stdin.flush()
+    wait_for("it back", lambda: red() >= 8)
+    item.proc.stdin.write("quit\n")
+    item.proc.stdin.flush()
+    check(item.proc.wait(TIMEOUT) == 0, "the app quit")
+    wait_for("its icon to go with it", lambda: red() == 0)
 
 
 @test('General { Theme = "glassy" LiveBlur = "no" }')

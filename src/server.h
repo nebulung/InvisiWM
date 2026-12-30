@@ -548,6 +548,9 @@ void server_new_xdg_popup(struct wl_listener *listener, void *data);
  * with a message in the log, if there is no such menu. */
 bool menu_show(struct invisiwm_server *server, const char *name,
 	struct view *view);
+/* Open, at the pointer, the menu that command prints, in the format of a
+ * pipe menu, once it is done. */
+bool menu_show_pipe(struct invisiwm_server *server, const char *command);
 void menu_close(struct invisiwm_server *server);
 /* An open menu takes every key but modifiers, and every button. */
 /* ctrl: Ctrl is held, so a line chosen leaves the menu open. */

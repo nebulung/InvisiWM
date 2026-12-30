@@ -25,6 +25,8 @@
  *   Icon       a PNG for the item's line, read later by the compositor;
  *              kept as a full path: ~/ is HOME, and a relative path is
  *              beside the file (a pipe menu's must be full or ~/)
+ *   Mark       "yes": the item is drawn with the theme's mark, as a
+ *              chosen setting is
  *   Title      the menu's heading, anywhere in the menu
  *
  * In a label, _ before a letter makes that letter its key, and __ is a
@@ -61,6 +63,7 @@ struct menu_item {
 	char *menu;       /* Submenu: the menu it opens */
 	char *command;    /* Pipe: run with /bin/sh -c */
 	char *icon;       /* a full path, or NULL */
+	bool mark;        /* Mark = "yes": drawn with the theme's mark */
 };
 
 struct menu {

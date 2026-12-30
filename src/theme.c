@@ -378,6 +378,8 @@ void theme_destroy(struct theme *t) {
 		&t->bar.workspace_current_hover.look,
 		&t->bar.task_focused_hover.look, &t->bar.task_iconified_hover.look,
 		&t->bar.clock_hover.look,
+		&t->bar.tray.look, &t->bar.tray_hover.look,
+		&t->bar.status.look, &t->bar.status_hover.look,
 		&t->start_menu.category_selected_hover.look,
 		&t->start_menu.app_selected_hover.look,
 		&t->start_menu.thumb_hover.look,
@@ -418,6 +420,7 @@ void theme_destroy(struct theme *t) {
 	free(t->bar.font);
 	free(t->bar.clock_font);
 	free(t->bar.start_label);
+	free(t->bar.status_icons);
 	free(t->start_menu.font);
 	free(t->start_menu.header_font);
 	free(t->start_menu.header_label);
@@ -883,6 +886,14 @@ static const char *const known_keys[][16] = {
 	{"Bar.Task.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Clock", "Picture", "Slice", "Fill", "Padding", "Text", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Tray", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Tray.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Status", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
+		"Icons", "Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Status.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Clock.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -1774,6 +1785,31 @@ static void load_bar(struct loader *ld, struct theme *t) {
 		false};
 	get_bar_item(ld, "Bar.Clock", false, &base, &t->bar.clock);
 	get_hover(ld, "Bar.Clock.Hover", &t->bar.clock, &t->bar.clock_hover);
+	base.padding = (struct theme_box){2, 2, 2, 2};
+	get_bar_item(ld, "Bar.Tray", false, &base, &t->bar.tray);
+	get_hover(ld, "Bar.Tray.Hover", &t->bar.tray, &t->bar.tray_hover);
+	base.padding = t->bar.tray.padding;
+	base.look = t->bar.tray.look;
+	base.text = t->bar.tray.text;
+	get_bar_item(ld, "Bar.Status", false, &base, &t->bar.status);
+	get_hover(ld, "Bar.Status.Hover", &t->bar.status, &t->bar.status_hover);
+	if (ld) {
+		get_ints(ld, "Bar.Tray", "IconSize", &t->bar.tray_icon_size, 1, 0, 256);
+		t->bar.status_icon_size = t->bar.tray_icon_size;
+		get_ints(ld, "Bar.Status", "IconSize", &t->bar.status_icon_size, 1, 0,
+			256);
+		const struct conf_entry *e = find(ld, "Bar.Status", "Icons");
+		if (e && e->value[0]) {
+			if (e->value[0] == '/' || strstr(e->value, "..")) {
+				warnf(ld, e, "Bar.Status Icons: \"%s\" must be a folder in "
+					"the theme's folder; skipped", e->value);
+			} else {
+				size_t n = strlen(ld->dir) + strlen(e->value) + 2;
+				t->bar.status_icons = malloc(n);
+				snprintf(t->bar.status_icons, n, "%s/%s", ld->dir, e->value);
+			}
+		}
+	}
 }
 
 /* After load_menu and load_dialog. ld is NULL for the built-in theme. */

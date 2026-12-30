@@ -476,6 +476,10 @@ static bool run_list(struct invisiwm_server *server,
 			}
 			break;
 		}
+		case ACTION_SHOWPIPEMENU:
+			ctl_broadcast(server->ctl, "menu\n");
+			menu_show_pipe(server, a->arg);
+			break;
 		case ACTION_SHOWBARPANEL: {
 			char line[256];
 			snprintf(line, sizeof(line), "panel %s\n",

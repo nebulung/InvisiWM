@@ -27,7 +27,8 @@ jobs:
             libxkbcommon-dev libcairo2-dev libpango1.0-dev libdrm-dev \
             libpixman-1-dev libxcb1-dev libxcb-icccm4-dev libjpeg-dev librsvg2-dev \
             xwayland python3 fonts-dejavu-core grim \
-            gsettings-desktop-schemas libglib2.0-bin
+            gsettings-desktop-schemas libglib2.0-bin dbus-daemon python3-gi \
+            gir1.2-glib-2.0
       - name: Build with ASan and UBSan
         run: |
           meson setup build -Dbuildtype=debug -Db_sanitize=address,undefined \

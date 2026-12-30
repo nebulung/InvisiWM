@@ -82,6 +82,21 @@ Done and green in CI on `46431b2`:
   a panel to add, remove and arrange what is on it. `bar/bar_panel.c` is the model and drawing; it
   shares the start menu's window code (`app.start`, `panel` set). It writes
   `bar-choices.conf`, read after `bar.conf`. New item: `Spacer`.
+- **Tray and status icons, done Dec 30** (Stitch asked for a tray that needs
+  no other tray program, plus the status icons). `bar/tray.c`: the bar owns
+  `org.kde.StatusNotifierWatcher` (queued if another has it: it then hosts
+  that one's icons, and takes the name when it goes) and hosts the icons. All
+  D-Bus is async in GLib's default context, polled in the bar's own loop
+  (`glib_prepare`/`glib_done`). Apps' dbusmenu menus open through the new
+  `ShowPipeMenu CMD` action: the bar runs itself as `--tray-menu BUS PATH ID`
+  (prints a pipe menu; submenus are Pipes again) and lines run `--tray-event`.
+  Bus names and paths are checked before they go in a shell command. New
+  menu.conf key `Mark`. `bar/status.c`: Network (NetworkManager on the system
+  bus, else /sys), Volume (`pactl subscribe` and friends: no libpulse here),
+  Battery (/sys). Theme: `Bar.Tray`, `Bar.Status` (+ `Icons` folder), Hovers.
+  Tests: `tray`, `tray_takeover` (Python fakes in tests/wm), `test_tray.c`;
+  the wm tests now run their own session bus with no activation. Not done:
+  tooltips (the bar has none yet), XEmbed icons, menu icons in tray menus.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
   Insert. `src/menu_ui.c`; a pinned menu is `server->menu` only while it is in
   use, else it is in `server->pinned_menus`. They don't survive a

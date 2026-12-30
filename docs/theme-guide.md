@@ -445,8 +445,9 @@ Variant Shaded    { Shadow { Radius = "4" } }
 ### Bar
 
 The systembar, `invisiwm-bar`, draws itself from the `Bar` blocks. It
-holds a start button, the workspaces, a button for each window and a clock,
-in the order its own settings give (`bar.conf`). Each box takes the usual
+holds a start button, the workspaces, a button for each window, the tray
+(apps' own icons), the network, volume and battery icons and a clock, in
+the order its own settings give (`bar.conf`). Each box takes the usual
 look keys: a `Picture` with `Slice` and `Fill`, or a texture (`Background`,
 `BorderColour` and the rest). A block the theme leaves out is drawn as
 shown in the last column, so a theme with no `Bar` block still gets a bar
@@ -460,13 +461,33 @@ number if the user gave it none.
 | `Bar.Workspace` | `Padding`, `Text` | `Menu.Item` |
 | `Bar.Task`, a window's button | `Width` (the most one takes), `Padding`, `Text` | `Menu.Item` |
 | `Bar.Clock` | `Font`, `Padding`, `Text` | no box, the bar's `Text` |
+| `Bar.Tray`, each app's icon | `IconSize` (0: 16, or less if the bar is lower), `Padding`, `Text` | no box, the bar's `Text` |
+| `Bar.Status`, the network, volume and battery icons | `Icons`, `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
 | `Bar.Workspace.Current`, `Bar.Task.Focused` | `Text` | `Menu.Selected` |
-| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
+| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`, `Bar.Tray.Hover`, `Bar.Status.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
 | `Bar.Task.Iconified` | `Text` | `Bar.Task`, text half as strong |
 | `Bar.Task.Iconified.Hover` | `Text` | `Bar.Task.Hover` |
 
 So everything on the bar answers to the pointer, whatever the theme. For a
 part that shouldn't, repeat its look in its `Hover` block.
+
+The status icons come from the icon theme by their freedesktop names, such
+as `audio-volume-medium-symbolic`, `network-wireless-signal-good-symbolic`
+and `battery-level-50-charging-symbolic`. A symbolic icon is drawn in the
+part's `Text` colour, so it suits a dark bar or a light one. For pictures of
+its own, a theme names a folder in it with `Icons` and puts PNGs or SVGs
+there under those same names; they are drawn as they are, and any it leaves
+out still come from the icon theme. The names it looks for, best first:
+
+| Icon | Names |
+|---|---|
+| Volume | `audio-volume-muted-symbolic`, `-low-`, `-medium-`, `-high-` (up to a third, two thirds, more) |
+| Network | `network-wired-symbolic`, `network-wireless-signal-none-symbolic`, `-weak-`, `-ok-`, `-good-`, `-excellent-`, `network-wireless-acquiring-symbolic`, `network-vpn-symbolic`, `network-offline-symbolic` |
+| Battery | `battery-level-0-symbolic` to `battery-level-100-symbolic` in tens, each also `-charging-symbolic`, and `battery-level-100-charged-symbolic` when plugged in and full |
+
+An app's tray icon is the app's own picture, drawn as it is, unless it is a
+symbolic one, which is drawn in `Text` too. Its menu is an InvisiWM menu,
+drawn from the `Menu` blocks.
 
 Blocks nest as everywhere else: `Bar { Task { Focused { ... } } }`.
 

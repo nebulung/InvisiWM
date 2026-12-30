@@ -7,11 +7,13 @@
 #include "draw.h"
 
 const char *const item_names[ITEM_KINDS] = {
-	"Start", "Workspaces", "Tasks", "Clock", "Spacer",
+	"Start", "Workspaces", "Tasks", "Clock", "Tray", "Network", "Volume",
+	"Battery", "Spacer",
 };
 
 static const char *const labels[ITEM_KINDS] = {
-	"Start button", "Workspaces", "Windows", "Clock", "Empty space",
+	"Start button", "Workspaces", "Windows", "Clock", "Tray icons",
+	"Network", "Volume", "Battery", "Empty space",
 };
 
 bool bar_items_parse(struct bar_items *items, const char *text, char *bad,

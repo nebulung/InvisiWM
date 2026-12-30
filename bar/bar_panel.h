@@ -13,7 +13,8 @@
 /* What the bar can hold. A spacer takes the room the others leave, so there
  * can be several; of the others one is enough. */
 enum item_kind {
-	ITEM_START, ITEM_WORKSPACES, ITEM_TASKS, ITEM_CLOCK, ITEM_SPACER,
+	ITEM_START, ITEM_WORKSPACES, ITEM_TASKS, ITEM_CLOCK, ITEM_TRAY,
+	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY, ITEM_SPACER,
 	ITEM_KINDS
 };
 #define BAR_MAX_ITEMS 16

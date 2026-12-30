@@ -47,7 +47,9 @@
 #include "draw.h"
 #include "icons.h"
 #include "start_menu.h"
+#include "status.h"
 #include "theme.h"
+#include "tray.h"
 #include "invisiwm-glass-client-protocol.h"
 #include "wlr-foreign-toplevel-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
@@ -65,8 +67,9 @@ struct task {
 struct hit {
 	int x0, x1;
 	enum item_kind kind;
-	int workspace;        /* ITEM_WORKSPACES: from 0 */
+	int workspace;        /* ITEM_WORKSPACES: from 0; ITEM_TRAY: the icon */
 	struct task *task;    /* ITEM_TASKS */
+	unsigned generation;  /* ITEM_TRAY: tray_generation() then */
 };
 
 struct output;
@@ -133,6 +136,10 @@ static struct {
 	char monitors[1024];
 	char clock[128];
 	char start_action[1024];
+	/* What a left click on each status icon does; "" nothing. */
+	char status_action[STATUS_KINDS][1024];
+	bool status_text;        /* the percent beside volume and battery */
+	double scrolled;         /* the wheel, not yet a step of the volume */
 	struct bar_items items;
 
 	struct start_menu menu;
@@ -429,15 +436,27 @@ static bool load_settings(void) {
 		conf_get(&conf, "Bar", "StartAction"), "ShowStartMenu");
 	copy(app.icon_theme, sizeof(app.icon_theme),
 		conf_get(&conf, "StartMenu", "IconTheme"), "");
+	static const char *const status_keys[STATUS_KINDS][2] = {
+		[STATUS_VOLUME] = {"VolumeAction", "Execute pavucontrol"},
+		[STATUS_NETWORK] = {"NetworkAction", "Execute nm-connection-editor"},
+		[STATUS_BATTERY] = {"BatteryAction", ""},
+	};
+	for (int k = 0; k < STATUS_KINDS; k++) {
+		copy(app.status_action[k], sizeof(app.status_action[k]),
+			conf_get(&conf, "Bar", status_keys[k][0]), status_keys[k][1]);
+	}
+	app.status_text = yes(conf_get(&conf, "Bar", "StatusText"), false);
+	tray_forget_icons();
 	icons_destroy(app.icons);
 	app.icons = NULL;
 	char items[256];
 	copy(items, sizeof(items), conf_get(&conf, "Bar", "Items"),
-		"Start Workspaces Tasks Clock");
+		"Start Workspaces Tasks Tray Network Volume Battery Clock");
 	char bad[80];
 	if (!bar_items_parse(&app.items, items, bad, sizeof(bad))) {
 		fprintf(stderr, "invisiwm-bar: Items: \"%s\" is not Start, Workspaces, "
-			"Tasks, Clock or Spacer, or is one too many\n", bad);
+			"Tasks, Clock, Tray, Network, Volume, Battery or Spacer, or is "
+			"one too many\n", bad);
 	}
 	conf_finish(&conf);
 	return enabled;
@@ -509,6 +528,11 @@ static int bar_height(void) {
 	for (size_t i = 0; i < 4; i++) {
 		pad = max(pad, p[i]->top + p[i]->bottom);
 	}
+	/* Room for icons the theme gives a size. */
+	text = max(text, t->bar.tray_icon_size + t->bar.tray.padding.top +
+		t->bar.tray.padding.bottom - pad);
+	text = max(text, t->bar.status_icon_size + t->bar.status.padding.top +
+		t->bar.status.padding.bottom - pad);
 	return text + pad + t->bar.padding.top + t->bar.padding.bottom;
 }
 
@@ -549,6 +573,12 @@ static const struct theme_bar_item *hit_look(const struct bar *bar, int i) {
 		return hover ? &t->bar.task_hover : &t->bar.task;
 	case ITEM_CLOCK:
 		return hover ? &t->bar.clock_hover : &t->bar.clock;
+	case ITEM_TRAY:
+		return hover ? &t->bar.tray_hover : &t->bar.tray;
+	case ITEM_NETWORK:
+	case ITEM_VOLUME:
+	case ITEM_BATTERY:
+		return hover ? &t->bar.status_hover : &t->bar.status;
 	case ITEM_SPACER:
 	case ITEM_KINDS:
 		break;
@@ -559,13 +589,76 @@ static const struct theme_bar_item *hit_look(const struct bar *bar, int i) {
 static void add_hit(struct bar *bar, int x0, int x1, enum item_kind kind,
 		int workspace, struct task *task) {
 	if (bar->nhits < MAX_HITS) {
-		bar->hits[bar->nhits++] = (struct hit){x0, x1, kind, workspace, task};
+		bar->hits[bar->nhits++] = (struct hit){x0, x1, kind, workspace, task,
+			tray_generation()};
 	}
+}
+
+/* The status icon an item shows. */
+static enum status_kind status_of(enum item_kind kind) {
+	return kind == ITEM_VOLUME ? STATUS_VOLUME : kind == ITEM_NETWORK ?
+		STATUS_NETWORK : STATUS_BATTERY;
+}
+
+/* The inner height of a bar's parts, in logical pixels. */
+static int inner_height(const struct bar *bar) {
+	const struct theme *t = app.theme;
+	return bar->height - t->bar.padding.top - t->bar.padding.bottom;
+}
+
+/* A theme's IconSize; or 16, what symbolic icons are drawn for, if the bar
+ * has room. */
+static int icon_size(const struct bar *bar, int size,
+		const struct theme_box *pad) {
+	int room = max(inner_height(bar) - pad->top - pad->bottom, 8);
+	return size > 0 ? size : room < 16 ? room : 16;
+}
+
+/* What a status icon says in words beside it, if anything. */
+static void status_words(enum status_kind kind, char *out, size_t size) {
+	int percent = status_percent(kind);
+	out[0] = '\0';
+	if (app.status_text && percent >= 0) {
+		snprintf(out, size, "%d%%", percent);
+	}
+}
+
+/* A status icon: from the theme's own Icons folder, drawn as it is; else
+ * from the icon theme, a symbolic one drawn in the part's Text. */
+static cairo_surface_t *status_surface(enum status_kind kind, int px,
+		bool *tint) {
+	const char *const *names = status_icons(kind);
+	const char *dir = app.theme->bar.status_icons;
+	*tint = false;
+	for (int i = 0; names && names[i] && dir; i++) {
+		static const char *const ext[] = {".png", ".svg"};
+		for (int e = 0; e < 2; e++) {
+			char path[4096];
+			snprintf(path, sizeof(path), "%s/%s%s", dir, names[i], ext[e]);
+			if (access(path, R_OK) == 0) {
+				cairo_surface_t *s = icons_get(app.icons, path, px);
+				if (s) {
+					return s;
+				}
+			}
+		}
+	}
+	for (int i = 0; names && names[i]; i++) {
+		cairo_surface_t *s = icons_get(app.icons, names[i], px);
+		if (s) {
+			*tint = strstr(names[i], "-symbolic") != NULL;
+			return s;
+		}
+	}
+	return NULL;
 }
 
 /* Work out where everything goes: bar->hits, left to right. */
 static void layout(struct bar *bar, cairo_t *cr) {
 	const struct theme *t = app.theme;
+	if (!app.icons) {
+		app.icons = icons_create(app.icon_theme);
+	}
 	int x0 = t->bar.padding.left, x1 = bar->width - t->bar.padding.right;
 	int gap = t->bar.spacing;
 	char clock[256];
@@ -582,6 +675,34 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		t->bar.start.padding.left + t->bar.start.padding.right;
 	int clock_w = text_width(cr, t->bar.clock_font, clock) +
 		t->bar.clock.padding.left + t->bar.clock.padding.right;
+	int tray_px = icon_size(bar, t->bar.tray_icon_size, &t->bar.tray.padding);
+	int tray_w = tray_px + t->bar.tray.padding.left +
+		t->bar.tray.padding.right;
+	int ntray = tray_count();
+	int status_px = icon_size(bar, t->bar.status_icon_size,
+		&t->bar.status.padding);
+	int status_w[STATUS_KINDS];
+	for (int k = 0; k < STATUS_KINDS; k++) {
+		char words[16];
+		status_words(k, words, sizeof(words));
+		bool tint;
+		bool picture = status_surface(k, status_px * (bar->output ?
+			bar->output->scale : 1),
+			&tint) != NULL;
+		if (!picture && !words[0]) {
+			/* No icon to be had: its words instead. */
+			snprintf(words, sizeof(words), "%s", k == STATUS_NETWORK ?
+				(strcmp(status_text(k), "Offline") == 0 ? "Offline" : "Net") :
+				"");
+			if (!words[0]) {
+				snprintf(words, sizeof(words), "%d%%", status_percent(k));
+			}
+		}
+		status_w[k] = (picture ? status_px : 0) +
+			(words[0] ? text_width(cr, t->bar.font, words) +
+			(picture ? t->bar.spacing : 0) : 0) +
+			t->bar.status.padding.left + t->bar.status.padding.right;
+	}
 	int ws_w[MAX_WORKSPACES];
 	for (int i = 0; i < app.nworkspaces; i++) {
 		ws_w[i] = text_width(cr, t->bar.font, app.workspaces[i].name) +
@@ -596,6 +717,18 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		case ITEM_CLOCK:
 			fixed += clock_w;
 			nparts++;
+			break;
+		case ITEM_TRAY:
+			fixed += tray_w * ntray;
+			nparts += ntray;
+			break;
+		case ITEM_NETWORK:
+		case ITEM_VOLUME:
+		case ITEM_BATTERY:
+			if (status_present(status_of(app.items.kind[i]))) {
+				fixed += status_w[status_of(app.items.kind[i])];
+				nparts++;
+			}
 			break;
 		case ITEM_WORKSPACES:
 			for (int w = 0; w < app.nworkspaces; w++) {
@@ -635,6 +768,22 @@ static void layout(struct bar *bar, cairo_t *cr) {
 			add_hit(bar, x, x + clock_w, ITEM_CLOCK, 0, NULL);
 			x += clock_w + gap;
 			break;
+		case ITEM_TRAY:
+			for (int k = 0; k < ntray; k++) {
+				add_hit(bar, x, x + tray_w, ITEM_TRAY, k, NULL);
+				x += tray_w + gap;
+			}
+			break;
+		case ITEM_NETWORK:
+		case ITEM_VOLUME:
+		case ITEM_BATTERY: {
+			enum status_kind k = status_of(app.items.kind[i]);
+			if (status_present(k)) {
+				add_hit(bar, x, x + status_w[k], app.items.kind[i], 0, NULL);
+				x += status_w[k] + gap;
+			}
+			break;
+		}
 		case ITEM_WORKSPACES:
 			for (int w = 0; w < app.nworkspaces; w++) {
 				add_hit(bar, x, x + ws_w[w], ITEM_WORKSPACES, w, NULL);
@@ -679,6 +828,31 @@ static void draw_part(cairo_t *cr, const struct theme_bar_item *look,
 	cairo_move_to(cr, (int)tx, (int)ty);
 	pango_cairo_show_layout(cr, l);
 	g_object_unref(l);
+}
+
+/* s, scaled to size square at x, y; in colour if given, as a symbolic icon
+ * is: its shape filled with the part's text colour. */
+static void draw_icon(cairo_t *cr, cairo_surface_t *s, double x, double y,
+		int size, const struct theme_colour *colour) {
+	int w = cairo_image_surface_get_width(s);
+	int h = cairo_image_surface_get_height(s);
+	if (w <= 0 || h <= 0) {
+		return;
+	}
+	double k = (double)size / (w > h ? w : h);
+	cairo_save(cr);
+	cairo_translate(cr, (int)(x + (size - w * k) / 2),
+		(int)(y + (size - h * k) / 2));
+	cairo_scale(cr, k, k);
+	if (colour) {
+		draw_colour(cr, colour);
+		cairo_mask_surface(cr, s, 0, 0);
+	} else {
+		cairo_set_source_surface(cr, s, 0, 0);
+		cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
+		cairo_paint(cr);
+	}
+	cairo_restore(cr);
 }
 
 static void buffer_release(void *data, struct wl_buffer *buffer) {
@@ -795,6 +969,62 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 			text = clock;
 			font = t->bar.clock_font;
 			break;
+		case ITEM_TRAY: {
+			draw_item(cr, t, look, hit->x0, y, hit->x1 - hit->x0, h);
+			int px = icon_size(bar, t->bar.tray_icon_size, &look->padding);
+			cairo_surface_t *s = tray_icon(hit->workspace, px * scale,
+				app.icons);
+			double room = hit->x1 - hit->x0 - look->padding.left -
+				look->padding.right;
+			if (s) {
+				draw_icon(cr, s, hit->x0 + look->padding.left +
+					(room - px) / 2, y + (h - px) / 2, px,
+					tray_symbolic(hit->workspace) ? &look->text : NULL);
+			} else {
+				const char *title = tray_title(hit->workspace);
+				char letter[8] = "?";
+				if (title && title[0]) {
+					snprintf(letter, sizeof(letter), "%.*s",
+						(int)(g_utf8_next_char(title) - title), title);
+				}
+				draw_part(cr, &(struct theme_bar_item){{0}, look->padding,
+					look->text, false}, font, letter, true, hit->x0, y,
+					hit->x1 - hit->x0, h);
+			}
+			continue;
+		}
+		case ITEM_NETWORK:
+		case ITEM_VOLUME:
+		case ITEM_BATTERY: {
+			enum status_kind k = status_of(hit->kind);
+			draw_item(cr, t, look, hit->x0, y, hit->x1 - hit->x0, h);
+			int px = icon_size(bar, t->bar.status_icon_size, &look->padding);
+			bool tint;
+			cairo_surface_t *s = status_surface(k, px * scale, &tint);
+			char words[16];
+			status_words(k, words, sizeof(words));
+			double x = hit->x0 + look->padding.left;
+			if (s) {
+				draw_icon(cr, s, x, y + (h - px) / 2, px,
+					tint ? &look->text : NULL);
+				x += px + t->bar.spacing;
+			} else if (!words[0]) {
+				snprintf(words, sizeof(words), "%s", k == STATUS_NETWORK ?
+					(strcmp(status_text(k), "Offline") == 0 ? "Offline" :
+					"Net") : "");
+				if (!words[0]) {
+					snprintf(words, sizeof(words), "%d%%", status_percent(k));
+				}
+			}
+			if (words[0]) {
+				struct theme_bar_item plain = {{0}, look->padding, look->text,
+					false};
+				plain.padding.left = 0;
+				draw_part(cr, &plain, font, words, false, x, y,
+					hit->x1 - x, h);
+			}
+			continue;
+		}
 		case ITEM_SPACER:
 		case ITEM_KINDS:
 			break;
@@ -1022,6 +1252,7 @@ static void start_configure(void *data, struct zwlr_layer_surface_v1 *layer,
 
 static void start_closed(void *data, struct zwlr_layer_surface_v1 *layer) {
 	start_close();
+	tray_stop();
 }
 
 static const struct zwlr_layer_surface_v1_listener start_listener = {
@@ -1807,17 +2038,24 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 	if (!bar || state != WL_POINTER_BUTTON_STATE_PRESSED) {
 		return;
 	}
+	int i = hit_at(bar, app.pointer_x);
+	const struct hit *h = i < 0 ? NULL : &bar->hits[i];
+	if (h && h->kind == ITEM_TRAY) {
+		if (h->generation == tray_generation()) {
+			tray_click(h->workspace, button == BTN_LEFT ? 1 :
+				button == BTN_MIDDLE ? 2 : button == BTN_RIGHT ? 3 : 0);
+		}
+		return;
+	}
 	if (button == BTN_RIGHT) {
 		app.clicked = bar->output;
 		app.clicked_x = (int)app.pointer_x;
 		run_action("ShowMenu Systembar");
 		return;
 	}
-	int i = hit_at(bar, app.pointer_x);
-	if (i < 0) {
+	if (!h) {
 		return;
 	}
-	const struct hit *h = &bar->hits[i];
 	char action[64];
 	switch (h->kind) {
 	case ITEM_START:
@@ -1845,7 +2083,19 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 			zwlr_foreign_toplevel_handle_v1_close(h->task->handle);
 		}
 		break;
+	case ITEM_NETWORK:
+	case ITEM_VOLUME:
+	case ITEM_BATTERY: {
+		enum status_kind k = status_of(h->kind);
+		if (button == BTN_MIDDLE && k == STATUS_VOLUME) {
+			status_volume_mute();
+		} else if (button == BTN_LEFT && app.status_action[k][0]) {
+			run_action(app.status_action[k]);
+		}
+		break;
+	}
 	case ITEM_CLOCK:
+	case ITEM_TRAY:
 	case ITEM_SPACER:
 	case ITEM_KINDS:
 		break;
@@ -1864,6 +2114,25 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 	if (i >= 0 && bar->hits[i].kind == ITEM_WORKSPACES &&
 			axis == WL_POINTER_AXIS_VERTICAL_SCROLL && value != 0) {
 		run_action(value > 0 ? "GoToDesktop next" : "GoToDesktop previous");
+	}
+	if (i < 0 || (bar->hits[i].kind != ITEM_VOLUME &&
+			bar->hits[i].kind != ITEM_TRAY)) {
+		app.scrolled = 0;
+		return;
+	}
+	/* A wheel's notch is 10; a touchpad's go in many small ones. */
+	app.scrolled += wl_fixed_to_double(value);
+	int steps = (int)(app.scrolled / 10);
+	if (steps == 0) {
+		return;
+	}
+	app.scrolled -= steps * 10;
+	const struct hit *h = &bar->hits[i];
+	if (h->kind == ITEM_VOLUME && axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
+		status_volume_step(-5 * steps);   /* up is louder */
+	} else if (h->kind == ITEM_TRAY && h->generation == tray_generation()) {
+		tray_scroll(h->workspace, steps * 120,
+			axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL);
 	}
 }
 
@@ -2130,7 +2399,60 @@ static int preview(const char *file, const char *theme_name, bool start,
 	return write_preview(s, file);
 }
 
+/* ---- The tray and the status icons ---------------------------------------- */
+
+static void tray_changed(void) {
+	app.redraw = true;
+}
+
+static void tray_menu(const char *bus, const char *path) {
+	char self[2048], action[3800];
+	if (!tray_self(self, sizeof(self)) ||
+			strlen(self) + strlen(bus) + strlen(path) + 40 > sizeof(action)) {
+		return;
+	}
+	int n = snprintf(action, sizeof(action),
+		"ShowPipeMenu %s --tray-menu %s %s 0", self, bus, path);
+	if (n > 0 && (size_t)n < sizeof(action)) {
+		run_action(action);
+	}
+}
+
+/* GLib's main context, which the tray and the status icons run in, polled
+ * along with everything else. */
+_Static_assert(sizeof(GPollFD) == sizeof(struct pollfd),
+	"GLib's GPollFD is a struct pollfd");
+static gint glib_priority;
+
+static int glib_prepare(struct pollfd *fds, int max, int *timeout) {
+	GMainContext *ctx = g_main_context_default();
+	g_main_context_prepare(ctx, &glib_priority);
+	int wait = -1;
+	int n = g_main_context_query(ctx, glib_priority, &wait, (GPollFD *)fds,
+		max);
+	if (n > max) {
+		n = max;   /* the rest are looked at next time round */
+		wait = 0;
+	}
+	if (wait >= 0 && (*timeout < 0 || wait < *timeout)) {
+		*timeout = wait;
+	}
+	return n;
+}
+
+static void glib_done(struct pollfd *fds, int n) {
+	GMainContext *ctx = g_main_context_default();
+	g_main_context_check(ctx, glib_priority, (GPollFD *)fds, n);
+	g_main_context_dispatch(ctx);
+}
+
 int main(int argc, char *argv[]) {
+	if (argc >= 4 && argc <= 5 && strcmp(argv[1], "--tray-menu") == 0) {
+		return tray_menu_main(argv[2], argv[3], argc == 5 ? atoi(argv[4]) : 0);
+	}
+	if (argc == 5 && strcmp(argv[1], "--tray-event") == 0) {
+		return tray_event_main(argv[2], argv[3], atoi(argv[4]));
+	}
 	bool start = argc > 1 && strcmp(argv[1], "--preview-start") == 0;
 	bool panel = argc > 1 && strcmp(argv[1], "--preview-panel") == 0;
 	if (argc >= 3 && argc <= 4 &&
@@ -2141,8 +2463,9 @@ int main(int argc, char *argv[]) {
 	if (argc > 1) {
 		fprintf(stderr, "Usage: %s [--preview|--preview-start|--preview-panel "
 			"FILE.png [THEME]]\n"
+			"       %s --tray-menu BUS PATH [ID] | --tray-event BUS PATH ID\n"
 			"Settings: ~/.config/invisiwm/bar.conf; the look: the theme's "
-			"Bar, StartMenu and BarPanel blocks.\n", argv[0]);
+			"Bar, StartMenu and BarPanel blocks.\n", argv[0], argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
 	}
@@ -2179,6 +2502,9 @@ int main(int argc, char *argv[]) {
 	sigaction(SIGTERM, &sa, NULL);
 	sigaction(SIGINT, &sa, NULL);
 	signal(SIGPIPE, SIG_IGN);
+	g_main_context_acquire(g_main_context_default());
+	tray_start(&(struct tray_callbacks){tray_changed, tray_menu});
+	status_start(tray_changed);
 
 	app.running = true;
 	while (app.running) {
@@ -2215,13 +2541,22 @@ int main(int argc, char *argv[]) {
 			wl_display_cancel_read(app.display);
 			break;
 		}
-		struct pollfd fds[] = {
+		struct pollfd fds[4 + 32] = {
 			{wl_display_get_fd(app.display), POLLIN, 0},
 			{app.watch_fd, POLLIN, 0},
 			{app.clock_fd, POLLIN, 0},
 			{app.repeat_fd, POLLIN, 0},
 		};
-		if (poll(fds, 4, -1) < 0) {
+		int timeout = -1;
+		int nglib = glib_prepare(fds + 4, 32, &timeout);
+		int polled = poll(fds, 4 + nglib, timeout);
+		if (polled < 0) {
+			for (int i = 0; i < 4 + nglib; i++) {
+				fds[i].revents = 0;
+			}
+		}
+		glib_done(fds + 4, nglib);
+		if (polled < 0) {
 			wl_display_cancel_read(app.display);
 			if (errno == EINTR) {
 				continue;

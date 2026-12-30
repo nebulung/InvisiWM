@@ -248,6 +248,10 @@ static void read_items(struct loader *ld, struct menu *m,
 		} else if (strcasecmp(e->key, "Command") == 0 &&
 				it->kind == MENU_PIPE) {
 			dup_or_warn(ld, e, &it->command);
+		} else if (strcasecmp(e->key, "Mark") == 0 &&
+				it->kind != MENU_SEPARATOR) {
+			it->mark = strcasecmp(e->value, "yes") == 0 ||
+				strcasecmp(e->value, "true") == 0;
 		} else if (strcasecmp(e->key, "Icon") == 0 &&
 				it->kind != MENU_SEPARATOR) {
 			free(it->icon);

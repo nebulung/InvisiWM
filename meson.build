@@ -79,6 +79,7 @@ xkbcommon = dependency('xkbcommon')
 wayland_protocols = dependency('wayland-protocols')
 cairo = dependency('cairo')
 pangocairo = dependency('pangocairo')
+gio = dependency('gio-2.0')
 libdrm = dependency('libdrm')
 pixman = dependency('pixman-1')
 xcb = dependency('xcb')
@@ -223,6 +224,12 @@ test('bar-panel', executable('test_bar_panel',
     dependencies: [cairo, pangocairo, m],
     link_with: [theme_lib, parts_lib, conf_lib]))
 
+test('tray', executable('test_tray',
+    ['tests/test_tray.c', 'bar/tray.c', 'bar/status.c'],
+    include_directories: include_directories('src'),
+    dependencies: [cairo, gio],
+    link_with: icons_lib))
+
 test('icons', executable('test_icons', 'tests/test_icons.c',
     dependencies: cairo, link_with: icons_lib,
     c_args: rsvg.found() ? ['-DHAVE_RSVG'] : []),
@@ -275,7 +282,8 @@ endforeach
 
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
-bar_src = ['bar/invisiwm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c', 'src/draw.c',
+bar_src = ['bar/invisiwm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c',
+  'bar/tray.c', 'bar/status.c', 'src/draw.c',
   'src/blur_math.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',
     'invisiwm-glass']
@@ -288,7 +296,7 @@ invisiwm_bar = executable('invisiwm-bar', bar_src,
     '-DINVISIWM_INSTALLED_BAR="@0@"'.format(config_dir / 'bar.conf'),
     '-Wno-missing-field-initializers'],
   dependencies: [dependency('wayland-client'), dependency('wayland-cursor'),
-    cairo, pangocairo, pixman, xkbcommon, m],
+    cairo, pangocairo, pixman, xkbcommon, m, gio],
   link_with: [theme_lib, parts_lib, conf_lib, apps_lib, icons_lib],
   install: true,
 )

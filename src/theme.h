@@ -315,6 +315,15 @@ struct theme {
 		struct theme_bar_item task, task_focused, task_iconified, task_hover;
 		struct theme_bar_item task_focused_hover, task_iconified_hover;
 		struct theme_bar_item clock, clock_hover;
+		/* The tray's icons, apps' own, IconSize square (0: fit the bar);
+		 * and the bar's own status icons (volume, network, battery), with
+		 * their pictures from Icons, a folder in the theme (or NULL: the
+		 * icon theme's). A symbolic icon is drawn in Text. */
+		struct theme_bar_item tray, tray_hover;
+		int tray_icon_size;
+		struct theme_bar_item status, status_hover;
+		int status_icon_size;
+		char *status_icons;
 	} bar;
 
 	/* The systembar's start menu: a box (StartMenu) with a header line, a
