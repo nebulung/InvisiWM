@@ -339,9 +339,32 @@ Each milestone is a set of small commits that build and run nested.
 | P | Port from wlroots 0.17 to 0.19 (Stitch, Dec 29), one version only. | — |
 | H | Rest of §19: control socket audit (once Y settles the command set); image decoding and pipe-menu scripts isolated so a hang or crash can't wedge the compositor. | — |
 | V | More Nostromo finish (§15). Day/night variants were cut (Stitch, Dec 29). | — |
+| D | Daily use: window positions, icon-only window buttons, pinned shortcuts, a fuller Alt-Tab, a wallpaper browser (Stitch, Dec 30). Details below. | Theme keys for each new part |
 
 Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added Dec 27 in that order
 (Stitch). The letters are just labels.
+
+### Milestone D: daily use (Stitch, Dec 30)
+
+Asked for by Stitch; not started. Each option goes in the menus as well as
+the settings files, and everything drawn is skinnable, hover included.
+
+1. New windows start centred, as an option. Partly there: Settings >
+   Placement > Centred (`Placement = "CenteredOnParent Centered"`).
+   Left: check it does what's wanted, and make it easy to find.
+2. Windows remember their size and position, as an option (§14). Kept per
+   app, across restarts. A rule's Geometry wins over what's remembered, and
+   a window never opens off screen when a monitor is gone.
+3. Window buttons on the systembar as icons only, without text labels, as an
+   option in the systembar's settings. The buttons show only text today, so
+   they need app icons first.
+4. Pinned shortcuts on the systembar: apps that start with a click.
+5. A robust Alt-Tab. There now: a list of titles in the order last used,
+   iconified windows included, on the current workspace. From §13: icons,
+   Esc to cancel, live updates, optionally all workspaces, an outline of the
+   window picked.
+6. Browse for a wallpaper anywhere on the disk. There now: the Wallpapers
+   menu, which starts only from a few set folders and lists file names.
 
 ### Milestones W and B (Stitch, Dec 27)
 

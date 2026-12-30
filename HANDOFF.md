@@ -256,5 +256,5 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull and read HANDOFF.md. Milestone H is done. Tell me what
-> is left in docs/feature-plan.md.
+> Run git pull and read HANDOFF.md. Milestone H is done. Next is
+> milestone D in docs/feature-plan.md.
