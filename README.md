@@ -292,11 +292,12 @@ explains every key. Copy that folder, rename it, change its pictures or
 numbers, and run `invisiwm-ctl reload` to see the change. `docs/theme-guide.md`
 is the guide to making one. The Themes menu switches between them.
 
-Four themes are included:
+Five themes are included:
 - Nostromo, the default: gunmetal and green glass.
 - Imperial Amber, which brings a matching GTK theme.
 - DieHard4, dark navy with a burnt orange stripe down each window's left edge.
   It brings a matching GTK theme too.
+- Hull Plating, worn grey steel with rivets, vents and dark inset panels.
 - Smoke, a plain sheet of dark glass.
 
 InvisiWM switches GTK apps to a theme's own GTK theme along with it;
