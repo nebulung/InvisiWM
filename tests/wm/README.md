@@ -20,9 +20,10 @@ the scripts below for those.
 ## By eye: the nested scripts
 
 These print what happened, with the wanted result beside it in some places.
-**They don't pass or fail by themselves**, so `meson test` doesn't run them. The exceptions are `tabs-drag.sh`, `menu-pin.sh` and `bar-panel.sh`, which
+**They don't pass or fail by themselves**, so `meson test` doesn't run them. The exceptions are `tabs-drag.sh`, `menu-pin.sh`, `calendar.sh` and `bar-panel.sh`, which
 exit 1 if a check fails; they need a display, so `meson test` leaves them out too.
 
+- `calendar.sh BUILD N`: the calendar, in the same way.
 - `bar-panel.sh BUILD N`: the systembar's settings, in the same way.
 - `menu-pin.sh BUILD N`: pinned menus, with a real pointer. It checks itself
   and exits 1 if something fails. `xpointer.py` moves the pointer and clicks,

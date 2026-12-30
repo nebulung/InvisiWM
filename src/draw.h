@@ -19,6 +19,12 @@ void draw_item(cairo_t *cr, const struct theme *theme,
 	const struct theme_bar_item *item, double x, double y, double w,
 	double h);
 
+/* Whether item is such a Hover with nothing drawn in its middle, so that its
+ * tint is a box of its own; and that box alone. */
+bool draw_is_open_tint(const struct theme_bar_item *item);
+void draw_tint(cairo_t *cr, const struct theme_bar_item *item, double x,
+	double y, double w, double h);
+
 /* A line of text in font, cut short with an ellipsis past width (-1:
  * never). Release it with g_object_unref. */
 PangoLayout *draw_layout(cairo_t *cr, const char *font, const char *text,

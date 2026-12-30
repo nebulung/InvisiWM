@@ -167,6 +167,23 @@ static void bevel(cairo_t *cr, const struct theme_look *look, double x,
 	cairo_fill(cr);
 }
 
+void parts_round_box(cairo_t *cr, double x, double y, double w, double h,
+		double radius) {
+	double r = radius < w / 2 ? radius : w / 2;
+	r = r < h / 2 ? r : h / 2;
+	if (r <= 0) {
+		cairo_rectangle(cr, x, y, w, h);
+		return;
+	}
+	const double pi = 3.14159265358979323846;
+	cairo_new_sub_path(cr);
+	cairo_arc(cr, x + w - r, y + r, r, -pi / 2, 0);
+	cairo_arc(cr, x + w - r, y + h - r, r, 0, pi / 2);
+	cairo_arc(cr, x + r, y + h - r, r, pi / 2, pi);
+	cairo_arc(cr, x + r, y + r, r, pi, 1.5 * pi);
+	cairo_close_path(cr);
+}
+
 void parts_texture(cairo_t *cr, const struct theme_look *look, double x,
 		double y, double w, double h) {
 	if (w <= 0 || h <= 0) {
@@ -174,6 +191,32 @@ void parts_texture(cairo_t *cr, const struct theme_look *look, double x,
 	}
 	cairo_save(cr);
 	double bw = look->border_width;
+	if (look->radius > 0) {
+		/* The same box, cut to shape: the border as a ring, then the rest
+		 * inside it, drawn a border's width in. */
+		double r = look->radius, in = r > bw ? r - bw : 0;
+		bool ring = bw > 0 && 2 * bw < w && 2 * bw < h;
+		if (ring) {
+			set_colour(cr, &look->border_colour);
+			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
+			parts_round_box(cr, x, y, w, h, r);
+			parts_round_box(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw, in);
+			cairo_fill(cr);
+			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING);
+			x += bw;
+			y += bw;
+			w -= 2 * bw;
+			h -= 2 * bw;
+		}
+		struct theme_look square = *look;
+		square.radius = 0;
+		square.border_width = ring ? 0 : look->border_width;
+		parts_round_box(cr, x, y, w, h, ring ? in : r);
+		cairo_clip(cr);
+		parts_texture(cr, &square, x, y, w, h);
+		cairo_restore(cr);
+		return;
+	}
 	if (2 * bw >= w || 2 * bw >= h) {
 		set_colour(cr, &look->border_colour);
 		cairo_rectangle(cr, x, y, w, h);

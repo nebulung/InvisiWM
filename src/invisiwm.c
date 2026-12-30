@@ -475,9 +475,10 @@ static void handle_ctl(void *data, const char *request,
 		blur_describe(server, reply);
 	} else if (verb_len == 5 && strncmp(request, "watch", 5) == 0) {
 		/* For the bar: the connection stays open and gets "changed" when
-		 * windows or workspaces change, "reload" after a reload , "start
-		 * MONITOR" for ShowStartMenu, "panel MONITOR" for ShowBarPanel, and "menu" when a menu or dialog
-		 * opens, which closes the start menu. */
+		 * windows or workspaces change, "reload" after a reload, "start
+		 * MONITOR" for ShowStartMenu, "panel MONITOR" for ShowBarPanel,
+		 * "calendar MONITOR" for ShowCalendar, and "menu" when a menu or
+		 * dialog opens, which closes any of those. */
 		ctl_printf(reply, "ok\n");
 		reply->watch = true;
 	} else if (verb_len == 5 && strncmp(request, "theme", 5) == 0) {

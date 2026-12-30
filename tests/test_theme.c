@@ -795,12 +795,30 @@ static void test_start_menu(void) {
 		t->start_menu.category.text.b == 1);
 	CHECK(t->start_menu.category_selected.look.background.g == 1 &&
 		t->start_menu.category_selected.text.r == 0);
-	/* App.Hover left out: App.Selected, with App's padding. */
-	CHECK(t->start_menu.app_hover.look.background.r == 1 &&
+	/* App.Hover left out: App, tinted. */
+	CHECK(t->start_menu.app_hover.tint &&
+		t->start_menu.app_hover.look.background.r == 0 &&
 		t->start_menu.app_hover.padding.left == 1);
 	CHECK(t->start_menu.button_hover.text.r == 1);
 	CHECK(t->start_menu.scrollbar_width == 9 &&
 		t->start_menu.thumb.look.background.g == 1);
+	theme_destroy(t);
+
+	/* The calendar's blocks, a radius, and one where there is none. */
+	fresh_copy();
+	write_conf("Menu { Selected { Background = \"#ff0000\"  Radius = \"5\" }\n"
+		"    Heading { Text = \"#00ff00\" } }\n"
+		"Calendar { Width = \"400\"  Time { Font = \"Sans 30\" }\n"
+		"    Day { Height = \"33\"  Weekend { Text = \"#0000ff\" } } }\n"
+		"Shadow { Colour = \"#000000\" }\n"
+		"Frame { Focused { Radius = \"3\" } }\n");
+	t = load(tmp);
+	CHECK(warnings == 1); /* a frame has no Radius */
+	CHECK(t->calendar.width == 400 && !t->calendar.time_large &&
+		t->calendar.day_height == 33 && t->calendar.weekend.text.b == 1);
+	CHECK(t->calendar.today.look.radius == 5 &&
+		t->calendar.today.look.background.r == 1);
+	CHECK(t->menu.heading.text.g == 1);
 	theme_destroy(t);
 
 	/* None of it: the menu's look. */
@@ -812,6 +830,8 @@ static void test_start_menu(void) {
 	theme_destroy(t);
 
 	struct theme *b = theme_builtin();
+	CHECK(b->calendar.time_large && b->calendar.day_hover.tint &&
+		b->menu.heading_font && b->menu.note.text.a < b->menu.item.text.a);
 	CHECK(b->start_menu.font &&
 		strcmp(b->start_menu.header_label, "InvisiWM") == 0);
 	theme_destroy(b);

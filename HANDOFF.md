@@ -100,6 +100,15 @@ Done and green in CI on `46431b2`:
   Stitch then wanted it as one item: Items' `Tray` ("System Tray" in the
   panel) holds the apps' icons and the three status icons; the old names
   Network/Volume/Battery and `SystemTray` read as Tray.
+- **Calendar and a prettier start menu, done Dec 30** (Stitch asked).
+  `bar/calendar.c` is the calendar's model, layout and drawing, with no
+  Wayland in it; it shares the start menu's window code (`app.start.popup`).
+  `ShowCalendar` reaches the bar as `calendar MONITOR`. Start menu: icons for
+  search, categories and buttons, a tint for hover, no cut last row. Every
+  code-drawn look with a `Picture` key takes `Radius`; tints over nothing are
+  rounded (`draw_item`). A menu's labelled separator is `Menu.Heading`, and
+  "No iconified windows" and the like `Menu.Note`. Tests: `calendar`,
+  `wm calendar`, `tests/wm/calendar.sh`. Not done: events in the calendar.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
   Insert. `src/menu_ui.c`; a pinned menu is `server->menu` only while it is in
   use, else it is in `server->pinned_menus`. They don't survive a

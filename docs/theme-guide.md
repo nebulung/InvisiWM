@@ -147,6 +147,7 @@ no `Picture`. These keys work in all of them:
 | `BorderColour` (`BorderColor`) | colour | per box | The outline. |
 | `BorderWidth` | number | per box | How thick the outline is; `0` for none. The gradient and bevel sit inside it. |
 | `Bevel` | `None`, `Raised` or `Sunken` | `None` | `Raised` lights the top and left edges and shades the bottom and right; `Sunken` the other way round. |
+| `Radius` | number | `0`; 6 for the tint of a `Hover` the theme leaves out | How round the corners of a code-drawn box are. Only in blocks that also take a `Picture`, whose corners are its own. |
 | `BevelWidth` | number, at most 64 | `1` | How wide the bevel is. |
 | `BevelLight`, `BevelDark` | colour | `#ffffff40`, `#00000059` | The bevel's two colours. They're translucent by default, so they work over any background. |
 
@@ -361,8 +362,9 @@ the keys you write change it.
 A menu is a box (`Menu`) holding an optional title line (`Menu.Title`) and
 its lines. A line is an item (`Menu.Item`, or `Menu.Selected` for the one
 the pointer or the arrow keys are on) or a separator (`Menu.Separator`). A
-separator with a label is drawn like the title, in the title's font, with the
-separator's `Text` colour. A line that opens a submenu ends in `Arrow`; the choice in use, such as
+separator with a label is a heading (`Menu.Heading`) instead, and a line that
+only says something, such as "No iconified windows", is a note (`Menu.Note`).
+A line that opens a submenu ends in `Arrow`; the choice in use, such as
 the current theme in the Themes menu, ends in `Mark`.
 
 | Block | Keys | Defaults |
@@ -372,6 +374,8 @@ the current theme in the Themes menu, ends in `Mark`.
 | `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the popup's selected colours |
 | `Menu.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text Close` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3`; `Close`, the mark that closes a pinned menu, `×` |
 | `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the title, tinted with its text colour |
+| `Menu.Heading` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | no box, the item's padding, the menu's font, `Menu.Separator`'s text |
+| `Menu.Note` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | no box, the item's padding and text, half as strong |
 | `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | a line 1 px high in `#ffffff33`, padding `6 4 6 4`, text as the title's |
 
 - `Arrow` and `Mark` are text, up to 32 bytes each, so any character in the menu font works
@@ -515,20 +519,21 @@ menus. A `StartMenu` block of your own starts with no look, so give it its
 
 | Block | Keys besides the look | Left out: drawn as |
 |---|---|---|
-| `StartMenu` | `Width`, `Height` (both 480), `Gap` (from the bar), `Padding`, `Spacing`, `Font`, `Text` | `Menu` |
+| `StartMenu` | `Width`, `Height` (both 540), `Gap` (from the bar), `Padding`, `Spacing` (8), `Font`, `Text`, `Icons` (see below) | `Menu` |
 | `StartMenu.Header` | `Label` (default `InvisiWM`; `""` for none), `Height` (0: fit the font), `Padding`, `Font`, `Text` | `Menu.Title` |
-| `StartMenu.Search` | `Hint` (shown while it's empty), `HintText`, `Padding`, `Text`, `Cursor` | `Dialog.Input`, the hint half as strong |
-| `StartMenu.Categories` | `Width` (0: no categories), `Padding` | no box |
-| `StartMenu.Category` | `Padding`, `Text` | `Menu.Item` |
+| `StartMenu.Search` | `Hint` (shown while it's empty), `HintText`, `Padding`, `Text`, `Cursor`, `IconSize` (16) | `Dialog.Input`, the hint half as strong |
+| `StartMenu.Categories` | `Width` (150; 0: no categories), `Padding` | no box |
+| `StartMenu.Category` | `Padding`, `Text`, `IconSize` (16; 0: no icons) | `Menu.Item` |
 | `StartMenu.Apps` | `Columns` (1: a list; up to 16: a grid, the names under the icons), `Padding` | no box |
 | `StartMenu.App` | `IconSize` (0: no icons), `Padding`, `Text` | `Menu.Item` |
 | `StartMenu.Footer` | `Height` (0: fit the font), `Padding`, `Spacing` | no box |
-| `StartMenu.Button` | `Padding`, `Text` | `Menu.Item` |
+| `StartMenu.Separator`, the line above the buttons | `Height` (0: none), `Padding` | `Menu.Separator` |
+| `StartMenu.Button` | `Padding`, `Text`, `IconSize` (16; 0: no icons) | `Menu.Item` |
 | `StartMenu.Category.Selected`, `StartMenu.App.Selected`, `StartMenu.Button.Hover` | `Text` | `Menu.Selected` |
-| `StartMenu.Category.Hover`, `StartMenu.App.Hover` | `Text` | their `Selected` |
+| `StartMenu.Category.Hover`, `StartMenu.App.Hover` | `Text` | the block it is in, tinted |
 | `StartMenu.Category.Selected.Hover`, `StartMenu.App.Selected.Hover` | `Text` | their `Selected`, tinted with its `Text` colour |
 | `StartMenu.Scrollbar` | `Width` (0: none) | no box |
-| `StartMenu.Scrollbar.Thumb` | | `StartMenu`'s `Text`, half as strong |
+| `StartMenu.Scrollbar.Thumb` | | `StartMenu`'s `Text`, half as strong, with round ends |
 | `StartMenu.Scrollbar.Thumb.Hover` | | the thumb, tinted |
 
 ```
@@ -541,6 +546,46 @@ StartMenu {
                  Selected { Picture = "pane-lit.png"   Slice = "6 6 6 6" } }
 }
 ```
+
+The icons beside the search, the categories and the buttons come from the
+icon theme; one whose name ends in `-symbolic` is a plain shape, drawn in the
+part's `Text`. `Icons = "icons"` names a folder in your theme to look in
+first, for PNG or SVG files with the same names, drawn as they are:
+`edit-find-symbolic`, `view-pin-symbolic` (Pinned), `view-app-grid-symbolic`
+(All), `applications-internet-symbolic`, `-office-`, `-graphics-`,
+`-multimedia-`, `-games-`, `-development-`, `-education-`, `-accessories-`,
+`preferences-system-symbolic` (Settings), `applications-system-symbolic` and
+`applications-other-symbolic`, and whatever `Icon` names in `bar.conf`. An app
+with no icon gets `application-x-executable`.
+
+The rows of apps are stretched by a few pixels where needed, so that the last
+one in sight isn't cut.
+
+### Calendar
+
+What a click on the clock opens: the time and the date, a line, the month's
+name between two buttons, the weekdays, and six weeks of days. The months of a
+year and twelve years at a time are drawn with the `Day` blocks too. Every
+block takes the usual look keys.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `Calendar` | `Width` (316), `Padding`, `Spacing` (4, above the weekdays), `Font`, `Text` | `Menu`, with a padding of at least 12 |
+| `Calendar.Time` | `Padding`, `Font`, `Text` | no box, `Calendar`'s font at twice its size |
+| `Calendar.Date`, a click on it goes to today | `Padding`, `Font`, `Text` | no box |
+| `Calendar.Separator` | `Height` (0: none), `Padding` | `Menu.Separator` |
+| `Calendar.Title`, the month's name | `Padding`, `Font`, `Text` | no box, `Menu.Title`'s font and text |
+| `Calendar.Button` | `Padding`, `Text`, and the marks `Earlier` (`‹`), `Later` (`›`) | no box |
+| `Calendar.Weekday` | `Padding`, `Text` | no box, `Menu.Separator`'s text |
+| `Calendar.Week`, a week's number | `Padding`, `Text` | no box, fainter text |
+| `Calendar.Day` | `Height` (0: fit the font), `Padding`, `Text` | no box |
+| `Calendar.Day.Weekend` | `Text` | `Calendar.Day`, a little fainter |
+| `Calendar.Day.Other`, in the month before or after | `Text` | `Calendar.Day`, much fainter |
+| `Calendar.Day.Today` | `Text` | `Menu.Selected` |
+| `Calendar.Day.Selected` | `Text` | `Calendar.Day` with a thin line around it |
+| `Hover` in `Date`, `Title`, `Button`, `Day` and each kind of day | `Text` | the block it is in, tinted |
+
+`invisiwm-bar --preview-calendar calendar.png THEME` draws it into a PNG.
 
 ### BarPanel
 
@@ -561,7 +606,7 @@ each that can be added.
 
 `invisiwm-bar --preview-panel panel.png THEME` draws it into a PNG.
 
-The glass of the bar and the start menu is blurred by the `Blur` section, as
+The glass of the bar, the start menu and the calendar is blurred by the `Blur` section, as
 a menu's is. Fully opaque art shows nothing through, so it has no blur.
 `invisiwm-bar --preview-start menu.png THEME`
 draws it, with the apps installed here, into a PNG.

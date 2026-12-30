@@ -43,6 +43,23 @@ static bool look_is_open(const struct theme_look *look) {
 	return middle >> 24 < 16;
 }
 
+/* The corners of a tint over nothing, where the theme doesn't say. */
+#define TINT_RADIUS 6
+
+bool draw_is_open_tint(const struct theme_bar_item *item) {
+	return item->tint && look_is_open(&item->look);
+}
+
+void draw_tint(cairo_t *cr, const struct theme_bar_item *item, double x,
+		double y, double w, double h) {
+	const struct theme_look *look = &item->look;
+	cairo_set_source_rgba(cr, item->text.r, item->text.g, item->text.b,
+		0.14 * item->text.a);
+	parts_round_box(cr, x, y, w, h, look->radius_set || look->radius ?
+		look->radius : TINT_RADIUS);
+	cairo_fill(cr);
+}
+
 void draw_item(cairo_t *cr, const struct theme *theme,
 		const struct theme_bar_item *item, double x, double y, double w,
 		double h) {
@@ -54,14 +71,18 @@ void draw_item(cairo_t *cr, const struct theme *theme,
 	if (w <= 0 || h <= 0) {
 		return;
 	}
-	bool open = look_is_open(look);
+	if (look_is_open(look)) {
+		draw_look(cr, theme, look, x, y, w, h);
+		draw_tint(cr, item, x, y, w, h);
+		return;
+	}
 	cairo_save(cr);
 	cairo_rectangle(cr, x, y, w, h);
 	cairo_clip(cr);
 	cairo_push_group(cr);
 	draw_look(cr, theme, look, x, y, w, h);
-	/* Only where the look is, if it has a middle, so round corners stay. */
-	cairo_set_operator(cr, open ? CAIRO_OPERATOR_OVER : CAIRO_OPERATOR_ATOP);
+	/* Only where the look is, so round corners stay. */
+	cairo_set_operator(cr, CAIRO_OPERATOR_ATOP);
 	cairo_set_source_rgba(cr, item->text.r, item->text.g, item->text.b,
 		0.14 * item->text.a);
 	cairo_paint(cr);

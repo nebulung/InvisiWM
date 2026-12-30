@@ -27,6 +27,7 @@ void start_menu_finish(struct start_menu *m) {
 	for (int i = 0; i < m->nbuttons; i++) {
 		free(m->buttons[i].label);
 		free(m->buttons[i].actions);
+		free(m->buttons[i].icon);
 	}
 	free(m->shown);
 	*m = (struct start_menu){0};
@@ -242,6 +243,60 @@ static const char *category_name(const struct start_menu *m, int index) {
 		app_category_name(c);
 }
 
+#define ICON_GAP 8  /* between an icon and its words */
+
+/* The icon for a category: the plain shapes first, then the coloured ones
+ * that older icon themes have. */
+static const char *const *category_icon(const struct start_menu *m,
+		int index) {
+	static const char *const pinned[] = {"view-pin-symbolic",
+		"starred-symbolic", "emblem-favorite", NULL};
+	static const char *const all[] = {"view-app-grid-symbolic",
+		"view-grid-symbolic", "applications-all", "applications-other", NULL};
+	static const char *const names[APP_CATEGORIES][5] = {
+		[APP_INTERNET] = {"applications-internet-symbolic",
+			"web-browser-symbolic", "network-workgroup-symbolic",
+			"applications-internet"},
+		[APP_OFFICE] = {"applications-office-symbolic",
+			"x-office-document-symbolic", "applications-office"},
+		[APP_GRAPHICS] = {"applications-graphics-symbolic",
+			"applications-graphics"},
+		[APP_MULTIMEDIA] = {"applications-multimedia-symbolic",
+			"applications-multimedia"},
+		[APP_GAMES] = {"applications-games-symbolic", "applications-games"},
+		[APP_DEVELOPMENT] = {"applications-development-symbolic",
+			"applications-engineering-symbolic", "applications-development"},
+		[APP_EDUCATION] = {"applications-education-symbolic",
+			"applications-science-symbolic", "applications-education",
+			"applications-science"},
+		[APP_ACCESSORIES] = {"applications-accessories-symbolic",
+			"applications-utilities-symbolic", "applications-accessories",
+			"applications-utilities"},
+		[APP_SETTINGS] = {"preferences-system-symbolic",
+			"preferences-desktop"},
+		[APP_SYSTEM] = {"applications-system-symbolic",
+			"applications-system"},
+		[APP_OTHER] = {"applications-other-symbolic",
+			"application-x-addon-symbolic", "applications-other"},
+	};
+	int c = m->categories[index];
+	return c == START_PINNED ? pinned : c == START_ALL ? all : names[c];
+}
+
+static cairo_surface_t *named(const struct start_menu *m,
+		const char *const *names, int px, bool *tint) {
+	*tint = false;
+	return px > 0 && m->named_icon ?
+		m->named_icon(m->icon_data, names, px, tint) : NULL;
+}
+
+static cairo_surface_t *button_icon(const struct start_menu *m, int i, int px,
+		bool *tint) {
+	const char *const names[] = {m->buttons[i].icon, NULL};
+	*tint = false;
+	return names[0] && names[0][0] ? named(m, names, px, tint) : NULL;
+}
+
 void start_menu_layout(struct start_menu *m, const struct theme *theme,
 		int width, int height) {
 	m->theme = theme;
@@ -280,6 +335,15 @@ void start_menu_layout(struct start_menu *m, const struct theme *theme,
 			text + b->top + b->bottom + p->top + p->bottom;
 		m->footer.y = bottom - m->footer.h;
 		bottom = m->footer.y - gap;
+		m->separator = (struct start_rect){0};
+		if (theme->start_menu.separator_height > 0) {
+			const struct theme_box *s = &theme->start_menu.separator_padding;
+			bottom -= s->bottom + theme->start_menu.separator_height;
+			m->separator = (struct start_rect){in.x + s->left, bottom,
+				max(in.w - s->left - s->right, 0),
+				theme->start_menu.separator_height};
+			bottom -= s->top;
+		}
 		/* As wide as their labels; all narrower if they don't fit. */
 		struct start_rect f = inside(m->footer, p);
 		int space = theme->start_menu.footer_spacing, total = 0;
@@ -289,6 +353,9 @@ void start_menu_layout(struct start_menu *m, const struct theme *theme,
 			int w, h;
 			pango_layout_get_pixel_size(l, &w, &h);
 			g_object_unref(l);
+			bool tint;
+			int icon = theme->start_menu.button_icon_size;
+			w += button_icon(m, i, icon, &tint) ? icon + ICON_GAP : 0;
 			m->button_at[i] = (struct start_rect){0, f.y,
 				w + b->left + b->right, f.h};
 			total += m->button_at[i].w;
@@ -314,7 +381,15 @@ void start_menu_layout(struct start_menu *m, const struct theme *theme,
 	m->categories_in = inside(m->categories_box,
 		&theme->start_menu.categories.padding);
 	p = &theme->start_menu.category.padding;
-	m->category_h = max(text + p->top + p->bottom, 1);
+	m->category_icons = false;
+	int size = theme->start_menu.category_icon_size;
+	for (int i = 0; left > 0 && i < m->ncategories; i++) {
+		bool tint;
+		m->category_icons = m->category_icons ||
+			named(m, category_icon(m, i), size, &tint);
+	}
+	m->category_h = max(max(text, m->category_icons ? size : 0) + p->top +
+		p->bottom, 1);
 	left += left > 0 ? gap : 0;
 	m->apps_box = (struct start_rect){in.x + left, top, in.w - left, middle};
 	m->apps_in = inside(m->apps_box, &theme->start_menu.apps.padding);
@@ -323,11 +398,15 @@ void start_menu_layout(struct start_menu *m, const struct theme *theme,
 	int icon = theme->start_menu.icon_size;
 	m->cell_h = max((columns(m) > 1 ? icon + (icon ? 4 : 0) + text :
 		max(icon, text)) + p->top + p->bottom, 1);
+	if (m->cell_h * 2 <= m->apps_in.h) {
+		/* A little higher, so that the last row in sight isn't cut. */
+		m->cell_h = m->apps_in.h / (m->apps_in.h / m->cell_h);
+	}
 	m->bar = (struct start_rect){0};
 	int bar = theme->start_menu.scrollbar_width;
-	if (bar > 0 && scroll_room(m) > 0 && m->apps_in.w > bar) {
-		m->apps_in.w -= bar;
-		m->bar = (struct start_rect){m->apps_in.x + m->apps_in.w,
+	if (bar > 0 && scroll_room(m) > 0 && m->apps_in.w > bar + gap) {
+		m->apps_in.w -= bar + gap;
+		m->bar = (struct start_rect){m->apps_in.x + m->apps_in.w + gap,
 			m->apps_in.y, bar, m->apps_in.h};
 	}
 	m->cell_w = m->apps_in.w / columns(m);
@@ -596,6 +675,39 @@ static bool hovered(const struct start_menu *m, enum start_kind kind, int i) {
 	return m->hover.kind == kind && m->hover.index == i;
 }
 
+/* s in a square of size at x, y, filled with colour if tint. */
+static void draw_icon(cairo_t *cr, cairo_surface_t *s, int x, int y, int size,
+		bool tint, const struct theme_colour *colour) {
+	int w = cairo_image_surface_get_width(s);
+	int h = cairo_image_surface_get_height(s);
+	if (w <= 0 || h <= 0) {
+		return;
+	}
+	double k = (double)size / max(w, h);
+	cairo_save(cr);
+	cairo_translate(cr, x + (size - w * k) / 2, y + (size - h * k) / 2);
+	cairo_scale(cr, k, k);
+	if (tint) {
+		draw_colour(cr, colour);
+		cairo_mask_surface(cr, s, 0, 0);
+	} else {
+		cairo_set_source_surface(cr, s, 0, 0);
+		cairo_paint(cr);
+	}
+	cairo_restore(cr);
+}
+
+/* An icon at the left of r, in the middle of its height, and r then the room
+ * left beside it. */
+static void icon_beside(cairo_t *cr, cairo_surface_t *s, int size, bool tint,
+		const struct theme_colour *colour, struct start_rect *r) {
+	if (s) {
+		draw_icon(cr, s, r->x, r->y + (r->h - size) / 2, size, tint, colour);
+	}
+	r->x += size + ICON_GAP;
+	r->w -= size + ICON_GAP;
+}
+
 static void paint_app(struct start_menu *m, cairo_t *cr, int i, int scale) {
 	const struct theme *t = m->theme;
 	const struct app *app = start_menu_app(m, i);
@@ -624,8 +736,8 @@ static void paint_app(struct start_menu *m, cairo_t *cr, int i, int scale) {
 		in.y += in.h - m->text_h;
 		in.h = m->text_h;
 	} else if (icon) {
-		in.x += icon + 8;
-		in.w -= icon + 8;
+		in.x += icon + ICON_GAP;
+		in.w -= icon + ICON_GAP;
 	}
 	if (!grid && t->menu.mark[0] && start_menu_is_pinned(m, app) &&
 			(m->query[0] || m->categories[m->category] != START_PINNED)) {
@@ -658,6 +770,16 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 
 	draw_box(cr, m, &t->start_menu.search.look, m->search);
 	struct start_rect in = inside(m->search, &t->start_menu.search.padding);
+	bool tint;
+	static const char *const find[] = {"edit-find-symbolic",
+		"system-search-symbolic", "edit-find", NULL};
+	int size = t->start_menu.search_icon_size;
+	cairo_surface_t *icon = named(m, find, size * scale, &tint);
+	if (icon) {
+		icon_beside(cr, icon, size, tint, m->query[0] ?
+			&t->start_menu.search.text : &t->start_menu.search_hint_text,
+			&in);
+	}
 	clip(cr, in);
 	int end = 0;
 	if (m->query[0]) {
@@ -696,8 +818,13 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 			&t->start_menu.category_selected :
 			hover ? &t->start_menu.category_hover : &t->start_menu.category;
 		draw_state(cr, m, look, r);
-		draw_text(cr, font, category_name(m, i), &look->text,
-			inside(r, &t->start_menu.category.padding), false);
+		r = inside(r, &t->start_menu.category.padding);
+		if (m->category_icons) {
+			size = t->start_menu.category_icon_size;
+			icon = named(m, category_icon(m, i), size * scale, &tint);
+			icon_beside(cr, icon, size, tint, &look->text, &r);
+		}
+		draw_text(cr, font, category_name(m, i), &look->text, r, false);
 	}
 	cairo_restore(cr);
 
@@ -720,20 +847,40 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 	cairo_restore(cr);
 	if (m->bar.w) {
 		draw_box(cr, m, &t->start_menu.scrollbar, m->bar);
-		draw_state(cr, m, m->hover.kind == START_SCROLLBAR ?
-			&t->start_menu.thumb_hover : &t->start_menu.thumb, thumb(m));
+		struct start_rect r = thumb(m);
+		bool over = m->hover.kind == START_SCROLLBAR;
+		if (t->start_menu.thumb_round) {
+			struct theme_colour c = t->start_menu.thumb.look.background;
+			c.a = over ? c.a * 1.5 : c.a;
+			double half = r.w / 2.0;
+			cairo_new_sub_path(cr);
+			cairo_arc(cr, r.x + half, r.y + half, half, G_PI, 0);
+			cairo_arc(cr, r.x + half, r.y + r.h - half, half, 0, G_PI);
+			cairo_close_path(cr);
+			draw_colour(cr, &c);
+			cairo_fill(cr);
+		} else {
+			draw_state(cr, m, over ? &t->start_menu.thumb_hover :
+				&t->start_menu.thumb, r);
+		}
 	}
 
 	if (m->footer.h) {
+		draw_box(cr, m, &t->start_menu.separator, m->separator);
 		draw_box(cr, m, &t->start_menu.footer.look, m->footer);
 		for (int i = 0; i < m->nbuttons; i++) {
 			const struct theme_bar_item *look = hovered(m, START_BUTTON, i) ||
 				(m->focus == START_BUTTON && m->button == i) ?
 				&t->start_menu.button_hover : &t->start_menu.button;
 			draw_state(cr, m, look, m->button_at[i]);
-			draw_text(cr, font, m->buttons[i].label, &look->text,
-				inside(m->button_at[i], &t->start_menu.button.padding),
-				true);
+			struct start_rect r = inside(m->button_at[i],
+				&t->start_menu.button.padding);
+			size = t->start_menu.button_icon_size;
+			icon = button_icon(m, i, size * scale, &tint);
+			if (icon && r.w >= size) {
+				icon_beside(cr, icon, size, tint, &look->text, &r);
+			}
+			draw_text(cr, font, m->buttons[i].label, &look->text, r, !icon);
 		}
 	}
 }

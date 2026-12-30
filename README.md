@@ -162,6 +162,12 @@ Milestone Y (the systembar):
   press the Menu key) to pin it; pins are kept in
   `~/.config/invisiwm/pinned-apps`. The buttons along its bottom are set in
   `bar.conf`; its look is the theme's `StartMenu` blocks.
+- A click on the clock, or the `ShowCalendar` action, opens a calendar. The
+  arrows, the wheel, or Page Up and Page Down turn the months; a click on the
+  month's name shows the year, and another twelve years. Home, or a click on
+  the date, comes back to today. The first weekday follows the locale;
+  `Calendar` in `bar.conf` sets that, week numbers and the time's format. Its
+  look is the theme's `Calendar` blocks.
 
 Milestone H (hardening):
 - Pictures are read in a separate helper program, and pipe menus' commands

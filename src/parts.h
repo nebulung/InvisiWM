@@ -32,6 +32,10 @@ struct part {
 void parts_draw(cairo_t *cr, const struct part *parts, size_t count,
 	double scale);
 
+/* A path around a box with round corners, or as round as it has room for. */
+void parts_round_box(cairo_t *cr, double x, double y, double w, double h,
+	double radius);
+
 /* Draw look's texture (everything but its picture) into x, y, w, h. */
 void parts_texture(cairo_t *cr, const struct theme_look *look, double x,
 	double y, double w, double h);

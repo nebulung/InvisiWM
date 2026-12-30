@@ -121,6 +121,10 @@ struct theme_look {
 	enum theme_bevel bevel;
 	int bevel_width;
 	struct theme_colour bevel_light, bevel_dark;
+	/* The corners of a code-drawn box; pictures have their own. Not set: a
+	 * tint over an open box is rounded all the same (draw_item). */
+	int radius;
+	bool radius_set;
 };
 
 /* A nine-slice picture: corners keep their shape, the strips stretch or
@@ -271,6 +275,10 @@ struct theme {
 		struct theme_item separator;
 		struct theme_box separator_padding;
 		int separator_height;
+		/* A separator's label, and a line that only says something, such as
+		 * "No windows". Left out, both are words with no box. */
+		struct theme_bar_item heading, note;
+		char *heading_font;
 	} menu;
 
 	/* The search and command dialogs: a box (Dialog) with a title line,
@@ -330,9 +338,11 @@ struct theme {
 	 * line to search in, the categories beside the apps, and a row of
 	 * buttons (Footer), Spacing apart. A part left out is drawn as its Menu
 	 * counterpart, Search as Dialog.Input; the boxes that only hold others
-	 * (Categories, Apps, Footer) then have no look. Hover left out is drawn
-	 * as Selected; Selected's own Hover and the thumb's as they are,
-	 * tinted. */
+	 * (Categories, Apps, Footer) then have no look. A Hover left out is the
+	 * look it stands for, tinted; but Button's is drawn as Menu.Selected, as
+	 * it is the keys' choice too. Icons is a folder in the theme (or NULL:
+	 * the icon theme's) with pictures for the categories, the buttons and
+	 * the search. */
 	struct {
 		struct theme_look look;
 		struct theme_box padding;
@@ -340,6 +350,11 @@ struct theme {
 		struct theme_colour text;
 		int width, height, spacing;
 		int gap;                  /* between it and the bar */
+		char *icons;
+		int search_icon_size, category_icon_size, button_icon_size;
+		struct theme_look separator;  /* the line above the buttons */
+		struct theme_box separator_padding;
+		int separator_height;     /* 0: none */
 		struct theme_bar_item header;
 		char *header_label, *header_font;
 		int header_height;        /* 0: fit the font */
@@ -358,8 +373,33 @@ struct theme {
 		struct theme_bar_item button, button_hover;
 		struct theme_look scrollbar;
 		struct theme_bar_item thumb, thumb_hover; /* text: only the tint */
+		bool thumb_round;         /* left out, so drawn with round ends */
 		int scrollbar_width;
 	} start_menu;
+
+	/* The calendar the bar's clock opens: a box (Calendar) with the time and
+	 * the date, a line, the month's name between two buttons, the names of
+	 * the weekdays, and the days. A Hover left out is the look it stands
+	 * for, tinted. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font, *time_font, *date_font, *title_font;
+		bool time_large;          /* time_font isn't Time's own: double it */
+		struct theme_colour text;
+		int width, spacing;
+		struct theme_bar_item time, date, date_hover, title, title_hover;
+		struct theme_bar_item button, button_hover;
+		char *earlier, *later;    /* the marks on the buttons */
+		struct theme_look separator;
+		struct theme_box separator_padding;
+		int separator_height;     /* 0: none */
+		struct theme_bar_item weekday, week;  /* week: its number */
+		struct theme_bar_item day, day_hover, weekend, weekend_hover;
+		struct theme_bar_item other, other_hover; /* the months beside */
+		struct theme_bar_item today, today_hover, selected, selected_hover;
+		int day_height;           /* 0: fit the font */
+	} calendar;
 
 	/* The systembar's settings (BarPanel): a title, a line for each thing on
 	 * the bar with buttons to move it or take it off, a heading, and those

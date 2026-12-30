@@ -480,12 +480,15 @@ static bool run_list(struct invisiwm_server *server,
 			ctl_broadcast(server->ctl, "menu\n");
 			menu_show_pipe(server, a->arg);
 			break;
+		case ACTION_SHOWCALENDAR:
 		case ACTION_SHOWBARPANEL: {
+			bool panel = a->type == ACTION_SHOWBARPANEL;
 			char line[256];
-			snprintf(line, sizeof(line), "panel %s\n",
-				active_output_name(server));
+			snprintf(line, sizeof(line), "%s %s\n",
+				panel ? "panel" : "calendar", active_output_name(server));
 			if (!ctl_broadcast(server->ctl, line)) {
-				wlr_log(WLR_ERROR, "ShowBarPanel: no systembar is running");
+				wlr_log(WLR_ERROR, "%s: no systembar is running",
+					panel ? "ShowBarPanel" : "ShowCalendar");
 			}
 			break;
 		}

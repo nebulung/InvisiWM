@@ -64,6 +64,7 @@ struct row {
 	char *icon;                 /* its PNG's full path, or NULL */
 	int text_h;
 	unsigned view_id;           /* the window it acts on; 0: the menu's */
+	bool note;                  /* a Separator that only says something */
 	bool current;               /* the choice in use: the theme's mark */
 	int y, h;                   /* in the menu's box; y < 0: scrolled away */
 };
@@ -189,6 +190,7 @@ static void add_own(struct level *l, enum menu_item_kind kind,
 		menu_label(text, &mnemonic);
 	struct row *r = add_row(l, kind, label, mnemonic);
 	r->view_id = view_id;
+	r->note = kind == MENU_SEPARATOR && text[0];
 	if (actions) {
 		char err[200];
 		if (!action_list_parse(&r->actions, actions, ACTION_IN_MENU, err,
@@ -921,9 +923,12 @@ static void measure(struct menu_ui *ui, struct level *l, cairo_t *cr) {
 			w = spad->left + spad->right;
 			r->h = spad->top + t->menu.separator_height + spad->bottom;
 		} else if (r->kind == MENU_SEPARATOR) {
-			text_size(cr, t->menu.title_font, r->label, max, &w, &h);
-			w += tpad->left + tpad->right;
-			r->h = h + tpad->top + tpad->bottom;
+			const struct theme_box *p = r->note ? &t->menu.note.padding :
+				&t->menu.heading.padding;
+			text_size(cr, r->note ? t->menu.font : t->menu.heading_font,
+				r->label, max, &w, &h);
+			w += p->left + p->right;
+			r->h = h + p->top + p->bottom;
 		} else {
 			text_size(cr, t->menu.font, r->label, max, &w, &h);
 			w += ipad->left + ipad->right + icon_room;
@@ -1031,11 +1036,13 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 			continue;
 		}
 		if (r->kind == MENU_SEPARATOR) {
-			draw_look(cr, t, &t->menu.separator.look, pad->left, r->y,
-				inner_w, r->h);
-			draw_label(cr, t->menu.title_font, r->label, -1,
-				inner_w - tpad->left - tpad->right, &t->menu.separator.text,
-				pad->left + tpad->left, r->y + tpad->top);
+			const struct theme_bar_item *look = r->note ? &t->menu.note :
+				&t->menu.heading;
+			const struct theme_box *p = &look->padding;
+			draw_look(cr, t, &look->look, pad->left, r->y, inner_w, r->h);
+			draw_label(cr, r->note ? t->menu.font : t->menu.heading_font,
+				r->label, -1, inner_w - p->left - p->right, &look->text,
+				pad->left + p->left, r->y + p->top);
 			continue;
 		}
 		const struct theme_item *item = (int)i == l->selected ?

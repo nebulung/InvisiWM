@@ -33,6 +33,13 @@ static bool has_namespace(const struct layer_surface *ls, const char *name) {
 	return ls->wlr->namespace && strcmp(ls->wlr->namespace, name) == 0;
 }
 
+/* What the systembar opens over windows, one at a time. */
+static bool is_bar_popup(const struct layer_surface *ls) {
+	return has_namespace(ls, "invisiwm-start-menu") ||
+		has_namespace(ls, "invisiwm-bar-panel") ||
+		has_namespace(ls, "invisiwm-calendar");
+}
+
 static struct invisiwm_output *find_output(struct invisiwm_server *server,
 		struct wlr_output *wlr_output) {
 	struct invisiwm_output *o;
@@ -439,8 +446,7 @@ void server_new_layer_surface(struct wl_listener *listener, void *data) {
 	pixman_region32_init(&ls->glass);
 	ls->scene = wlr_scene_layer_surface_v1_create(
 		server->shell_layers[ls->layer], w);
-	if (has_namespace(ls, "invisiwm-start-menu") ||
-			has_namespace(ls, "invisiwm-bar-panel")) {
+	if (is_bar_popup(ls)) {
 		struct wlr_scene_tree *under = wlr_scene_tree_create(ls->scene->tree);
 		wlr_scene_node_lower_to_bottom(&under->node);
 		shadow_create(&ls->shadow, under);
@@ -482,8 +488,7 @@ static void glass_set(struct wl_client *client, struct wl_resource *resource,
 	struct layer_surface *ls = layer_from_surface(s);
 	/* Blur touches only what InvisiWM draws. */
 	if (!ls || ls->wlr->surface != s || (!has_namespace(ls, "invisiwm-bar") &&
-			!has_namespace(ls, "invisiwm-start-menu") &&
-			!has_namespace(ls, "invisiwm-bar-panel"))) {
+			!is_bar_popup(ls))) {
 		return;
 	}
 	if (region) {

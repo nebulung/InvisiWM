@@ -12,13 +12,15 @@
  * look again.
  *
  * The start menu (start_menu.c) is a second panel, open only while it is
- * used, and starts apps itself. The bar's settings (bar_panel.c), what is
- * on it and in what order, open in the same way, from "Configure..." in the
- * Systembar menu that a right click opens. */
+ * used, and starts apps itself. The calendar (calendar.c), from a click on the
+ * clock, opens in the same way. So do the bar's settings (bar_panel.c), what is
+ * on it and in what order, from "Configure..." in the Systembar menu that a
+ * right click opens. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input-event-codes.h>
+#include <locale.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -43,6 +45,7 @@
 
 #include "bar_panel.h"
 #include "blur_math.h"
+#include "calendar.h"
 #include "conf.h"
 #include "draw.h"
 #include "icons.h"
@@ -109,6 +112,8 @@ struct workspace {
 	bool shown;
 };
 
+enum popup { POPUP_START, POPUP_PANEL, POPUP_CALENDAR };
+
 static struct {
 	struct wl_display *display;
 	struct wl_registry *registry;
@@ -144,12 +149,15 @@ static struct {
 
 	struct start_menu menu;
 	struct bar_panel panel;
+	struct calendar calendar;
+	char clock_action[1024];
 	struct icons *icons;     /* read when the menu first opens */
 	char icon_theme[256];
-	/* The start menu's window, while it is open; or, if panel, that of the
-	 * bar's settings. */
+	/* The start menu's window, while it is open; or that of the bar's
+	 * settings or the calendar. */
 	struct {
-		bool open, panel;
+		bool open;
+		enum popup popup;
 		struct output *output;
 		int left;            /* its left edge; -1: in the middle */
 		struct wl_surface *surface;   /* once the shield has its size */
@@ -355,6 +363,7 @@ static void load_buttons(const struct conf *conf, size_t system) {
 	for (int i = 0; i < m->nbuttons; i++) {
 		free(m->buttons[i].label);
 		free(m->buttons[i].actions);
+		free(m->buttons[i].icon);
 	}
 	m->nbuttons = 0;
 	size_t from = 0;
@@ -364,13 +373,15 @@ static void load_buttons(const struct conf *conf, size_t system) {
 			from = system;
 		}
 	}
-	bool open = false;  /* the last Button has no Actions yet */
+	bool open = false;    /* the last Button has no Actions yet */
+	bool iconless = false;  /* nor an Icon */
 	for (size_t i = from; i < conf->len; i++) {
 		const struct conf_entry *e = &conf->entries[i];
 		if (strcasecmp(e->section, "StartMenu") != 0) {
 			continue;
 		}
 		if (strcasecmp(e->key, "Button") == 0) {
+			iconless = false;
 			if (!e->value[0]) {
 				open = false;  /* none at all */
 			} else if (m->nbuttons == START_MAX_BUTTONS ||
@@ -380,14 +391,43 @@ static void load_buttons(const struct conf *conf, size_t system) {
 				open = false;
 			} else {
 				m->buttons[m->nbuttons].label = strdup(e->value);
+				m->buttons[m->nbuttons].icon = strdup("");
 				m->buttons[m->nbuttons++].actions = strdup("");
-				open = true;
+				open = iconless = true;
 			}
 		} else if (strcasecmp(e->key, "Actions") == 0 && open) {
 			free(m->buttons[m->nbuttons - 1].actions);
 			m->buttons[m->nbuttons - 1].actions = strdup(e->value);
 			open = false;
+		} else if (strcasecmp(e->key, "Icon") == 0 && iconless) {
+			free(m->buttons[m->nbuttons - 1].icon);
+			m->buttons[m->nbuttons - 1].icon = strdup(e->value);
+			iconless = false;
 		}
+	}
+}
+
+/* What the calendar shows, from bar.conf. */
+static void load_calendar(const struct conf *conf) {
+	struct calendar *c = &app.calendar;
+	copy(c->time_format, sizeof(c->time_format),
+		conf_get(conf, "Calendar", "Time"), "%H:%M:%S");
+	copy(c->date_format, sizeof(c->date_format),
+		conf_get(conf, "Calendar", "Date"), "%A, %-d %B %Y");
+	c->week_numbers = yes(conf_get(conf, "Calendar", "WeekNumbers"), false);
+	c->first_weekday = calendar_locale_weekday();
+	const char *day = conf_get(conf, "Calendar", "FirstDay");
+	static const char *const days[] = {"Sunday", "Monday", "Tuesday",
+		"Wednesday", "Thursday", "Friday", "Saturday"};
+	int found = -1;
+	for (int i = 0; day && i < 7; i++) {
+		found = strcasecmp(day, days[i]) == 0 ? i : found;
+	}
+	if (found >= 0) {
+		c->first_weekday = found;
+	} else if (day && day[0]) {
+		fprintf(stderr, "invisiwm-bar: Calendar FirstDay: a day such as "
+			"Monday, not \"%s\"\n", day);
 	}
 }
 
@@ -434,6 +474,9 @@ static bool load_settings(void) {
 		"%H:%M");
 	copy(app.start_action, sizeof(app.start_action),
 		conf_get(&conf, "Bar", "StartAction"), "ShowStartMenu");
+	copy(app.clock_action, sizeof(app.clock_action),
+		conf_get(&conf, "Bar", "ClockAction"), "ShowCalendar");
+	load_calendar(&conf);
 	copy(app.icon_theme, sizeof(app.icon_theme),
 		conf_get(&conf, "StartMenu", "IconTheme"), "");
 	static const char *const status_keys[STATUS_KINDS][2] = {
@@ -630,12 +673,11 @@ static void status_words(enum status_kind kind, char *out, size_t size) {
 	}
 }
 
-/* A status icon: from the theme's own Icons folder, drawn as it is; else
- * from the icon theme, a symbolic one drawn in the part's Text. */
-static cairo_surface_t *status_surface(enum status_kind kind, int px,
-		bool *tint) {
-	const char *const *names = status_icons(kind);
-	const char *dir = app.theme->bar.status_icons;
+/* The first there is of the icons called names: from dir, a folder of the
+ * theme's own (or NULL), drawn as it is; else from the icon theme, where a
+ * symbolic one is a shape to be filled with the text's colour (*tint). */
+static cairo_surface_t *named_icon(const char *const *names, const char *dir,
+		int px, bool *tint) {
 	*tint = false;
 	for (int i = 0; names && names[i] && dir; i++) {
 		static const char *const ext[] = {".png", ".svg"};
@@ -658,6 +700,12 @@ static cairo_surface_t *status_surface(enum status_kind kind, int px,
 		}
 	}
 	return NULL;
+}
+
+static cairo_surface_t *status_surface(enum status_kind kind, int px,
+		bool *tint) {
+	return named_icon(status_icons(kind), app.theme->bar.status_icons, px,
+		tint);
 }
 
 /* Work out where everything goes: bar->hits, left to right. */
@@ -945,6 +993,25 @@ static void present(struct wl_surface *surface, int w, int h, int scale,
 }
 
 /* Draw bar into s, scale pixels to a logical pixel. */
+/* The box of an icon or the clock. A tint over nothing goes snugly around
+ * what is in it, w by h in the middle of the bar's height from x, rather
+ * than over the whole part with its uneven padding. */
+static void draw_behind(cairo_t *cr, const struct bar *bar,
+		const struct hit *hit, const struct theme_bar_item *look, double x,
+		double w, double h) {
+	double top = app.theme->bar.padding.top, all = inner_height(bar);
+	if (!draw_is_open_tint(look)) {
+		draw_item(cr, app.theme, look, hit->x0, top, hit->x1 - hit->x0, all);
+		return;
+	}
+	draw_look(cr, app.theme, &look->look, hit->x0, top, hit->x1 - hit->x0,
+		all);
+	const int around = 6;
+	h = h + 2 * around < all ? h + 2 * around : all;
+	draw_tint(cr, look, (int)x - around, (int)(top + (all - h) / 2),
+		(int)w + 2 * around, (int)h);
+}
+
 static void paint(void *data, cairo_surface_t *s, int scale) {
 	struct bar *bar = data;
 	const struct theme *t = app.theme;
@@ -976,14 +1043,26 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 		case ITEM_CLOCK:
 			text = clock;
 			font = t->bar.clock_font;
+			if (draw_is_open_tint(look)) {
+				double room = hit->x1 - hit->x0 - look->padding.left -
+					look->padding.right;
+				double w = text_width(cr, font, text);
+				draw_behind(cr, bar, hit, look, hit->x0 + look->padding.left +
+					(room - w) / 2, w, text_height(cr, font));
+				draw_part(cr, &(struct theme_bar_item){{0}, look->padding,
+					look->text, false}, font, text, true, hit->x0, y,
+					hit->x1 - hit->x0, h);
+				continue;
+			}
 			break;
 		case ITEM_TRAY: {
-			draw_item(cr, t, look, hit->x0, y, hit->x1 - hit->x0, h);
 			int px = icon_size(bar, t->bar.tray_icon_size, &look->padding);
 			cairo_surface_t *s = tray_icon(hit->workspace, px * scale,
 				app.icons);
 			double room = hit->x1 - hit->x0 - look->padding.left -
 				look->padding.right;
+			draw_behind(cr, bar, hit, look, hit->x0 + look->padding.left +
+				(room - px) / 2, px, px);
 			if (s) {
 				draw_icon(cr, s, hit->x0 + look->padding.left +
 					(room - px) / 2, y + (h - px) / 2, px,
@@ -1005,8 +1084,10 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 		case ITEM_VOLUME:
 		case ITEM_BATTERY: {
 			enum status_kind k = status_of(hit->kind);
-			draw_item(cr, t, look, hit->x0, y, hit->x1 - hit->x0, h);
 			int px = icon_size(bar, t->bar.status_icon_size, &look->padding);
+			draw_behind(cr, bar, hit, look, hit->x0 + look->padding.left,
+				hit->x1 - hit->x0 - look->padding.left - look->padding.right,
+				px);
 			bool tint;
 			cairo_surface_t *s = status_surface(k, px * scale, &tint);
 			char words[16];
@@ -1136,7 +1217,16 @@ static void bar_create(struct output *o) {
 /* ---- The start menu ------------------------------------------------------- */
 
 static cairo_surface_t *app_icon(void *data, const struct app *a, int px) {
-	return icons_get(app.icons, a->icon, px);
+	cairo_surface_t *s = a->icon ? icons_get(app.icons, a->icon, px) : NULL;
+	bool tint;
+	static const char *const any[] = {"application-x-executable",
+		"application-default-icon", NULL};
+	return s ? s : named_icon(any, app.theme->start_menu.icons, px, &tint);
+}
+
+static cairo_surface_t *menu_icon(void *data, const char *const *names,
+		int px, bool *tint) {
+	return named_icon(names, app.theme->start_menu.icons, px, tint);
 }
 
 static void prepare_icons(void) {
@@ -1145,6 +1235,7 @@ static void prepare_icons(void) {
 	}
 	icons_retry(app.icons);
 	app.menu.icon = app_icon;
+	app.menu.named_icon = menu_icon;
 }
 
 /* The apps pinned in the start menu: an id on each line. */
@@ -1191,6 +1282,8 @@ static void save_pins(void) {
 	free(text);
 }
 
+static void arm_clock(void);
+
 static void start_close(void) {
 	struct output *o;
 	wl_list_for_each(o, &app.outputs, link) {
@@ -1215,8 +1308,10 @@ static void start_close(void) {
 static void paint_start(void *data, cairo_surface_t *s, int scale) {
 	cairo_t *cr = cairo_create(s);
 	cairo_scale(cr, scale, scale);
-	if (app.start.panel) {
+	if (app.start.popup == POPUP_PANEL) {
 		bar_panel_paint(&app.panel, cr);
+	} else if (app.start.popup == POPUP_CALENDAR) {
+		calendar_paint(&app.calendar, cr);
 	} else {
 		start_menu_paint(&app.menu, cr, scale);
 	}
@@ -1227,7 +1322,11 @@ static void paint_start(void *data, cairo_surface_t *s, int scale) {
 static void draw_start(void) {
 	struct start_menu *m = &app.menu;
 	app.start.redraw = false;
-	if (app.start.configured && app.start.panel) {
+	if (app.start.configured && app.start.popup == POPUP_CALENDAR) {
+		calendar_layout(&app.calendar, app.theme);
+		present(app.start.surface, app.calendar.width, app.calendar.height,
+			app.start.output->scale, paint_start, NULL);
+	} else if (app.start.configured && app.start.popup == POPUP_PANEL) {
 		bar_panel_layout(&app.panel, app.theme);
 		if (app.panel.height != app.start.height) {
 			/* Drawn once InvisiWM has made room. */
@@ -1249,7 +1348,7 @@ static void draw_start(void) {
 static void start_configure(void *data, struct zwlr_layer_surface_v1 *layer,
 		uint32_t serial, uint32_t width, uint32_t height) {
 	zwlr_layer_surface_v1_ack_configure(layer, serial);
-	if (width && height && !app.start.panel) {
+	if (width && height && app.start.popup == POPUP_START) {
 		app.menu.width = width;
 		app.menu.height = height;
 	}
@@ -1275,10 +1374,14 @@ static void start_create(int w, int h) {
 	int edge = (o->bar ? o->bar->height : 0) + t->start_menu.gap;
 	int width = t->start_menu.width < w ? t->start_menu.width : w;
 	int height = t->start_menu.height;
-	if (app.start.panel) {
+	if (app.start.popup == POPUP_PANEL) {
 		bar_panel_layout(&app.panel, t);
 		width = app.panel.width;
 		height = app.panel.height;
+	} else if (app.start.popup == POPUP_CALENDAR) {
+		calendar_layout(&app.calendar, t);
+		width = app.calendar.width;
+		height = app.calendar.height;
 	}
 	if (height > h - edge) {
 		height = h - edge;
@@ -1288,14 +1391,22 @@ static void start_create(int w, int h) {
 		return;
 	}
 	int left = app.start.left < 0 ? (w - width) / 2 :
-		app.start.left > w - width ? w - width : app.start.left;
+		app.start.left;
+	if (app.start.popup == POPUP_CALENDAR && app.start.left >= 0) {
+		left -= width / 2;  /* its middle at the clock's */
+		int most = w - width - t->bar.padding.right;
+		left = left > most ? most : left;  /* in line with the bar's end */
+	}
+	left = left > w - width ? w - width : left;
 	left = left > 0 ? left : 0;
 	app.menu.width = width;
 	app.menu.height = height;
 	app.start.surface = wl_compositor_create_surface(app.compositor);
 	app.start.layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
 		app.start.surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
-		app.start.panel ? "invisiwm-bar-panel" : "invisiwm-start-menu");
+		app.start.popup == POPUP_PANEL ? "invisiwm-bar-panel" :
+		app.start.popup == POPUP_CALENDAR ? "invisiwm-calendar" :
+		"invisiwm-start-menu");
 	struct zwlr_layer_surface_v1 *layer = app.start.layer;
 	zwlr_layer_surface_v1_add_listener(layer, &start_listener, NULL);
 	zwlr_layer_surface_v1_set_size(layer, width, height);
@@ -1328,11 +1439,17 @@ static const struct zwlr_layer_surface_v1_listener shield_listener = {
 	.closed = start_closed,
 };
 
-/* Open it on o, its left edge at the start button's, or the bar's settings,
- * at left (-1: in the middle); or close what is open. */
-static void start_toggle(struct output *o, bool panel, int left) {
+static void time_now(struct tm *tm) {
+	time_t now = time(NULL);
+	localtime_r(&now, tm);
+}
+
+/* Open it on o, its left edge at the start button's; or the calendar, over
+ * the clock; or the bar's settings, at left (-1: in the middle). Or close it
+ * if it is open. */
+static void start_toggle(struct output *o, enum popup popup, int left) {
 	if (app.start.open) {
-		bool same = app.start.panel == panel;
+		bool same = app.start.popup == popup;
 		start_close();
 		if (same) {
 			return;
@@ -1343,15 +1460,23 @@ static void start_toggle(struct output *o, bool panel, int left) {
 	}
 	app.start.open = true;
 	app.start.output = o;
-	app.start.panel = panel;
+	app.start.popup = popup;
 	app.start.left = left;
-	for (int i = 0; !panel && o->bar && i < o->bar->nhits; i++) {
-		if (o->bar->hits[i].kind == ITEM_START) {
-			app.start.left = o->bar->hits[i].x0;
+	for (int i = 0; o->bar && i < o->bar->nhits; i++) {
+		const struct hit *h = &o->bar->hits[i];
+		if (popup == POPUP_START && h->kind == ITEM_START) {
+			app.start.left = h->x0;
+		} else if (popup == POPUP_CALENDAR && h->kind == ITEM_CLOCK) {
+			app.start.left = (h->x0 + h->x1) / 2;
 		}
 	}
-	if (panel) {
+	if (popup == POPUP_PANEL) {
 		bar_panel_open(&app.panel, &app.items);
+	} else if (popup == POPUP_CALENDAR) {
+		struct tm now;
+		time_now(&now);
+		calendar_open(&app.calendar, &now);
+		arm_clock();  /* it may show seconds where the bar doesn't */
 	} else {
 		apps_load(&app.menu.apps);
 		prepare_icons();
@@ -1382,9 +1507,9 @@ static void start_toggle(struct output *o, bool panel, int left) {
 	}
 }
 
-/* The ShowStartMenu and ShowBarPanel actions: on the monitor called name, or
+/* The ShowStartMenu, ShowBarPanel and ShowCalendar actions: on the monitor called name, or
  * any with a bar. */
-static void start_toggle_on(const char *name, bool panel) {
+static void start_toggle_on(const char *name, enum popup popup) {
 	struct output *o, *found = NULL;
 	wl_list_for_each(o, &app.outputs, link) {
 		if (o->name && strcmp(o->name, name) == 0) {
@@ -1395,12 +1520,12 @@ static void start_toggle_on(const char *name, bool panel) {
 			found = o;
 		}
 	}
-	int left = panel ? -1 : 0;
-	if (panel && found && found == app.clicked) {
+	int left = popup == POPUP_START ? 0 : -1;
+	if (popup == POPUP_PANEL && found && found == app.clicked) {
 		left = app.clicked_x;
 	}
 	app.clicked = NULL;
-	start_toggle(found, panel, left);
+	start_toggle(found, popup, left);
 }
 
 /* An app or a button was chosen: do it, and close. */
@@ -1465,7 +1590,14 @@ static void panel_done(enum panel_result result) {
 }
 
 static void start_button(uint32_t button, bool pressed) {
-	if (app.start.panel) {
+	if (app.start.popup == POPUP_CALENDAR) {
+		if (button == BTN_LEFT && pressed &&
+				calendar_press(&app.calendar, app.start.x, app.start.y)) {
+			app.start.redraw = true;
+		}
+		return;
+	}
+	if (app.start.popup == POPUP_PANEL) {
 		if (button != BTN_LEFT) {
 			return;
 		}
@@ -1503,8 +1635,13 @@ static void start_button(uint32_t button, bool pressed) {
 static void start_motion(double x, double y) {
 	app.start.x = x;
 	app.start.y = y;
-	if (app.start.panel) {
+	if (app.start.popup == POPUP_PANEL) {
 		panel_done(bar_panel_motion(&app.panel, x, y));
+	} else if (app.start.popup == POPUP_CALENDAR) {
+		if (calendar_set_hover(&app.calendar,
+				calendar_hit(&app.calendar, x, y))) {
+			app.start.redraw = true;
+		}
 	} else if (app.start.dragging) {
 		start_menu_drag(&app.menu, y);
 		app.start.redraw = true;
@@ -1544,9 +1681,50 @@ static void panel_sym(xkb_keysym_t sym) {
 	}
 }
 
+static void calendar_sym(xkb_keysym_t sym) {
+	static const struct {
+		xkb_keysym_t sym;
+		enum calendar_key key;
+	} keys[] = {
+		{XKB_KEY_Up, CALENDAR_KEY_UP}, {XKB_KEY_KP_Up, CALENDAR_KEY_UP},
+		{XKB_KEY_Down, CALENDAR_KEY_DOWN},
+		{XKB_KEY_KP_Down, CALENDAR_KEY_DOWN},
+		{XKB_KEY_Left, CALENDAR_KEY_LEFT},
+		{XKB_KEY_KP_Left, CALENDAR_KEY_LEFT},
+		{XKB_KEY_Right, CALENDAR_KEY_RIGHT},
+		{XKB_KEY_KP_Right, CALENDAR_KEY_RIGHT},
+		{XKB_KEY_Page_Up, CALENDAR_KEY_PAGE_UP},
+		{XKB_KEY_KP_Page_Up, CALENDAR_KEY_PAGE_UP},
+		{XKB_KEY_Page_Down, CALENDAR_KEY_PAGE_DOWN},
+		{XKB_KEY_KP_Page_Down, CALENDAR_KEY_PAGE_DOWN},
+		{XKB_KEY_Home, CALENDAR_KEY_TODAY},
+		{XKB_KEY_KP_Home, CALENDAR_KEY_TODAY},
+		{XKB_KEY_t, CALENDAR_KEY_TODAY},
+		{XKB_KEY_Return, CALENDAR_KEY_ENTER},
+		{XKB_KEY_KP_Enter, CALENDAR_KEY_ENTER},
+		{XKB_KEY_space, CALENDAR_KEY_ENTER},
+		{XKB_KEY_BackSpace, CALENDAR_KEY_BACK},
+	};
+	if (sym == XKB_KEY_Escape) {
+		start_close();
+		return;
+	}
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (keys[i].sym == sym) {
+			calendar_key(&app.calendar, keys[i].key);
+			app.start.redraw = true;
+			return;
+		}
+	}
+}
+
 static void start_sym(xkb_keysym_t sym, const char *text) {
-	if (app.start.panel) {
+	if (app.start.popup == POPUP_PANEL) {
 		panel_sym(sym);
+		return;
+	}
+	if (app.start.popup == POPUP_CALENDAR) {
+		calendar_sym(sym);
 		return;
 	}
 	struct start_menu *m = &app.menu;
@@ -2011,8 +2189,11 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 	app.on_shield = false;
 	if (app.start.pointer) {
 		app.start.pointer = app.start.dragging = false;
-		if (app.start.panel) {
+		if (app.start.popup == POPUP_PANEL) {
 			panel_done(bar_panel_leave(&app.panel));
+		} else if (app.start.popup == POPUP_CALENDAR) {
+			app.start.redraw = calendar_set_hover(&app.calendar,
+				(struct calendar_hit){0}) || app.start.redraw;
 		} else if (start_menu_set_hover(&app.menu, (struct start_hit){0})) {
 			app.start.redraw = true;
 		}
@@ -2069,7 +2250,7 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 	case ITEM_START:
 		if (button == BTN_LEFT &&
 				strcasecmp(app.start_action, "ShowStartMenu") == 0) {
-			start_toggle(bar->output, false, 0);  /* on this monitor */
+			start_toggle(bar->output, POPUP_START, 0);  /* on this monitor */
 		} else if (button == BTN_LEFT) {
 			run_action(app.start_action);
 		}
@@ -2103,6 +2284,13 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		break;
 	}
 	case ITEM_CLOCK:
+		if (button == BTN_LEFT &&
+				strcasecmp(app.clock_action, "ShowCalendar") == 0) {
+			start_toggle(bar->output, POPUP_CALENDAR, 0);
+		} else if (button == BTN_LEFT && app.clock_action[0]) {
+			run_action(app.clock_action);
+		}
+		break;
 	case ITEM_TRAY:
 	case ITEM_SPACER:
 	case ITEM_KINDS:
@@ -2112,7 +2300,15 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 
 static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 		uint32_t axis, wl_fixed_t value) {
-	if (app.start.pointer && !app.start.panel && axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
+	if (app.start.pointer && app.start.popup == POPUP_CALENDAR) {
+		if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL && calendar_wheel(
+				&app.calendar, wl_fixed_to_double(value))) {
+			calendar_set_hover(&app.calendar, calendar_hit(&app.calendar,
+				app.start.x, app.start.y));
+			app.start.redraw = true;
+		}
+	} else if (app.start.pointer && app.start.popup == POPUP_START &&
+			axis == WL_POINTER_AXIS_VERTICAL_SCROLL) {
 		start_menu_wheel(&app.menu, app.start.x, app.start.y,
 			(int)(wl_fixed_to_double(value) * 3));
 		app.start.redraw = true;
@@ -2267,7 +2463,9 @@ static void arm_clock(void) {
 		"%c", "%+"};
 	bool every_second = false;
 	for (size_t i = 0; i < sizeof(seconds) / sizeof(seconds[0]); i++) {
-		every_second = every_second || strstr(app.clock, seconds[i]);
+		every_second = every_second || strstr(app.clock, seconds[i]) ||
+			(app.start.open && app.start.popup == POPUP_CALENDAR &&
+			strstr(app.calendar.time_format, seconds[i]));
 	}
 	struct timespec now;
 	clock_gettime(CLOCK_REALTIME, &now);
@@ -2290,6 +2488,31 @@ static bool watch(void) {
 	return true;
 }
 
+/* Read everything again, if InvisiWM said to. */
+static void reload(void) {
+	if (!app.reload) {
+		return;
+	}
+	app.reload = false;
+	if (!load_settings()) {
+		app.running = false;  /* Enabled = "no" now */
+		return;
+	}
+	load_theme();
+	read_workspaces();
+	arm_clock();
+	rebuild();
+}
+
+/* Open what a line asks for; after a reload that came just before it, which
+ * would close it again. */
+static void open_asked(const char *name, enum popup popup) {
+	reload();
+	if (app.running) {
+		start_toggle_on(name, popup);
+	}
+}
+
 /* Lines from the watch connection. Returns false once InvisiWM has gone. */
 static bool read_watch(void) {
 	static char buf[4096];
@@ -2308,9 +2531,11 @@ static bool read_watch(void) {
 		} else if (strcmp(line, "reload") == 0) {
 			app.reload = true;
 		} else if (strncmp(line, "start ", 6) == 0) {
-			start_toggle_on(line + 6, false);
+			open_asked(line + 6, POPUP_START);
 		} else if (strncmp(line, "panel ", 6) == 0) {
-			start_toggle_on(line + 6, true);
+			open_asked(line + 6, POPUP_PANEL);
+		} else if (strncmp(line, "calendar ", 9) == 0) {
+			open_asked(line + 9, POPUP_CALENDAR);
 		} else if (strcmp(line, "menu") == 0) {
 			start_close();
 		}
@@ -2342,10 +2567,10 @@ static int write_preview(cairo_surface_t *s, const char *file) {
 	return 0;
 }
 
-/* --preview: the bar with made-up windows, or with --preview-start the start
- * menu with the apps there are, as a PNG, for theme makers. */
+/* --preview: the bar with made-up windows, or with --preview-calendar the
+ * calendar, or with --preview-start the start menu with the apps there are, as a PNG, for theme makers. */
 static int preview(const char *file, const char *theme_name, bool start,
-		bool panel) {
+		bool panel, bool calendar) {
 	char user[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
@@ -2355,6 +2580,22 @@ static int preview(const char *file, const char *theme_name, bool start,
 		INVISIWM_INSTALLED_THEMES, NULL};
 	app.theme = theme_name ? theme_load(theme_name, dirs, warn, NULL) :
 		theme_builtin();
+	if (calendar) {
+		struct calendar *c = &app.calendar;
+		struct tm now;
+		time_now(&now);
+		calendar_open(c, &now);
+		calendar_layout(c, app.theme);
+		calendar_key(c, c->today.day > 15 ? CALENDAR_KEY_UP :
+			CALENDAR_KEY_DOWN);
+		calendar_set_hover(c, (struct calendar_hit){CALENDAR_CELL, 10});
+		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+			c->width, c->height);
+		cairo_t *cr = cairo_create(s);
+		calendar_paint(c, cr);
+		cairo_destroy(cr);
+		return write_preview(s, file);
+	}
 	if (panel) {
 		bar_panel_open(&app.panel, &app.items);
 		app.panel.hover = (struct panel_hit){PANEL_LATER, 1};
@@ -2455,6 +2696,8 @@ static void glib_done(struct pollfd *fds, int n) {
 }
 
 int main(int argc, char *argv[]) {
+	setlocale(LC_TIME, "");  /* the names of days and months */
+	bool calendar = argc > 1 && strcmp(argv[1], "--preview-calendar") == 0;
 	if (argc >= 4 && argc <= 5 && strcmp(argv[1], "--tray-menu") == 0) {
 		return tray_menu_main(argv[2], argv[3], argc == 5 ? atoi(argv[4]) : 0);
 	}
@@ -2464,16 +2707,17 @@ int main(int argc, char *argv[]) {
 	bool start = argc > 1 && strcmp(argv[1], "--preview-start") == 0;
 	bool panel = argc > 1 && strcmp(argv[1], "--preview-panel") == 0;
 	if (argc >= 3 && argc <= 4 &&
-			(start || panel || strcmp(argv[1], "--preview") == 0)) {
+			(start || panel || calendar || strcmp(argv[1], "--preview") == 0)) {
 		load_settings();  /* the Items and Clock; Enabled doesn't matter */
-		return preview(argv[2], argc == 4 ? argv[3] : NULL, start, panel);
+		return preview(argv[2], argc == 4 ? argv[3] : NULL, start, panel,
+			calendar);
 	}
 	if (argc > 1) {
-		fprintf(stderr, "Usage: %s [--preview|--preview-start|--preview-panel "
-			"FILE.png [THEME]]\n"
+		fprintf(stderr, "Usage: %s [--preview|--preview-start|--preview-panel|"
+			"--preview-calendar FILE.png [THEME]]\n"
 			"       %s --tray-menu BUS PATH [ID] | --tray-event BUS PATH ID\n"
 			"Settings: ~/.config/invisiwm/bar.conf; the look: the theme's "
-			"Bar, StartMenu and BarPanel blocks.\n", argv[0], argv[0]);
+			"Bar, StartMenu, Calendar and BarPanel blocks.\n", argv[0], argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
 	}
@@ -2516,15 +2760,9 @@ int main(int argc, char *argv[]) {
 
 	app.running = true;
 	while (app.running) {
-		if (app.reload) {
-			app.reload = false;
-			if (!load_settings()) {
-				break;
-			}
-			load_theme();
-			read_workspaces();
-			arm_clock();
-			rebuild();
+		reload();
+		if (!app.running) {
+			break;
 		}
 		if (app.redraw) {
 			redraw_all();
@@ -2595,6 +2833,12 @@ int main(int argc, char *argv[]) {
 			(void)r;
 			arm_clock();
 			app.redraw = true;
+			if (app.start.open && app.start.popup == POPUP_CALENDAR) {
+				struct tm now;
+				time_now(&now);
+				calendar_tick(&app.calendar, &now);
+				app.start.redraw = true;
+			}
 		}
 		if (fds[3].revents & POLLIN) {
 			uint64_t ticks;

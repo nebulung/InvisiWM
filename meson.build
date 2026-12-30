@@ -224,6 +224,12 @@ test('bar-panel', executable('test_bar_panel',
     dependencies: [cairo, pangocairo, m],
     link_with: [theme_lib, parts_lib, conf_lib]))
 
+test('calendar', executable('test_calendar',
+    ['tests/test_calendar.c', 'bar/calendar.c', 'src/draw.c'],
+    include_directories: include_directories('src'),
+    dependencies: [cairo, pangocairo, m],
+    link_with: [theme_lib, parts_lib, conf_lib]))
+
 test('tray', executable('test_tray',
     ['tests/test_tray.c', 'bar/tray.c', 'bar/status.c'],
     include_directories: include_directories('src'),
@@ -283,6 +289,7 @@ endforeach
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
 bar_src = ['bar/invisiwm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c',
+  'bar/calendar.c',
   'bar/tray.c', 'bar/status.c', 'src/draw.c',
   'src/blur_math.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',

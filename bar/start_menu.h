@@ -35,7 +35,7 @@ struct start_menu {
 	char *pinned[START_MAX_PINNED];  /* ids, in the order pinned */
 	int npinned;
 	struct {
-		char *label, *actions;
+		char *label, *actions, *icon;  /* icon: a name, or "" */
 	} buttons[START_MAX_BUTTONS];
 	int nbuttons;
 
@@ -55,13 +55,19 @@ struct start_menu {
 
 	/* An app's icon, px pixels square, or NULL; borrowed. */
 	cairo_surface_t *(*icon)(void *data, const struct app *app, int px);
+	/* The first there is of the icons called names (NULL at the end), or
+	 * NULL; borrowed. *tint: it is a shape, to be filled with the text's
+	 * colour. */
+	cairo_surface_t *(*named_icon)(void *data, const char *const *names,
+		int px, bool *tint);
 	void *icon_data;
 
 	/* From start_menu_layout. */
 	const struct theme *theme;
 	int width, height;
 	struct start_rect header, search, categories_box, categories_in,
-		apps_box, apps_in, footer, bar;
+		apps_box, apps_in, separator, footer, bar;
+	bool category_icons;   /* there are some, so the names make room */
 	struct start_rect button_at[START_MAX_BUTTONS];
 	int category_h, cell_w, cell_h, text_h;
 	int scroll, categories_scroll;

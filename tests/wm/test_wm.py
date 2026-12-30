@@ -2078,6 +2078,38 @@ def bar_panel(wm):
         wait_for("it to close", lambda: not shown("invisiwm-bar-panel"))
 
 
+@test()
+def calendar(wm):
+    """The calendar opens over the clock, and makes way for the others."""
+    def shown(name):
+        return [l for l in layers(wm) if l[0] == name and l[3] == "mapped"]
+    start_bar(wm)
+    w, h, x, y = wait_for("the bar to map", lambda: bar_layer(wm))
+    wm.action("ShowCalendar")
+    box = wait_for("the calendar", lambda: shown("invisiwm-calendar"))[0]
+    check(box[4] == "keyboard", "it has the keyboard")
+    cw, ch, cx, cy = map(int, re.fullmatch(
+        r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", box[2]).groups())
+    check(cy + ch == y and SCREEN[0] - 40 < cx + cw <= SCREEN[0],
+        "it stands on the bar, at the clock's end: " + box[2])
+    wm.action("ShowStartMenu")
+    wait_for("the start menu in its place", lambda:
+        shown("invisiwm-start-menu") and not shown("invisiwm-calendar"))
+    wm.action("ShowCalendar")
+    wait_for("the calendar again", lambda: shown("invisiwm-calendar") and
+        not shown("invisiwm-start-menu"))
+    wm.action("ShowCalendar")
+    wait_for("it to close", lambda: not shown("invisiwm-calendar"))
+    # With no clock on the bar it still opens, in the middle.
+    write_bar_conf(wm, 'Bar { Items = "Tasks" }\n'
+        'Calendar { Time = ""  Date = ""  FirstDay = "Monday"\n'
+        '    WeekNumbers = "yes" }\n')
+    wm.ctl("reload")
+    wm.action("ShowCalendar")
+    box = wait_for("it with no clock", lambda: shown("invisiwm-calendar"))[0]
+    check(int(box[2].split("+")[1]) < cx, "in the middle: " + box[2])
+
+
 @test('Workspaces { Count = "2" }')
 def taskbar(wm):
     bar = wm.client("bar")

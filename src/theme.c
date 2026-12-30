@@ -332,6 +332,7 @@ static void load_menu_title(struct loader *ld, struct theme *t);
 static void load_bar_panel(struct loader *ld, struct theme *t);
 static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
+static void load_calendar(struct loader *ld, struct theme *t);
 
 struct theme *theme_builtin(void) {
 	struct theme *t = calloc(1, sizeof(*t));
@@ -350,6 +351,7 @@ struct theme *theme_builtin(void) {
 	load_bar(NULL, t);
 	load_start_menu(NULL, t);
 	load_bar_panel(NULL, t);
+	load_calendar(NULL, t);
 	return t;
 }
 
@@ -367,7 +369,7 @@ void theme_destroy(struct theme *t) {
 		&t->popup.selected.look, &t->popup.cell, &t->popup.current_cell,
 		&t->menu.look, &t->menu.item.look, &t->menu.selected.look,
 		&t->menu.title.look, &t->menu.title_hover.look,
-		&t->menu.separator.look,
+		&t->menu.separator.look, &t->menu.heading.look, &t->menu.note.look,
 		&t->dialog.look, &t->dialog.title.look, &t->dialog.input.look,
 		&t->dialog.item.look, &t->dialog.selected.look,
 		&t->bar.look, &t->bar.start.look, &t->bar.start_hover.look,
@@ -395,7 +397,18 @@ void theme_destroy(struct theme *t) {
 		&t->start_menu.category_hover.look, &t->start_menu.app.look,
 		&t->start_menu.app_selected.look, &t->start_menu.app_hover.look,
 		&t->start_menu.button.look, &t->start_menu.button_hover.look,
-		&t->start_menu.scrollbar, &t->start_menu.thumb.look};
+		&t->start_menu.scrollbar, &t->start_menu.thumb.look,
+		&t->start_menu.separator,
+		&t->calendar.look, &t->calendar.time.look, &t->calendar.date.look,
+		&t->calendar.date_hover.look, &t->calendar.title.look,
+		&t->calendar.title_hover.look, &t->calendar.button.look,
+		&t->calendar.button_hover.look, &t->calendar.separator,
+		&t->calendar.weekday.look, &t->calendar.week.look,
+		&t->calendar.day.look, &t->calendar.day_hover.look,
+		&t->calendar.weekend.look, &t->calendar.weekend_hover.look,
+		&t->calendar.other.look, &t->calendar.other_hover.look,
+		&t->calendar.today.look, &t->calendar.today_hover.look,
+		&t->calendar.selected.look, &t->calendar.selected_hover.look};
 	for (size_t i = 0; i < sizeof(looks) / sizeof(looks[0]); i++) {
 		if (looks[i]->picture) {
 			cairo_surface_destroy(looks[i]->picture);
@@ -409,6 +422,7 @@ void theme_destroy(struct theme *t) {
 	free(t->menu.arrow);
 	free(t->menu.mark);
 	free(t->menu.close);
+	free(t->menu.heading_font);
 	free(t->bar_panel.font);
 	free(t->bar_panel.title_font);
 	free(t->bar_panel.earlier);
@@ -425,6 +439,13 @@ void theme_destroy(struct theme *t) {
 	free(t->start_menu.header_font);
 	free(t->start_menu.header_label);
 	free(t->start_menu.search_hint);
+	free(t->start_menu.icons);
+	free(t->calendar.font);
+	free(t->calendar.time_font);
+	free(t->calendar.date_font);
+	free(t->calendar.title_font);
+	free(t->calendar.earlier);
+	free(t->calendar.later);
 	free(t->wallpaper.image);
 	free(t->gtk.name);
 	free(t->gtk.colours);
@@ -801,6 +822,8 @@ static void get_texture(struct loader *ld, const char *section,
 static void get_look(struct loader *ld, const char *section,
 		struct theme_look *look) {
 	get_texture(ld, section, look);
+	look->radius_set = look->radius_set || find(ld, section, "Radius");
+	get_ints(ld, section, "Radius", &look->radius, 1, 0, THEME_MAX_THICK);
 	look->picture = get_image(ld, section, "Picture");
 	if (look->picture) {
 		get_fill(ld, section, look->fill);
@@ -846,6 +869,10 @@ static const char *const known_keys[][16] = {
 		"Close",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Menu.Title.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Menu.Heading", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Menu.Note", "Picture", "Slice", "Fill", "Padding", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Menu.Separator", "Picture", "Slice", "Fill", "Padding", "Text",
 		"Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -898,17 +925,18 @@ static const char *const known_keys[][16] = {
 	{"Bar.Clock.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu", "Picture", "Slice", "Fill", "Padding", "Font", "Text", "Width",
-		"Height", "Spacing", "Gap",
+		"Height", "Spacing", "Gap", "Icons",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Header", "Picture", "Slice", "Fill", "Padding", "Font", "Text", "Label",
 		"Height",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Search", "Picture", "Slice", "Fill", "Padding", "Text", "Hint",
-		"HintText", "Cursor",
+		"HintText", "Cursor", "IconSize",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Categories", "Picture", "Slice", "Fill", "Padding", "Width",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Category", "Picture", "Slice", "Fill", "Padding", "Text",
+		"IconSize",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Category.Selected", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -928,7 +956,10 @@ static const char *const known_keys[][16] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Footer", "Picture", "Slice", "Fill", "Padding", "Height", "Spacing",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"StartMenu.Separator", "Picture", "Slice", "Fill", "Padding", "Height",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Button", "Picture", "Slice", "Fill", "Padding", "Text",
+		"IconSize",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Button.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -937,6 +968,50 @@ static const char *const known_keys[][16] = {
 	{"StartMenu.Scrollbar.Thumb", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Scrollbar.Thumb.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar", "Picture", "Slice", "Fill", "Padding", "Spacing",
+		"Width", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Time", "Picture", "Slice", "Fill", "Text", "Padding", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Date", "Picture", "Slice", "Fill", "Text", "Padding", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Date.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Separator", "Picture", "Slice", "Fill", "Padding", "Height",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Title", "Picture", "Slice", "Fill", "Text", "Padding", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Title.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Button", "Picture", "Slice", "Fill", "Text", "Padding",
+		"Earlier", "Later",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Button.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Weekday", "Picture", "Slice", "Fill", "Text", "Padding",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Week", "Picture", "Slice", "Fill", "Text", "Padding",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day", "Picture", "Slice", "Fill", "Text", "Padding", "Height",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Weekend", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Weekend.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Other", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Other.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Today", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Today.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Calendar.Day.Selected.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"BarPanel", "Picture", "Slice", "Fill", "Padding", "Spacing",
 		"Width", "Font",
@@ -1046,12 +1121,15 @@ static void check_entry(struct loader *ld, const struct conf_entry *e,
 			continue;
 		}
 		known_section = true;
-		bool textured = false;
+		bool textured = false, pictured = false;
 		for (int k = 1; k < 16 && known_keys[s][k]; k++) {
 			known = known || strcasecmp(e->key, known_keys[s][k]) == 0;
 			textured = textured ||
 				strcmp(known_keys[s][k], "Background") == 0;
+			pictured = pictured || strcmp(known_keys[s][k], "Picture") == 0;
 		}
+		known = known || (textured && pictured &&
+			strcasecmp(e->key, "Radius") == 0);
 		for (size_t k = 0; textured && k < sizeof(texture_keys) /
 				sizeof(texture_keys[0]); k++) {
 			known = known || strcasecmp(e->key, texture_keys[k]) == 0;
@@ -1662,6 +1740,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_bar(&ld, t);
 	load_start_menu(&ld, t);
 	load_bar_panel(&ld, t);
+	load_calendar(&ld, t);
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
@@ -1707,6 +1786,24 @@ static char *get_label(struct loader *ld, const char *section,
 	return strdup(e ? e->value : otherwise);
 }
 
+/* The full path of a folder in the theme that section's Icons names, or
+ * NULL. */
+static char *get_icons(struct loader *ld, const char *section) {
+	const struct conf_entry *e = ld ? find(ld, section, "Icons") : NULL;
+	if (!e || !e->value[0]) {
+		return NULL;
+	}
+	if (e->value[0] == '/' || strstr(e->value, "..")) {
+		warnf(ld, e, "%s Icons: \"%s\" must be a folder in the theme's "
+			"folder; skipped", section, e->value);
+		return NULL;
+	}
+	size_t n = strlen(ld->dir) + strlen(e->value) + 2;
+	char *path = malloc(n);
+	snprintf(path, n, "%s/%s", ld->dir, e->value);
+	return path;
+}
+
 /* The parts of a menu's title that answer to the pointer. After load_menu.
  * ld is NULL for the built-in theme. */
 static void load_menu_title(struct loader *ld, struct theme *t) {
@@ -1714,6 +1811,14 @@ static void load_menu_title(struct loader *ld, struct theme *t) {
 		t->menu.title_padding, t->menu.title.text, false};
 	get_hover(ld, "Menu.Title.Hover", &title, &t->menu.title_hover);
 	t->menu.close = get_label(ld, "Menu.Title", "Close", "\u00d7");
+	struct theme_bar_item base = {{0}, t->menu.item_padding,
+		t->menu.separator.text, false};
+	get_bar_item(ld, "Menu.Heading", false, &base, &t->menu.heading);
+	t->menu.heading_font = ld ? get_font(ld, "Menu.Heading", t->menu.font) :
+		strdup(t->menu.font);
+	base.text = t->menu.item.text;
+	base.text.a *= 0.5;
+	get_bar_item(ld, "Menu.Note", false, &base, &t->menu.note);
 }
 
 /* After load_menu. ld is NULL for the built-in theme. */
@@ -1798,18 +1903,8 @@ static void load_bar(struct loader *ld, struct theme *t) {
 		t->bar.status_icon_size = t->bar.tray_icon_size;
 		get_ints(ld, "Bar.Status", "IconSize", &t->bar.status_icon_size, 1, 0,
 			256);
-		const struct conf_entry *e = find(ld, "Bar.Status", "Icons");
-		if (e && e->value[0]) {
-			if (e->value[0] == '/' || strstr(e->value, "..")) {
-				warnf(ld, e, "Bar.Status Icons: \"%s\" must be a folder in "
-					"the theme's folder; skipped", e->value);
-			} else {
-				size_t n = strlen(ld->dir) + strlen(e->value) + 2;
-				t->bar.status_icons = malloc(n);
-				snprintf(t->bar.status_icons, n, "%s/%s", ld->dir, e->value);
-			}
-		}
 	}
+	t->bar.status_icons = get_icons(ld, "Bar.Status");
 }
 
 /* After load_menu and load_dialog. ld is NULL for the built-in theme. */
@@ -1824,10 +1919,21 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 		"Type to search");
 	t->start_menu.padding = t->menu.padding;
 	t->start_menu.text = t->menu.item.text;
-	t->start_menu.width = 480;
-	t->start_menu.height = 480;
-	t->start_menu.spacing = 4;
-	t->start_menu.categories_width = 130;
+	t->start_menu.width = 540;
+	t->start_menu.height = 540;
+	t->start_menu.icons = get_icons(ld, "StartMenu");
+	t->start_menu.search_icon_size = 16;
+	t->start_menu.category_icon_size = 16;
+	t->start_menu.button_icon_size = 16;
+	t->start_menu.separator_padding = t->menu.separator_padding;
+	t->start_menu.separator_height = t->menu.separator_height;
+	if (ld && conf_has_section(ld->conf, "StartMenu.Separator")) {
+		get_look(ld, "StartMenu.Separator", &t->start_menu.separator);
+	} else {
+		t->start_menu.separator = share_look(&t->menu.separator.look);
+	}
+	t->start_menu.spacing = 8;
+	t->start_menu.categories_width = 150;
 	t->start_menu.columns = 1;
 	t->start_menu.icon_size = 24;
 	t->start_menu.footer_spacing = 4;
@@ -1849,6 +1955,16 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 			THEME_MAX_THICK);
 		get_ints(ld, "StartMenu", "Gap", &t->start_menu.gap, 1, 0,
 			THEME_MAX_THICK);
+		get_box(ld, "StartMenu.Separator", "Padding",
+			&t->start_menu.separator_padding, THEME_MAX_THICK);
+		get_ints(ld, "StartMenu.Separator", "Height",
+			&t->start_menu.separator_height, 1, 0, 64);
+		get_ints(ld, "StartMenu.Search", "IconSize",
+			&t->start_menu.search_icon_size, 1, 0, 256);
+		get_ints(ld, "StartMenu.Category", "IconSize",
+			&t->start_menu.category_icon_size, 1, 0, 256);
+		get_ints(ld, "StartMenu.Button", "IconSize",
+			&t->start_menu.button_icon_size, 1, 0, 256);
 		get_ints(ld, "StartMenu.Header", "Height",
 			&t->start_menu.header_height, 1, 0, 512);
 		get_ints(ld, "StartMenu.Categories", "Width",
@@ -1899,8 +2015,8 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	base.padding = t->start_menu.category.padding;
 	get_bar_item(ld, "StartMenu.Category.Selected", true, &base,
 		&t->start_menu.category_selected);
-	get_bar_item(ld, "StartMenu.Category.Hover", true,
-		&t->start_menu.category_selected, &t->start_menu.category_hover);
+	get_hover(ld, "StartMenu.Category.Hover", &t->start_menu.category,
+		&t->start_menu.category_hover);
 	get_hover(ld, "StartMenu.Category.Selected.Hover",
 		&t->start_menu.category_selected,
 		&t->start_menu.category_selected_hover);
@@ -1908,8 +2024,8 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	base.padding = t->start_menu.app.padding;
 	get_bar_item(ld, "StartMenu.App.Selected", true, &base,
 		&t->start_menu.app_selected);
-	get_bar_item(ld, "StartMenu.App.Hover", true,
-		&t->start_menu.app_selected, &t->start_menu.app_hover);
+	get_hover(ld, "StartMenu.App.Hover", &t->start_menu.app,
+		&t->start_menu.app_hover);
 	get_hover(ld, "StartMenu.App.Selected.Hover",
 		&t->start_menu.app_selected, &t->start_menu.app_selected_hover);
 	get_bar_item(ld, "StartMenu.Button", false, &item,
@@ -1926,6 +2042,7 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	} else {
 		t->start_menu.thumb.look.background = text;
 		t->start_menu.thumb.look.background.a /= 2;
+		t->start_menu.thumb_round = true;
 	}
 	t->start_menu.thumb.text = text;
 	get_hover(ld, "StartMenu.Scrollbar.Thumb.Hover", &t->start_menu.thumb,
@@ -2198,4 +2315,107 @@ static void load_bar_panel(struct loader *ld, struct theme *t) {
 		t->bar_panel.button.padding, t->menu.selected.text, false};
 	get_bar_item(ld, "BarPanel.Button.Hover", true, &base,
 		&t->bar_panel.button_hover);
+}
+
+/* One of the calendar's parts and its Hover. */
+static void get_with_hover(struct loader *ld, const char *section, bool state,
+		const struct theme_bar_item *base, struct theme_bar_item *out,
+		struct theme_bar_item *hover) {
+	char name[64];
+	get_bar_item(ld, section, state, base, out);
+	snprintf(name, sizeof(name), "%s.Hover", section);
+	get_hover(ld, name, out, hover);
+}
+
+/* After load_menu. ld is NULL for the built-in theme. */
+static void load_calendar(struct loader *ld, struct theme *t) {
+	t->calendar.font = ld ? get_font(ld, "Calendar", t->menu.font) :
+		strdup(t->menu.font);
+	t->calendar.title_font = ld ? get_font(ld, "Calendar.Title",
+		t->menu.title_font) : strdup(t->menu.title_font);
+	t->calendar.date_font = ld ? get_font(ld, "Calendar.Date",
+		t->calendar.font) : strdup(t->calendar.font);
+	t->calendar.time_font = ld ? get_font(ld, "Calendar.Time",
+		t->calendar.font) : strdup(t->calendar.font);
+	t->calendar.time_large = !ld || !find(ld, "Calendar.Time", "Font");
+	t->calendar.earlier = get_label(ld, "Calendar.Button", "Earlier",
+		"\u2039");
+	t->calendar.later = get_label(ld, "Calendar.Button", "Later", "\u203a");
+	/* A menu's, but with some air around the days. */
+	t->calendar.padding = t->menu.padding;
+	int *sides[] = {&t->calendar.padding.left, &t->calendar.padding.top,
+		&t->calendar.padding.right, &t->calendar.padding.bottom};
+	for (int i = 0; i < 4; i++) {
+		*sides[i] = *sides[i] < 12 ? 12 : *sides[i];
+	}
+	t->calendar.text = t->menu.item.text;
+	t->calendar.width = 316;
+	t->calendar.spacing = 4;
+	t->calendar.separator_padding = t->menu.separator_padding;
+	t->calendar.separator_height = t->menu.separator_height;
+	if (ld && conf_has_section(ld->conf, "Calendar")) {
+		get_look(ld, "Calendar", &t->calendar.look);
+	} else {
+		t->calendar.look = share_look(&t->menu.look);
+	}
+	if (ld && conf_has_section(ld->conf, "Calendar.Separator")) {
+		get_look(ld, "Calendar.Separator", &t->calendar.separator);
+	} else {
+		t->calendar.separator = share_look(&t->menu.separator.look);
+	}
+	if (ld) {
+		get_box(ld, "Calendar", "Padding", &t->calendar.padding,
+			THEME_MAX_THICK);
+		get_colour(ld, "Calendar", "Text", &t->calendar.text);
+		get_ints(ld, "Calendar", "Width", &t->calendar.width, 1, 160, 4000);
+		get_ints(ld, "Calendar", "Spacing", &t->calendar.spacing, 1, 0,
+			THEME_MAX_THICK);
+		get_box(ld, "Calendar.Separator", "Padding",
+			&t->calendar.separator_padding, THEME_MAX_THICK);
+		get_ints(ld, "Calendar.Separator", "Height",
+			&t->calendar.separator_height, 1, 0, 64);
+		get_ints(ld, "Calendar.Day", "Height", &t->calendar.day_height, 1, 0,
+			256);
+	}
+	const struct theme_colour text = t->calendar.text;
+	struct theme_bar_item base = {{0}, {8, 8, 8, 0}, text, false};
+	get_bar_item(ld, "Calendar.Time", false, &base, &t->calendar.time);
+	base.padding = (struct theme_box){8, 4, 8, 4};
+	get_with_hover(ld, "Calendar.Date", false, &base, &t->calendar.date,
+		&t->calendar.date_hover);
+	base.text = t->menu.title.text;
+	get_with_hover(ld, "Calendar.Title", false, &base, &t->calendar.title,
+		&t->calendar.title_hover);
+	base.text = text;
+	get_with_hover(ld, "Calendar.Button", false, &base, &t->calendar.button,
+		&t->calendar.button_hover);
+	base.padding = (struct theme_box){1, 4, 1, 4};
+	base.text = t->menu.separator.text;
+	get_bar_item(ld, "Calendar.Weekday", false, &base, &t->calendar.weekday);
+	base.text = text;
+	base.text.a *= 0.4;
+	get_bar_item(ld, "Calendar.Week", false, &base, &t->calendar.week);
+	base.padding = (struct theme_box){0, 6, 0, 6};
+	base.text = text;
+	get_with_hover(ld, "Calendar.Day", false, &base, &t->calendar.day,
+		&t->calendar.day_hover);
+	base = t->calendar.day;
+	base.text.a *= 0.75;
+	get_with_hover(ld, "Calendar.Day.Weekend", true, &base,
+		&t->calendar.weekend, &t->calendar.weekend_hover);
+	base.text.a = t->calendar.day.text.a * 0.35;
+	get_with_hover(ld, "Calendar.Day.Other", true, &base, &t->calendar.other,
+		&t->calendar.other_hover);
+	base.look = t->menu.selected.look;
+	base.text = t->menu.selected.text;
+	get_with_hover(ld, "Calendar.Day.Today", true, &base, &t->calendar.today,
+		&t->calendar.today_hover);
+	/* Left out, a thin line around the day. */
+	base = t->calendar.day;
+	base.look.border_width = 1;
+	base.look.border_colour = base.text;
+	base.look.border_colour.a /= 2;
+	base.look.radius = 6;
+	get_with_hover(ld, "Calendar.Day.Selected", true, &base,
+		&t->calendar.selected, &t->calendar.selected_hover);
 }
