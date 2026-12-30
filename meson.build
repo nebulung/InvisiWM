@@ -42,6 +42,8 @@ install_subdir('themes/hull-plating', install_dir: theme_dir,
   exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/gunmetal', install_dir: theme_dir,
   exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/invisigoth', install_dir: theme_dir,
+  exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/imperial-amber', install_dir: theme_dir,
   exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
 # Its GTK theme goes where GTK looks for them.
@@ -376,7 +378,8 @@ fuzz_targets = {
     src / 'themes/imperial-amber/theme.conf',
     src / 'themes/diehard4/theme.conf',
     src / 'themes/hull-plating/theme.conf',
-    src / 'themes/gunmetal/theme.conf', src / 'fuzz/corpus/theme']],
+    src / 'themes/gunmetal/theme.conf',
+    src / 'themes/invisigoth/theme.conf', src / 'fuzz/corpus/theme']],
   'apps': [[apps_lib], [], [src / 'fuzz/corpus/apps']],
   'icons': [[icons_lib], [cairo], [src / 'fuzz/corpus/icons']],
   'image': [[theme_lib], [cairo, jpeg], [src / 'fuzz/corpus/image']],
