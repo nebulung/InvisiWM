@@ -367,6 +367,10 @@ static void test_menu(void) {
 	t = theme_builtin();
 	CHECK(t->menu.font && t->menu.title_font && t->menu.arrow &&
 		t->menu.separator_height == 1);
+	/* Only a gap, in all three places. */
+	CHECK(t->menu.separator.look.background.a == 0 &&
+		t->start_menu.separator.background.a == 0 &&
+		t->calendar.separator.background.a == 0);
 	theme_destroy(t);
 }
 

@@ -238,8 +238,7 @@ static void set_builtin_menu(struct theme *t) {
 	t->menu.title.look.background = (struct theme_colour){1, 1, 1, 0.08};
 	t->menu.title.text = (struct theme_colour){0.7, 0.7, 0.7, 1};
 	t->menu.title_padding = (struct theme_box){12, 4, 12, 4};
-	t->menu.separator.look = (struct theme_look){0};
-	t->menu.separator.look.background = (struct theme_colour){1, 1, 1, 0.2};
+	t->menu.separator.look = (struct theme_look){0};  /* a gap, no line */
 	t->menu.separator.text = t->menu.title.text;
 	t->menu.separator_padding = (struct theme_box){6, 4, 6, 4};
 	t->menu.separator_height = 1;

@@ -18,7 +18,7 @@
  *   }
  *
  *   Entry      a line that runs Actions, an action list (action.h)
- *   Separator  a line across, with its text as a heading if not ""
+ *   Separator  a gap, or its text as a heading if not ""
  *   Submenu    opens the menu named by Menu
  *   Pipe       opens a menu built from what Command prints, run each time
  *              it opens; the output uses the same items, with no section

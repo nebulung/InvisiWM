@@ -376,7 +376,7 @@ the current theme in the Themes menu, ends in `Mark`.
 | `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the title, tinted with its text colour |
 | `Menu.Heading` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | no box, the item's padding, the menu's font, `Menu.Separator`'s text |
 | `Menu.Note` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | no box, the item's padding and text, half as strong |
-| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | a line 1 px high in `#ffffff33`, padding `6 4 6 4`, text as the title's |
+| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | nothing drawn, only a gap: 1 px high, padding `6 4 6 4`, text as the title's |
 
 - `Arrow` and `Mark` are text, up to 32 bytes each, so any character in the menu font works
   (`›`, `→`, `»`).
@@ -388,8 +388,9 @@ the current theme in the Themes menu, ends in `Mark`.
   When any line of a menu has an icon, every line makes room for one, with
   the item padding's left side as the gap before the text. A line is at
   least `IconSize` high. `IconSize = "0"` draws no icons.
-- A plain separator's box is `Height` high and sits inside `Padding`. Give
-  it a `Picture` for an engraved or bevelled rule.
+- A separator with no label is only a gap: its box is `Height` high, sits
+  inside `Padding`, and is empty. For something in it, give it a `Picture`
+  or a `Background`; the start menu and the calendar then have it too.
 
 A menu too tall for the screen shows the lines that fit. The arrow keys and
 the mouse wheel scroll it.
@@ -527,7 +528,7 @@ menus. A `StartMenu` block of your own starts with no look, so give it its
 | `StartMenu.Apps` | `Columns` (1: a list; up to 16: a grid, the names under the icons), `Padding` | no box |
 | `StartMenu.App` | `IconSize` (0: no icons), `Padding`, `Text` | `Menu.Item` |
 | `StartMenu.Footer` | `Height` (0: fit the font), `Padding`, `Spacing` | no box |
-| `StartMenu.Separator`, the line above the buttons | `Height` (0: none), `Padding` | `Menu.Separator` |
+| `StartMenu.Separator`, the gap above the buttons | `Height` (0: none), `Padding` | `Menu.Separator` |
 | `StartMenu.Button` | `Padding`, `Text`, `IconSize` (16; 0: no icons) | `Menu.Item` |
 | `StartMenu.Category.Selected`, `StartMenu.App.Selected`, `StartMenu.Button.Hover` | `Text` | `Menu.Selected` |
 | `StartMenu.Category.Hover`, `StartMenu.App.Hover` | `Text` | the block it is in, tinted |

@@ -184,9 +184,8 @@ def box(size, fill, line, radius, wide=1):
 
 
 def menu_title():
-    """The logo's cell, and the rule under the title."""
+    """Only the logo's cell."""
     im = Image.new("RGBA", (60 * S, 45 * S))
-    im.paste((58, 78, 96, 255), (6 * S, 44 * S, im.width - 6 * S, 45 * S))
     place(im, logo(28), 27, 22)
     return im
 
@@ -259,13 +258,6 @@ def thumb(line, wide, dark):
     return im
 
 
-def clock():
-    """Only a thin rule on its left."""
-    im = Image.new("RGBA", (12 * S, 40 * S))
-    im.paste((74, 90, 104, 255), (0, 7 * S, S, 33 * S))
-    return im
-
-
 def main():
     for look in LOOKS:
         save(frame(look), f"frame-{look}.png")
@@ -289,7 +281,6 @@ def main():
     save(thumb(None, 0, .35), "bar-workspace.png")
     save(thumb((150, 118, 74), S, .15), "bar-workspace-hover.png")
     save(thumb(AMBER, 2 * S, 0), "bar-workspace-current.png")
-    save(clock(), "bar-clock.png")
 
 
 if __name__ == "__main__":
