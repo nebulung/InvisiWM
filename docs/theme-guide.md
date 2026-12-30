@@ -523,7 +523,7 @@ StartMenu {
 
 ### BarPanel
 
-The systembar's settings, opened by a right click on the bar: a title, a line
+The systembar's settings, opened from Configure... in the bar's right-click menu: a title, a line
 for each thing on the bar with three buttons on it, a heading, and a line for
 each that can be added.
 

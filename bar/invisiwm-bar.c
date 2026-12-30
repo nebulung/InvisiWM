@@ -13,7 +13,8 @@
  *
  * The start menu (start_menu.c) is a second panel, open only while it is
  * used, and starts apps itself. The bar's settings (bar_panel.c), what is
- * on it and in what order, open in the same way, by a right click. */
+ * on it and in what order, open in the same way, from "Configure..." in the
+ * Systembar menu that a right click opens. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -152,6 +153,10 @@ static struct {
 		double x, y;
 	} start;
 	bool on_shield;          /* the pointer is on a shield */
+	/* Where the last right click on a bar was, so the settings that its
+	 * menu opens open there. */
+	struct output *clicked;
+	int clicked_x;
 	char *pending;           /* actions to run once the menu has gone */
 
 	struct wl_keyboard *keyboard;
@@ -1151,7 +1156,12 @@ static void start_toggle_on(const char *name, bool panel) {
 			found = o;
 		}
 	}
-	start_toggle(found, panel, panel ? -1 : 0);
+	int left = panel ? -1 : 0;
+	if (panel && found && found == app.clicked) {
+		left = app.clicked_x;
+	}
+	app.clicked = NULL;
+	start_toggle(found, panel, left);
 }
 
 /* An app or a button was chosen: do it, and close. */
@@ -1798,7 +1808,9 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		return;
 	}
 	if (button == BTN_RIGHT) {
-		start_toggle(bar->output, true, (int)app.pointer_x);
+		app.clicked = bar->output;
+		app.clicked_x = (int)app.pointer_x;
+		run_action("ShowMenu Systembar");
 		return;
 	}
 	int i = hit_at(bar, app.pointer_x);

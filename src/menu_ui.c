@@ -747,6 +747,20 @@ static void level_ready(struct level *l) {
 	l->parent_row = -1;
 }
 
+/* Systembar: what a right click on the systembar opens, unless menu.conf
+ * has a Systembar menu of its own. */
+static void fill_systembar(struct menu_ui *ui, struct level *l) {
+	const struct menu *m = menu_find(&ui->server->menus, "Systembar");
+	if (m) {
+		fill_from_menu(l, m);
+		return;
+	}
+	l->title = strdup("Systembar");
+	add_own(l, MENU_ENTRY, "_Configure...", false, "ShowBarPanel", NULL, 0);
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	add_own(l, MENU_SUBMENU, "_Settings", false, NULL, "Settings", 0);
+}
+
 /* Fill l with the menu called name. False if there is none. */
 static bool fill_level(struct menu_ui *ui, struct level *l,
 		const char *name) {
@@ -765,6 +779,8 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 	} else if (strcasecmp(name, "Settings") == 0 ||
 			strncmp(name, OPTION_MENU, strlen(OPTION_MENU)) == 0) {
 		fill_settings(ui, l, name);
+	} else if (strcasecmp(name, "Systembar") == 0) {
+		fill_systembar(ui, l);
 	} else if (strcmp(name, "@SendTo") == 0) {
 		fill_send_to(ui, l);
 	} else {

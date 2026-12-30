@@ -144,8 +144,8 @@ Milestone Y (the systembar):
 - Its settings are `config/bar.conf` (copy the lines you change to
   `~/.config/invisiwm/bar.conf`); its look is the theme's `Bar` blocks.
   `invisiwm-ctl reload` reloads both.
-- Right-click the bar, or pick Systembar... in the Settings menu, to add,
-  remove and arrange what is on it. That is kept in
+- Right-click the bar and pick Configure..., or pick Systembar... in the
+  Settings menu, to add, remove and arrange what is on it. That is kept in
   `~/.config/invisiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
 - Everything on the bar and in the start menu has a hover look: the theme's,
   or a light tint where it has none.

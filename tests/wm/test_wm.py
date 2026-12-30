@@ -861,6 +861,16 @@ def menu_wallpapers(wm):
 
 
 @test()
+def menu_systembar(wm):
+    wm.action("ShowMenu Systembar")
+    rows = menu_rows(wm)
+    check([r[3] for r in rows if r[1] != "separator"] ==
+        ["Configure...", "Settings"] and "Systembar" in menu_titles(wm),
+        "the systembar's right-click menu: %s" % rows)
+    wm.ctl("menukey", "Escape")
+
+
+@test()
 def menu_settings(wm):
     choices = wm.dir + "/config/invisiwm/choices.conf"
 

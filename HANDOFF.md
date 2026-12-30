@@ -76,9 +76,10 @@ Done and green in CI on `46431b2`:
   them, and `src/blur.c` blurs behind it as for a menu (`wm bar_blur`).
   Nostromo's `bar.png` is fully opaque, so its bar shows no blur until
   Stitch's art lets something through.
-- **Systembar settings, done Dec 29** (Stitch asked for them): a right click on
-  the bar, `ShowBarPanel` or Settings in the menu opens a panel to add, remove
-  and arrange what is on it. `bar/bar_panel.c` is the model and drawing; it
+- **Systembar settings, done Dec 29** (Stitch asked for them): Configure... in the
+  bar's right-click menu (the built-in `Systembar` menu, which a menu.conf
+  menu of that name replaces), `ShowBarPanel` or Settings in the menu opens
+  a panel to add, remove and arrange what is on it. `bar/bar_panel.c` is the model and drawing; it
   shares the start menu's window code (`app.start`, `panel` set). It writes
   `bar-choices.conf`, read after `bar.conf`. New item: `Spacer`.
 - **Pinned menus, done Dec 29**, as in bbLean: drag a menu by its title, or
