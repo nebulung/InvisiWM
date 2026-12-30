@@ -43,6 +43,10 @@ install_subdir('themes/imperial-amber', install_dir: theme_dir,
 # Its GTK theme goes where GTK looks for them.
 install_subdir('themes/imperial-amber/gtk/Imperial-Amber',
   install_dir: get_option('prefix') / get_option('datadir') / 'themes')
+install_subdir('themes/diehard4', install_dir: theme_dir,
+  exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/diehard4/gtk/DieHard4',
+  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 
 # The system settings file, read before the user's own.
 config_dir = get_option('prefix') / get_option('datadir') / 'invisiwm'
@@ -365,7 +369,8 @@ fuzz_targets = {
     src / 'fuzz/corpus/menu']],
   'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',
     src / 'themes/nostromo/theme.conf',
-    src / 'themes/imperial-amber/theme.conf', src / 'fuzz/corpus/theme']],
+    src / 'themes/imperial-amber/theme.conf',
+    src / 'themes/diehard4/theme.conf', src / 'fuzz/corpus/theme']],
   'apps': [[apps_lib], [], [src / 'fuzz/corpus/apps']],
   'icons': [[icons_lib], [cairo], [src / 'fuzz/corpus/icons']],
   'image': [[theme_lib], [cairo, jpeg], [src / 'fuzz/corpus/image']],

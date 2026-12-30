@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=DieHard4
+Comment=Dark navy and burnt orange, to match the InvisiWM theme. By Nebulung.
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=DieHard4
