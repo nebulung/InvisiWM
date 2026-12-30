@@ -197,6 +197,7 @@ static void set_builtin_layout(struct theme *t) {
 	t->resize.outside = (struct theme_box){0, 0, 0, 0};
 	t->resize.inside = (struct theme_box){4, 4, 4, 4};
 	t->resize.corner = 16;
+	t->terminal.pad_x = t->terminal.pad_y = -1;
 	t->popup.padding = (struct theme_box){10, 6, 10, 6};
 	t->popup.text = (struct theme_colour){0.93, 0.93, 0.93, 1};
 	t->popup.look.background = (struct theme_colour){0.12, 0.12, 0.12, 0.92};
@@ -860,7 +861,7 @@ static void get_look(struct loader *ld, const char *section,
 }
 
 /* Each known section and its keys; anything else gets a warning. */
-#define KNOWN_KEYS 24 /* the most in a row, with its name and a NULL */
+#define KNOWN_KEYS 25 /* the most in a row, with its name and a NULL */
 static const char *const known_keys[][KNOWN_KEYS] = {
 	{"Theme", "Name", "Format"},
 	{"Frame", "Focused", "Unfocused", "ImageScale", "Border", "Slice",
@@ -878,7 +879,7 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 		"SelectionText", "Black", "Red", "Green", "Yellow", "Blue",
 		"Magenta", "Cyan", "White", "BrightBlack", "BrightRed",
 		"BrightGreen", "BrightYellow", "BrightBlue", "BrightMagenta",
-		"BrightCyan", "BrightWhite"},
+		"BrightCyan", "BrightWhite", "Padding"},
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
@@ -2333,6 +2334,13 @@ static void load_terminal(struct loader *ld) {
 		{"BrightYellow", NULL}, {"BrightBlue", NULL},
 		{"BrightMagenta", NULL}, {"BrightCyan", NULL}, {"BrightWhite", NULL},
 	};
+	/* Two numbers, not four: foot has one for both sides and one for the top
+	 * and bottom. */
+	int pad[2];
+	if (get_ints(ld, "Terminal", "Padding", pad, 2, 0, THEME_MAX_THICK)) {
+		t->terminal.pad_x = pad[0];
+		t->terminal.pad_y = pad[1];
+	}
 	char *css = t->gtk.dir ? read_gtk_css(t->gtk.dir) : NULL;
 	for (int i = 0; i < THEME_TERMINAL_COLOURS; i++) {
 		struct theme_colour c = {.a = -1};

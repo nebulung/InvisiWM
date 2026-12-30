@@ -283,13 +283,13 @@ InvisiWM changes `gtk-theme` and `color-scheme` in GNOME's settings
 change at once. New GNOME apps (libadwaita) take only the dark or light
 choice. X11 apps don't read these settings.
 
-### Terminal — the colours for terminals
+### Terminal — the colours and padding for terminals
 
 Terminals aren't GTK apps, so a GTK theme doesn't reach them. InvisiWM gives
-these colours to foot instead. A window that is already open keeps its
-colours; one opened after the theme is chosen gets the new ones (with
+these colours and the padding to foot instead. A window that is already open
+keeps its look; one opened after the theme is chosen gets the new one (with
 `foot --server`, once the server is restarted). `TerminalColours = "no"` in
-invisiwm.conf turns this off.
+invisiwm.conf turns this off, padding included.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
@@ -299,6 +299,7 @@ invisiwm.conf turns this off.
 | `Selection`, `SelectionText` | colour | the GTK theme's `theme_selected_bg_color` and `theme_selected_fg_color` | Selected text. |
 | `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White` | colour | foot's own | The colours programs such as `ls` choose from. |
 | `BrightBlack` … `BrightWhite` | colour | foot's own | The same eight, brighter. |
+| `Padding` | 2 numbers | foot's own, `0 0` | Room between the text and the window's edges: left and right, then top and bottom. Two numbers, not the usual four, as foot can't tell left from right. At most 256. It has the colour of `Background`. |
 
 The GTK defaults are read from `gtk/<name>/gtk-3.0/gtk.css` in the theme:
 `@define-color` lines that hold `#rgb`, `#rrggbb` or another colour's
@@ -306,14 +307,14 @@ The GTK defaults are read from `gtk/<name>/gtk-3.0/gtk.css` in the theme:
 are made for dark backgrounds, so a light theme should set its own.
 
 **With your own `~/.config/foot/foot.ini`,** foot reads only that. Add this as
-its first line; colours you set below it win:
+its first line; what you set below it wins:
 
 ```
 include=~/.local/state/invisiwm/foot-colours.ini
 ```
 
 Without one, there is nothing to do: InvisiWM puts a folder of its own first
-in `XDG_CONFIG_DIRS`, whose `foot.ini` includes the system's and the colours.
+in `XDG_CONFIG_DIRS`, whose `foot.ini` includes the system's and the theme's.
 
 ### Buttons
 

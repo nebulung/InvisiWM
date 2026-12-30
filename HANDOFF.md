@@ -218,7 +218,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/theme.c`, `src/conf.c`, `src/settings.c` | Theme loader, shared parser, settings |
 | `src/menu.c`, `src/menu_ui.c`, `src/dialog.c`, `src/popup.c` | Menus, dialogs, popups |
 | `src/choices.c` | Picks made from the menus, kept in `choices.conf` |
-| `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours for foot |
+| `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
 | `src/decode.c`, `tools/invisiwm-decode.c` | Pictures decoded in a helper program |
 | `src/png.c`, `src/image.c` | Image loading, for the helper and the bar |

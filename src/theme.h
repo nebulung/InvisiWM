@@ -479,12 +479,13 @@ struct theme {
 		char *name, *colours, *dir;
 	} gtk;
 
-	/* The colours for terminals. What the theme leaves out comes from its
-	 * GTK theme's own colours, if it holds one; a colour neither has is not
+	/* The look of terminals. A colour the theme leaves out comes from
+	 * its GTK theme's own colours, if it holds one; one that neither has is not
 	 * set, and stays the terminal's. */
 	struct {
 		struct theme_colour colour[THEME_TERMINAL_COLOURS];
 		bool set[THEME_TERMINAL_COLOURS];
+		int pad_x, pad_y; /* room around the text; -1: the terminal's own */
 	} terminal;
 };
 

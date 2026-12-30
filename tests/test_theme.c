@@ -745,6 +745,20 @@ static void test_terminal(void) {
 	CHECK(!t->terminal.set[THEME_TERMINAL_SELECTION]);
 	CHECK(!t->terminal.set[THEME_TERMINAL_SELECTION_TEXT]);
 	CHECK(!t->terminal.set[THEME_TERMINAL_CURSOR]);
+	CHECK(t->terminal.pad_x == -1 && t->terminal.pad_y == -1);
+	theme_destroy(t);
+	write_conf("Terminal { Padding = \"12 8\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->terminal.pad_x == 12 && t->terminal.pad_y == 8);
+	theme_destroy(t);
+	write_conf("Terminal { Padding = \"12 8 12 8\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 2); /* two numbers, not four */
+	CHECK(t->terminal.pad_x == -1 && t->terminal.pad_y == -1);
+	theme_destroy(t);
+	t = theme_builtin();
+	CHECK(t->terminal.pad_x == -1 && t->terminal.pad_y == -1);
 	theme_destroy(t);
 	write_conf("Gtk { Theme = \"T\" }\n"
 		"Terminal { Background = \"#01020380\" Text = \"red\" "

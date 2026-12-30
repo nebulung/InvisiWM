@@ -15,8 +15,8 @@
 
 /* Two files, in $XDG_STATE_HOME/invisiwm or ~/.local/state/invisiwm:
  *
- *   foot-colours.ini     the colours. It is there even when there are none:
- *                        foot complains about an include that is missing.
+ *   foot-colours.ini     the colours and padding. It is there even when there
+ *                        are none: foot complains about a missing include.
  *   config/foot/foot.ini includes the system's foot.ini and the colours.
  *
  * "config" goes first in XDG_CONFIG_DIRS, so foot finds that one unless the
@@ -167,6 +167,12 @@ void terminal_apply(const struct theme *theme) {
 		return;
 	}
 	fputs("# Written by InvisiWM from the theme.\n", f);
+	if (theme && theme->terminal.pad_x >= 0) {
+		/* What is left over beside whole letters is shared out evenly in a
+		 * maximised or fullscreen window, as foot does on its own. */
+		fprintf(f, "[main]\npad=%dx%d center-when-maximized-and-fullscreen\n",
+			theme->terminal.pad_x, theme->terminal.pad_y);
+	}
 	bool any = false;
 	for (int i = 0; theme && i < THEME_TERMINAL_COLOURS; i++) {
 		any = any || theme->terminal.set[i];

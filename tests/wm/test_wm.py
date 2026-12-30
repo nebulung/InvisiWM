@@ -3078,8 +3078,8 @@ def gtk_theme(wm):
 
 @test('General { Theme = "amber" }')
 def terminal_colours(wm):
-    """New foot windows get the theme's colours, or its GTK theme's; foot's
-    own come back with TerminalColours off and when InvisiWM exits."""
+    """New foot windows get the theme's padding and its colours, or its GTK
+    theme's; foot's own come back with TerminalColours off and when InvisiWM exits."""
     if not shutil.which("foot"):
         print("      terminal_colours skipped: needs foot")
         return
@@ -3089,6 +3089,7 @@ def terminal_colours(wm):
             ("amber", 'Gtk { Theme = "A" } Terminal { Red = "#c01020" '
                 'Cursor = "#e8a13a" Selection = "#112233" }'),
             ("glass", 'Terminal { Background = "#01020380" Text = "#a0b0c0" }'),
+            ("roomy", 'Terminal { Padding = "40 30" }'),
             ("bare", "")):
         os.makedirs(os.path.join(themes, name))
         with open(os.path.join(themes, name, "theme.conf"), "w") as f:
@@ -3099,17 +3100,21 @@ def terminal_colours(wm):
         f.write("@define-color view #0e1318;\n"
             "@define-color theme_base_color @view;\n"
             "@define-color theme_text_color #e0e5ea;\n")
-    # Asks the terminal it runs in for its background, text and red.
+    # Asks the terminal it runs in for its background, text and red, and for
+    # the size of its text area and of its window: twice the padding apart.
     ask = os.path.join(wm.dir, "ask.py")
     with open(ask, "w") as f:
         f.write("""import os, re, sys, termios, tty
 tty.setraw(0, termios.TCSANOW)
-os.write(1, b"\\x1b]11;?\\x1b\\\\\\x1b]10;?\\x1b\\\\\\x1b]4;1;?\\x1b\\\\\\x1b[c")
+os.write(1, b"\\x1b]11;?\\x1b\\\\\\x1b]10;?\\x1b\\\\\\x1b]4;1;?\\x1b\\\\\\x1b[14t\\x1b[14;2t\\x1b[c")
 got = b""
 while not re.search(rb"\\x1b\\[\\?[0-9;]*c", got):
     got += os.read(0, 1000)
 found = re.findall(rb"rgba?:([0-9a-f/]+)", got)
 found = [b"".join(p[:2] for p in f.split(b"/")[-3:]) for f in found]
+(h, w), (H, W) = [map(int, s) for s in re.findall(rb"\\x1b\\[4;(\\d+);(\\d+)t", got)]
+with open(sys.argv[1] + ".pad", "w") as f:
+    f.write("%d %d" % (W - w, H - h))
 with open(sys.argv[1] + ".new", "wb") as f:
     f.write(b" ".join(found))
 os.rename(sys.argv[1] + ".new", sys.argv[1])
@@ -3120,16 +3125,22 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
         """As a program started by InvisiWM, so with its environment."""
         count[0] += 1
         out = os.path.join(wm.dir, "colours%d" % count[0])
-        wm.action("Exec foot %s %s %s 2>>%s/foot.log" %
+        wm.action("Exec foot -W 60x15 %s %s %s 2>>%s/foot.log" %
             (sys.executable, ask, out, wm.dir))
         wait_for("foot's colours", lambda: os.path.exists(out))
         with open(out) as f:
+            return f.read()
+
+    def padding():
+        """Both sides' together, of the window colours() opened last."""
+        with open(os.path.join(wm.dir, "colours%d.pad" % count[0])) as f:
             return f.read()
 
     def use(name, more=""):
         wm.write_config('General { Theme = "%s" %s }' % (name, more))
         wm.ctl("reload")
     own = colours()
+    check(padding() == "0 0", "foot's own padding: %s" % padding())
     check(len(own.split()) == 3, "foot answers: %s" % own)
     use("amber")
     check(colours() == "0e1318 e0e5ea c01020", "the theme's")
@@ -3140,8 +3151,14 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
     with open(state) as f:
         text = f.read()
     check("background=010203\nalpha=0.502\n" in text, text)
+    use("roomy")
+    check(colours() == own, "only padding")
+    check(padding() == "80 60", "the theme's padding: %s" % padding())
+    use("roomy", 'TerminalColours = "no"')
+    check(colours() == own and padding() == "0 0", "no padding either")
     use("bare")
     check(colours() == own, "a theme without any")
+    check(padding() == "0 0", "nor padding: %s" % padding())
     use("amber")
     check(colours() == "0e1318 e0e5ea c01020", "back again")
     use("amber", 'TerminalColours = "no"')
