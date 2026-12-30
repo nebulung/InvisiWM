@@ -129,10 +129,13 @@ Milestone seven:
   live blur can't run.
 - A Settings menu: focus, placement, snapping and more, set from the
   menu and kept in `choices.conf`. The menu is the settings app.
-- Nostromo, the default theme: gunmetal and green glass. Everything
-  LuxaWM draws is skinnable, menus, dialogs, popups and bar included.
+- Pinned menus, as in bbLean: drag a menu by its title, or press Insert, and
+  it stays on the desktop, up to date, until you click its × or right-click
+  its title. Dragging a submenu tears it off. Pins end with the session.
+- Everything LuxaWM draws is skinnable, menus, dialogs, popups and bar
+  included. Menus have the same drop shadow as windows.
 
-Milestone Y (the systembar), basic:
+Milestone Y (the systembar):
 - `luxawm-bar`, a separate program, runs along each monitor with a start
   button, the workspaces, a button for each window and a
   clock. The login session starts it. Click a window's button to focus it,
@@ -141,6 +144,11 @@ Milestone Y (the systembar), basic:
 - Its settings are `config/bar.conf` (copy the lines you change to
   `~/.config/luxawm/bar.conf`); its look is the theme's `Bar` blocks.
   `luxawm-ctl reload` reloads both.
+- Right-click the bar, or pick Systembar... in the Settings menu, to add,
+  remove and arrange what is on it. That is kept in
+  `~/.config/luxawm/bar-choices.conf`; Reset goes back to `bar.conf`.
+- Everything on the bar and in the start menu has a hover look: the theme's,
+  or a light tint where it has none.
 - The start button, or the `ShowStartMenu` action on a key, opens the start
   menu: the installed apps by category. Type to search them; arrows, Tab,
   Enter and Esc work, and a click outside closes it. Right-click an app (or
@@ -148,33 +156,40 @@ Milestone Y (the systembar), basic:
   `~/.config/luxawm/pinned-apps`. The buttons along its bottom are set in
   `bar.conf`; its look is the theme's `StartMenu` blocks.
 
+Milestone H (hardening):
+- Pictures are read in a separate helper program, and pipe menus' commands
+  run apart from LuxaWM, so a bad file or a stuck script can't freeze it.
+
 ## Dependencies
 
 Linux Mint 27 / Ubuntu 26.04, with wlroots 0.19 from the distribution:
 
     sudo apt install meson ninja-build pkg-config libwlroots-0.19-dev \
         libwayland-dev wayland-protocols libxkbcommon-dev \
-        libcairo2-dev libpango1.0-dev libdrm-dev
+        libcairo2-dev libpango1.0-dev libdrm-dev libpixman-1-dev libxcb1-dev
 
 Tested with wlroots 0.19.2, Cairo 1.18.4, Pango 1.57.0 and Meson 1.10.1.
 LuxaWM needs wlroots 0.19 exactly: the wlroots API changes between
 releases. Linux Mint 22 and Ubuntu 24.04 have only wlroots 0.17; the last
 commit that builds with it is `1aa0c74`.
 
-`librsvg2-dev` is optional: with it the start menu shows SVG icons too.
+Two more are optional: `librsvg2-dev` for SVG icons in the start menu, and
+`libjpeg-dev` for JPEG wallpapers. X11 apps need `xwayland`. The tests that
+look at the screen need `grim`, and are skipped without it.
 
 To run it you also want a Wayland terminal. `foot` is the default:
 
     sudo apt install foot
 
-Redrawing the example theme's pictures needs Pillow (`python3-pil`).
+Redrawing the themes' pictures needs Pillow (`python3-pil`), and Nostromo's
+NumPy (`python3-numpy`) too.
 
 ## Build and run nested
 
     meson setup build
     ninja -C build
     meson test -C build
-    ./build/luxawm -s foot
+    ./build/luxawm -s "./build/luxawm-bar & foot"
 
 Inside an X11 or Wayland session this opens in a window. Click into it
 first. Run it from its own terminal rather than an editor's.
@@ -184,6 +199,8 @@ Nested, Mod is Ctrl+Alt, because Cinnamon takes Alt+drag and Super:
 | Keys | Does |
 |---|---|
 | Mod+Return | open a terminal |
+| Mod+F | search |
+| Mod+R | run a command |
 | Mod+Q | close the focused window |
 | Mod+Shift+E | quit LuxaWM |
 | Mod+1 to Mod+4, Mod+Left/Right | go to a workspace |
@@ -193,7 +210,7 @@ Nested, Mod is Ctrl+Alt, because Cinnamon takes Alt+drag and Super:
 | Mod+right-drag | resize a window from the nearest corner |
 
 On a real terminal (not nested), Ctrl+Alt+F1 to F12 switch to that virtual
-terminal, whatever has the keyboard. This is new and not yet tried on one.
+terminal, whatever has the keyboard.
 
 Or drag a window by its titlebar, resize it from its edges, and close it
 with its Close button. Closing the nested window also quits.
@@ -204,15 +221,16 @@ command at startup. Set `LUXAWM_DEBUG=1` for wlroots' debug log.
 `build/luxawm-ctl help` lists what it can do. From outside the nested
 window it finds LuxaWM by itself when only one is running.
 
-`ninja -C build install` installs the program, `luxawm-ctl`, `luxawm-decode`
-(which reads pictures for LuxaWM, and must be there for it to show any), the
-system settings file, the Smoke theme and the session files below,
+`ninja -C build install` installs LuxaWM, the systembar, `luxawm-ctl`,
+`luxawm-decode` (which reads pictures for LuxaWM, and must be there for it to
+show any), the system settings files, the themes and the session files below,
 under the Meson prefix (`/usr/local` by default).
 
 ## Run it as your desktop
 
-Not yet tried on real hardware as a full session: keep another desktop to
-log back into.
+Short runs on a real terminal worked in December 2026, but that was before the
+move to wlroots 0.19. The full session is not yet tried on real hardware since:
+keep another desktop to log back into.
 
     meson setup build --prefix=/usr --wipe
     ninja -C build && sudo ninja -C build install
@@ -225,16 +243,15 @@ text console, run `start-luxawm`.
 `start-luxawm` sets `XDG_CURRENT_DESKTOP=LuxaWM:wlroots` and the
 other session variables, hands `WAYLAND_DISPLAY` and `DISPLAY` to systemd
 and D-Bus so portals find the session, runs `~/.config/luxawm/start` if
-it is executable (put your panel, wallpaper and idle daemon there), then
-the XDG autostart entries.
+it is executable (put your idle daemon and the like there), then the XDG
+autostart entries. It starts the systembar too; to use another panel, set
+`Enabled = "no"` in `bar.conf`.
 
 For screenshots and screen sharing install `xdg-desktop-portal-wlr`;
 `luxawm-portals.conf` routes them to it and everything else to the GTK
 portal. A typical `start`:
 
     #!/bin/sh
-    waybar &
-    swaybg -i ~/wallpaper.png &
     swayidle -w timeout 300 'swaylock -f' \
         timeout 600 'wlopm --off \*' resume 'wlopm --on \*' \
         before-sleep 'swaylock -f' &
@@ -249,10 +266,16 @@ LuxaWM looks for the theme named in the settings (`Theme = "..."`) in
 `~/.config/luxawm/themes/<name>/`, then in this source tree's `themes/`
 folder, then in the installed themes. `docs/theme-reference.conf`
 explains every key. Copy that folder, rename it, change its pictures or
-numbers, and restart LuxaWM to see the change.
+numbers, and run `luxawm-ctl reload` to see the change. `docs/theme-guide.md`
+is the guide to making one. The Themes menu switches between them.
 
-One theme is included: Smoke, a plain sheet of dark glass and the default.
-Its pictures are drawn by the `make-art.py` in its folder.
+Three themes are included:
+- Nostromo, the default: gunmetal and green glass.
+- Imperial Amber, which brings a matching GTK theme. LuxaWM switches GTK apps
+  to it with the theme; `GtkThemes = "no"` in `luxawm.conf` turns that off.
+- Smoke, a plain sheet of dark glass.
+
+Their pictures are drawn by the `make-art.py` in each folder.
 
 ## Credits
 
