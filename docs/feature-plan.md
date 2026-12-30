@@ -397,10 +397,18 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
      edge, and which monitor. It keeps clear of the systembar and is left
      out of its window buttons and Alt-Tab.
    - The key binding and window rule tried on Dec 30 worked for show, hide
-     and following workspaces, but had no frame, shadow or slide.
+     and following workspaces. It has a frame without a titlebar, flush with
+     the top (`Variant Borderless`); Stitch calls it a good start that needs
+     beautifying. No slide yet.
+   - It matches the theme's GTK theme, as in Imperial Amber: a GTK app loads
+     it, and a terminal, which can't, takes colours that match it.
 7. Monitor settings in the menu: resolution, scale and arrangement.
 8. Media controls in the tray: song title, play/pause and skip, beside the
    volume slider.
+9. Changing the theme changes the desktop with it: the theme's wallpaper, or
+   its colour if it has no picture. Today a wallpaper picked by the user
+   wins over every theme. Instead, a pick made after the change holds until
+   the next theme change.
 
 ### Milestones W and B (Stitch, Dec 27)
 
