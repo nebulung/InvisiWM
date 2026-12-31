@@ -568,15 +568,15 @@ def wallpaper(wm):
     HEADLESS-1 { 3 { Image = "pics/text.png" Mode = "Fit" } }
 }""")
     wm.ctl("reload")
-    want = "HEADLESS-1 mode=Tile colour=#123456 image=%s/a.png" % pics
+    want = "HEADLESS-1 mode=Tile color=#123456 image=%s/a.png" % pics
     check(wallpaper_lines(wm) == [want], "workspace 1: %s" % wallpaper_lines(wm))
     wm.action("GoToDesktop 2")
     got = wallpaper_lines(wm)
-    check(got == ["HEADLESS-1 mode=Tile colour=#123456 image=%s/lost.png "
+    check(got == ["HEADLESS-1 mode=Tile color=#123456 image=%s/lost.png "
         "(unreadable)" % pics], "workspace 2: %s" % got)
     wm.action("GoToDesktop 3")
     got = wallpaper_lines(wm)
-    check(got == ["HEADLESS-1 mode=Fit colour=#123456 image=%s/text.png "
+    check(got == ["HEADLESS-1 mode=Fit color=#123456 image=%s/text.png "
         "(unreadable)" % pics], "workspace 3: %s" % got)
     log = wm.log()
     check("lost.png\": file not found; showing the color" in log and
@@ -588,7 +588,7 @@ def wallpaper(wm):
     # A fixed file shows after a reload.
     shutil.copy(pics + "/a.png", pics + "/text.png")
     wm.ctl("reload")
-    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Fit colour=#123456 "
+    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Fit color=#123456 "
         "image=%s/text.png" % pics], "after the fix: %s" % wallpaper_lines(wm))
     # A theme suggests; the user's setting wins.
     theme = wm.dir + "/config/visiwm/themes/walled"
@@ -599,12 +599,12 @@ def wallpaper(wm):
             'Color = "#00ff00" }\n')
     wm.write_config(base + 'General { Theme = "walled" }')
     wm.ctl("reload")
-    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Center colour=#00ff00 "
+    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Center color=#00ff00 "
         "image=%s/wall.png" % theme], "the theme's: %s" % wallpaper_lines(wm))
     wm.write_config(base + 'General { Theme = "walled" }\n'
         'Wallpaper { Image = "" }')
     wm.ctl("reload")
-    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Center colour=#00ff00 "
+    check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Center color=#00ff00 "
         "image=none"], "the user's none: %s" % wallpaper_lines(wm))
     # A mistake is a mistake like any other: nothing changes.
     wm.write_config(base + 'Wallpaper { Mode = "Zoom" }')
@@ -4247,7 +4247,8 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
     use("glass")
     now = colors().split()
     check(now[1:] == ["a0b0c0", own.split()[2]], "only what is set: %s" % now)
-    state = os.path.join(wm.dir, "state", "visiwm", "foot-colours.ini")
+    state = os.path.join(wm.dir, "state", "visiwm", "foot-colors.ini")
+    old_state = os.path.join(wm.dir, "state", "visiwm", "foot-colours.ini")
     with open(state) as f:
         text = f.read()
     check("background=010203\nalpha=0.502\n" in text, text)
@@ -4284,6 +4285,9 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
     with open(os.path.join(mine, "foot.ini"), "w") as f:
         f.write("include=%s\n[colors]\nbackground=334455\n" % state)
     check(colors() == "334455 e0e5ea c01020", "the user's, with the line")
+    with open(os.path.join(mine, "foot.ini"), "w") as f:
+        f.write("include=%s\n[colors]\nbackground=334455\n" % old_state)
+    check(colors() == "334455 e0e5ea c01020", "with the file's old name")
     with open(os.path.join(wm.dir, "foot.log")) as f:
         log = f.read()
     check(" err:" not in log, "foot takes the file whole: %s" % log)
@@ -4293,6 +4297,8 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
         text = f.read()
     check("[colors]" not in text and "font=" not in text,
         "given back on exit")
+    with open(old_state) as f:
+        check(f.read() == text, "and under the old name")
 
 
 BAR_GLASS_THEME = GLASS_THEME + """

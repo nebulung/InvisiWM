@@ -1,8 +1,8 @@
 # VisiWM
 
-> **Warning: unfinished.** Under active development, not ready for daily
-> use. Expect missing features and breaking changes. Keep another desktop
-> to log back into.
+> **Early release (0.1.0).** VisiWM works nested in another desktop and in
+> short real sessions, but isn't yet proven as a daily driver. Keep another
+> desktop to log back into.
 
 A Wayland stacking window manager / compositor in the spirit of PekWM,
 with Emerald-style PNG window frames and Openbox's stacking wisdom.

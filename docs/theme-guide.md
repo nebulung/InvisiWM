@@ -313,8 +313,11 @@ are made for dark backgrounds, so a light theme should set its own.
 its first line; what you set below it wins:
 
 ```
-include=~/.local/state/visiwm/foot-colours.ini
+include=~/.local/state/visiwm/foot-colors.ini
 ```
+
+The file was called `foot-colours.ini` before 0.1.0. That name is still written
+for now, but will go in a later release, so change the line if you have it.
 
 Without one, there is nothing to do: VisiWM puts a folder of its own first
 in `XDG_CONFIG_DIRS`, whose `foot.ini` includes the system's and the theme's.

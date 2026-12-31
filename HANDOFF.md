@@ -312,9 +312,8 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 - **wlroots:** 0.19 exactly (Stitch, 2026-12-29). Check calls against the installed headers.
 - **Spelling:** American, everywhere (2026-12-31). The British keys people may
   have in their files (`Colour`, `BorderColour`, `Colours`, `TerminalColours`,
-  `Centre`) still load; keep them, and their tests. `foot-colours.ini` and the
-  `colour=` that `visiwm-ctl` prints keep their names: users' files and scripts
-  have them.
+  `Centre`) still load; keep them, and their tests. `foot-colors.ini` is
+  also written as `foot-colours.ini` for now, for a `foot.ini` that includes it.
 - **Working:** small commits that each build and pass tests; push finished,
   tested work.
 

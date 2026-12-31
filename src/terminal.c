@@ -15,8 +15,10 @@
 
 /* Two files, in $XDG_STATE_HOME/visiwm or ~/.local/state/visiwm:
  *
- *   foot-colours.ini     the font, colors and padding. It is there even when there
+ *   foot-colors.ini      the font, colors and padding. It is there even when there
  *                        are none: foot complains about a missing include.
+ *   foot-colours.ini     the same, under its name before 0.1.0, for a foot.ini of
+ *                        the user's that includes it. To go in a later release.
  *   config/foot/foot.ini includes the system's foot.ini and the colors.
  *
  * "config" goes first in XDG_CONFIG_DIRS, so foot finds that one unless the
@@ -91,7 +93,7 @@ static void set_up(const char *state) {
 		}
 	}
 	if (asprintf(&text, "# Written by VisiWM. Your own goes in "
-			"~/.config/foot/foot.ini.\n%s%s%sinclude=%s/foot-colours.ini\n",
+			"~/.config/foot/foot.ini.\n%s%s%sinclude=%s/foot-colors.ini\n",
 			system ? "include=" : "", system ? system : "",
 			system ? "\n" : "", state) < 0) {
 		text = NULL;
@@ -194,8 +196,13 @@ void terminal_apply(const struct theme *theme, const char *font) {
 	if (any) {
 		write_colors(f, theme);
 	}
-	snprintf(path, sizeof(path), "%s/foot-colours.ini", state);
-	bool ok = fclose(f) == 0 && write_file(path, text);
+	bool ok = fclose(f) == 0;
+	if (ok) {
+		snprintf(path, sizeof(path), "%s/foot-colours.ini", state);
+		write_file(path, text);
+		snprintf(path, sizeof(path), "%s/foot-colors.ini", state);
+		ok = write_file(path, text);
+	}
 	free(text);
 	if (ok && !ready) {
 		ready = true;

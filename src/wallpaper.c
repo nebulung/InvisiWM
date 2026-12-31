@@ -781,7 +781,7 @@ size_t wallpaper_describe(struct visiwm_server *server,
 	if (show) {
 		snprintf(extra, sizeof(extra), " slideshow=%s", dir);
 	}
-	return (size_t)snprintf(out, len, "%s mode=%s colour=#%02x%02x%02x "
+	return (size_t)snprintf(out, len, "%s mode=%s color=#%02x%02x%02x "
 		"image=%s%s%s", output->wlr_output->name,
 		wallpaper_mode_names[p.mode], (int)lround(p.color.r * 255),
 		(int)lround(p.color.g * 255), (int)lround(p.color.b * 255),
