@@ -33,6 +33,10 @@ struct wlr_scene_buffer;
 /* Once, at startup. */
 void blur_init(struct visiwm_server *server);
 
+/* What to draw into with the renderer, and show; NULL if it can't. */
+struct wlr_drm_format;
+const struct wlr_drm_format *blur_draw_format(void);
+
 /* node has just been given a picture from buffer_from_cairo, and its
  * destination size: find its glass again, leaving out hole (from node's
  * corner; NULL or empty for none), where a window shows. The first call

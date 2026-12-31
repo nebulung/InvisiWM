@@ -121,6 +121,11 @@ struct visiwm_server {
 	/* The search or command dialog open (dialog.c), or NULL, and the
 	 * command dialog's history, newest first. */
 	struct dialog *dialog;
+	/* The overview open, or a window shown over its button in the systembar
+	 * (overview.c); or NULL. */
+	struct overview *overview;
+	struct preview *preview;
+	int64_t preview_hidden;   /* when the last one went, ms */
 	char **cmd_history;
 	size_t ncmd_history;
 	bool cmd_history_loaded;
@@ -594,6 +599,8 @@ int monitor_hook_run(void *data);
 void foreign_init(struct visiwm_server *server);
 void foreign_sync(struct visiwm_server *server);
 void foreign_view_gone(struct view *view);
+/* The view that handle, a wlr_foreign_toplevel_handle_v1, stands for. */
+struct view *foreign_view(struct visiwm_server *server, const void *handle);
 void foreign_output_gone(struct visiwm_server *server,
 	struct wlr_output *output);
 
@@ -694,6 +701,27 @@ void dialog_browser_changed(struct visiwm_server *server);
 void dialog_describe(struct visiwm_server *server,
 	struct ctl_reply *reply);
 void dialog_finish_all(struct visiwm_server *server);
+
+/* overview.c: every window as a live thumbnail, by workspace. */
+void overview_toggle(struct visiwm_server *server);
+/* The systembar's preview goes too. */
+void overview_close(struct visiwm_server *server);
+/* While it is open, every key but modifiers, and the pointer, are its own;
+ * false: it isn't open. */
+void overview_key(struct visiwm_server *server, xkb_keysym_t sym,
+	uint32_t mods);
+bool overview_motion(struct visiwm_server *server);
+bool overview_button(struct visiwm_server *server,
+	struct wlr_pointer_button_event *event);
+void overview_frame_gone(struct visiwm_server *server, struct frame *f);
+void overview_describe(struct visiwm_server *server,
+	struct ctl_reply *reply);
+/* The pointer has come to the systembar's button for view, at button in the
+ * layout: show the window over it, shortly, or at once if another is shown. */
+void preview_hover(struct visiwm_server *server, struct view *view,
+	const struct wlr_box *button);
+void preview_hide(struct visiwm_server *server);
+
 /* visiwm.c */
 void idle_reconfigure(void *data);
 void pending_choice_free(struct pending_choice *c);

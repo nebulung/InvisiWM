@@ -215,6 +215,7 @@ static int reconfigure(struct visiwm_server *server) {
 	screenshot_cancel(server);
 	menu_close(server);
 	dialog_close(server);
+	overview_close(server);
 	menu_set_finish(&server->menus);
 	server->menus = menus;
 	cycle_end(server);
@@ -480,6 +481,7 @@ static void handle_ctl(void *data, const char *request,
 		}
 		menu_describe(server, reply);
 		dialog_describe(server, reply);
+		overview_describe(server, reply);
 	} else if (verb_len == 4 && strncmp(request, "type", 4) == 0) {
 		/* Text typed into the open dialog, a character at a time. */
 		if (!server->dialog) {
@@ -514,12 +516,15 @@ static void handle_ctl(void *data, const char *request,
 		if (sym == XKB_KEY_NoSymbol) {
 			sym = xkb_keysym_from_name(arg, XKB_KEYSYM_CASE_INSENSITIVE);
 		}
-		if (!server->menu && !server->dialog) {
+		if (!server->menu && !server->dialog && !server->overview) {
 			ctl_printf(reply, "error: no menu or dialog is open\n");
 		} else if (sym == XKB_KEY_NoSymbol) {
 			ctl_printf(reply, "error: no key called \"%s\"\n", arg);
 		} else if (server->menu) {
 			menu_key(server, sym, ctrl);
+			ctl_printf(reply, "ok\n");
+		} else if (server->overview) {
+			overview_key(server, sym, mods);
 			ctl_printf(reply, "ok\n");
 		} else {
 			dialog_key(server, sym, mods);
@@ -609,6 +614,7 @@ static void shut_down(struct visiwm_server *server) {
 	cycle_drop(server); /* its outline goes before the keyboards do */
 	ctl_destroy(server->ctl);
 	menu_finish_all(server);
+	overview_close(server);
 	dialog_finish_all(server);
 	dropdowns_finish(server);
 	wl_list_remove(&server->new_inhibitor.link);

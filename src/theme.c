@@ -340,6 +340,7 @@ static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
 static void load_calendar(struct loader *ld, struct theme *t);
 static void load_browser(struct loader *ld, struct theme *t);
+static void load_overview(struct loader *ld, struct theme *t);
 static void load_status_panel(struct loader *ld, struct theme *t);
 static void load_notifications(struct loader *ld, struct theme *t);
 
@@ -363,6 +364,7 @@ struct theme *theme_builtin(void) {
 	load_bar_panel(NULL, t);
 	load_calendar(NULL, t);
 	load_browser(NULL, t);
+	load_overview(NULL, t);
 	load_status_panel(NULL, t);
 	load_notifications(NULL, t);
 	return t;
@@ -465,6 +467,10 @@ void theme_destroy(struct theme *t) {
 		&t->browser.note.look, &t->browser.button.look,
 		&t->browser.button_hover.look, &t->browser.scrollbar,
 		&t->browser.thumb.look, &t->browser.thumb_hover.look,
+		&t->overview.look, &t->overview.workspace.look,
+		&t->overview.workspace_hover.look, &t->overview.title.look,
+		&t->overview.title_current.look, &t->overview.window.look,
+		&t->overview.window_selected.look, &t->preview.look,
 		&t->calendar.look, &t->calendar.time.look, &t->calendar.date.look,
 		&t->calendar.date_hover.look, &t->calendar.title.look,
 		&t->calendar.title_hover.look, &t->calendar.button.look,
@@ -505,6 +511,9 @@ void theme_destroy(struct theme *t) {
 	free(t->bar_panel.remove);
 	free(t->bar_panel.add);
 	free(t->browser.font);
+	free(t->overview.font);
+	free(t->overview.title_font);
+	free(t->preview.font);
 	free(t->dialog.font);
 	free(t->dialog.title_font);
 	free(t->bar.font);
@@ -1092,6 +1101,29 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 	{"Browser.Scrollbar.Thumb", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Browser.Scrollbar.Thumb.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Overview", "Picture", "Slice", "Fill",
+		"Padding", "Spacing", "Font", "Iconified",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Overview.Workspace", "Picture", "Slice", "Fill",
+		"Padding",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Overview.Workspace.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Overview.Title", "Picture", "Slice", "Fill",
+		"Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Overview.Title.Current", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Overview.Window", "Picture", "Slice", "Fill",
+		"Padding", "Spacing", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Overview.Window.Selected", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Preview", "Picture", "Slice", "Fill",
+		"Padding", "Spacing", "Width", "Height", "Gap", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Calendar", "Picture", "Slice", "Fill", "Padding", "Spacing",
 		"Width", "Font", "Text",
@@ -1999,6 +2031,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_bar_panel(&ld, t);
 	load_calendar(&ld, t);
 	load_browser(&ld, t);
+	load_overview(&ld, t);
 	load_status_panel(&ld, t);
 	load_notifications(&ld, t);
 	widen_resize_zones(t);
@@ -2826,6 +2859,80 @@ static void get_with_hover(struct loader *ld, const char *section, bool state,
 	get_bar_item(ld, section, state, base, out);
 	snprintf(name, sizeof(name), "%s.Hover", section);
 	get_hover(ld, name, out, hover);
+}
+
+/* After load_menu and load_dialog. ld is NULL for the built-in theme. */
+static void load_overview(struct loader *ld, struct theme *t) {
+	t->overview.font = ld ? get_font(ld, "Overview", t->dialog.font) :
+		strdup(t->dialog.font);
+	t->overview.title_font = ld ? get_font(ld, "Overview.Title",
+		t->dialog.title_font) : strdup(t->dialog.title_font);
+	if (ld && conf_has_section(ld->conf, "Overview") &&
+			(find(ld, "Overview", "Background") ||
+			find(ld, "Overview", "BackgroundTo") ||
+			find(ld, "Overview", "Picture"))) {
+		get_look(ld, "Overview", &t->overview.look);
+	} else {
+		t->overview.look.background = (struct theme_colour){0, 0, 0, 0.55};
+	}
+	t->overview.padding = (struct theme_box){24, 24, 24, 24};
+	t->overview.spacing = 16;
+	t->overview.iconified = 50;
+	t->overview.label_gap = 4;
+	if (ld) {
+		get_box(ld, "Overview", "Padding", &t->overview.padding,
+			THEME_MAX_THICK);
+		get_ints(ld, "Overview", "Spacing", &t->overview.spacing, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "Overview", "Iconified", &t->overview.iconified, 1, 0,
+			100);
+		get_ints(ld, "Overview.Window", "Spacing", &t->overview.label_gap, 1,
+			0, THEME_MAX_THICK);
+	}
+	struct theme_box pad = t->dialog.padding;
+	widen_box(&pad, 10, 8);
+	struct theme_bar_item base = {t->dialog.look, pad, t->menu.item.text,
+		false};
+	get_with_hover(ld, "Overview.Workspace", false, &base,
+		&t->overview.workspace, &t->overview.workspace_hover);
+	pad = t->dialog.title_padding;
+	widen_box(&pad, 8, 3);
+	base = (struct theme_bar_item){t->dialog.title.look, pad,
+		t->dialog.title.text, false};
+	get_bar_item(ld, "Overview.Title", false, &base, &t->overview.title);
+	base = (struct theme_bar_item){rounded(t->menu.selected.look, 6),
+		t->overview.title.padding, t->menu.selected.text, false};
+	get_bar_item(ld, "Overview.Title.Current", true, &base,
+		&t->overview.title_current);
+	base = (struct theme_bar_item){{0}, {6, 6, 6, 6}, t->menu.item.text,
+		false};
+	get_bar_item(ld, "Overview.Window", false, &base, &t->overview.window);
+	base = (struct theme_bar_item){rounded(t->menu.selected.look, 6),
+		t->overview.window.padding, t->menu.selected.text, false};
+	get_bar_item(ld, "Overview.Window.Selected", true, &base,
+		&t->overview.window_selected);
+
+	t->preview.font = ld ? get_font(ld, "Preview", t->popup.font) :
+		strdup(t->popup.font);
+	t->preview.look = panel_look(ld, "Preview", &t->popup.look, 0);
+	t->preview.padding = t->popup.padding;
+	widen_box(&t->preview.padding, 6, 6);
+	t->preview.text = t->popup.text;
+	t->preview.width = 240;
+	t->preview.height = 160;
+	t->preview.spacing = 4;
+	t->preview.gap = 6;
+	if (ld) {
+		get_box(ld, "Preview", "Padding", &t->preview.padding,
+			THEME_MAX_THICK);
+		get_colour(ld, "Preview", "Text", &t->preview.text);
+		get_ints(ld, "Preview", "Width", &t->preview.width, 1, 0, 1024);
+		get_ints(ld, "Preview", "Height", &t->preview.height, 1, 16, 1024);
+		get_ints(ld, "Preview", "Spacing", &t->preview.spacing, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "Preview", "Gap", &t->preview.gap, 1, 0,
+			THEME_MAX_THICK);
+	}
 }
 
 /* After load_dialog and load_start_menu. ld is NULL for the built-in theme. */

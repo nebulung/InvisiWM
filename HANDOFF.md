@@ -145,6 +145,13 @@ Done and green in CI on `46431b2`:
   double click can't choose a line. Tests: `wm menu_power`,
   `tests/wm/power.sh`, which uses a harmless `Power` of its own: never click
   through the real one in a nested run. Item 2 (volume pop-ups) moved to later.
+- **Overview, done Dec 31** (milestone E item 5, the last). Thumbnails are
+  drawn from the windows' own buffers through render passes, about 30 times a
+  second at most and only when a window changed. Windows not on screen get
+  their frame callbacks from `overview.c` while shown, so they stay live. A
+  renderer that can't draw into a buffer shows the app's icon instead. The
+  systembar only says which button the pointer is on; the compositor waits
+  300 ms and draws. Tests: `wm overview_keys`, `tests/wm/overview.sh`.
 - **Screenshots, done Dec 31** (milestone E item 4). `src/screenshot.c` draws
   the scene into a buffer of its own at once, without the pointer, and turns
   and joins the monitors; the picker uses the theme's `Outline` and `Popup`.
@@ -266,6 +273,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/remember.c` | Where each app's window was when it closed (`RememberWindows`) |
 | `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
+| `src/overview.c`, `src/overview_layout.c`, `src/thumb.c` | The overview (`ToggleOverview`) and the preview over a systembar button (asked for through `visiwm_preview_manager_v1` in `protocols/visiwm-glass-v1.xml`); where everything goes; a window drawn small from its own buffers, on screen or not. Pointer test: `tests/wm/overview.sh` |
 | `src/browser.c`, `src/listing.c` | The wallpaper browser, in a dialog of `src/dialog.c`; folders read in a thread |
 | `src/decode.c`, `tools/visiwm-decode.c`, `tools/visiwm-icon.c` | Pictures decoded, and apps' icons found, in helper programs |
 | `src/screenshot.c`, `tools/visiwm-shot.c` | Screenshots: taken and picked; written, copied and pasted |
@@ -307,5 +315,5 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull and read HANDOFF.md. Milestone D is done. Next is
-> milestone E in docs/feature-plan.md, from item 5.
+> Run git pull and read HANDOFF.md. Milestones D and E are done. Next is
+> "Later ideas" in docs/feature-plan.md: ask which to place first.

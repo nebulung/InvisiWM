@@ -500,6 +500,35 @@ button. Every block takes the usual look keys.
 
 The picture in use has the menus' `Mark` before its name.
 
+### Overview — every window at once
+
+Mod+Tab (`ToggleOverview`) covers the monitor with a box for each workspace,
+the workspace's name at the top of it and its windows in it as live
+thumbnails, frames and all, each with its title underneath. Workspaces without
+windows get a small box in a row at the bottom. Every block takes the usual
+look keys.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `Overview`, the backdrop | `Padding` (24), `Spacing` between the boxes (16), `Font` of the windows' titles, `Iconified` (50): how solid a hidden window is, in percent | black, 55% |
+| `Overview.Workspace` | `Padding` | `Dialog`, with a padding of at least 10 and 8 |
+| `Overview.Workspace.Hover`, the one a click or a dragged window goes to | | `Workspace`, tinted |
+| `Overview.Title` | `Padding`, `Font`, `Text` | `Dialog.Title` |
+| `Overview.Title.Current`, on the workspace shown | `Text` | `Menu.Selected` |
+| `Overview.Window` | `Padding` (6), `Spacing` above the title (4), `Text` | no box, `Menu.Item`'s text |
+| `Overview.Window.Selected`, under the pointer or picked with the keys | `Text` | `Menu.Selected` |
+
+A backdrop you can see through is glass: `Blur` blurs what is behind it.
+
+### Preview — a window over its systembar button
+
+The pointer on a window's button in the systembar shows the window over it,
+live, with its title on top.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `Preview` | `Width` and `Height`, the most the picture takes (240 and 160; `Width` 0: no previews), `Padding`, `Spacing` under the title (4), `Gap` to the button (6), `Font`, `Text` | `Popup`, with a padding of at least 6 |
+
 ### Variant — a different look for one kind of window
 
 A window of one of these kinds is drawn with the main theme plus whatever its

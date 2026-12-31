@@ -519,12 +519,74 @@ static void glass_bind(struct wl_client *client, void *data,
 	wl_resource_set_implementation(r, &glass_impl, data, NULL);
 }
 
-/* The global goes with the display. */
+/* ---- Previews over the systembar's buttons ------------------------------- */
+
+static int within(int v, int most) {
+	return v < 0 ? 0 : v > most ? most : v;
+}
+
+static void preview_request_hover(struct wl_client *client,
+		struct wl_resource *resource, uint32_t toplevel,
+		struct wl_resource *surface, int32_t x, int32_t y, int32_t width,
+		int32_t height) {
+	struct visiwm_server *server = wl_resource_get_user_data(resource);
+	struct wlr_surface *s = wlr_surface_from_resource(surface);
+	struct layer_surface *ls = layer_from_surface(s);
+	struct wl_resource *handle = wl_client_get_object(client, toplevel);
+	if (!ls || ls->wlr->surface != s || !has_namespace(ls, "visiwm-bar") ||
+			!handle || strcmp(wl_resource_get_class(handle),
+			"zwlr_foreign_toplevel_handle_v1") != 0) {
+		return;
+	}
+	struct view *view = foreign_view(server,
+		wl_resource_get_user_data(handle));
+	struct wlr_box box;
+	if (!view || !wlr_scene_node_coords(&ls->scene->tree->node, &box.x,
+			&box.y)) {
+		return;
+	}
+	x = within(x, s->current.width);
+	y = within(y, s->current.height);
+	box.x += x;
+	box.y += y;
+	box.width = within(width, s->current.width - x);
+	box.height = within(height, s->current.height - y);
+	preview_hover(server, view, &box);
+}
+
+static void preview_request_hide(struct wl_client *client,
+		struct wl_resource *resource) {
+	(void)client;
+	preview_hide(wl_resource_get_user_data(resource));
+}
+
+static const struct visiwm_preview_manager_v1_interface preview_impl = {
+	.destroy = glass_destroy,
+	.hover = preview_request_hover,
+	.hide = preview_request_hide,
+};
+
+static void preview_bind(struct wl_client *client, void *data,
+		uint32_t version, uint32_t id) {
+	struct wl_resource *r = wl_resource_create(client,
+		&visiwm_preview_manager_v1_interface, (int)version, id);
+	if (!r) {
+		wl_client_post_no_memory(client);
+		return;
+	}
+	wl_resource_set_implementation(r, &preview_impl, data, NULL);
+}
+
+/* The globals go with the display. */
 void glass_protocol_init(struct visiwm_server *server) {
 	if (!wl_global_create(server->wl_display,
 			&visiwm_glass_manager_v1_interface, 1, server, glass_bind)) {
 		wlr_log(WLR_ERROR, "Can't offer the glass protocol; the systembar's "
 			"glass won't be blurred");
+	}
+	if (!wl_global_create(server->wl_display,
+			&visiwm_preview_manager_v1_interface, 1, server, preview_bind)) {
+		wlr_log(WLR_ERROR, "Can't offer the systembar window previews");
 	}
 }
 

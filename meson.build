@@ -224,7 +224,7 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 visiwm = executable('visiwm',
   ['src/visiwm.c', 'src/windows.c', 'src/cycle.c', 'src/outline.c', 'src/screenshot.c', 'src/app_icons.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/shadow.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
-   'src/popup.c', 'src/dropdown.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/browser.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', 'src/terminal.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/dropdown.c', 'src/overview.c', 'src/overview_layout.c', 'src/thumb.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/browser.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', 'src/terminal.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header, glass_header, glass_code],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
@@ -344,6 +344,8 @@ test('monitors', executable('test_monitors', 'tests/test_monitors.c',
   link_with: [action_lib, conf_lib]))
 test('dropdowns', executable('test_dropdowns', 'tests/test_dropdowns.c',
   link_with: [action_lib, conf_lib]))
+test('overview', executable('test_overview',
+  ['tests/test_overview.c', 'src/overview_layout.c'], dependencies: m))
 test('place', executable('test_place', ['tests/test_place.c', 'src/place.c']))
 test('remember', executable('test_remember',
     ['tests/test_remember.c', 'src/remember.c']),

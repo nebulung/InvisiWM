@@ -162,6 +162,9 @@ static struct {
 	struct zwlr_layer_shell_v1 *layer_shell;
 	struct zwlr_foreign_toplevel_manager_v1 *toplevels;
 	struct visiwm_glass_manager_v1 *glass; /* NULL: no blur to be had */
+	struct visiwm_preview_manager_v1 *preview; /* or NULL */
+	struct task *previewed; /* whose button the pointer came to last; only
+	                         * to compare */
 	struct wl_cursor_theme *cursor_theme;
 	int cursor_scale;
 	struct wl_surface *cursor_surface;
@@ -3380,6 +3383,25 @@ static void set_hover(struct bar *bar, int hover) {
 	}
 }
 
+/* Tell the compositor which window's button the pointer is on, if any: it
+ * shows the window over it. */
+static void preview_hovered(struct bar *bar) {
+	const struct hit *h = bar && bar->hover >= 0 && bar->hover < bar->nhits ?
+		&bar->hits[bar->hover] : NULL;
+	struct task *task = h && h->kind == ITEM_TASKS ? h->task : NULL;
+	if (!app.preview || task == app.previewed) {
+		return;
+	}
+	app.previewed = task;
+	if (task) {
+		visiwm_preview_manager_v1_hover(app.preview, wl_proxy_get_id(
+			(struct wl_proxy *)task->handle), bar->surface, (int)h->x0, 0,
+			(int)(h->x1 - h->x0), bar->height);
+	} else {
+		visiwm_preview_manager_v1_hide(app.preview);
+	}
+}
+
 static struct bar *bar_of(struct wl_surface *surface) {
 	struct output *o;
 	wl_list_for_each(o, &app.outputs, link) {
@@ -3442,12 +3464,14 @@ static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial,
 	if (app.pointer_bar) {
 		set_cursor(serial, app.pointer_bar->output->scale);
 		set_hover(app.pointer_bar, hit_at(app.pointer_bar, app.pointer_x));
+		preview_hovered(app.pointer_bar);
 	}
 }
 
 static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 		struct wl_surface *surface) {
 	set_hover(app.pointer_bar, -1);
+	preview_hovered(NULL);
 	app.pointer_bar = NULL;
 	app.on_shield = false;
 	toast_leave();
@@ -3480,6 +3504,7 @@ static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time,
 	}
 	if (app.pointer_bar) {
 		set_hover(app.pointer_bar, hit_at(app.pointer_bar, app.pointer_x));
+		preview_hovered(app.pointer_bar);
 	}
 }
 
@@ -3495,6 +3520,9 @@ static const char *const status_show[STATUS_KINDS] = {
 static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		uint32_t time, uint32_t button, uint32_t state) {
 	app.serial = serial;
+	if (app.preview && app.previewed) {
+		visiwm_preview_manager_v1_hide(app.preview);
+	}
 	if (app.over) {
 		if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
 			toast_press(button);
@@ -3767,6 +3795,10 @@ static void registry_global(void *data, struct wl_registry *r, uint32_t name,
 			visiwm_glass_manager_v1_interface.name) == 0) {
 		app.glass = wl_registry_bind(r, name,
 			&visiwm_glass_manager_v1_interface, 1);
+	} else if (strcmp(interface,
+			visiwm_preview_manager_v1_interface.name) == 0) {
+		app.preview = wl_registry_bind(r, name,
+			&visiwm_preview_manager_v1_interface, 1);
 	} else if (strcmp(interface, xdg_activation_v1_interface.name) == 0) {
 		app.activation = wl_registry_bind(r, name,
 			&xdg_activation_v1_interface, 1);

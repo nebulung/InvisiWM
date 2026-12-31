@@ -505,6 +505,7 @@ static void pick_start(struct visiwm_server *server, int what) {
 	}
 	menu_close(server);
 	dialog_close(server);
+	overview_close(server);
 	popup_hide(server->workspace_popup);
 	s->picking = true;
 	s->pressed = s->dragged = false;

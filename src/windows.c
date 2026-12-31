@@ -652,6 +652,7 @@ struct frame *new_frame(struct visiwm_server *server,
 void destroy_frame(struct visiwm_server *server, struct frame *f) {
 	forget_buttons(server, f);
 	cycle_frame_gone(server, f);
+	overview_frame_gone(server, f);
 	wl_list_remove(&f->link);
 	if (server->tagged == f) {
 		server->tagged = NULL;

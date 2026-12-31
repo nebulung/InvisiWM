@@ -501,6 +501,7 @@ static const char defaults[] =
 	"  Mod+P       = \"PreviousWindow\"\n"
 	"  A-Tab       = \"NextWindow\"\n"
 	"  A-S-Tab     = \"PreviousWindow\"\n"
+	"  Mod+Tab     = \"ToggleOverview\"\n"
 	"  Mod+Left    = \"GoToDesktop left\"\n"
 	"  Mod+Right   = \"GoToDesktop right\"\n"
 	"  Mod+Up      = \"GoToDesktop up\"\n"

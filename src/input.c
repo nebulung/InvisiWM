@@ -942,7 +942,7 @@ static void process_cursor_motion(struct visiwm_server *server, uint32_t time) {
 		wlr_seat_pointer_clear_focus(server->seat);
 		return;
 	}
-	if (dialog_motion(server)) {
+	if (dialog_motion(server) || overview_motion(server)) {
 		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
 		wlr_seat_pointer_clear_focus(server->seat);
 		return;
@@ -1189,10 +1189,12 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 		return;
 	}
 
-	if (server->dialog || server->menu || server->menu_swallow_button) {
+	if (server->dialog || server->menu || server->overview ||
+			server->menu_swallow_button) {
 		bool ends_press = event->state == WL_POINTER_BUTTON_STATE_RELEASED &&
 			server->press.active && event->button == server->press.button;
-		if (dialog_button(server, event) || menu_button(server, event)) {
+		if (dialog_button(server, event) || overview_button(server, event) ||
+				menu_button(server, event)) {
 			if (ends_press) {
 				end_press(server, event, false);
 			}
@@ -1249,7 +1251,8 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 			event->source, event->relative_direction);
 		return;
 	}
-	if (screenshot_picking(server) || dialog_scroll(server, event)) {
+	if (screenshot_picking(server) || dialog_scroll(server, event) ||
+			server->overview) {
 		return;
 	}
 	if (menu_takes_scroll(server)) {
@@ -1332,6 +1335,7 @@ void input_cancel(struct visiwm_server *server) {
 	screenshot_cancel(server);
 	menu_close(server);
 	dialog_close(server);
+	overview_close(server);
 }
 
 void begin_interactive(struct view *view,

@@ -606,6 +606,7 @@ void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
 	}
 	menu_close(server);
 	dialog_close(server);
+	overview_close(server);
 	struct dialog *d = calloc(1, sizeof(*d));
 	d->server = server;
 	d->kind = kind;

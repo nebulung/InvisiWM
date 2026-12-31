@@ -1804,6 +1804,7 @@ bool menu_show(struct visiwm_server *server, const char *name,
 	}
 	menu_close(server);
 	dialog_close(server);
+	overview_close(server);
 	menu_pinned_motion(server, NULL);
 	if (pending_top) {
 		destroy_ui(pending_top);
@@ -1828,6 +1829,7 @@ bool menu_show_pipe(struct visiwm_server *server, const char *command) {
 	}
 	menu_close(server);
 	dialog_close(server);
+	overview_close(server);
 	menu_pinned_motion(server, NULL);
 	if (pending_top) {
 		destroy_ui(pending_top);

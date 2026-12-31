@@ -983,6 +983,85 @@ def dropdown_conf(wm, more="", general=""):
         wm.build, fifo, wm.dir, more))
 
 
+def overview(wm):
+    """What is open: {title: fields} of its windows, and its workspaces."""
+    rows = [r.split("\t") for r in wm.ctl("popups").splitlines()
+        if r.startswith("overview\t")]
+    return ({r[7]: r for r in rows if r[1] == "window"},
+        [r for r in rows if r[1] == "workspace"])
+
+
+def picked(wm):
+    return [t for t, r in overview(wm)[0].items() if r[2] == "*"]
+
+
+@test()
+def overview_keys(wm):
+    for name in ("one", "two", "three"):
+        wm.open(name)
+    wm.action("SendToDesktop 2")
+    wm.action("NextWindow")
+    wm.action("Iconify")
+    focused = [n for n, w in wm.windows().items() if w.focused]
+    wm.action("ToggleOverview")
+    windows, workspaces = overview(wm)
+    check(set(windows) == {"one", "two", "three"}, "all: %s" % windows)
+    check(windows["three"][3] == "2" and windows["one"][3] == "1",
+        "by workspace: %s" % windows)
+    check(all(r[6] == "live" for r in windows.values()),
+        "hidden ones are drawn too: %s" % windows)
+    check(len(workspaces) == 4, "every workspace: %s" % workspaces)
+    check(picked(wm) == focused, "starts at the window with focus: %s, %s" %
+        (picked(wm), focused))
+    seen = set()
+    for _ in range(3):
+        wm.ctl("menukey", "Tab")
+        seen.update(picked(wm))
+    check(len(seen) == 3, "Tab goes round: %s" % seen)
+    # Three is alone on the right.
+    wm.ctl("menukey", "Right")
+    wm.ctl("menukey", "Right")
+    check(picked(wm) == ["three"], "Right: %s" % picked(wm))
+    wm.ctl("menukey", "Return")
+    wm.expect_focus("three", "picked, on another workspace")
+    check(not overview(wm)[1], "closed by it")
+    # It follows what happens while it is open.
+    wm.action("ToggleOverview")
+    wm.open("four")
+    wait_for("the new window", lambda: "four" in overview(wm)[0])
+    wm.action("GoToDesktop 1")
+    wait_for("it to settle", lambda: len(overview(wm)[0]) == 4)
+    while picked(wm) != ["four"]:
+        wm.ctl("menukey", "Tab")
+    wm.ctl("menukey", "Delete")
+    wait_for("four to close", lambda: "four" not in wm.windows())
+    wait_for("the rest", lambda: len(overview(wm)[0]) == 3)
+    wm.ctl("menukey", "Escape")
+    check(not overview(wm)[1], "Escape closes it")
+    # Whatever else opens takes its place, and the other way round.
+    wm.action("ToggleOverview")
+    wm.action("ShowMenu Root")
+    check(not overview(wm)[1] and menu_rows(wm), "a menu closes it")
+    wm.action("ToggleOverview")
+    check(overview(wm)[1] and not menu_rows(wm), "it closes a menu")
+    wm.ctl("reload")
+    check(not overview(wm)[1], "a reload closes it")
+    wm.action("ToggleOverview")
+    wm.action("ToggleOverview")
+    check(not overview(wm)[1], "its action closes it")
+
+
+@test()
+def overview_empty(wm):
+    wm.action("ToggleOverview")
+    windows, workspaces = overview(wm)
+    check(not windows and len(workspaces) == 4, "only workspaces")
+    for key in ("Tab", "Left", "Down", "Delete"):
+        wm.ctl("menukey", key)
+    wm.ctl("menukey", "Return")
+    check(not overview(wm)[1], "Return closes it")
+
+
 @test()
 def dropdown(wm):
     wm.open("one")

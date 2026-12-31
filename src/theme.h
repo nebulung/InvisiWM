@@ -388,6 +388,33 @@ struct theme {
 		int scrollbar_width;      /* 0: none */
 	} browser;
 
+	/* The overview: a backdrop over the monitor (Overview), a box for each
+	 * workspace (Workspace) with its name (Title), and in it its windows
+	 * (Window), each with its title under it; Selected is where the pointer
+	 * or the keys are. A part left out is drawn as its counterpart in Dialog
+	 * or Menu. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font, *title_font;
+		int spacing, label_gap;
+		int iconified;            /* how solid a hidden window is, percent */
+		struct theme_bar_item workspace, workspace_hover;
+		struct theme_bar_item title, title_current;
+		struct theme_bar_item window, window_selected;
+	} overview;
+
+	/* The window shown over its button in the systembar. A part left out is
+	 * drawn as Popup. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font;
+		struct theme_colour text;
+		int width, height;        /* the most it takes; width 0: none */
+		int spacing, gap;
+	} preview;
+
 	/* The systembar's start menu: a box (StartMenu) with a header line, a
 	 * line to search in, the categories beside the apps, and a row of
 	 * buttons (Footer), Spacing apart. A part left out is drawn as its Menu

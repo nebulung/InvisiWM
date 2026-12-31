@@ -383,7 +383,7 @@ the settings files, and everything drawn is skinnable, hover included.
 7. Systembar placement, as an option in the systembar's settings: top or
    bottom. Done Dec 31: Configure... > Position.
 
-### Milestone E: desktop essentials (Stitch, Dec 30)
+### Milestone E: desktop essentials (Stitch, Dec 30) — done Dec 31
 
 Asked for by Stitch; started Dec 31, after D. Everything drawn is
 skinnable, hover included. Items 1 to 3 are the suggested start.
@@ -407,7 +407,8 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    otherwise. Themes: `Outline` and `Popup`. No outside program.
 5. An overview: one key shows every window as a live thumbnail, across
    workspaces, to click or drag. The same thumbnails when hovering over a
-   systembar window button.
+   systembar window button. Done Dec 31 (`src/overview.c`): `ToggleOverview`,
+   on Mod+Tab. Themes: `Overview` and `Preview`.
 6. Drop-down apps: one key slides an app down from the top of the screen and
    hides it again. Works for any app, each with its own key, size and
    position; a terminal (foot by default) is the ready-made one. No terminal

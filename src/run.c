@@ -351,6 +351,10 @@ static bool run_list(struct visiwm_server *server,
 		case ACTION_TOGGLESHOWDESKTOP:
 			show_desktop(server, !server->showing_desktop);
 			break;
+		case ACTION_TOGGLEOVERVIEW:
+			ctl_broadcast(server->ctl, "menu\n");
+			overview_toggle(server);
+			break;
 		case ACTION_SENDTODESKTOP:
 		case ACTION_TAKETODESKTOP:
 			if (view) {

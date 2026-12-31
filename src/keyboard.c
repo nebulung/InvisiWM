@@ -309,6 +309,33 @@ static bool handle_key_press(struct visiwm_keyboard *keyboard,
 		}
 		return true;
 	}
+	if (server->overview) {
+		int k = find_key(keyboard, keycode, server->chain);
+		if (is_modifier_key(keyboard, keycode)) {
+			if (k >= 0) {
+				server->tap_keycode = keycode;
+				server->tap_key = k;
+			}
+			return false;
+		}
+		/* The key that opened it closes it again. */
+		const struct action_list *does = k >= 0 ?
+			&server->settings.keys[k].actions : NULL;
+		if (does && !server->settings.keys[k].chain && does->len == 1 &&
+				does->v[0].type == ACTION_TOGGLEOVERVIEW) {
+			overview_close(server);
+			return true;
+		}
+		xkb_keysym_t sym = xkb_state_key_get_one_sym(
+			keyboard->wlr_keyboard->xkb_state, keycode);
+		overview_key(server, sym,
+			wlr_keyboard_get_modifiers(keyboard->wlr_keyboard));
+		if (server->overview && sym != XKB_KEY_Delete &&
+				sym != XKB_KEY_KP_Delete && sym != XKB_KEY_Escape) {
+			start_repeat(keyboard, keycode);
+		}
+		return true;
+	}
 	if (screenshot_picking(server)) {
 		return !is_modifier_key(keyboard, keycode) &&
 			screenshot_key(server, xkb_state_key_get_one_sym(
@@ -372,6 +399,10 @@ static void handle_tap(struct visiwm_server *server) {
 	}
 	if (server->dialog) {
 		dialog_close(server);
+		return;
+	}
+	if (server->overview) {
+		overview_close(server);
 		return;
 	}
 	if (server->cursor_mode != TINYWL_CURSOR_PASSTHROUGH ||

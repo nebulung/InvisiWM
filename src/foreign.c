@@ -14,6 +14,16 @@ struct foreign_toplevel {
 	struct wl_listener maximize, minimize, activate, fullscreen, close;
 };
 
+struct view *foreign_view(struct visiwm_server *server, const void *handle) {
+	struct view *view;
+	wl_list_for_each(view, &server->views, link) {
+		if (handle && view->foreign && view->foreign->handle == handle) {
+			return view;
+		}
+	}
+	return NULL;
+}
+
 static void handle_maximize(struct wl_listener *listener, void *data) {
 	struct foreign_toplevel *ft = wl_container_of(listener, ft, maximize);
 	const struct wlr_foreign_toplevel_handle_v1_maximized_event *e = data;

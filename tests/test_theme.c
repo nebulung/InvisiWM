@@ -1063,6 +1063,44 @@ static void test_start_menu(void) {
 		t->start_menu.scrollbar_width != 3);
 	theme_destroy(t);
 
+	/* The overview and the preview: borrowed looks, then their own. */
+	fresh_copy();
+	write_conf("Menu { Background = \"#0000ff\"\n"
+		"    Selected { Background = \"#ff0000\" } }\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->overview.look.background.a > 0.5 &&
+		t->overview.workspace.look.background.b == 1 &&
+		t->overview.workspace_hover.tint &&
+		t->overview.title_current.look.background.r == 1 &&
+		t->overview.window.look.background.a == 0 &&
+		t->overview.window_selected.look.background.r == 1 &&
+		t->overview.iconified == 50 && t->preview.width == 240);
+	theme_destroy(t);
+	fresh_copy();
+	write_conf("Overview { Background = \"#00ff0080\"  Spacing = \"5\"\n"
+		"    Font = \"Mono 9\"  Iconified = \"30\"  Padding = \"1 2 3 4\"\n"
+		"    Workspace { Padding = \"3 3 3 3\"  Hover { Background = \"#ff0000\" } }\n"
+		"    Title { Font = \"Mono 12\"  Current { Text = \"#0000ff\" } }\n"
+		"    Window { Spacing = \"9\"  Selected { Text = \"#00ff00\" } } }\n"
+		"Preview { Width = \"0\"  Height = \"99\"  Gap = \"2\"  Text = \"#ff0000\"\n"
+		"    Background = \"#0000ff\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->overview.look.background.g == 1 && t->overview.spacing == 5 &&
+		strcmp(t->overview.font, "Mono 9") == 0 &&
+		strcmp(t->overview.title_font, "Mono 12") == 0 &&
+		t->overview.iconified == 30 && t->overview.padding.bottom == 4 &&
+		t->overview.workspace.padding.left == 3 &&
+		!t->overview.workspace_hover.tint &&
+		t->overview.title_current.text.b == 1 &&
+		t->overview.label_gap == 9 &&
+		t->overview.window_selected.text.g == 1);
+	CHECK(t->preview.width == 0 && t->preview.height == 99 &&
+		t->preview.gap == 2 && t->preview.text.r == 1 &&
+		t->preview.look.background.b == 1);
+	theme_destroy(t);
+
 	/* The calendar's blocks, a radius, and one where there is none. */
 	fresh_copy();
 	write_conf("Menu { Selected { Background = \"#ff0000\"  Radius = \"5\" }\n"

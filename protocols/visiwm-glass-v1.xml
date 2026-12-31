@@ -30,4 +30,37 @@
         allow-null="true"/>
     </request>
   </interface>
+
+  <interface name="visiwm_preview_manager_v1" version="1">
+    <description summary="a window shown over its button">
+      For the systembar: the compositor, which has the windows' pictures,
+      shows a live one of the window whose button the pointer is on.
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="done with it">
+        A preview shown stays until it is hidden.
+      </description>
+    </request>
+
+    <request name="hover">
+      <description summary="the pointer is on a window's button">
+        Show the window over (or under) the button, after a short while, or
+        at once if another one's preview is shown. It goes with hide, with
+        the window, or when a menu opens. Ignored for a surface that isn't
+        the systembar, and for an object that is no window.
+      </description>
+      <arg name="toplevel" type="uint"
+        summary="id of the client's zwlr_foreign_toplevel_handle_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="x" type="int" summary="the button, in the surface"/>
+      <arg name="y" type="int"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+    </request>
+
+    <request name="hide">
+      <description summary="the pointer has left, or pressed"/>
+    </request>
+  </interface>
 </protocol>

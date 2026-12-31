@@ -145,6 +145,7 @@ void views_refit(struct visiwm_server *server) {
 		apply_geometry(view);
 	}
 	dropdowns_arrange(server);
+	overview_close(server);
 }
 
 /* Run MonitorHook in the background, with the monitors in

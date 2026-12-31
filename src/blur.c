@@ -194,6 +194,10 @@ void blur_init(struct visiwm_server *server) {
 	}
 }
 
+const struct wlr_drm_format *blur_draw_format(void) {
+	return live_format;
+}
+
 /* node's glass, followed from now on if it wasn't yet. */
 static struct glass *follow(struct wlr_scene_buffer *node) {
 	struct glass *g = find(node);

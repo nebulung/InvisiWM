@@ -84,6 +84,7 @@ enum action_type {
 	ACTION_ADDDESKTOP,         /* value: 1 where the one shown is, 0 last */
 	ACTION_REMOVEDESKTOP,      /* value: 1 the one shown, 0 the last */
 	ACTION_TOGGLESHOWDESKTOP,
+	ACTION_TOGGLEOVERVIEW,     /* every window as a thumbnail */
 	ACTION_SHOWMENU,           /* arg: the menu's name */
 	ACTION_SESSIONLOGOUT,      /* the Power menu: lock, log out, shut down... */
 	ACTION_SHOWSTARTMENU,      /* the systembar's; again closes it */

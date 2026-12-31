@@ -93,6 +93,11 @@ Milestone six:
   Nothing runs until its key is first pressed. It keeps clear of the systembar,
   follows you to every workspace, and stays out of Alt-Tab and the window
   buttons. The frame is the theme's own, turned to face its edge.
+- An overview: Mod+Tab shows every window as a live thumbnail, workspace by
+  workspace, hidden ones too. Click one to go to it, drag it to another
+  workspace, middle-click it or press Delete to close it, or pick with the
+  arrow keys and Return. The pointer on a window's button in the systembar
+  shows that window the same way.
 - Themes can add a soft shadow around the frame, and under the title.
 
 Milestone S (running as your desktop):
