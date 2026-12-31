@@ -415,6 +415,15 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    wins over every theme. Instead, a pick made after the change holds until
    the next theme change.
 
+### Later ideas (Stitch, Dec 31)
+
+Not in a milestone yet; to be placed after E. Both are optional and set by
+the theme, with an off switch in the menus as well as the settings file.
+
+1. Animations: short fades or slides when windows open, close or minimize,
+   with the style and speed set by the theme.
+2. Theme sounds: for opening, closing and minimizing windows.
+
 ### Milestones W and B (Stitch, Dec 27)
 
 Requirements for both:
