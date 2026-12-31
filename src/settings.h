@@ -110,6 +110,7 @@ struct settings {
 	int drag_threshold;       /* pixels */
 	struct place_list placement; /* where new windows open */
 	enum settings_place_on place_on;
+	bool remember_windows;    /* open where the app's last one closed */
 	struct snap_config snap;  /* EdgeAttract, EdgeResist, WindowAttract, WindowResist */
 	bool focus_new;           /* new windows take focus */
 	bool xwayland;            /* run X11 apps; read at startup only */

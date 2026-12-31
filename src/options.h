@@ -38,6 +38,9 @@ static const struct invisi_option options[] = {
 	{"PlaceOn", "Open on _monitor", "General", "PlaceOn", {
 		{"The _mouse's", "Mouse"}, {"The _focused window's", "Active"},
 		{"The _primary", "Primary"}}},
+	{"RememberWindows", "_Remember size and place", "General",
+		"RememberWindows", {
+		{"_Yes, for each app", "yes"}, {"_No", "no"}}},
 	{"EdgeAttract", "Snap to _edges", "General", "EdgeAttract", {
 		{"_Off", "0"}, {"_Near: 10 pixels", "10"}, {"_Far: 30 pixels", "30"}}},
 	{"WindowAttract", "Snap to _windows", "General", "WindowAttract", {

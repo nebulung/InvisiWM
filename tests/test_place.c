@@ -94,11 +94,22 @@ static void test_keep_visible(void) {
 	CHECK(r.x == 100 && r.y == 100); /* already fine: untouched */
 }
 
+static void test_inside(void) {
+	struct place_box a = {100, 50, 1000, 800}, r;
+	r = place_inside((struct place_box){200, 100, 400, 300}, a);
+	CHECK(r.x == 200 && r.y == 100 && r.width == 400 && r.height == 300);
+	r = place_inside((struct place_box){5000, -900, 400, 300}, a);
+	CHECK(r.x == 700 && r.y == 50);
+	r = place_inside((struct place_box){-5000, 9000, 3000, 2000}, a);
+	CHECK(r.x == 100 && r.y == 50 && r.width == 1000 && r.height == 800);
+}
+
 int main(void) {
 	test_parse();
 	test_smart();
 	test_others();
 	test_keep_visible();
+	test_inside();
 	if (failures) {
 		return 1;
 	}

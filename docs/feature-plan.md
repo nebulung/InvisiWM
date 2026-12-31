@@ -355,6 +355,9 @@ the settings files, and everything drawn is skinnable, hover included.
 2. Windows remember their size and position, as an option (§14). Kept per
    app, across restarts. A rule's Geometry wins over what's remembered, and
    a window never opens off screen when a monitor is gone.
+   Done Dec 31: Settings > Remember size and place (`RememberWindows`, off
+   by default). A rule's Placement or Monitor wins too. The places are in
+   `~/.local/state/invisiwm/windows`.
 3. Window buttons on the systembar as icons only, without text labels, as an
    option in the systembar's settings. The buttons show only text today, so
    they need app icons first.

@@ -326,6 +326,16 @@ static void test_mods_str(void) {
 		"Shift+Super") == 0);
 }
 
+static void test_remember(void) {
+	struct settings s;
+	load(&s, "", false);
+	CHECK(!s.remember_windows);
+	settings_finish(&s);
+	load(&s, "General { RememberWindows = \"yes\" }", false);
+	CHECK(nwarn == 0 && s.remember_windows);
+	settings_finish(&s);
+}
+
 static void test_focus(void) {
 	struct settings s;
 	load(&s, "", false);
@@ -652,6 +662,7 @@ int main(int argc, char *argv[]) {
 	test_chains();
 	test_mouse();
 	test_mods_str();
+	test_remember();
 	test_focus();
 	test_workspaces();
 	test_keyboard();

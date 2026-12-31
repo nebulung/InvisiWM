@@ -79,7 +79,7 @@ class Client:
 
 
 class WM:
-    def __init__(self, build, config="", own_decode=False):
+    def __init__(self, build, config="", own_decode=False, outputs=1):
         self.build = build
         self.dir = tempfile.mkdtemp(prefix="invisiwm-test.")
         self.config = os.path.join(self.dir, "test.conf")
@@ -92,6 +92,7 @@ class WM:
         env.update(XDG_RUNTIME_DIR=self.dir, HOME=self.dir,
             XDG_CONFIG_HOME=self.dir + "/config",
             XDG_STATE_HOME=self.dir + "/state", WLR_BACKENDS="headless",
+            WLR_HEADLESS_OUTPUTS=str(outputs),
             WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1",
             XDG_DATA_HOME=self.dir + "/data",
             # GTK's settings in a file here, never the user's own.
@@ -251,9 +252,9 @@ class WM:
 TESTS = {}
 
 
-def test(config="", own_decode=False):
+def test(config="", own_decode=False, outputs=1):
     def add(run):
-        TESTS[run.__name__] = (run, config, own_decode)
+        TESTS[run.__name__] = (run, config, own_decode, outputs)
         return run
     return add
 
@@ -914,7 +915,7 @@ def menu_settings(wm):
     wm.ctl("menukey", "Escape")
     wm.action("ShowMenu Settings")
     rows = menu_rows(wm)
-    check(rows[0][3] == "Focus" and len(rows) == 13 and
+    check(rows[0][3] == "Focus" and len(rows) == 14 and
         rows[-1][3] == "Systembar..." and not current(1),
         "every setting, none chosen: %s" % rows)
     # Click to focus, by keyboard: into Focus, past "From the settings".
@@ -978,6 +979,123 @@ def centred(wm):
     h = wait_for("the bar to map", lambda: bar_layer(wm))[1]
     wm.open("three")
     check_centred("three", h)
+
+
+REMEMBER_RULES = """General { RememberWindows = "yes" }
+Rules {
+  "app_id=ruled" { Geometry = "320x220+40+50" }
+  "app_id=sized" { Geometry = "320x220" }
+  "app_id=moved" { Monitor = "HEADLESS-1" }
+}"""
+
+
+@test(REMEMBER_RULES, outputs=2)
+def remember(wm):
+    """RememberWindows, with a second monitor to come back to."""
+    path = wm.dir + "/state/invisiwm/windows"
+
+    def keep(*lines):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("".join("\t".join(map(str, l)) + "\n" for l in lines))
+
+    def kept(name):
+        try:
+            with open(path) as f:
+                lines = [l.rstrip("\n").split("\t") for l in f]
+        except FileNotFoundError:
+            return None
+        return ([tuple(map(int, l[:4])) + (l[4],) for l in lines
+            if l[5] == name] or [None])[0]
+
+    def opened(name, w, h, what):
+        """Open it, and wait for it to draw at that size."""
+        c = wm.open(name)
+        wait_for("%s: %s to be %dx%d" % (what, name, w, h),
+            lambda: (wm.windows()[name].w, wm.windows()[name].h) == (w, h))
+        return c, wm.windows()[name]
+
+    def close(c):
+        c.quit()
+        wait_for(c.name + " to close", lambda: c.name not in wm.windows())
+
+    keep((400, 260, 200, 150, "HEADLESS-1", "a"),
+        (400, 260, 200, 150, "HEADLESS-2", "b"),
+        (400, 260, 9000, -900, "DP-9", "gone"),
+        (30000, 30000, 0, 0, "HEADLESS-1", "big"),
+        (400, 260, 200, 150, "HEADLESS-1", "ruled"),
+        (400, 260, 200, 150, "HEADLESS-1", "sized"),
+        (400, 260, 200, 150, "HEADLESS-2", "moved"))
+    a, wa = opened("a", 400, 260, "remembered")
+    b, wb = opened("b", 400, 260, "on the other monitor")
+    places = {(w.x, w.y) for w in (wa, wb)}
+    check(len(places) == 2 and (200, 150) in places and
+        abs(wa.x - wb.x) == SCREEN[0] and wa.y == wb.y,
+        "a and b on their own monitors: %s, %s" % (wa, wb))
+    first = wa.x - 200  # where HEADLESS-1 starts
+    # A rule's Geometry wins, each half by itself.
+    _, w = opened("ruled", 320, 220, "the rule's size")
+    check((w.x - first, w.y) != (200, 150) and 40 <= w.x % SCREEN[0] < 70 and
+        50 <= w.y < 100, "the rule's place: %s" % (w,))
+    _, w = opened("sized", 320, 220, "the rule's size")
+    check((w.x - first, w.y) == (200, 150), "its own place: %s" % (w,))
+    # A rule's Monitor too, with the size still remembered.
+    _, w = opened("moved", 400, 260, "on the rule's monitor")
+    check(first <= w.x < first + SCREEN[0], "the rule's monitor: %s" % (w,))
+    # Its monitor is gone: all on screen.
+    _, w = opened("gone", 400, 260, "its monitor gone")
+    x = w.x % SCREEN[0]
+    check(0 <= x <= SCREEN[0] - w.w and 0 <= w.y <= SCREEN[1] - w.h,
+        "on screen: %s" % (w,))
+    big = wm.open("big")
+    close(big)
+    check(kept("big")[0] <= SCREEN[0] and kept("big")[1] <= SCREEN[1],
+        "kept at the size it had: %s" % (kept("big"),))
+    # Closed maximised: the size and place from before are kept.
+    wm.ctl("action", "ForEach app_id=a { Maximize }")
+    wait_for("a to be maximised", lambda: wm.windows()["a"].w > 400)
+    close(a)
+    check(kept("a") == (400, 260, 200, 150, "HEADLESS-1"),
+        "a's own size kept: %s" % (kept("a"),))
+    # Hidden and shown again by its app, minimised between.
+    b.send("unmap")
+    wait_for("b to hide", lambda: "b" not in wm.windows())
+    check(kept("b") == (400, 260, 200, 150, "HEADLESS-2"),
+        "b kept when hidden: %s" % (kept("b"),))
+    b.send("map")
+    wait_for("b to be back", lambda: "b" in wm.windows() and
+        wm.windows()["b"][2:6] == wb[2:6])
+    # What is open when InvisiWM exits is kept too.
+    os.unlink(path)
+    wm.finish()
+    check(kept("b") == (400, 260, 200, 150, "HEADLESS-2") and
+        kept("sized") == (320, 220, 200, 150, "HEADLESS-1"),
+        "kept at the exit: %s, %s" % (kept("b"), kept("sized")))
+
+
+@test()
+def remember_off(wm):
+    """Off, nothing is written; on from the menu, the next close is. A
+    second window doesn't cover the first."""
+    path = wm.dir + "/state/invisiwm/windows"
+    one = wm.open("one")
+    one.quit()
+    wait_for("one to close", lambda: "one" not in wm.windows())
+    check(not os.path.exists(path), "nothing kept while off")
+    wm.action('SetOption RememberWindows "yes"')
+    wait_for("the reload", lambda: "Menu choices from" in wm.log())
+    one = wm.open("one")
+    one.quit()
+    wait_for("one to close", lambda: "one" not in wm.windows())
+    check(os.path.exists(path), "kept once on")
+
+    def boxes():
+        return [l.split("\t")[2] for l in
+            wm.ctl("windows").splitlines()[1:]]
+    for n in (1, 2):
+        wm.client("one").send("map")
+        wait_for("window %d" % n, lambda: len(boxes()) == n)
+    check(len(set(boxes())) == 2, "beside each other: %s" % boxes())
 
 
 @test('Workspaces { Count = "2" PopupTime = "0" }')
@@ -2525,6 +2643,39 @@ def xwayland(wm):
             managed.wait()
 
 
+@test('General { RememberWindows = "yes" }')
+def remember_x11(wm):
+    """RememberWindows for an X11 app's window."""
+    if not shutil.which("Xwayland"):
+        print("      remember_x11 skipped: needs Xwayland")
+        return
+    m = re.search(r"XWayland on DISPLAY=(:\d+)", wm.log())
+    check(m, "XWayland did not start")
+    path = wm.dir + "/state/invisiwm/windows"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    line = "420\t310\t210\t160\tHEADLESS-1\tXClient\n"
+    with open(path, "w") as f:
+        f.write(line)
+    x = subprocess.Popen([wm.build + "/test_xclient", "managed"],
+        env=dict(wm.env, DISPLAY=m.group(1)), stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE, text=True)
+    try:
+        wait_for("it to open as remembered", lambda: "XClient" in
+            wm.windows() and wm.windows()["XClient"][2:6] ==
+            (420, 310, 210, 160))
+        os.unlink(path)
+        x.stdin.close()
+        check(x.wait(TIMEOUT) == 0, "test_xclient failed")
+        wait_for("it to go", lambda: "XClient" not in wm.windows())
+        with open(path) as f:
+            got = f.read()
+        check(got == line, "kept when it closed: %r" % got)
+    finally:
+        if x.poll() is None:
+            x.kill()
+            x.wait()
+
+
 def screenshot(wm):
     """The screen as (width, height, pixel(x, y) -> (r, g, b))."""
     r = subprocess.run(["grim", "-t", "ppm", "-"], env=wm.env,
@@ -3485,11 +3636,11 @@ BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")
 
 
 def run_test(build, name):
-    run, config, own_decode = TESTS[name]
+    run, config, own_decode, outputs = TESTS[name]
     wm = None
     error = None
     try:
-        wm = WM(build, config, own_decode)
+        wm = WM(build, config, own_decode, outputs)
         run(wm)
         if wm.proc.returncode is None:
             wm.finish()

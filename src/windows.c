@@ -32,6 +32,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "server.h"
+#include "remember.h"
 
 /* Show a tab in its frame. The frame's size and state are the window's:
  * the tab is asked to take them, now that it is seen. */
@@ -402,14 +403,17 @@ void drag_view(struct invisiwm_server *server, struct view *view,
 
 /* ---- Window states -------------------------------------------------------- */
 
-/* The monitor a window is on: the one under its middle, or the nearest. */
-static struct wlr_output *view_output(struct view *view) {
-	struct invisiwm_server *server = view->server;
-	struct wlr_box box = view_box(view);
+/* The monitor a box is on: the one under its middle, or the nearest. */
+static struct wlr_output *box_output(struct invisiwm_server *server,
+		struct wlr_box box) {
 	double x, y;
 	wlr_output_layout_closest_point(server->output_layout, NULL,
 		box.x + box.width / 2.0, box.y + box.height / 2.0, &x, &y);
 	return wlr_output_layout_output_at(server->output_layout, x, y);
+}
+
+static struct wlr_output *view_output(struct view *view) {
+	return box_output(view->server, view_box(view));
 }
 
 /* The usable area of the monitor a window is on, less panels' zones. */
@@ -1011,8 +1015,70 @@ static struct wlr_output *find_monitor(struct invisiwm_server *server,
 	return NULL;
 }
 
-/* Open a new window where the Placement list says (the rule's, else the
- * one in General): on its parent's screen, else the one PlaceOn picks. */
+/* The name RememberWindows keeps a window under, or NULL if it doesn't:
+ * only an app's own windows, not its dialogs. */
+static const char *remember_name(struct view *view) {
+	return view->server->settings.remember_windows &&
+		!view->impl->is_dialog(view) &&
+		strcmp(view->impl->get_type(view), "normal") == 0 ?
+		view->impl->get_app_id(view) : NULL;
+}
+
+/* Keep a closing window's size and place for the app's next one: the ones
+ * it goes back to, if it is maximised or fullscreen. */
+static void remember_view(struct view *view) {
+	struct invisiwm_server *server = view->server;
+	const char *app = remember_name(view);
+	struct frame *f = view->frame;
+	struct wlr_box box = f->restore;
+	if (!f->maximized && !f->fullscreen) {
+		box = view_box(f->view);
+		f->view->impl->get_target_size(f->view, &box.width, &box.height);
+	}
+	struct wlr_output *output = app ? box_output(server, box) : NULL;
+	char path[4200];
+	if (!output || !remember_path(path, sizeof(path), server->nested)) {
+		return;
+	}
+	struct wlr_box full = output_box(server, output);
+	struct remembered r = {
+		.width = box.width, .height = box.height,
+		.x = box.x - full.x, .y = box.y - full.y,
+	};
+	snprintf(r.monitor, sizeof(r.monitor), "%s", output->name);
+	if (!remember_put(path, app, &r)) {
+		wlr_log(WLR_DEBUG, "%s's place not kept in %s", app, path);
+	}
+}
+
+/* Whether another window of the same app is shown with its corner there. */
+static bool same_app_at(struct view *view, struct place_box at) {
+	const char *app = view->impl->get_app_id(view);
+	struct view *v;
+	wl_list_for_each(v, &view->server->views, link) {
+		const char *other = v->impl->get_app_id(v);
+		if (v->frame == view->frame || !v->mapped || v->frame->view != v ||
+				!frame_on_screen(v->server, v->frame) ||
+				!app || !other || strcmp(app, other) != 0) {
+			continue;
+		}
+		struct place_box o = frame_place_box(v);
+		if (o.x == at.x && o.y == at.y) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static int within(int size, int min, int max) {
+	size = max > 0 && size > max ? max : size;
+	return size < min ? min : size;
+}
+
+/* Open a new window where its app's last one closed, if RememberWindows
+ * says so. Else, or if a window of the app is there already, where the
+ * Placement list says (the rule's, else the one in General): on its
+ * parent's screen, else the one PlaceOn picks. */
 void place_new_view(struct view *view, const struct rule_props *rp) {
 	struct invisiwm_server *server = view->server;
 	struct view *parent = view_parent(view);
@@ -1021,6 +1087,22 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 	struct view *focused = focused_view(server);
 	struct wlr_output *monitor = rp->monitor ?
 		find_monitor(server, rp->monitor) : NULL;
+	/* What is remembered, as far as no rule decides it. */
+	struct remembered last;
+	char path[4200];
+	const char *app = remember_name(view);
+	bool known = app && remember_path(path, sizeof(path), server->nested) &&
+		remember_find(path, app, &last);
+	bool known_size = known && !(rp->has_geometry && rp->geometry.has_size);
+	bool known_place = known && !rp->placement.len &&
+		!(rp->has_geometry && rp->geometry.has_position);
+	struct wlr_output *last_monitor = known_place ?
+		find_monitor(server, last.monitor) : NULL;
+	if (monitor && monitor != last_monitor) {
+		known_place = false;
+	} else if (last_monitor) {
+		monitor = last_monitor;
+	}
 	if (monitor) {
 		area = output_usable(server, monitor);
 	} else if (parent) {
@@ -1054,6 +1136,12 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 		height = rule_length(&rp->geometry.height, area.height) -
 			(rp->geometry.height.percent ? b.top + b.bottom : 0);
 		fit_steps(view, &width, &height);
+	} else if (known_size) {
+		int min_w, min_h, max_w, max_h;
+		view->impl->get_size_limits(view, &min_w, &min_h, &max_w, &max_h);
+		width = within(last.width, min_w, max_w);
+		height = within(last.height, min_h, max_h);
+		fit_steps(view, &width, &height);
 	}
 
 	size_t n;
@@ -1073,11 +1161,22 @@ void place_new_view(struct view *view, const struct rule_props *rp) {
 	}
 	const struct place_list *list = rp->placement.len ?
 		&rp->placement : &server->settings.placement;
-	struct place_box r = place_window(&in, list);
+	struct place_box r;
+	if (known_place) {
+		/* With its monitor gone, at the same place on this one. */
+		struct wlr_box from = last_monitor ?
+			output_box(server, last_monitor) : area;
+		r = place_inside((struct place_box){ from.x + last.x - b.left,
+			from.y + last.y - b.top, in.width, in.height }, in.area);
+		known_place = !same_app_at(view, r);
+	}
+	if (!known_place) {
+		r = place_window(&in, list);
+	}
 	free(others);
 	frame_set_position(view->frame, r.x, r.y);
-	if (r.width < in.width || r.height < in.height) {
-		/* Too big for the screen: shrunk to fit. */
+	if (known_size || r.width < in.width || r.height < in.height) {
+		/* As remembered, or too big for the screen and shrunk to fit. */
 		view->impl->set_size(view, inside(r.width, b.left, b.right),
 			inside(r.height, b.top, b.bottom));
 	}
@@ -1421,6 +1520,7 @@ void view_unmap(struct view *view) {
 	if (view == server->grabbed_view) {
 		reset_cursor_mode(server);
 	}
+	remember_view(view);
 
 	view->mapped = false;
 	forget_buttons(server, view->frame);

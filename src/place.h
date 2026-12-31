@@ -50,6 +50,10 @@ bool place_parse(const char *text, struct place_list *out,
 struct place_box place_window(const struct place_input *in,
 	const struct place_list *list);
 
+/* Move frame the least so all of it is inside area, shrunk if it is too
+ * big. */
+struct place_box place_inside(struct place_box frame, struct place_box area);
+
 /* Move frame the least so a tenth of it (at least 8 px) stays inside area
  * each way, and, if top, so its top edge (the titlebar) isn't above the
  * area's. (Openbox's rule.) */

@@ -617,7 +617,7 @@ static bool section_is(const char *section, const char *name) {
 static const char *const general_keys[] = {
 	"Theme", "Terminal", "Modifier", "NestedModifier", "ChainQuitKey",
 	"ChainTimeout", "ChainPopupDelay", "DoubleClickTime", "DragThreshold",
-	"Placement", "PlaceOn", "EdgeAttract", "EdgeResist", "WindowAttract",
+	"Placement", "PlaceOn", "RememberWindows", "EdgeAttract", "EdgeResist", "WindowAttract",
 	"WindowResist", "FocusNew", "FocusNewChild", "FocusDelay",
 	"RaiseAfterClose", "CyclePopup", "Blur", "LiveBlur", "GtkThemes",
 	"TerminalColours", "TerminalColors", "MonitorHook", "XWayland",
@@ -819,6 +819,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	load_number(&l, conf, "EdgeResist", 500, false, &s->snap.edge_resist);
 	load_number(&l, conf, "WindowAttract", 500, false, &s->snap.window_attract);
 	load_number(&l, conf, "WindowResist", 500, false, &s->snap.window_resist);
+	load_bool(&l, conf, "RememberWindows", &s->remember_windows);
 	load_bool(&l, conf, "FocusNew", &s->focus_new);
 	load_bool(&l, conf, "XWayland", &s->xwayland);
 	load_bool(&l, conf, "FocusNewChild", &s->focus_new_child);

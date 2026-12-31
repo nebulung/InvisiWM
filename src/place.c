@@ -165,8 +165,14 @@ struct place_box place_window(const struct place_input *in,
 	if (!found) {
 		smart(in, r.width, r.height, &r.x, &r.y);
 	}
-	r.x = clamp(r.x, a->x, a->x + a->width - r.width);
-	r.y = clamp(r.y, a->y, a->y + a->height - r.height);
+	return place_inside(r, *a);
+}
+
+struct place_box place_inside(struct place_box r, struct place_box a) {
+	r.width = r.width < a.width ? r.width : a.width;
+	r.height = r.height < a.height ? r.height : a.height;
+	r.x = clamp(r.x, a.x, a.x + a.width - r.width);
+	r.y = clamp(r.y, a.y, a.y + a.height - r.height);
 	return r;
 }
 

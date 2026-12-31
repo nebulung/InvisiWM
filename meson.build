@@ -173,6 +173,7 @@ action_lib = static_library('action', 'src/action.c')
 ctl_request_lib = static_library('ctl_request', 'src/ctl_request.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
 settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c',
+    'src/remember.c',
     'src/wallpaper_conf.c', 'src/choices.c'],
   dependencies: [xkbcommon, cairo], link_with: [conf_lib, action_lib])
 
@@ -275,6 +276,9 @@ test('decode', executable('test_decode', 'tests/test_decode.c',
 test('blur', executable('test_blur', ['tests/test_blur.c', 'src/blur_math.c'],
   dependencies: pixman))
 test('place', executable('test_place', ['tests/test_place.c', 'src/place.c']))
+test('remember', executable('test_remember',
+    ['tests/test_remember.c', 'src/remember.c']),
+  args: [meson.current_build_dir()])
 test('ctl', executable('test_ctl', ['tests/test_ctl.c', 'src/ctl.c'],
   dependencies: [wlroots, wayland_server], link_with: ctl_request_lib))
 test('snap', executable('test_snap', ['tests/test_snap.c', 'src/snap.c']))
