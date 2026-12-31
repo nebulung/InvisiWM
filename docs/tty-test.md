@@ -39,7 +39,7 @@ Super is the Windows key. On a TTY, VisiWM's "Mod" is Super.
 
 1. Open a terminal and build:
 
-       cd ~/Projects/TrinityWM
+       cd ~/Projects/VisiWM
        ninja -C build
 
    Wait for it to finish. It should end without errors.
@@ -58,7 +58,7 @@ Super is the Windows key. On a TTY, VisiWM's "Mod" is Super.
    Nothing shows while you type the password. That's normal.
 3. Type the following, then press Enter (put the round number in place of `1`):
 
-       cd ~/Projects/TrinityWM && tests/tty/run.sh 1
+       cd ~/Projects/VisiWM && tests/tty/run.sh 1
 
 4. It prints `Round 1. Quits by itself after 10 minutes.`, and after a moment
    the screen switches to VisiWM with a foot terminal open. Allow up to 30

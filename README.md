@@ -8,8 +8,20 @@ A Wayland stacking window manager / compositor in the spirit of PekWM,
 with Emerald-style PNG window frames and Openbox's stacking wisdom.
 PekWM's soul, Emerald's glass, Openbox's wisdom.
 
+![Imperial Amber, with the start menu open](docs/screenshots/imperial-amber-start-menu.jpg)
+
 Built on wlroots, GPL-2.0-or-later. See `VisiWM.md` (the brief) and
 `HANDOFF.md` (current state). Full feature list: `docs/features.md`.
+
+## Screenshots
+
+Every look below is a theme that comes with VisiWM; the GTK apps and the
+terminal follow it.
+
+| | |
+|---|---|
+| ![Gunmetal](docs/screenshots/gunmetal-menu.jpg) Gunmetal, the default, with the root menu | ![Overview](docs/screenshots/overview.jpg) The overview: every window, live, by workspace (Invisigoth Noir) |
+| ![Hull Plating](docs/screenshots/hull-plating-calendar.jpg) Hull Plating, with the calendar | ![Bulkhead](docs/screenshots/bulkhead.jpg) Bulkhead |
 
 ## Highlights
 
@@ -33,6 +45,10 @@ Built on wlroots, GPL-2.0-or-later. See `VisiWM.md` (the brief) and
   tab groups. Smart placement, snapping to edges and windows.
 - **Workspaces** shared across monitors, in a named grid. Alt-Tab with
   icons across workspaces.
+- **Overview** (Mod+Tab): every window as a live thumbnail; drag one to
+  another workspace, or rest on a systembar button for a preview.
+- **Drop-down apps**: a key slides a terminal, or any app, in from an edge
+  of the screen.
 - **Desktop essentials**: layer-shell panels, XWayland, screenshots and
   screen sharing (grim, xdg-desktop-portal-wlr), clipboard, night
   light, monitor setup/power, idle daemons, swaylock locking.

@@ -35,7 +35,7 @@ folder matches, VisiWM logs a warning and uses the plain built-in theme.
 
 ```sh
 mkdir -p ~/.config/visiwm/themes
-cp -r ~/Projects/TrinityWM/tests/themes/smoke ~/.config/visiwm/themes/mytheme
+cp -r ~/Projects/VisiWM/tests/themes/smoke ~/.config/visiwm/themes/mytheme
 ```
 
 Then set `Theme = "mytheme"` in `~/.config/visiwm/visiwm.conf`. You
