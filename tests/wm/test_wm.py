@@ -708,7 +708,7 @@ def menu_icons_helper(wm):
     wm.ctl("menukey", "Escape")
 
 
-@test('General { Theme = "nostromo" }', own_decode=True)
+@test('General { Theme = "imperial-amber" }', own_decode=True)
 def theme_helper(wm):
     """A theme waits a few seconds for all its pictures, not for each."""
     wm.set_decode("exec sleep 100")
@@ -810,7 +810,7 @@ def menu_themes(wm):
     names, current = themes()
     # A name two themes share has each folder after it.
     check("Walled" in names and "Augment Bay" in names and
-        any(n.startswith("Nostromo") for n in names),
+        any(n.startswith("Imperial Amber") for n in names),
         "every theme, by its name: %s" % names)
     check(not any("hidden" in n or "no-conf" in n for n in names),
         "only folders with a theme.conf: %s" % names)
@@ -827,7 +827,7 @@ def menu_themes(wm):
         check('General { Theme = "walled" }' in f.read(), "kept")
     check(themes()[1] == ["Walled"], "now marked: %s" % (themes()[1],))
     # A reload keeps it, even with another theme in visiwm.conf.
-    wm.write_config('General { Theme = "nostromo" }')
+    wm.write_config('General { Theme = "imperial-amber" }')
     wm.ctl("reload")
     check(themes()[1] == ["Walled"], "the menu's choice wins a reload")
     # One that doesn't load changes nothing, and isn't kept.
@@ -901,14 +901,14 @@ def menu_wallpapers(wm):
     wm.action('SetWallpaper %s ""' % monitor)
     wait_for("the colour alone", lambda: shown_image(wm) == "none")
     # Back to the settings: the choice goes, the rest of the file stays.
-    wm.action("SetTheme nostromo")
-    wait_for("the theme", lambda: "Theme: Nostromo" in wm.log())
+    wm.action("SetTheme imperial-amber")
+    wait_for("the theme", lambda: "Theme: Imperial Amber" in wm.log())
     wm.action("SetWallpaper " + monitor)
     wait_for("visiwm.conf again",
         lambda: shown_image(wm) == pics + "/b.png")
     with open(choices) as f:
         text = f.read()
-    check("Wallpaper" not in text and 'Theme = "nostromo"' in text,
+    check("Wallpaper" not in text and 'Theme = "imperial-amber"' in text,
         "only the wallpaper choice dropped: %s" % text)
 
 

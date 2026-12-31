@@ -643,11 +643,11 @@ static void test_choices(void) {
 		&old, err, sizeof(err)));
 	CHECK(old && strstr(old, "Theme = \"smoke\""));
 	free(old);
-	CHECK(choices_set(path, "General", "Theme", "nostromo", &old, err,
+	CHECK(choices_set(path, "General", "Theme", "gunmetal", &old, err,
 		sizeof(err)));
 	const char *text = slurp(path);
 	CHECK(text && !strstr(text, "smoke") &&
-		strstr(text, "General { Theme = \"nostromo\" }") &&
+		strstr(text, "General { Theme = \"gunmetal\" }") &&
 		strstr(text, "Wallpaper { eDP-1 { Image = \"/a \\\"b\\\".png\" } }"));
 	struct conf conf;
 	CHECK(conf_parse_file(&conf, path, NULL, NULL));
@@ -657,7 +657,7 @@ static void test_choices(void) {
 		got += strcmp(e->section, "Wallpaper.eDP-1") == 0 &&
 			strcmp(e->value, "/a \"b\".png") == 0;
 		got += strcmp(e->section, "General") == 0 &&
-			strcmp(e->value, "nostromo") == 0;
+			strcmp(e->value, "gunmetal") == 0;
 	}
 	CHECK(got == 2);
 	conf_finish(&conf);
@@ -667,11 +667,11 @@ static void test_choices(void) {
 		sizeof(err)));
 	free(before);
 	text = slurp(path);
-	CHECK(text && !strstr(text, "eDP-1") && strstr(text, "nostromo"));
+	CHECK(text && !strstr(text, "eDP-1") && strstr(text, "gunmetal"));
 	/* Put back: the text before, then no file at all. */
 	CHECK(choices_restore(path, old));
 	text = slurp(path);
-	CHECK(text && strstr(text, "smoke") && !strstr(text, "nostromo"));
+	CHECK(text && strstr(text, "smoke") && !strstr(text, "gunmetal"));
 	free(old);
 	CHECK(choices_restore(path, NULL));
 	CHECK(slurp(path) == NULL);

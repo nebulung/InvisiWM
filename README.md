@@ -231,8 +231,8 @@ To run it you also want a Wayland terminal. `foot` is the default:
 JetBrains Mono is the terminal's font. Without it, or with another
 `TerminalFont` in `visiwm.conf`, foot uses the system's monospace font or yours.
 
-Redrawing the themes' pictures needs Pillow (`python3-pil`), and Nostromo's
-NumPy (`python3-numpy`) too.
+Redrawing the themes' pictures needs Pillow (`python3-pil`) and, for
+most of them, NumPy (`python3-numpy`).
 
 ## Build and run nested
 
@@ -320,10 +320,9 @@ explains every key. Copy that folder, rename it, change its pictures or
 numbers, and run `visiwm-ctl reload` to see the change. `docs/theme-guide.md`
 is the guide to making one. The Themes menu switches between them.
 
-Twelve themes are included, each with a matching GTK theme:
+Eleven themes are included, each with a matching GTK theme:
 - Gunmetal, the default: smooth blue-grey panels with hatched edges and a blue
   accent.
-- Nostromo, gunmetal and green glass.
 - Imperial Amber, slate blue and amber.
 - DieHard4, dark navy with a burnt orange stripe down each window's left edge.
 - Hull Plating, worn grey steel with rivets, vents and dark inset panels.

@@ -338,7 +338,7 @@ Each milestone is a set of small commits that build and run nested.
 | Y | Systembar with its own advanced start menu, separate from the root menu; pixmap-skinnable throughout (§15). | Theme keys for the bar and start menu |
 | P | Port from wlroots 0.17 to 0.19 (Stitch, Dec 29), one version only. | — |
 | H | Rest of §19: control socket audit (once Y settles the command set); image decoding and pipe-menu scripts isolated so a hang or crash can't wedge the compositor. | — |
-| V | More Nostromo finish (§15). Day/night variants were cut (Stitch, Dec 29). | — |
+| V | More Nostromo finish (§15); the theme was removed Dec 31. Day/night variants were cut (Stitch, Dec 29). | — |
 | D | Daily use: window positions, icon-only window buttons, pinned shortcuts, a fuller Alt-Tab, a wallpaper browser (Stitch, Dec 30). Details below. | Theme keys for each new part |
 | E | Desktop essentials, after D: notifications, volume and brightness pop-ups, power menu, screenshots, overview, drop-down apps, monitor settings, media controls (Stitch, Dec 30). Details below. | Theme keys for each new part |
 

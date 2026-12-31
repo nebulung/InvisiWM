@@ -7,7 +7,7 @@ export XDG_DATA_HOME=$XDG_CONFIG_HOME/data XDG_DATA_DIRS=$XDG_CONFIG_HOME/none
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_CONFIG_HOME/visiwm"
 app() { printf '[Desktop Entry]\nType=Application\nName=%s\nExec=touch %s\n' "$2" "$XDG_CONFIG_HOME/ran-$3" >"$XDG_DATA_HOME/applications/$1.desktop"; }
 app alpha Alpha a; app 'be ta;$(x)' Beta b; app gamma Gamma g
-CONF=$XDG_CONFIG_HOME/test.conf; echo 'General { Theme = "nostromo" }' >"$CONF"  # the sizes below are its
+CONF=$XDG_CONFIG_HOME/test.conf; echo 'General { Theme = "gunmetal" }' >"$CONF"  # the sizes below are its
 . "$HERE/nest.sh"
 bad=0
 ptr() { python3 "$HERE/xpointer.py" "$@"; sleep .3; }
@@ -48,7 +48,7 @@ ptr to $a,$((y+h/2)) click 1; check "one that is gone starts nothing" "$(ran)" "
 ptr to 600,100 to $a,$((y+h/2)) click 1; check "and makes way" "$(ran)" g
 # With the pointer in the start menu.
 ctl action ShowStartMenu >/dev/null; sleep .5
-# In Nostromo the first app is 478 px above the bar's foot, and the
+# In Gunmetal the first app is 478 px above the bar's foot, and the
 # question's last line 80 px below where it was asked.
 ptr to 260,$((y+h-478)) click 3; shot ask-pointer
 ptr to 340,$((y+h-398)) click 1

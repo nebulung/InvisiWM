@@ -75,8 +75,7 @@ Done and green in CI on `46431b2`:
   `docs/theme-guide.md`. The bar tells the compositor where its glass and
   the start menu's is through `protocols/visiwm-glass-v1.xml`, private to
   them, and `src/blur.c` blurs behind it as for a menu (`wm bar_blur`).
-  Nostromo's `bar.png` is fully opaque, so its bar shows no blur until
-  Stitch's art lets something through.
+  A bar shows blur only where its picture lets something through.
 - **Systembar settings, done Dec 29** (Stitch asked for them): Configure... in the
   bar's right-click menu (the built-in `Systembar` menu, which a menu.conf
   menu of that name replaces), `ShowBarPanel` or Settings in the menu opens

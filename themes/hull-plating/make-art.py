@@ -2,9 +2,8 @@
 """Hull Plating theme art for VisiWM. Needs Pillow and numpy.
 
 Worn grey steel, riveted together, with dark panels let into it. The steel is
-source/steel.png, the same plate as Nostromo's; the parts come from
-../steelparts.py. All art is 2x (ImageScale = "2"). Sizes here are logical
-pixels and must match theme.conf.
+source/steel.png; the parts come from ../steelparts.py. All art is 2x
+(ImageScale = "2"). Sizes here are logical pixels and must match theme.conf.
 
   frame-*.png     The knot on the left, then steel that tiles, then two plates
                   at the right that never stretch: slanted slots, and the

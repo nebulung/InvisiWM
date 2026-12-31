@@ -3,7 +3,7 @@
 # fails.
 B=$1 N=$2; HERE=$(dirname "$0")
 export XDG_CONFIG_HOME=$(mktemp -d); trap 'rm -r "$XDG_CONFIG_HOME"' EXIT  # not the user's settings
-CONF=$XDG_CONFIG_HOME/test.conf; echo 'General { Theme = "nostromo" }' >"$CONF"  # the sizes below are its
+CONF=$XDG_CONFIG_HOME/test.conf; echo 'General { Theme = "gunmetal" }' >"$CONF"  # the sizes below are its
 . "$HERE/nest.sh"
 bad=0
 ptr() { python3 "$HERE/xpointer.py" "$@"; sleep .3; }
@@ -22,11 +22,11 @@ ptr key Delete; check "the start button taken off" "$(items)" "Workspaces Tasks 
 ptr key Right; check "and the workspaces moved right" "$(items)" "Tasks Workspaces Clock"
 box=$(ctl layers | awk -F'\t' '$1 == "visiwm-bar-panel" { print $3 }')
 read -r pw ph px py <<<"$(echo "$box" | tr 'x+' '  ')"
-# The lines are 27 high in Nostromo, under a title as high.
-line() { echo $((px+90)),$((py+12+27*$1+13)); }
+# The lines are 29 high in Gunmetal, and the first starts 48 down.
+line() { echo $((px+90)),$((py+48+29*($1-1)+14)); }
 ptr to "$(line 3)" down 1 to "$(line 1)" up 1
 check "the clock dragged to the front" "$(items)" "Clock Tasks Workspaces"; shot dragged
-ptr to $((px+pw-24)),$((py+12+27*2+13)) click 1
+ptr to $((px+pw-24)),$((py+48+29+14)) click 1
 check "the windows taken off with their x" "$(items)" "Clock Workspaces"
 ptr to "$(line 7)" click 1
 check "a spacer put on" "$(items | wc -w)" 3; shot spacer

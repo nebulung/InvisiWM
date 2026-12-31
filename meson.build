@@ -35,10 +35,6 @@ add_project_arguments(
   '-DVISIWM_INSTALLED_THEMES="@0@"'.format(theme_dir),
   language: 'c')
 # The art's sources and the script that makes it stay in the tree.
-install_subdir('themes/nostromo', install_dir: theme_dir,
-  exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
-install_subdir('themes/nostromo/gtk/Nostromo',
-  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/hull-plating', install_dir: theme_dir,
   exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/hull-plating/gtk/Hull-Plating',
@@ -444,7 +440,6 @@ fuzz_targets = {
   'menu': [[menu_lib, action_lib, conf_lib], [], [src / 'config/menu.conf',
     src / 'fuzz/corpus/menu']],
   'theme': [[theme_lib, conf_lib], [cairo], [src / 'tests/themes/smoke/theme.conf',
-    src / 'themes/nostromo/theme.conf',
     src / 'themes/imperial-amber/theme.conf',
     src / 'themes/diehard4/theme.conf',
     src / 'themes/hull-plating/theme.conf',

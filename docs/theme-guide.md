@@ -2,7 +2,7 @@
 
 This guide is for making a theme by hand. It covers where themes live, every
 key the theme loader reads, how pictures are cut and stretched, what the loader
-does with mistakes, and what the Nostromo look can use today. Everything here
+does with mistakes, and what a theme can use today. Everything here
 was checked against `src/theme.c` and `src/theme.h` on 2026-12-27.
 
 [theme-reference.conf](theme-reference.conf) covers the same keys as a
@@ -31,14 +31,14 @@ holds a `theme.conf` wins:
 A theme name can't contain `/` or be `..`. If you give a bad name, or no
 folder matches, VisiWM logs a warning and uses the plain built-in theme.
 
-**To start Nostromo:**
+**To start a theme of your own:**
 
 ```sh
 mkdir -p ~/.config/visiwm/themes
-cp -r ~/Projects/TrinityWM/tests/themes/smoke ~/.config/visiwm/themes/nostromo
+cp -r ~/Projects/TrinityWM/tests/themes/smoke ~/.config/visiwm/themes/mytheme
 ```
 
-Then set `Theme = "nostromo"` in `~/.config/visiwm/visiwm.conf`. You
+Then set `Theme = "mytheme"` in `~/.config/visiwm/visiwm.conf`. You
 only need the keys you change there; the installed file supplies the rest.
 
 ### Reloading after an edit
@@ -850,11 +850,11 @@ art there is see-through.
 
 ---
 
-## 5. Colour, transparency, fonts and blur: the Nostromo checklist
+## 5. Colour, transparency, fonts and blur: a checklist
 
-What the Nostromo look can use **today**:
+What a theme can use **today**:
 
-| Nostromo feature | Status | How |
+| Feature | Status | How |
 |---|---|---|
 | **Transparency** | Works today | The frame, titlebar, button and popup pictures keep their alpha, and the desktop or windows behind show through. Popup and Lock colours take `#rrggbbaa`, but Lock colours are always forced opaque. |
 | **Split material** (opaque gunmetal and glass in one frame) | Works today, painted | Paint both in the same frame PNG: the gunmetal panels fully opaque, the smoked green plexiglass at about 60–85% opacity. Nine-slicing keeps both. Tile the strips if the hull texture repeats. |
@@ -871,7 +871,7 @@ What the Nostromo look can use **today**:
 | **Systembar** | Works today | The `Bar` blocks in §3: start button, workspaces, window buttons and clock. The start menu has its own `StartMenu` blocks. |
 | **Theme wallpaper** | Works today | The `Wallpaper` section in §3. The user's settings win over it. |
 
-**Practical Nostromo recipe for today.** Draw one 2× frame PNG with:
+**A practical recipe: gunmetal and green glass.** Draw one 2× frame PNG with:
 
 - the gunmetal hull on the top bar and the corners;
 - smoked green glass at about 75% opacity down the sides and bottom;
@@ -993,7 +993,7 @@ VisiWM or leave you without frames.
 `file:line: message`, for example:
 
 ```
-/home/stitch/.config/visiwm/themes/nostromo/theme.conf:23: Title Align: expected Left, Center or Right, got "Middle"; skipped
+/home/stitch/.config/visiwm/themes/mytheme/theme.conf:23: Title Align: expected Left, Center or Right, got "Middle"; skipped
 ```
 
 VisiWM writes its log to standard error:
