@@ -96,8 +96,16 @@ static void ignore_warning(void *data, const char *name, int line,
 	(void)data, (void)name, (void)line, (void)msg;
 }
 
+/* section is outer, or nested in it. */
+static bool section_in(const char *section, const char *outer) {
+	size_t n = strlen(outer);
+	return strncasecmp(section, outer, n) == 0 &&
+		(section[n] == '\0' || section[n] == '.');
+}
+
 bool choices_set(const char *path, const char *section, const char *key,
-		const char *value, char **old, char *err, size_t err_len) {
+		const char *value, const char *forget, char **old, char *err,
+		size_t err_len) {
 	*old = read_all(path);
 	struct conf conf;
 	conf_init(&conf);
@@ -119,8 +127,9 @@ bool choices_set(const char *path, const char *section, const char *key,
 		"# or the file, to go back to visiwm.conf.\n", f);
 	for (size_t i = 0; i < conf.len; i++) {
 		const struct conf_entry *e = &conf.entries[i];
-		if (strcasecmp(e->section, section) == 0 &&
-				strcasecmp(e->key, key) == 0) {
+		if ((strcasecmp(e->section, section) == 0 &&
+				strcasecmp(e->key, key) == 0) ||
+				(forget && section_in(e->section, forget))) {
 			continue;
 		}
 		write_entry(f, e->section, e->key, e->value);

@@ -636,14 +636,14 @@ static void test_choices(void) {
 	snprintf(want, sizeof(want), "%s/visiwm/choices.conf", dir);
 	CHECK(strcmp(path, want) == 0);
 	char *old = (char *)1, err[300];
-	CHECK(choices_set(path, "General", "Theme", "smoke", &old, err,
+	CHECK(choices_set(path, "General", "Theme", "smoke", NULL, &old, err,
 		sizeof(err)));
 	CHECK(old == NULL);
-	CHECK(choices_set(path, "Wallpaper.eDP-1", "Image", "/a \"b\".png",
+	CHECK(choices_set(path, "Wallpaper.eDP-1", "Image", "/a \"b\".png", NULL,
 		&old, err, sizeof(err)));
 	CHECK(old && strstr(old, "Theme = \"smoke\""));
 	free(old);
-	CHECK(choices_set(path, "General", "Theme", "gunmetal", &old, err,
+	CHECK(choices_set(path, "General", "Theme", "gunmetal", NULL, &old, err,
 		sizeof(err)));
 	const char *text = slurp(path);
 	CHECK(text && !strstr(text, "smoke") &&
@@ -663,11 +663,24 @@ static void test_choices(void) {
 	conf_finish(&conf);
 	/* NULL drops a choice and keeps the rest. */
 	char *before = NULL;
-	CHECK(choices_set(path, "Wallpaper.EDP-1", "image", NULL, &before, err,
+	CHECK(choices_set(path, "Wallpaper.EDP-1", "image", NULL, NULL, &before, err,
 		sizeof(err)));
 	free(before);
 	text = slurp(path);
 	CHECK(text && !strstr(text, "eDP-1") && strstr(text, "gunmetal"));
+	/* A section to forget goes with what is nested in it, and no more. */
+	CHECK(choices_set(path, "Wallpaper.eDP-1", "Image", "/a.png", NULL,
+		&before, err, sizeof(err)));
+	free(before);
+	CHECK(choices_set(path, "Wallpapers", "Key", "kept", NULL, &before, err,
+		sizeof(err)));
+	free(before);
+	CHECK(choices_set(path, "General", "Theme", "gunmetal", "Wallpaper",
+		&before, err, sizeof(err)));
+	free(before);
+	text = slurp(path);
+	CHECK(text && !strstr(text, "eDP-1") && strstr(text, "gunmetal") &&
+		strstr(text, "kept"));
 	/* Put back: the text before, then no file at all. */
 	CHECK(choices_restore(path, old));
 	text = slurp(path);

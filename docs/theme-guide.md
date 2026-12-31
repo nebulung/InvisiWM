@@ -254,7 +254,8 @@ through a locked screen, whatever a theme says.
 
 A theme may suggest a wallpaper. The user's own `Wallpaper` settings in
 visiwm.conf win over it, key by key, so a theme suggests and the user
-decides.
+decides. A wallpaper picked in the menus holds until the next theme is
+picked: then the new theme's picture shows, or its `Colour` if it has none.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
@@ -869,7 +870,7 @@ What a theme can use **today**:
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
 | **Systembar** | Works today | The `Bar` blocks in §3: start button, workspaces, window buttons and clock. The start menu has its own `StartMenu` blocks. |
-| **Theme wallpaper** | Works today | The `Wallpaper` section in §3. The user's settings win over it. |
+| **Theme wallpaper** | Works today | The `Wallpaper` section in §3. Picking a theme brings its wallpaper; one written in visiwm.conf wins over it. |
 
 **A practical recipe: gunmetal and green glass.** Draw one 2× frame PNG with:
 

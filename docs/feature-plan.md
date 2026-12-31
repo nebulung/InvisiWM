@@ -437,6 +437,8 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    its colour if it has no picture. Today a wallpaper picked by the user
    wins over every theme. Instead, a pick made after the change holds until
    the next theme change.
+   Done Dec 31. An `Image` written in visiwm.conf still wins; picking the
+   theme already in use keeps the pick.
 
 ### Later ideas (Stitch, Dec 31)
 

@@ -14,12 +14,13 @@
 void choices_path(char *out, size_t len);
 
 /* Set key in section (a nested one written with dots, such as
- * "Wallpaper.eDP-1") to value, or drop it if value is NULL, keeping the file's other choices. The file
- * is replaced whole, through a temporary file and a rename. *old gets what
+ * "Wallpaper.eDP-1") to value, or drop it if value is NULL, keeping the
+ * file's other choices, but for those in the section forget and the ones
+ * nested in it, unless forget is NULL. The file is replaced whole, through a temporary file and a rename. *old gets what
  * the file held before (NULL if there was none), for choices_restore; free
  * it after. False, with a message in err, if it couldn't be written. */
 bool choices_set(const char *path, const char *section, const char *key,
-	const char *value, char **old, char *err, size_t err_len);
+	const char *value, const char *forget, char **old, char *err, size_t err_len);
 
 /* Put back what choices_set found: old, or no file if old is NULL. */
 bool choices_restore(const char *path, const char *old);

@@ -912,6 +912,39 @@ def menu_wallpapers(wm):
         "only the wallpaper choice dropped: %s" % text)
 
 
+# A new theme changes the desktop with it; a pick after that holds until the
+# next one.
+@test('General { Theme = "gunmetal" }')
+def theme_wallpaper(wm):
+    monitor = wallpaper_lines(wm)[0].split(" ")[0]
+    own = lambda name: shown_image(wm).endswith(name + "/wallpaper.jpg")
+    check(own("gunmetal"), "the theme's to start with")
+    pic = SMOKE + "/close-normal.png"
+
+    def pick():
+        wm.action('SetWallpaper %s "%s"' % (monitor, pic))
+        wait_for("the pick", lambda: shown_image(wm) == pic)
+    pick()
+    # The same theme again is no change.
+    n = wm.log().count("Reconfigure")
+    wm.action("SetTheme gunmetal")
+    wait_for("the reload", lambda: wm.log().count("Reconfigure") > n)
+    check(shown_image(wm) == pic, "the pick kept with the same theme")
+    # Nor is one that doesn't load.
+    n = wm.log().count("not applied")
+    wm.action("SetTheme nosuch")
+    wait_for("the refusal", lambda: wm.log().count("not applied") > n)
+    check(shown_image(wm) == pic, "the pick kept when a theme fails")
+    wm.action("SetTheme bayou")
+    wait_for("the new theme's picture", lambda: own("bayou"))
+    pick()
+    wm.ctl("reload")
+    check(shown_image(wm) == pic, "a later pick holds")
+    # Diehard 4 has no picture: its colour alone.
+    wm.action("SetTheme diehard4")
+    wait_for("the colour alone", lambda: shown_image(wm) == "none")
+
+
 @test()
 def menu_systembar(wm):
     wm.action("ShowMenu Systembar")

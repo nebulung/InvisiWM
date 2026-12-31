@@ -301,8 +301,14 @@ void idle_reconfigure(void *data) {
 	char path[4096], err[4300];
 	choices_path(path, sizeof(path));
 	char *old = NULL;
-	if (!choices_set(path, c->section, c->key, c->value, &old, err,
-			sizeof(err))) {
+	/* A new theme brings its own desktop: wallpapers picked in the menus
+	 * hold until then. Those written in visiwm.conf still win. */
+	bool new_theme = strcmp(c->section, "General") == 0 &&
+		strcmp(c->key, "Theme") == 0 && (!c->value ||
+		!server->settings.theme ||
+		strcmp(c->value, server->settings.theme) != 0);
+	if (!choices_set(path, c->section, c->key, c->value,
+			new_theme ? "Wallpaper" : NULL, &old, err, sizeof(err))) {
 		wlr_log(WLR_ERROR, "%s %s: %s", c->section, c->key, err);
 	} else if (reconfigure(server) > 0 && c->checked) {
 		choices_restore(path, old);
