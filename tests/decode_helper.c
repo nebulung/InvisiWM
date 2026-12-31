@@ -34,9 +34,15 @@ int main(void) {
 		struct rlimit cpu, core;
 		getrlimit(RLIMIT_CPU, &cpu);
 		getrlimit(RLIMIT_CORE, &core);
+		rlim_t most = core.rlim_max;
+#ifdef __SANITIZE_ADDRESS__
+		/* The sanitizer's own; see set_limits(). It sets 1, which also keeps
+		 * the kernel from piping a dump to a program. */
+		most = core.rlim_cur == 1 ? 0 : core.rlim_cur;
+#endif
 		char err[80];
 		snprintf(err, sizeof(err), "cpu %lu core %lu",
-			(unsigned long)cpu.rlim_cur, (unsigned long)core.rlim_max);
+			(unsigned long)cpu.rlim_cur, (unsigned long)most);
 		answer(0, 0, err);
 	} else if (strcmp(how, "crash") == 0) {
 		signal(SIGSEGV, SIG_DFL);

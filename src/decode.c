@@ -92,10 +92,14 @@ static bool set_limits(pid_t pid, int max_side, int cpu_seconds) {
 	if (!limit(pid, RLIMIT_AS, 3 * picture + DECODE_SPARE_MEMORY)) {
 		return false;
 	}
+	/* No crash dumps. AddressSanitizer sees to that itself as the program
+	 * starts, and stops if the hard limit drops while it does. */
+	if (!limit(pid, RLIMIT_CORE, 0)) {
+		return false;
+	}
 #endif
 	return limit(pid, RLIMIT_FSIZE, picture) &&
-		prlimit(pid, RLIMIT_CPU, &cpu, NULL) == 0 &&
-		limit(pid, RLIMIT_CORE, 0);
+		prlimit(pid, RLIMIT_CPU, &cpu, NULL) == 0;
 }
 
 /* fd, or a copy above the numbers the program gets its files as. */
