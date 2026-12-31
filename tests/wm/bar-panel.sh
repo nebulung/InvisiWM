@@ -40,6 +40,8 @@ ptr to 800,$((y+h/2)) click 3 key c key Up key Up key Return
 check "Position moves the bar to the top" "$(place visiwm-bar)" 0
 check "with the panel under it" "$(($(place visiwm-bar-panel) >= h && $(place visiwm-bar-panel) < 100))" 1
 check "and keeps only that" "$(position)/$(items)" "Top/"; shot top
+ptr key Up key Return  # still open at Position
+check "icons on the window buttons" "$(grep -c 'WindowButtons = "Icons"' "$XDG_CONFIG_HOME/visiwm/bar-choices.conf")" 1; shot icons
 ctl reload >/dev/null; sleep .4
 check "still there after a reload" "$(place visiwm-bar)" 0
 ptr to 800,$((h/2)) click 3 key c key Up key Return key Escape

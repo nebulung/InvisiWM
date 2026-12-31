@@ -933,7 +933,7 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Workspace.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
-	{"Bar.Task", "Picture", "Slice", "Fill", "Padding", "Text", "Width",
+	{"Bar.Task", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize", "Width",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Task.Focused", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -1924,6 +1924,8 @@ static void load_bar(struct loader *ld, struct theme *t) {
 			THEME_MAX_LENGTH);
 		get_ints(ld, "Bar.Task", "Width", &t->bar.task_width, 1, 0,
 			THEME_MAX_LENGTH);
+		get_ints(ld, "Bar.Task", "IconSize", &t->bar.task_icon_size, 1, 0,
+			256);
 	}
 	if (t->bar.task_width < 16) {
 		t->bar.task_width = 16;

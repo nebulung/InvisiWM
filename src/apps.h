@@ -29,6 +29,7 @@ struct app {
 	char *icon;      /* a name in the icon theme or a full path, or NULL */
 	char *path;      /* the folder to start in, or NULL */
 	char *try_exec;  /* a program that must be there, or NULL */
+	char *wm_class;  /* what its windows call themselves, or NULL */
 	bool terminal;
 	enum app_category category;
 };
@@ -59,6 +60,11 @@ void app_argv_free(char **argv);
  * hide it. */
 void apps_load(struct app_list *list);
 void apps_finish(struct app_list *list);
+
+/* The app a window belongs to, by the app_id (or X11 class) the window gives
+ * itself; NULL if none is known by it. */
+const struct app *app_of_window(const struct app_list *list,
+	const char *app_id);
 
 /* Starts the app on its own, no child of ours. One that wants a terminal is
  * run as "terminal -e command". False if it couldn't be started. */

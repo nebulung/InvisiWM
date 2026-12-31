@@ -183,15 +183,18 @@ void app_finish(struct app *app) {
 	free(app->icon);
 	free(app->path);
 	free(app->try_exec);
+	free(app->wm_class);
 	*app = (struct app){0};
 }
 
 enum { NAME, GENERIC, KEYWORDS, EXEC, ICON, PATH, TRY_EXEC, TYPE, TERMINAL,
-	CATEGORIES, HIDDEN, NO_DISPLAY, ONLY_IN, NOT_IN, KEYS };
+	CATEGORIES, HIDDEN, NO_DISPLAY, ONLY_IN, NOT_IN, WM_CLASS,
+	KEYS };
 
 static const char *const key_names[KEYS] = {"Name", "GenericName",
 	"Keywords", "Exec", "Icon", "Path", "TryExec", "Type", "Terminal",
-	"Categories", "Hidden", "NoDisplay", "OnlyShowIn", "NotShowIn"};
+	"Categories", "Hidden", "NoDisplay", "OnlyShowIn", "NotShowIn",
+	"StartupWMClass"};
 
 static bool is(const char *value, const char *word) {
 	return value && strcmp(value, word) == 0;
@@ -300,6 +303,9 @@ bool app_parse(struct app *app, const char *text, size_t size,
 		}
 		if (values[TRY_EXEC] && values[TRY_EXEC][0]) {
 			app->try_exec = take(&values[TRY_EXEC]);
+		}
+		if (values[WM_CLASS] && values[WM_CLASS][0]) {
+			app->wm_class = take(&values[WM_CLASS]);
 		}
 		app->terminal = is(values[TERMINAL], "true");
 		app->category = APP_OTHER;
@@ -683,4 +689,39 @@ void apps_finish(struct app_list *list) {
 	}
 	free(list->apps);
 	*list = (struct app_list){0};
+}
+
+/* How well app fits a window of that name: 0 not at all. */
+static int window_fit(const struct app *app, const char *name) {
+	size_t len = strlen(app->id), end = strlen(".desktop");
+	if (len > end && strcmp(app->id + len - end, ".desktop") == 0) {
+		len -= end;
+	}
+	size_t n = strlen(name);
+	if (n == len && memcmp(app->id, name, n) == 0) {
+		return 4;
+	}
+	if (app->wm_class && strcasecmp(app->wm_class, name) == 0) {
+		return 3;
+	}
+	if (n == len && strncasecmp(app->id, name, n) == 0) {
+		return 2;
+	}
+	/* "nautilus" for org.gnome.Nautilus. */
+	return len > n && app->id[len - n - 1] == '.' &&
+		strncasecmp(app->id + len - n, name, n) == 0;
+}
+
+const struct app *app_of_window(const struct app_list *list,
+		const char *app_id) {
+	const struct app *best = NULL;
+	int fit = 0;
+	for (size_t i = 0; app_id && app_id[0] && i < list->len; i++) {
+		int f = window_fit(&list->apps[i], app_id);
+		if (f > fit) {
+			fit = f;
+			best = &list->apps[i];
+		}
+	}
+	return best;
 }

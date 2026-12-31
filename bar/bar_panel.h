@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The systembar's own settings: a panel listing what is on the bar, to be
- * dragged into order, taken off or put on, and where the bar is. No Wayland here, as in
- * start_menu.h. All lengths are in logical pixels. */
+ * dragged into order, taken off or put on, how the window buttons look and
+ * where the bar is. No Wayland here, as in start_menu.h. All lengths are in logical pixels. */
 #ifndef VISIWM_BAR_PANEL_H
 #define VISIWM_BAR_PANEL_H
 
@@ -36,11 +36,20 @@ bool bar_items_parse(struct bar_items *items, const char *text, char *bad,
 	size_t bad_len);
 void bar_items_print(const struct bar_items *items, char *out, size_t len);
 
+/* What a window's button shows. */
+enum window_buttons {
+	BUTTONS_TEXT, BUTTONS_ICONS, BUTTONS_BOTH,
+	BUTTONS_KINDS,
+};
+/* The names used in bar.conf. */
+extern const char *const window_button_names[BUTTONS_KINDS];
+
 enum panel_kind {
 	PANEL_NONE,
 	PANEL_ITEM,     /* a line of something on the bar; index: into items */
 	PANEL_EARLIER, PANEL_LATER, PANEL_REMOVE, /* the buttons on it */
 	PANEL_ADD,      /* a line of something that can be put on; index: a kind */
+	PANEL_BUTTONS,  /* what the window buttons show */
 	PANEL_POSITION, /* the bar at the top or the bottom */
 	PANEL_DEFAULT,  /* back to bar.conf */
 };
@@ -53,16 +62,17 @@ struct panel_hit {
 struct bar_panel {
 	struct bar_items items;
 	bool top;        /* the bar is at the top of the monitor */
+	enum window_buttons buttons;
 	struct panel_hit hover;
 	int selected;    /* the line the keys act on: items, those to add,
-	                  * the position, then back to bar.conf */
+	                  * the window buttons, the position, then back to bar.conf */
 	int dragged;     /* the item being dragged, or -1 */
 	const struct theme *theme;
 	int width, height, line_h, button_w, title_h, heading_h;
 };
 
 void bar_panel_open(struct bar_panel *p, const struct bar_items *items,
-	bool top);
+	enum window_buttons buttons, bool top);
 /* Measure it. Its height follows from what it holds. */
 void bar_panel_layout(struct bar_panel *p, const struct theme *theme);
 /* After bar_panel_layout. */
@@ -71,7 +81,7 @@ void bar_panel_paint(struct bar_panel *p, cairo_t *cr);
 struct panel_hit bar_panel_hit(const struct bar_panel *p, double x, double y);
 
 /* What came of a press, a move or a key: nothing, something to draw, a
- * change in items or top, or back to what bar.conf says. */
+ * change in items, buttons or top, or back to what bar.conf says. */
 enum panel_result { PANEL_SAME, PANEL_DRAW, PANEL_CHANGED, PANEL_RESET };
 
 enum panel_result bar_panel_press(struct bar_panel *p, double x, double y);

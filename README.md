@@ -159,7 +159,8 @@ Milestone Y (the systembar):
   click opens a menu with the same at hand. The look is the theme's
   `StatusPanel` and `Menu` blocks.
 - Right-click the bar and pick Configure..., or pick Systembar... in the
-  Settings menu, to add, remove and arrange what is on it. That is kept in
+  Settings menu, to add, remove and arrange what is on it, and to show the
+  windows' buttons as text, icons or both. That is kept in
   `~/.config/visiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
 - Everything on the bar and in the start menu has a hover look: the theme's,
   or a light tint where it has none.

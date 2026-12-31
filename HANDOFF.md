@@ -84,6 +84,9 @@ Done and green in CI on `46431b2`:
   `bar-choices.conf`, read after `bar.conf`. New item: `Spacer`.
   Its Position line moves the bar to the top or bottom at once (Dec 31). Only
   what was changed there is written, so the rest still follows `bar.conf`.
+  Its Window buttons line gives them app icons, with or without the title
+  (Dec 31). `app_of_window` in `src/apps.c` finds a window's app by its
+  app_id; an app_id is never used as a path.
 - **Tray and status icons, done Dec 30** (Stitch asked for a tray that needs
   no other tray program, plus the status icons). `bar/tray.c`: the bar owns
   `org.kde.StatusNotifierWatcher` (queued if another has it: it then hosts

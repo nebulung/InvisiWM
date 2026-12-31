@@ -60,12 +60,15 @@
 
 #define MAX_WORKSPACES 64
 #define MAX_HITS 256
+#define ICON_GAP 6  /* between a window's icon and its name */
 
 struct task {
 	struct wl_list link;  /* app.tasks, oldest first */
 	struct zwlr_foreign_toplevel_handle_v1 *handle;
 	char *title, *app_id;
 	bool activated, minimized, has_parent;
+	bool looked;          /* icon is the answer for this app_id */
+	char *icon;           /* its app's, a name or a path; or NULL */
 };
 
 struct hit {
@@ -145,7 +148,8 @@ static struct {
 	char theme_name[256];
 	/* bar.conf */
 	bool top, reserve;
-	bool chose_items, chose_position;  /* set in bar-choices.conf */
+	enum window_buttons buttons;
+	bool chose_items, chose_buttons, chose_position;  /* set in bar-choices.conf */
 	char monitors[1024];
 	char clock[128];
 	char start_action[1024];
@@ -164,6 +168,8 @@ static struct {
 	char clock_action[1024];
 	struct icons *icons;     /* read when the menu first opens */
 	char icon_theme[256];
+	struct app_list installed;  /* to know a window's app by */
+	time_t installed_at;     /* when that was read; 0: not yet */
 	/* The start menu's window, while it is open; or that of the bar's
 	 * settings or the calendar. */
 	struct {
@@ -473,11 +479,12 @@ static bool load_settings(void) {
 			access(user, R_OK) == 0) {
 		conf_add_file(&conf, user, warn, NULL);
 	}
-	app.chose_items = app.chose_position = false;
+	app.chose_items = app.chose_buttons = app.chose_position = false;
 	for (size_t i = before; i < conf.len; i++) {
 		if (strcasecmp(conf.entries[i].section, "Bar") == 0) {
 			const char *key = conf.entries[i].key;
 			app.chose_items |= strcasecmp(key, "Items") == 0;
+			app.chose_buttons |= strcasecmp(key, "WindowButtons") == 0;
 			app.chose_position |= strcasecmp(key, "Position") == 0;
 		}
 	}
@@ -488,6 +495,19 @@ static bool load_settings(void) {
 	if (pos && !app.top && strcasecmp(pos, "Bottom") != 0) {
 		fprintf(stderr, "visiwm-bar: Position: Top or Bottom, not "
 			"\"%s\"\n", pos);
+	}
+	const char *buttons = conf_get(&conf, "Bar", "WindowButtons");
+	app.buttons = BUTTONS_TEXT;
+	int look = 0;
+	while (buttons && look < BUTTONS_KINDS &&
+			strcasecmp(buttons, window_button_names[look]) != 0) {
+		look++;
+	}
+	if (look < BUTTONS_KINDS) {
+		app.buttons = (enum window_buttons)look;
+	} else {
+		fprintf(stderr, "visiwm-bar: WindowButtons: Text, Icons or Both, not "
+			"\"%s\"\n", buttons);
 	}
 	app.reserve = yes(conf_get(&conf, "Bar", "Reserve"), true);
 	copy(app.monitors, sizeof(app.monitors),
@@ -527,6 +547,12 @@ static bool load_settings(void) {
 	tray_forget_icons();
 	icons_destroy(app.icons);
 	app.icons = NULL;
+	apps_finish(&app.installed);
+	app.installed_at = 0;
+	struct task *task;
+	wl_list_for_each(task, &app.tasks, link) {
+		task->looked = false;
+	}
 	char items[256];
 	copy(items, sizeof(items), conf_get(&conf, "Bar", "Items"),
 		"Start Workspaces Tasks Tray Clock");
@@ -608,6 +634,10 @@ static int bar_height(void) {
 	/* Room for icons the theme gives a size. */
 	text = max(text, t->bar.tray_icon_size + t->bar.tray.padding.top +
 		t->bar.tray.padding.bottom - pad);
+	/* Also while the window buttons show only text, so the bar keeps its
+	 * height when that changes. */
+	text = max(text, t->bar.task_icon_size + t->bar.task.padding.top +
+		t->bar.task.padding.bottom - pad);
 	text = max(text, t->bar.status_icon_size + t->bar.status.padding.top +
 		t->bar.status.padding.bottom - pad);
 	return text + pad + t->bar.padding.top + t->bar.padding.bottom;
@@ -743,6 +773,55 @@ static cairo_surface_t *status_surface(enum status_kind kind, int px,
 		tint);
 }
 
+/* Find the icon of a window's app, by the app_id it gives itself. */
+static void look_up_task(struct task *task) {
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	time_t now = ts.tv_sec + 1;  /* never 0 */
+	const struct app *a = app_of_window(&app.installed, task->app_id);
+	/* It may have been installed since; but a window that keeps changing
+	 * its name shouldn't keep the bar reading. */
+	if (!a && (!app.installed_at || now - app.installed_at >= 10)) {
+		apps_finish(&app.installed);
+		apps_load(&app.installed);
+		app.installed_at = now;
+		icons_retry(app.icons);
+		a = app_of_window(&app.installed, task->app_id);
+	}
+	free(task->icon);
+	task->icon = a && a->icon ? strdup(a->icon) : NULL;
+	task->looked = true;
+}
+
+/* A window's icon: its app's; one called what the window calls itself; or
+ * the one for any app. NULL if there is none of them. */
+static cairo_surface_t *task_surface(struct task *task, int px) {
+	if (!task->looked) {
+		look_up_task(task);
+	}
+	cairo_surface_t *s = task->icon ?
+		icons_get(app.icons, task->icon, px) : NULL;
+	/* A window may call itself anything: never a path. */
+	if (!s && task->app_id && task->app_id[0] &&
+			!strchr(task->app_id, '/')) {
+		s = icons_get(app.icons, task->app_id, px);
+		if (!s) {
+			char *lower = g_ascii_strdown(task->app_id, -1);
+			s = icons_get(app.icons, lower, px);
+			g_free(lower);
+		}
+	}
+	bool tint;
+	static const char *const any[] = {"application-x-executable",
+		"application-default-icon", NULL};
+	return s ? s : named_icon(any, NULL, px, &tint);
+}
+
+/* A window's name, for its button. */
+static const char *task_text(const struct task *task) {
+	return task->title && task->title[0] ? task->title : task->app_id;
+}
+
 /* The room a separator before item i takes, or 0: there is one where the
  * tray, with something in it, and the clock meet. */
 static int separator_room(int i) {
@@ -863,8 +942,11 @@ static void layout(struct bar *bar, cairo_t *cr) {
 	}
 	int room = x1 - x0 - fixed - gap * max(nparts - 1, 0);
 	int task_w = tasks && ntasks ? room / ntasks : 0;
-	if (task_w > t->bar.task_width) {
-		task_w = t->bar.task_width;
+	int most = app.buttons != BUTTONS_ICONS ? t->bar.task_width :
+		icon_size(bar, t->bar.task_icon_size, &t->bar.task.padding) +
+		t->bar.task.padding.left + t->bar.task.padding.right;
+	if (task_w > most) {
+		task_w = most;
 	}
 	/* What is left over goes to the spacers. With none it goes after the
 	 * windows, so what follows the Tasks item sits at the right. */
@@ -1057,7 +1139,6 @@ static void present(struct wl_surface *surface, int w, int h, int scale,
 	wl_surface_commit(surface);
 }
 
-/* Draw bar into s, scale pixels to a logical pixel. */
 /* The box of an icon or the clock. A tint over nothing goes snugly around
  * what is in it, w by h in the middle of the bar's height from x, rather
  * than over the whole part with its uneven padding. */
@@ -1077,6 +1158,55 @@ static void draw_behind(cairo_t *cr, const struct bar *bar,
 		(int)w + 2 * around, (int)h);
 }
 
+/* A window's button with its app's icon, and its name beside it if that is
+ * wanted and there is room. */
+static void draw_task(cairo_t *cr, const struct bar *bar,
+		const struct hit *hit, const struct theme_bar_item *look, double y,
+		double h, int scale) {
+	const struct theme *t = app.theme;
+	const char *text = task_text(hit->task);
+	int w = hit->x1 - hit->x0;
+	int room = w - look->padding.left - look->padding.right;
+	int px = icon_size(bar, t->bar.task_icon_size, &look->padding);
+	px = px < room ? px : room;
+	bool icons_only = app.buttons == BUTTONS_ICONS;
+	draw_item(cr, t, look, hit->x0, y, w, h);
+	const struct theme_bar_item plain = {{0}, look->padding, look->text,
+		false};
+	cairo_surface_t *s = px > 0 ? task_surface(hit->task, px * scale) : NULL;
+	if (!s) {
+		char letter[8] = "?";
+		if (icons_only && text && text[0]) {
+			snprintf(letter, sizeof(letter), "%.*s",
+				(int)(g_utf8_next_char(text) - text), text);
+		}
+		draw_part(cr, &plain, t->bar.font, icons_only ? letter : text,
+			icons_only, hit->x0, y, w, h);
+		return;
+	}
+	double x = hit->x0 + look->padding.left +
+		(icons_only ? (room - px) / 2 : 0);
+	double inner = h - look->padding.top - look->padding.bottom;
+	/* As faint as its text is beside that of the other buttons. */
+	double full = t->bar.task.text.a;
+	double alpha = full > 0 && look->text.a < full ? look->text.a / full : 1;
+	if (alpha < 1) {
+		cairo_push_group(cr);
+	}
+	draw_icon(cr, s, x, y + look->padding.top + (inner - px) / 2, px, NULL);
+	if (alpha < 1) {
+		cairo_pop_group_to_source(cr);
+		cairo_paint_with_alpha(cr, alpha);
+	}
+	if (!icons_only) {
+		struct theme_bar_item rest = plain;
+		rest.padding.left = 0;
+		x += px + ICON_GAP;
+		draw_part(cr, &rest, t->bar.font, text, false, x, y, hit->x1 - x, h);
+	}
+}
+
+/* Draw bar into s, scale pixels to a logical pixel. */
 static void paint(void *data, cairo_surface_t *s, int scale) {
 	struct bar *bar = data;
 	const struct theme *t = app.theme;
@@ -1106,8 +1236,11 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 			text = app.workspaces[hit->workspace].name;
 			break;
 		case ITEM_TASKS:
-			text = hit->task->title && hit->task->title[0] ?
-				hit->task->title : hit->task->app_id;
+			if (app.buttons != BUTTONS_TEXT) {
+				draw_task(cr, bar, hit, look, y, h, scale);
+				continue;
+			}
+			text = task_text(hit->task);
 			centre = false;
 			break;
 		case ITEM_CLOCK:
@@ -1609,7 +1742,7 @@ static void start_toggle(struct output *o, enum popup popup, int left) {
 		}
 	}
 	if (popup == POPUP_PANEL) {
-		bar_panel_open(&app.panel, &app.items, app.top);
+		bar_panel_open(&app.panel, &app.items, app.buttons, app.top);
 	} else if (popup == POPUP_CALENDAR) {
 		struct tm now;
 		time_now(&now);
@@ -1718,14 +1851,23 @@ static void panel_done(enum panel_result result) {
 		if (app.panel.top != app.top) {
 			app.top = app.panel.top;
 			app.chose_position = true;
+		} else if (app.panel.buttons != app.buttons) {
+			app.buttons = app.panel.buttons;
+			app.chose_buttons = true;
 		} else {
 			app.items = app.panel.items;
 			app.chose_items = true;
 		}
 		char items[256], text[600], chosen[300] = "", position[40] = "";
+		char buttons[48] = "";
 		bar_items_print(&app.items, items, sizeof(items));
 		if (app.chose_items) {
 			snprintf(chosen, sizeof(chosen), "Bar { Items = \"%s\" }\n", items);
+		}
+		if (app.chose_buttons) {
+			snprintf(buttons, sizeof(buttons),
+				"Bar { WindowButtons = \"%s\" }\n",
+				window_button_names[app.buttons]);
 		}
 		if (app.chose_position) {
 			snprintf(position, sizeof(position), "Bar { Position = \"%s\" }\n",
@@ -1733,7 +1875,7 @@ static void panel_done(enum panel_result result) {
 		}
 		snprintf(text, sizeof(text), "# Chosen in the systembar's own panel, "
 			"and read after bar.conf, so it wins.\n# Delete this file to go "
-			"back to bar.conf.\n%s%s", chosen, position);
+			"back to bar.conf.\n%s%s%s", chosen, buttons, position);
 		config_write("bar-choices.conf", text);
 	} else if (result == PANEL_RESET) {
 		char path[4096];
@@ -1741,7 +1883,7 @@ static void panel_done(enum panel_result result) {
 			unlink(path);
 		}
 		load_settings();
-		bar_panel_open(&app.panel, &app.items, app.top);
+		bar_panel_open(&app.panel, &app.items, app.buttons, app.top);
 	}
 	if (result != PANEL_DRAW) {
 		app.redraw = true;
@@ -2245,7 +2387,9 @@ static void tl_title(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
 
 static void tl_app_id(void *data, struct zwlr_foreign_toplevel_handle_v1 *h,
 		const char *app_id) {
-	set_string(&((struct task *)data)->app_id, app_id);
+	struct task *task = data;
+	set_string(&task->app_id, app_id);
+	task->looked = false;
 }
 
 static void tl_output_enter(void *data,
@@ -2295,6 +2439,7 @@ static void tl_closed(void *data, struct zwlr_foreign_toplevel_handle_v1 *h) {
 	wl_list_remove(&task->link);
 	free(task->title);
 	free(task->app_id);
+	free(task->icon);
 	free(task);
 	app.redraw = true;
 }
@@ -2824,6 +2969,7 @@ static int write_preview(cairo_surface_t *s, const char *file) {
 	cairo_surface_destroy(s);
 	theme_destroy(app.theme);
 	start_menu_finish(&app.menu);
+	apps_finish(&app.installed);
 	icons_destroy(app.icons);
 	if (status != CAIRO_STATUS_SUCCESS) {
 		fprintf(stderr, "visiwm-bar: %s: %s\n", file,
@@ -2875,7 +3021,7 @@ static int preview(const char *file, const char *theme_name, bool start,
 		return write_preview(s, file);
 	}
 	if (panel) {
-		bar_panel_open(&app.panel, &app.items, app.top);
+		bar_panel_open(&app.panel, &app.items, app.buttons, app.top);
 		app.panel.hover = (struct panel_hit){PANEL_LATER, 1};
 		bar_panel_layout(&app.panel, app.theme);
 		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
@@ -2900,7 +3046,6 @@ static int preview(const char *file, const char *theme_name, bool start,
 		cairo_destroy(cr);
 		return write_preview(s, file);
 	}
-	wl_list_init(&app.tasks);
 	app.nworkspaces = 4;
 	for (int i = 0; i < 4; i++) {
 		char name[32];
@@ -2910,9 +3055,12 @@ static int preview(const char *file, const char *theme_name, bool start,
 	}
 	static const char *const titles[] = {"Terminal", "Files - Home",
 		"Notes.txt - Editor"};
+	static const char *const ids[] = {"foot", "org.gnome.Nautilus",
+		"org.gnome.TextEditor"};
 	struct task tasks[3] = {0};
 	for (int i = 0; i < 3; i++) {
 		tasks[i].title = (char *)titles[i];
+		tasks[i].app_id = (char *)ids[i];
 		tasks[i].activated = i == 0;
 		tasks[i].minimized = i == 2;
 		wl_list_insert(app.tasks.prev, &tasks[i].link);
@@ -2980,6 +3128,7 @@ static void glib_done(struct pollfd *fds, int n) {
 
 int main(int argc, char *argv[]) {
 	setlocale(LC_TIME, "");  /* the names of days and months */
+	wl_list_init(&app.tasks);  /* load_settings goes through them */
 	bool calendar = argc > 1 && strcmp(argv[1], "--preview-calendar") == 0;
 	if (argc >= 4 && argc <= 5 && strcmp(argv[1], "--tray-menu") == 0) {
 		return tray_menu_main(argv[2], argv[3], argc == 5 ? atoi(argv[4]) : 0);
@@ -3023,7 +3172,6 @@ int main(int argc, char *argv[]) {
 		return 0;  /* Enabled = "no" */
 	}
 	wl_list_init(&app.outputs);
-	wl_list_init(&app.tasks);
 	app.display = wl_display_connect(NULL);
 	if (!app.display) {
 		fprintf(stderr, "visiwm-bar: can't connect to the Wayland "
@@ -3157,9 +3305,11 @@ int main(int argc, char *argv[]) {
 		zwlr_foreign_toplevel_handle_v1_destroy(task->handle);
 		free(task->title);
 		free(task->app_id);
+		free(task->icon);
 		free(task);
 	}
 	start_menu_finish(&app.menu);
+	apps_finish(&app.installed);
 	icons_destroy(app.icons);
 	free(app.pending);
 	xkb_compose_state_unref(app.compose);

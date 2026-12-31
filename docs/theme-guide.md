@@ -502,7 +502,7 @@ number if the user gave it none.
 | `Bar` | `Height` (0: fit the font), `Reserve` (what windows keep clear of; less than `Height` lets the art rise over the desktop), `Padding`, `Spacing`, `Font`, `Text` | `Popup` |
 | `Bar.Start` | `Label` (default `Menu`; `""` for a picture alone), `Width` (0: fit the label), `Padding`, `Text` | `Menu.Item` |
 | `Bar.Workspace` | `Padding`, `Text` | `Menu.Item` |
-| `Bar.Task`, a window's button | `Width` (the most one takes), `Padding`, `Text` | `Menu.Item` |
+| `Bar.Task`, a window's button | `Width` (the most one takes), `IconSize` (0: 16, or less if the bar is lower), `Padding`, `Text` | `Menu.Item` |
 | `Bar.Clock` | `Font`, `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Tray`, each app's icon | `IconSize` (0: 16, or less if the bar is lower), `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Status`, the network, volume and battery icons | `Icons`, `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
@@ -533,6 +533,13 @@ An app's tray icon is the app's own picture, drawn as it is, unless it is a
 symbolic one, which is drawn in `Text` too. Its menu is a VisiWM menu,
 drawn from the `Menu` blocks.
 
+The user chooses what a window's button shows: its title, its app's icon, or
+both. With only the icon it is as wide as `IconSize` and the `Padding` beside
+it, in place of `Width`, so check that the button's art looks right that
+narrow. The icon is the app's own picture. In a block whose `Text` is more
+see-through than `Bar.Task`'s, such as `Bar.Task.Iconified`, the icon is
+fainter by as much.
+
 Blocks nest as everywhere else: `Bar { Task { Focused { ... } } }`.
 
 ```
@@ -546,7 +553,8 @@ Bar {
 ```
 
 `visiwm-bar --preview bar.png THEME` draws the bar with made-up windows
-into a PNG, to check a theme without logging in.
+into a PNG, to check a theme without logging in. It shows the window buttons
+as `WindowButtons` in your `bar.conf` says.
 
 ### StartMenu
 
@@ -674,13 +682,13 @@ the icons opens are drawn from the `Menu` blocks.
 
 The systembar's settings, opened from Configure... in the bar's right-click menu: a title, a line
 for each thing on the bar with three buttons on it, a heading, and a line for
-each that can be added. Below those, two more lines like them: the bar's
-position, with `Earlier` or `Later` as the mark for the way it would go, and
+each that can be added. Below those, three more lines like them: what the
+window buttons show, with `Later` as its mark; the bar's position, with `Earlier` or `Later` as the mark for the way it would go, and
 Reset.
 
 | Block | Keys besides the look | Left out: drawn as |
 |---|---|---|
-| `BarPanel` | `Width` (300), `Padding`, `Spacing` (before the last two lines), `Font` | `Menu` |
+| `BarPanel` | `Width` (300), `Padding`, `Spacing` (before the last three lines), `Font` | `Menu` |
 | `BarPanel.Title` | `Padding`, `Font`, `Text` | `Menu.Title` |
 | `BarPanel.Heading` | `Padding`, `Text` | no box, `Menu.Separator`'s text |
 | `BarPanel.Item` | `Padding`, `Text` | `Menu.Item` |

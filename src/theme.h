@@ -331,6 +331,7 @@ struct theme {
 		char *start_label;
 		int start_width;          /* 0: fit the label */
 		int task_width;           /* the most one window's button takes */
+		int task_icon_size;       /* its app's icon; 0: fit the bar */
 		struct theme_bar_item start, start_hover;
 		struct theme_bar_item workspace, workspace_current, workspace_hover;
 		struct theme_bar_item workspace_current_hover;

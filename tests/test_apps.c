@@ -193,6 +193,37 @@ static void test_folders(const char *root) {
 	CHECK(list.len == 0 && !list.apps);
 }
 
+static void test_windows(void) {
+	struct app apps[] = {
+		{.id = "org.gnome.Nautilus.desktop"},
+		{.id = "nautilus-other.desktop"},
+		{.id = "google-chrome.desktop", .wm_class = "Google-chrome"},
+		{.id = "Foot.desktop"},
+		{.id = "foot.desktop"},
+		{.id = "web.desktop", .wm_class = "foot"},
+		{.id = "odd"},
+	};
+	struct app_list list = {apps, sizeof(apps) / sizeof(apps[0])};
+	CHECK(app_of_window(&list, "org.gnome.Nautilus") == &apps[0]);
+	CHECK(app_of_window(&list, "nautilus") == &apps[0]);
+	CHECK(app_of_window(&list, "Google-chrome") == &apps[2]);
+	/* The exact name first, whatever else claims it. */
+	CHECK(app_of_window(&list, "foot") == &apps[4]);
+	CHECK(app_of_window(&list, "FOOT") == &apps[5]);
+	CHECK(app_of_window(&list, "odd") == &apps[6]);
+	CHECK(!app_of_window(&list, "gnome.nautilu"));
+	CHECK(!app_of_window(&list, ".desktop"));
+	CHECK(!app_of_window(&list, "") && !app_of_window(&list, NULL));
+	CHECK(!app_of_window(&(struct app_list){0}, "foot"));
+	struct app app;
+	CHECK(parse(&app, HEAD "Name=C\nExec=c\nStartupWMClass=See\n", NULL));
+	CHECK(app.wm_class && strcmp(app.wm_class, "See") == 0);
+	app_finish(&app);
+	CHECK(parse(&app, HEAD "Name=C\nExec=c\nStartupWMClass=\n", NULL));
+	CHECK(!app.wm_class);
+	app_finish(&app);
+}
+
 static void test_start(const char *root) {
 	char exec[4200], out[4096];
 	snprintf(out, sizeof(out), "%s/started", root);
@@ -219,6 +250,7 @@ int main(int argc, char *argv[]) {
 	test_shown();
 	test_locale();
 	test_argv();
+	test_windows();
 	test_folders(root);
 	test_start(root);
 	if (failures) {

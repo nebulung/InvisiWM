@@ -2242,6 +2242,27 @@ def bar_panel(wm):
 
 
 @test()
+def bar_window_buttons(wm):
+    """Icons on the window buttons, for apps known and unknown."""
+    start_bar(wm)
+    before = wait_for("the bar to map", lambda: bar_layer(wm))
+    wm.open("one")
+    for look in ("Icons", "Both", "Text"):
+        write_bar_conf(wm, 'Bar { WindowButtons = "%s" }\n' % look)
+        wm.ctl("reload")
+        wm.open("with " + look)
+        wait_for("the bar with " + look, lambda: bar_layer(wm) == before)
+    write_bar_conf(wm, 'Bar { WindowButtons = "Nonsense" }\n')
+    wm.ctl("reload")
+    def log():
+        with open(os.path.join(wm.dir, "bar.log"), errors="replace") as f:
+            return f.read()
+    wait_for("a word about the nonsense", lambda: "Nonsense" in log())
+    check(len(log().splitlines()) == 1, "and about nothing else: " + log())
+    check(wm.clients[0].proc.poll() is None, "the bar lives through it all")
+
+
+@test()
 def calendar(wm):
     """The calendar opens over the clock, and makes way for the others."""
     def shown(name):

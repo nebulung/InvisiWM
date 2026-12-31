@@ -360,7 +360,9 @@ the settings files, and everything drawn is skinnable, hover included.
    `~/.local/state/visiwm/windows`.
 3. Window buttons on the systembar as icons only, without text labels, as an
    option in the systembar's settings. The buttons show only text today, so
-   they need app icons first.
+   they need app icons first. Done Dec 31: Configure... > Window buttons:
+   Text, Icons, or Icons and text (`WindowButtons` in `bar.conf`; Text by
+   default). Themes size the icon with `Bar.Task`'s `IconSize`.
 4. Pinned shortcuts on the systembar: apps that start with a click.
 5. A robust Alt-Tab. There now: a list of titles in the order last used,
    iconified windows included, on the current workspace. From §13: icons,

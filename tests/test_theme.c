@@ -867,7 +867,7 @@ static void test_bar(void) {
 		"Bar { Height = \"30\"  Spacing = \"2\"  Font = \"Mono 9\"\n"
 		"      Background = \"#101010\"\n"
 		"      Start { Label = \"Go\"  Width = \"40\"  Text = \"#ffffff\" }\n"
-		"      Task { Width = \"150\"  Padding = \"1 1 1 1\"\n"
+		"      Task { Width = \"150\"  IconSize = \"20\"  Padding = \"1 1 1 1\"\n"
 		"             Hover { Background = \"#202020\" } } }\n");
 	struct theme *t = load(tmp);
 	CHECK(warnings == 1); /* no Frame picture */
@@ -893,6 +893,7 @@ static void test_bar(void) {
 	CHECK(t->bar.workspace_current.look.background.g == 1 &&
 		t->bar.workspace_current.text.b == 1 &&
 		t->bar.workspace_current.padding.left == 5);
+	CHECK(t->bar.task_icon_size == 20);
 	CHECK(t->bar.task_width == 150 && t->bar.task.padding.left == 1);
 	CHECK(t->bar.task_focused.padding.left == 1 &&
 		t->bar.task_focused.look.background.g == 1);
