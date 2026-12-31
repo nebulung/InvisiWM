@@ -185,9 +185,12 @@ void terminal_apply(const struct theme *theme, const char *font) {
 	}
 	if (theme && theme->terminal.pad_x >= 0) {
 		/* What is left over beside whole letters is shared out evenly in a
-		 * maximized or fullscreen window, as foot does on its own. */
-		fprintf(f, "pad=%dx%d center-when-maximized-and-fullscreen\n",
-			theme->terminal.pad_x, theme->terminal.pad_y);
+		 * maximized or fullscreen window, as foot does on its own. An older
+		 * foot doesn't know that word and skips the whole line, so the
+		 * plain padding comes first. */
+		int x = theme->terminal.pad_x, y = theme->terminal.pad_y;
+		fprintf(f, "pad=%dx%d\n", x, y);
+		fprintf(f, "pad=%dx%d center-when-maximized-and-fullscreen\n", x, y);
 	}
 	bool any = false;
 	for (int i = 0; theme && i < THEME_TERMINAL_COLORS; i++) {
