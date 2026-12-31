@@ -17,6 +17,9 @@ struct popup;
 struct popup_content {
 	const char *title;          /* NULL: no title line */
 	const char *const *rows;    /* nrows rows of text */
+	/* An icon before each row, any size, or NULL; one may be NULL, which
+	 * leaves its room empty. */
+	cairo_surface_t *const *icons;
 	int nrows;
 	int selected;               /* the row picked out, or -1 */
 	int cells, cols;            /* a grid of cells, cols wide; 0: none */
@@ -28,7 +31,8 @@ void popup_destroy(struct popup *popup);
 
 /* Show content centred in area (layout coordinates), drawn at scale pixels
  * per logical pixel. Text too long for two thirds of area's width is cut
- * short with an ellipsis. */
+ * short with an ellipsis, and a list too tall for area shows the rows round
+ * the one picked out, and how many more there are. */
 void popup_show_centred(struct popup *popup, const struct theme *theme,
 	const struct popup_content *content, double scale,
 	struct wlr_box area);
@@ -41,7 +45,8 @@ bool popup_shown(const struct popup *popup);
 
 /* What the popup shows, for visiwm-ctl and tests, or NULL if hidden.
  * One line per part, fields split by tabs: "title\tTEXT", "row\t*\tTEXT"
- * for the row picked out or "row\t-\tTEXT" for the others, and
+ * for the row picked out or "row\t-\tTEXT" for the others, with "\ticon"
+ * after it if it has one, and
  * "cells\tCOUNT\tCURRENT" counted from 1 (0: none). */
 const char *popup_text(const struct popup *popup);
 

@@ -37,6 +37,8 @@
 #include "gtk_theme.h"
 #include "terminal.h"
 #include "decode.h"
+#include "app_icons.h"
+#include "outline.h"
 #include "server.h"
 #include "shm_allocator.h"
 
@@ -218,6 +220,7 @@ static int reconfigure(struct visiwm_server *server) {
 	server->settings = settings;
 	struct theme *old = server->theme;
 	server->theme = theme;
+	app_icons_clear(server);
 	gtk_theme_apply(settings.gtk_themes ? theme : NULL);
 	terminal_apply(settings.terminal_colours ? theme : NULL);
 	workspaces_configure(server);
@@ -339,7 +342,7 @@ static void handle_ctl(void *data, const char *request,
 		if (!action_list_parse(&list, arg, ACTION_IN_CTL, err, sizeof(err))) {
 			ctl_printf(reply, "error: %s\n", err);
 		} else {
-			run_actions(server, &list, focused_view(server), -1);
+			run_actions(server, &list, cycle_view(server), -1);
 			ctl_printf(reply, "ok\n");
 		}
 		action_list_finish(&list);
@@ -535,6 +538,7 @@ static void stop_listening(struct visiwm_server *server) {
 
 /* Everything main() set up goes, whether or not the backend started. */
 static void shut_down(struct visiwm_server *server) {
+	cycle_drop(server); /* its outline goes before the keyboards do */
 	ctl_destroy(server->ctl);
 	menu_finish_all(server);
 	dialog_finish_all(server);
@@ -555,6 +559,8 @@ static void shut_down(struct visiwm_server *server) {
 	popup_destroy(server->chain_popup);
 	popup_destroy(server->workspace_popup);
 	popup_destroy(server->cycle_popup);
+	outline_destroy(server->cycle_outline);
+	app_icons_clear(server);
 	/* Before the scene takes its nodes. */
 	wallpaper_finish(server);
 	pending_choice_free(server->pending_choice);
@@ -718,6 +724,7 @@ int main(int argc, char *argv[]) {
 	blur_init(&server);
 	server.chain_popup = popup_create(server.overlay_tree);
 	server.workspace_popup = popup_create(server.overlay_tree);
+	server.cycle_outline = outline_create(server.overlay_tree);
 	server.cycle_popup = popup_create(server.overlay_tree);
 	server.drag_tree = wlr_scene_tree_create(&server.scene->tree);
 	lock_init(&server);   /* its tree goes over all the others */

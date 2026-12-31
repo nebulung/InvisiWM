@@ -82,7 +82,9 @@ Milestone six:
   Send a window to one, or take it along. Sticky windows show on all of
   them. Rules can open a window on a workspace, or sticky.
 - A popup with the workspace's name and grid on each switch, and a list of
-  the windows while Alt-Tab is held. Both are drawn by the theme.
+  the windows, with icons, while Alt-Tab is held. Both are drawn by the theme.
+  Alt-Tab outlines the window picked and focuses it when Alt is let go; Esc
+  goes back. It can go through every workspace.
 - Add or remove a workspace while running, and show the desktop.
 - Layer-shell, for panels, docks, wallpapers, notifications and lock
   screens. A panel's exclusive zone is kept free: maximised and new
@@ -234,7 +236,7 @@ Nested, Mod is Ctrl+Alt, because Cinnamon takes Alt+drag and Super:
 | Mod+Shift+E | quit VisiWM |
 | Mod+1 to Mod+4, Mod+Left/Right | go to a workspace |
 | Mod+Shift+1 to Mod+Shift+4 | send the window to a workspace |
-| Alt+Tab or Mod+N | next window, minimised ones included; add Shift to Alt+Tab, or use Mod+P, to go back |
+| Alt+Tab or Mod+N | next window, minimised ones included; add Shift to Alt+Tab, or use Mod+P, to go back. While it is held, the arrow keys move too, Return takes the window and Esc cancels |
 | Mod+left-drag | move a window |
 | Mod+right-drag | resize a window from the nearest corner |
 
@@ -252,7 +254,7 @@ window it finds VisiWM by itself when only one is running.
 
 `ninja -C build install` installs VisiWM, the systembar, `visiwm-ctl`,
 `visiwm-decode` (which reads pictures for VisiWM, and must be there for it to
-show any), the system settings files, the themes and the session files below,
+show any), `visiwm-icon` (which finds the icons Alt-Tab shows), the system settings files, the themes and the session files below,
 under the Meson prefix (`/usr/local` by default).
 
 ## Run it as your desktop

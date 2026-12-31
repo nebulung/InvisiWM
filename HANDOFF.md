@@ -222,6 +222,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/server.h` | The server's state, and the functions the files share |
 | `src/visiwm.c` | Startup, loading and reloading files |
 | `src/ctl.c`, `src/ctl_request.c` | The `visiwm-ctl` control socket, and reading its requests |
+| `src/cycle.c`, `src/outline.c`, `src/app_icons.c` | Alt-Tab: picking, the list and outline, its icons |
 | `src/windows.c` | Focus, stacking, window states, tabs, rules, placement |
 | `src/run.c`, `src/action.c` | Action lists: parsing and running |
 | `src/keyboard.c`, `src/input.c`, `src/pointer.c` | Keys, pointer and seat, pointer constraints |
@@ -234,7 +235,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/remember.c` | Where each app's window was when it closed (`RememberWindows`) |
 | `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
-| `src/decode.c`, `tools/visiwm-decode.c` | Pictures decoded in a helper program |
+| `src/decode.c`, `tools/visiwm-decode.c`, `tools/visiwm-icon.c` | Pictures decoded, and apps' icons found, in helper programs |
 | `src/png.c`, `src/image.c` | Image loading, for the helper and the bar |
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |

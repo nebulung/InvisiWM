@@ -172,6 +172,10 @@ static bool button_toggled(const struct frame *frame,
 	}
 }
 
+static bool looks_focused(const struct frame *frame) {
+	return frame->cycle_look ? frame->cycle_look > 0 : frame->focused;
+}
+
 /* Show each button's picture for its state. */
 void frame_update_buttons(struct frame *frame) {
 	for (int i = 0; i < THEME_BUTTON_KINDS; i++) {
@@ -179,7 +183,7 @@ void frame_update_buttons(struct frame *frame) {
 		if (!fb->node) {
 			continue;
 		}
-		enum theme_button_state state = theme_button_state(frame->focused,
+		enum theme_button_state state = theme_button_state(looks_focused(frame),
 			fb->hover, fb->pressed, button_toggled(frame, i));
 		node_show_buffer(fb->node, fb->states[state], NULL);
 		wlr_scene_buffer_set_dest_size(fb->node,
@@ -217,7 +221,7 @@ static size_t picture_parts(struct part *out, const struct theme_picture *pic,
 }
 
 static int frame_state(const struct frame *frame) {
-	return frame->attention ? 2 : frame->focused ? 0 : 1;
+	return frame->attention ? 2 : looks_focused(frame) ? 0 : 1;
 }
 
 static void redraw(struct frame *frame) {
@@ -258,7 +262,7 @@ static void redraw(struct frame *frame) {
 	fclose(f);
 	if (frame->drawn && width == frame->drawn_width &&
 			height == frame->drawn_height &&
-			frame->focused == frame->drawn_focused &&
+			looks_focused(frame) == frame->drawn_focused &&
 			frame->attention == frame->drawn_attention &&
 			strcmp(key, frame->drawn_title) == 0) {
 		free(key);
@@ -279,7 +283,7 @@ static void redraw(struct frame *frame) {
 	size_t n = 0;
 	const struct theme_picture *pic = &theme->frame;
 	const struct theme_colour *colour = frame->attention ?
-		&theme->title.attention : frame->focused ? &theme->title.focused :
+		&theme->title.attention : looks_focused(frame) ? &theme->title.focused :
 		&theme->title.unfocused;
 	n += picture_parts(parts + n, pic, frame_state(frame),
 		theme->image_scale, 0, 0, width, height);
@@ -357,7 +361,7 @@ static void redraw(struct frame *frame) {
 	frame->drawn = surface;
 	frame->drawn_width = width;
 	frame->drawn_height = height;
-	frame->drawn_focused = frame->focused;
+	frame->drawn_focused = looks_focused(frame);
 	frame->drawn_attention = frame->attention;
 	free(frame->drawn_title);
 	frame->drawn_title = key;
@@ -644,7 +648,7 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx,
 /* Every part of the frame and its window at the rule's Opacity. Run after
  * each commit, so surfaces the app adds later get it too. */
 static void apply_opacity(struct frame *frame) {
-	float opacity = frame->focused ? frame->opacity_focused :
+	float opacity = looks_focused(frame) ? frame->opacity_focused :
 		frame->opacity_unfocused;
 	wlr_scene_node_for_each_buffer(&frame->tree->node, set_buffer_opacity,
 		&opacity);
@@ -699,6 +703,14 @@ void frame_set_focused(struct frame *frame, bool focused) {
 	frame->focused = focused;
 	redraw(frame);
 	apply_opacity(frame);
+}
+
+void frame_set_cycle_look(struct frame *frame, int look) {
+	if (frame->cycle_look != look) {
+		frame->cycle_look = look;
+		redraw(frame);
+		apply_opacity(frame);
+	}
 }
 
 void frame_set_attention(struct frame *frame, bool attention) {

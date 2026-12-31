@@ -28,6 +28,9 @@ enum decode_kind {
  * output, and memory for the pixels as DECODE_PIXELS_FD: ARGB32 as Cairo
  * has it, rows w * 4 bytes apart. */
 #define DECODE_PIXELS_FD 3
+/* visiwm-icon, which finds an app's icon, is the same but for its
+ * arguments, "visiwm-icon PX APP_ID", and has no file. */
+#define DECODE_MAX_ICON 1024
 #define DECODE_MAGIC 0x4c58440au
 
 struct decode_reply {
@@ -43,6 +46,11 @@ struct decode_job;
  * in err, such as "file not found". */
 struct decode_job *decode_start(const char *path, enum decode_kind kind,
 	int max_side, int cpu_seconds, char *err, size_t err_len);
+
+/* Start finding the icon of the app whose windows call themselves app_id, px
+ * pixels square. */
+struct decode_job *decode_start_icon(const char *app_id, int px,
+	int cpu_seconds, char *err, size_t err_len);
 
 /* Readable when there's something for decode_read. */
 int decode_fd(const struct decode_job *job);

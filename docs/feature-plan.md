@@ -370,7 +370,11 @@ the settings files, and everything drawn is skinnable, hover included.
 5. A robust Alt-Tab. There now: a list of titles in the order last used,
    iconified windows included, on the current workspace. From §13: icons,
    Esc to cancel, live updates, optionally all workspaces, an outline of the
-   window picked.
+   window picked. Done Dec 31: a window is only shown and outlined while Alt
+   is held, and focused when it is let go (`src/cycle.c`). Settings > Alt-Tab
+   list, Alt-Tab outline (`CycleOutline`) and Alt-Tab goes through
+   (`CycleWorkspaces`). Themes: `Popup.Item`'s `IconSize`, and `Outline`.
+   Icons are found by `visiwm-icon`, a helper program like `visiwm-decode`.
 6. Browse for a wallpaper anywhere on the disk. There now: the Wallpapers
    menu, which starts only from a few set folders and lists file names.
 7. Systembar placement, as an option in the systembar's settings: top or

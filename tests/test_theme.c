@@ -280,7 +280,7 @@ static void test_popup(void) {
 		"    BorderWidth = \"3\"  Padding = \"1 2 3 4\"\n"
 		"    Picture = \"frame-focused.png\"  Slice = \"10 10 10 10\"\n"
 		"    Fill = \"Tile\"  Wobble = \"1\"  Spacing = \"9\"\n"
-		"    Item { Padding = \"5 5 5 5\" }\n"
+		"    Item { Padding = \"5 5 5 5\"  IconSize = \"32\" }\n"
 		"    Selected { Text = \"#00ff00\"  Picture = \"frame-focused.png\" }\n"
 		"    Cell { Size = \"30 20\"  Gap = \"-1\"  Background = \"#ffffff\" }\n"
 		"    CurrentCell { BorderWidth = \"2\" }\n"
@@ -302,11 +302,24 @@ static void test_popup(void) {
 	CHECK(t->popup.cell_width == 30 && t->popup.cell_height == 20);
 	CHECK(t->popup.cell_gap == 4 && t->popup.cell.background.b == 1);
 	CHECK(t->popup.current_cell.border_width == 2);
+	CHECK(t->popup.icon_size == 32);
+	/* No Outline: the chosen row is a picture, so the text's colour. */
+	CHECK(t->outline.border_width == 3 && t->outline.border_colour.r == 1 &&
+		t->outline.border_colour.g == 0 && t->outline.background.a == 0);
+	theme_destroy(t);
+
+	fresh_copy();
+	write_conf("Popup { Selected { Background = \"#0000ff\" } }\n"
+		"Outline { BorderWidth = \"5\"  Radius = \"8\" }\n");
+	t = load(tmp);
+	CHECK(t->outline.border_width == 5 && t->outline.radius == 8 &&
+		t->outline.border_colour.b == 1 && t->outline.border_colour.r == 0);
 	theme_destroy(t);
 
 	t = theme_builtin();
 	CHECK(t->popup.font && !t->popup.look.picture &&
 		t->popup.look.border_width == 1 && t->popup.cell_width > 0);
+	CHECK(t->popup.icon_size == 24 && t->outline.border_width == 3);
 	theme_destroy(t);
 }
 

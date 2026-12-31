@@ -916,7 +916,7 @@ def menu_settings(wm):
     wm.ctl("menukey", "Escape")
     wm.action("ShowMenu Settings")
     rows = menu_rows(wm)
-    check(rows[0][3] == "Focus" and len(rows) == 14 and
+    check(rows[0][3] == "Focus" and len(rows) == 16 and
         rows[-1][3] == "Systembar..." and not current(1),
         "every setting, none chosen: %s" % rows)
     # Click to focus, by keyboard: into Focus, past "From the settings".

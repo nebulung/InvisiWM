@@ -209,6 +209,7 @@ static void set_builtin_layout(struct theme *t) {
 	t->popup.selected.look.background =
 		(struct theme_colour){0.29, 0.42, 0.62, 1};
 	t->popup.selected.text = (struct theme_colour){1, 1, 1, 1};
+	t->popup.icon_size = 24;
 	t->popup.cell_width = 24;
 	t->popup.cell_height = 16;
 	t->popup.cell_gap = 4;
@@ -333,6 +334,7 @@ static void load_gtk(struct loader *ld);
 static void load_terminal(struct loader *ld);
 static void load_menu_title(struct loader *ld, struct theme *t);
 static void load_bar_panel(struct loader *ld, struct theme *t);
+static void load_outline(struct loader *ld, struct theme *t);
 static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
 static void load_calendar(struct loader *ld, struct theme *t);
@@ -352,6 +354,7 @@ struct theme *theme_builtin(void) {
 	use_builtin_frame(t);
 	set_builtin_wallpaper(t);
 	load_menu_title(NULL, t);
+	load_outline(NULL, t);
 	load_bar(NULL, t);
 	load_start_menu(NULL, t);
 	load_bar_panel(NULL, t);
@@ -372,6 +375,7 @@ void theme_destroy(struct theme *t) {
 	clear_buttons(t);
 	struct theme_look *looks[] = {&t->popup.look, &t->popup.item.look,
 		&t->popup.selected.look, &t->popup.cell, &t->popup.current_cell,
+		&t->outline,
 		&t->menu.look, &t->menu.item.look, &t->menu.selected.look,
 		&t->menu.title.look, &t->menu.title_hover.look,
 		&t->menu.separator.look, &t->menu.heading.look, &t->menu.note.look,
@@ -884,13 +888,15 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 	{"Resize", "Sides", "Outside", "Inside", "Corner"},
 	{"Popup", "Picture", "Slice", "Fill", "Padding", "Font", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth", "Spacing"},
-	{"Popup.Item", "Picture", "Slice", "Fill", "Padding", "Text",
+	{"Popup.Item", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Popup.Selected", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Popup.Cell", "Picture", "Slice", "Fill", "Size", "Gap",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Popup.CurrentCell", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Outline", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Menu", "Picture", "Slice", "Fill", "Padding", "Font", "Arrow", "Mark",
 		"Overlap", "Underline", "IconSize", "Background", "BorderColour", "BorderColor",
@@ -1802,6 +1808,7 @@ static struct theme *load_theme(struct loader *ld_) {
 		THEME_MAX_THICK);
 	get_colour(&ld, "Popup.Item", "Text", &t->popup.item.text);
 	get_look(&ld, "Popup.Item", &t->popup.item.look);
+	get_ints(&ld, "Popup.Item", "IconSize", &t->popup.icon_size, 1, 0, 256);
 	get_colour(&ld, "Popup.Selected", "Text", &t->popup.selected.text);
 	get_look(&ld, "Popup.Selected", &t->popup.selected.look);
 	int size[2];
@@ -1813,6 +1820,7 @@ static struct theme *load_theme(struct loader *ld_) {
 		THEME_MAX_THICK);
 	get_look(&ld, "Popup.Cell", &t->popup.cell);
 	get_look(&ld, "Popup.CurrentCell", &t->popup.current_cell);
+	load_outline(&ld, t);
 	load_menu(&ld);
 	load_dialog(&ld);
 	load_menu_title(&ld, t);
@@ -1900,6 +1908,20 @@ static void load_menu_title(struct loader *ld, struct theme *t) {
 	base.text = t->menu.item.text;
 	base.text.a *= 0.5;
 	get_bar_item(ld, "Menu.Note", false, &base, &t->menu.note);
+}
+
+/* After the popup, whose colours it takes unless the theme says otherwise:
+ * the chosen row's, or if that's a picture or faint, the text's. ld is NULL
+ * for the built-in theme. */
+static void load_outline(struct loader *ld, struct theme *t) {
+	const struct theme_look *row = &t->popup.selected.look;
+	t->outline.border_width = 3;
+	t->outline.border_colour = !row->picture && row->background.a >= 0.5 ?
+		row->background : t->popup.text;
+	t->outline.border_colour.a = 1;
+	if (ld) {
+		get_look(ld, "Outline", &t->outline);
+	}
 }
 
 /* After load_menu. ld is NULL for the built-in theme. */

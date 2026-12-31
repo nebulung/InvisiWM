@@ -368,13 +368,16 @@ static void test_workspaces(void) {
 	load(&s, "", false);
 	CHECK(s.workspaces == 4 && s.workspace_rows == 1 && s.workspace_wrap);
 	CHECK(s.workspace_last_delay == 750 && !s.workspace_names[0]);
-	CHECK(s.workspace_popup_time == 1000 && s.cycle_popup);
+	CHECK(s.workspace_popup_time == 1000 && s.cycle_popup &&
+		s.cycle_outline && !s.cycle_workspaces);
 	settings_finish(&s);
 	load(&s, "Workspaces { Count = \"6\" Rows = \"2\" Wrap = \"no\"\n"
 		"LastDelay = \"0\" Names = \" Web , , Mail \" PopupTime = \"0\" }\n"
-		"General { CyclePopup = \"no\" }", false);
+		"General { CyclePopup = \"no\" CycleOutline = \"no\" "
+		"CycleWorkspaces = \"yes\" }", false);
 	CHECK(nwarn == 0);
-	CHECK(s.workspace_popup_time == 0 && !s.cycle_popup);
+	CHECK(s.workspace_popup_time == 0 && !s.cycle_popup &&
+		!s.cycle_outline && s.cycle_workspaces);
 	CHECK(s.workspaces == 6 && s.workspace_rows == 2 && !s.workspace_wrap);
 	CHECK(s.workspace_last_delay == 0);
 	CHECK(s.workspace_names[0] && strcmp(s.workspace_names[0], "Web") == 0);

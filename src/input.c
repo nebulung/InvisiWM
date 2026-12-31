@@ -767,7 +767,7 @@ int enter_timeout(void *data) {
 	struct visiwm_server *server = data;
 	struct view *view = server->enter_pending;
 	server->enter_pending = NULL;
-	if (view && view->mapped) {
+	if (view && view->mapped && !server->cycle.active) {
 		fire_mouse(server, MOUSE_FRAME, MOUSE_ENTER, keyboard_mods(server), 0,
 			view);
 	}
@@ -777,6 +777,9 @@ int enter_timeout(void *data) {
 /* Enter and Leave, when the pointer moves onto another window or the
  * desktop. */
 static void update_hover(struct visiwm_server *server, struct view *view) {
+	if (server->cycle.active) {
+		return; /* the keys choose: no Enter may focus another */
+	}
 	if (server->hover_known && server->hover_view == view) {
 		return;
 	}
@@ -1304,7 +1307,7 @@ void input_cancel(struct visiwm_server *server) {
 	server->press.active = false;
 	reset_cursor_mode(server);
 	reset_chains(server, 0);
-	cycle_end(server);
+	cycle_cancel(server);
 	popup_hide(server->workspace_popup);
 	menu_close(server);
 	dialog_close(server);

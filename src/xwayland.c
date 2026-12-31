@@ -517,9 +517,7 @@ static void handle_set_title(struct wl_listener *listener, void *data) {
 	}
 	update_shown_title(&xv->view);
 	frame_update(xv->view.frame);
-	if (xv->view.server->cycle.active) {
-		cycle_popup_update(xv->view.server);
-	}
+	cycle_update(xv->view.server);
 }
 
 static void handle_set_decorations(struct wl_listener *listener, void *data) {

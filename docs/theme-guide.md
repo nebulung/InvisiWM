@@ -360,7 +360,9 @@ One section styles every popup VisiWM draws today:
 
 - the keys typed so far in a key chain;
 - the workspace popup, which shows a name above a grid of workspaces;
-- the window list that `NextWindow` (Alt-Tab) shows.
+- the window list that `NextWindow` (Alt-Tab) shows, each with its app's icon.
+  If they don't all fit, lines such as "5 more", in the popup's `Text`, stand
+  above and below.
 
 A popup holds a title line, a list of rows and a grid of cells, `Spacing`
 apart. Each of the three is optional.
@@ -375,10 +377,23 @@ all the texture keys.
 | Block | Keys | Defaults |
 |---|---|---|
 | `Popup` | `Picture Slice Fill Background BorderColour BorderWidth Padding Spacing Font Text` | background `#1f1f1feb`, border `#808080` 1 px, padding `10 6 10 6`, spacing 6, font `Sans 11`, text `#ededed` |
-| `Popup.Item` (a row) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the row, padding `6 3 6 3`, text the same as the popup's |
+| `Popup.Item` (a row) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text IconSize` | nothing drawn behind the row, padding `6 3 6 3`, text the same as the popup's, icons 24 px (0: none), the left padding away from the text |
 | `Popup.Selected` (the chosen row) | `Picture Slice Fill Background BorderColour BorderWidth Text` | background `#4a6b9e`, text `#ffffff` |
 | `Popup.Cell` (one workspace) | `Picture Slice Fill Background BorderColour BorderWidth Size Gap` | size `24 16`, gap 4, background `#404040`, border `#808080` 1 px |
 | `Popup.CurrentCell` (the workspace shown) | `Picture Slice Fill Background BorderColour BorderWidth` | background `#4a6b9e`, border `#d9d9d9` 1 px |
+
+### Outline — round the window Alt-Tab has picked
+
+Drawn over the window's edges, inside them, while Alt is held. It takes the
+same keys as the boxes above: `Picture Slice Fill Background BorderColour
+BorderWidth` and the texture keys, such as `Radius`. Only the edges are drawn:
+as far in as `Slice` for a picture, or else the border, the bevel and the
+corners.
+
+Left out, it's a 3 px border in the colour of the chosen row
+(`Popup.Selected`'s `Background`), or in the popup's `Text` colour if that row
+is a picture or see-through. `BorderWidth = "0"` draws none, and so does
+`CycleOutline = "no"` in the settings.
 
 ### Menu — the root menu, the window menu and the rest
 

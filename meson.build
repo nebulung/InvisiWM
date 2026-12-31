@@ -150,8 +150,11 @@ theme_lib = static_library('theme', ['src/theme.c', 'src/png.c', 'src/image.c'],
   dependencies: [cairo, m, jpeg], link_with: conf_lib)
 # Pictures read by a separate program, visiwm-decode (src/decode.h).
 installed_decode = get_option('prefix') / get_option('libexecdir') / 'visiwm-decode'
+# Finds windows' icons for Alt-Tab, the same way.
+installed_icon = get_option('prefix') / get_option('libexecdir') / 'visiwm-icon'
 decode_lib = static_library('decode', 'src/decode.c',
-  c_args: '-DVISIWM_INSTALLED_DECODE="@0@"'.format(installed_decode),
+  c_args: ['-DVISIWM_INSTALLED_DECODE="@0@"'.format(installed_decode),
+    '-DVISIWM_INSTALLED_ICON="@0@"'.format(installed_icon)],
   dependencies: cairo, link_with: theme_lib)
 visiwm_decode = executable('visiwm-decode', 'tools/visiwm-decode.c',
   dependencies: cairo, link_with: theme_lib, install: true,
@@ -169,6 +172,10 @@ icons_lib = static_library('icons', 'bar/icons.c',
   link_with: theme_lib)
 # The installed apps, for the systembar's start menu.
 apps_lib = static_library('apps', 'src/apps.c')
+visiwm_icon = executable('visiwm-icon', 'tools/visiwm-icon.c',
+  include_directories: include_directories('src'), dependencies: cairo,
+  link_with: [icons_lib, apps_lib], install: true,
+  install_dir: get_option('libexecdir'))
 action_lib = static_library('action', 'src/action.c')
 ctl_request_lib = static_library('ctl_request', 'src/ctl_request.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
@@ -178,7 +185,7 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
   dependencies: [xkbcommon, cairo], link_with: [conf_lib, action_lib])
 
 visiwm = executable('visiwm',
-  ['src/visiwm.c', 'src/windows.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
+  ['src/visiwm.c', 'src/windows.c', 'src/cycle.c', 'src/outline.c', 'src/app_icons.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/shadow.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
    'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', 'src/terminal.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header, glass_header, glass_code],
@@ -276,7 +283,8 @@ test_decode_helper = executable('test_decode_helper',
   'tests/decode_helper.c', dependencies: cairo)
 test('decode', executable('test_decode', 'tests/test_decode.c',
     dependencies: cairo, link_with: decode_lib),
-  args: [meson.current_build_dir(), test_decode_helper, visiwm_decode])
+  args: [meson.current_build_dir(), test_decode_helper, visiwm_decode,
+    visiwm_icon])
 
 test('blur', executable('test_blur', ['tests/test_blur.c', 'src/blur_math.c'],
   dependencies: pixman))
@@ -358,7 +366,7 @@ foreach name : run_command(python3, test_wm, '--list',
     check: true).stdout().split()
   test('wm ' + name, python3,
     args: [test_wm, meson.current_build_dir(), name],
-    depends: [visiwm, visiwm_decode, visiwm_ctl, visiwm_bar, test_client, test_xclient],
+    depends: [visiwm, visiwm_decode, visiwm_icon, visiwm_ctl, visiwm_bar, test_client, test_xclient],
     suite: 'wm')
 endforeach
 

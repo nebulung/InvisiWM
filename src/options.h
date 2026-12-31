@@ -52,6 +52,11 @@ static const struct visi_option options[] = {
 		{"_Yes", "yes"}, {"_No", "no"}}},
 	{"CyclePopup", "_Alt-Tab list", "General", "CyclePopup", {
 		{"_Shown", "yes"}, {"_Hidden", "no"}}},
+	{"CycleOutline", "Alt-Tab o_utline", "General", "CycleOutline", {
+		{"_Shown", "yes"}, {"_Hidden", "no"}}},
+	{"CycleWorkspaces", "Alt-_Tab goes through", "General",
+		"CycleWorkspaces", {
+		{"_This workspace", "no"}, {"_All workspaces", "yes"}}},
 	{"Blur", "_Blur behind glass", "General", "Blur", {
 		{"_On", "yes"}, {"O_ff", "no"}}},
 	{"LiveBlur", "_Live blur", "General", "LiveBlur", {

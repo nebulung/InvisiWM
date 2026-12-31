@@ -231,6 +231,8 @@ struct visiwm_server {
 	/* MonitorHook runs a moment after the monitors stop changing. */
 	struct wl_event_source *monitor_hook_timer;
 	struct popup *cycle_popup;
+	struct outline *cycle_outline;    /* round the one picked */
+	struct app_icons *app_icons;      /* app_icons.h; NULL: none yet */
 	uint32_t used_keys[16];
 	size_t nused_keys;
 	/* A modifier key bound on its own, such as Super_L, runs on release
@@ -263,10 +265,16 @@ struct visiwm_server {
 	int scroll_acc; /* wheel steps in 120ths, for Up and Down */
 
 	/* NextWindow and PreviousWindow, until the modifiers held at the
-	 * first press are let go. stepping: focus_view is called by them. */
+	 * first press are let go: see cycle.c. */
 	struct {
-		bool active, stepping;
+		bool active;
+		bool had_focus;        /* a window had it at the start */
+		bool cleared;          /* the keyboard was taken from it */
+		int paused;            /* cycle_pause's depth */
 		uint32_t mods;
+		struct frame *picked;  /* NULL: no windows */
+		struct frame *shown;   /* picked, while it is shown on top */
+		int index;             /* picked's place in the list */
 	} cycle;
 
 	/* Workspaces, shared by every monitor. */
@@ -359,9 +367,25 @@ void view_set_fullscreen(struct view *view, bool fullscreen);
 void view_set_shaded(struct view *view, bool shaded);
 void focus_fallback(struct visiwm_server *server);
 void view_iconify(struct view *view);
+void restack_fullscreen(struct visiwm_server *server);
+
+/* cycle.c: Alt-Tab. cycle_end keeps the window picked, cycle_cancel goes
+ * back to the one before, and cycle_drop does too but leaves the keyboard
+ * for the caller to give out. All do nothing if no cycle runs. */
 void cycle_end(struct visiwm_server *server);
+void cycle_cancel(struct visiwm_server *server);
+void cycle_drop(struct visiwm_server *server);
 struct view *cycle_step(struct visiwm_server *server, int step);
-void cycle_popup_update(struct visiwm_server *server);
+bool cycle_key(struct visiwm_server *server, xkb_keysym_t sym);
+/* Bring the list and the outline up to date. */
+void cycle_update(struct visiwm_server *server);
+/* Round anything that adds, takes or hides windows. */
+void cycle_pause(struct visiwm_server *server);
+void cycle_resume(struct visiwm_server *server);
+void cycle_frame_gone(struct visiwm_server *server, struct frame *f);
+/* The window actions are for: the one picked, else the focused one. */
+struct view *cycle_view(struct visiwm_server *server);
+
 struct frame *new_frame(struct visiwm_server *server,
 		enum frame_layer layer, struct view *view, const struct theme *theme);
 void destroy_frame(struct visiwm_server *server, struct frame *f);

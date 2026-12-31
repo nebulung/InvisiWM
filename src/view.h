@@ -60,8 +60,6 @@ struct view {
 	struct visiwm_server *server;
 	unsigned int id;                   /* for visiwm-ctl; never reused */
 	struct wl_list link;               /* server->views, front first */
-	int cycle_order;                   /* its place in the focus order when
-	                                    * NextWindow started, from 0 */
 	struct frame *frame;               /* holds this view */
 	struct wl_list tab_link;           /* frame->views, in tab order */
 	struct wlr_scene_tree *content;    /* the app's own surfaces */

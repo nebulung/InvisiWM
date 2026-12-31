@@ -504,9 +504,7 @@ static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 	struct xdg_view *xv = wl_container_of(listener, xv, set_title);
 	update_shown_title(&xv->view);
 	frame_update(xv->view.frame);
-	if (xv->view.server->cycle.active) {
-		cycle_popup_update(xv->view.server);
-	}
+	cycle_update(xv->view.server);
 }
 
 /* An app's popup, such as a menu, and its listeners. */

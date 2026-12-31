@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The mouse of the X server on $DISPLAY, for the nested scripts.
 
-Usage: xpointer.py COMMAND...   to X,Y   down N   up N   click N   key NAME
+Usage: xpointer.py COMMAND...   to X,Y   down N   up N   click N
+                    key NAME   keydown NAME   keyup NAME
+                    focus top
+focus: keys go to the top window, wherever the pointer is. NAME may be a chord: shift+Tab.
 """
 import sys
 import time
@@ -21,10 +24,18 @@ while args:
                 (y - old.root_y) * i // 8)
             d.sync()
             time.sleep(0.01)
-    elif what == "key":
-        code = d.keysym_to_keycode(XK.string_to_keysym(arg))
-        xtest.fake_input(d, X.KeyPress, code)
-        xtest.fake_input(d, X.KeyRelease, code)
+    elif what == "focus":
+        d.screen().root.query_tree().children[-1].set_input_focus(
+            X.RevertToPointerRoot, X.CurrentTime)
+    elif what in ("key", "keydown", "keyup"):
+        codes = [d.keysym_to_keycode(XK.string_to_keysym(name))
+            for name in arg.split("+")]
+        if what != "keyup":
+            for code in codes:
+                xtest.fake_input(d, X.KeyPress, code)
+        if what != "keydown":
+            for code in reversed(codes):
+                xtest.fake_input(d, X.KeyRelease, code)
     else:
         if what in ("down", "click"):
             xtest.fake_input(d, X.ButtonPress, int(arg))

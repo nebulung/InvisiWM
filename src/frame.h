@@ -90,9 +90,9 @@ struct frame {
 	                                   * or fullscreen, layout coordinates */
 	double scale;                     /* pixels per logical pixel to draw at */
 	/* While NextWindow is walking the windows: its place in the stacking,
-	 * from 1 at the bottom, and whether it was iconified at the start. */
-	int cycle_z;
-	bool cycle_iconified;
+	 * from 1 at the bottom, and whether it is drawn as if focused (1),
+	 * as if not (-1) or as it is (0). */
+	int cycle_z, cycle_look;
 
 	/* What the picture was last drawn for, to redraw only on change. */
 	int drawn_width, drawn_height;
@@ -140,6 +140,7 @@ struct view *frame_view_rel(const struct frame *frame, struct view *view,
  * after either changes. */
 void frame_update_decorated(struct frame *frame);
 void frame_set_focused(struct frame *frame, bool focused);
+void frame_set_cycle_look(struct frame *frame, int look);
 /* Show the theme's Attention look, for a window that wants attention. */
 void frame_set_attention(struct frame *frame, bool attention);
 void frame_set_scale(struct frame *frame, double scale);

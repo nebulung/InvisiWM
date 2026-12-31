@@ -248,7 +248,7 @@ static void use_key(struct visiwm_server *server, int k) {
 		return;
 	}
 	reset_chains(server, 0);
-	run_actions(server, &s->keys[k].actions, focused_view(server), -1);
+	run_actions(server, &s->keys[k].actions, cycle_view(server), -1);
 }
 
 /* A key was pressed. Returns true if VisiWM used it. */
@@ -296,10 +296,14 @@ static bool handle_key_press(struct visiwm_keyboard *keyboard,
 		}
 		return true;
 	}
+	if (server->cycle.active && cycle_key(server, xkb_state_key_get_one_sym(
+			keyboard->wlr_keyboard->xkb_state, keycode))) {
+		return true;
+	}
 	if (grab_key(keyboard, keycode)) {
 		return true;
 	}
-	if (server->chain < 0 && shortcuts_inhibited(server)) {
+	if (server->chain < 0 && !server->cycle.active && shortcuts_inhibited(server)) {
 		return false;
 	}
 	if (server->chain >= 0) {

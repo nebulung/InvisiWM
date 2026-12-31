@@ -260,9 +260,13 @@ struct theme {
 		int spacing;
 		struct theme_box item_padding;  /* room around each row's text */
 		struct theme_item item, selected;
+		int icon_size;                  /* a window's icon; 0: none */
 		int cell_width, cell_height, cell_gap;
 		struct theme_look cell, current_cell;
 	} popup;
+
+	/* Round the window NextWindow has picked; only its edges show. */
+	struct theme_look outline;
 
 	/* Menus. A theme with no Menu, Menu.Item or Menu.Selected block draws
 	 * that part as its Popup, Popup.Item or Popup.Selected. */

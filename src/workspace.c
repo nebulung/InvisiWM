@@ -20,7 +20,8 @@ bool frame_on_screen(struct visiwm_server *server, const struct frame *f) {
 
 void frame_update_shown(struct visiwm_server *server, struct frame *f) {
 	foreign_sync(server);
-	bool shown = frame_on_screen(server, f) && f->view && f->view->mapped;
+	bool shown = (frame_on_screen(server, f) || server->cycle.shown == f) &&
+		f->view && f->view->mapped;
 	if (!shown) {
 		forget_buttons(server, f);
 	}
@@ -128,7 +129,7 @@ void workspace_switch(struct visiwm_server *server, int ws, bool refocus) {
 	if (ws < 0 || ws >= server->workspace_count || ws == server->workspace) {
 		return;
 	}
-	cycle_end(server);
+	cycle_cancel(server);
 	server->showing_desktop = false;
 	/* A window being dragged comes along; other grabs end. */
 	struct view *grabbed = server->grabbed_view;
@@ -270,7 +271,7 @@ void workspace_add(struct visiwm_server *server, bool current) {
 		wlr_log(WLR_INFO, "AddDesktop: there are %d workspaces already", n);
 		return;
 	}
-	cycle_end(server);
+	cycle_cancel(server);
 	int at = current ? server->workspace : n;
 	struct frame *f;
 	wl_list_for_each(f, &server->frames, link) {
@@ -294,7 +295,7 @@ void workspace_remove(struct visiwm_server *server, bool current) {
 	if (n <= 1) {
 		return;
 	}
-	cycle_end(server);
+	cycle_cancel(server);
 	int at = current ? server->workspace : n - 1;
 	struct frame *f;
 	wl_list_for_each(f, &server->frames, link) {
@@ -319,7 +320,7 @@ void show_desktop(struct visiwm_server *server, bool on) {
 	if (server->showing_desktop == on) {
 		return;
 	}
-	cycle_end(server);
+	cycle_cancel(server);
 	server->showing_desktop = on;
 	if (on) {
 		update_all_shown(server);

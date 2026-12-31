@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Tests for decode.c: whatever the helper program does, the caller gets a
  * picture or a reason, in time. Takes a folder to write in, a helper that
- * misbehaves (decode_helper.c) and the real one. */
+ * misbehaves (decode_helper.c) and the real ones. */
 #define _GNU_SOURCE
 #include <errno.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include "../src/decode.h"
@@ -105,9 +107,70 @@ static void test_real_helper(const char *program) {
 	CHECK(strcmp(err, "file not found") == 0);
 }
 
+static cairo_surface_t *icon(const char *app_id, int px) {
+	char err[256] = "";
+	struct decode_job *job = decode_start_icon(app_id, px, 5, err,
+		sizeof(err));
+	CHECK(job);
+	if (!job) {
+		return NULL;
+	}
+	struct pollfd p = { .fd = decode_fd(job), .events = POLLIN };
+	while (!decode_read(job) && poll(&p, 1, 10000) > 0) {
+	}
+	cairo_surface_t *s = decode_finish(job, err, sizeof(err));
+	CHECK(!s == !!err[0]);
+	return s;
+}
+
+/* An installed app's icon, by what its windows call themselves. */
+static void test_icon_helper(const char *dir, const char *helper) {
+	char data[4200], apps[4300], file[4400];
+	snprintf(data, sizeof(data), "%s/test-icon-%d", dir, getpid());
+	snprintf(apps, sizeof(apps), "%s/applications", data);
+	snprintf(file, sizeof(file), "%s/org.test.App.desktop", apps);
+	mkdir(data, 0700);
+	mkdir(apps, 0700);
+	FILE *f = fopen(file, "w");
+	CHECK(f);
+	if (!f) {
+		return;
+	}
+	fprintf(f, "[Desktop Entry]\nType=Application\nName=App\nExec=true\n"
+		"Icon=%s\n", png);
+	fclose(f);
+	setenv("VISIWM_ICON", helper, 1);
+	setenv("HOME", data, 1);
+	setenv("XDG_DATA_HOME", data, 1);
+	setenv("XDG_DATA_DIRS", "/nowhere", 1);
+	unsetenv("XDG_CONFIG_HOME");
+	cairo_surface_t *s = icon("org.test.App", 40);
+	CHECK(s && cairo_image_surface_get_width(s) == 40 &&
+		cairo_image_surface_get_height(s) == 40);
+	if (s) {
+		const unsigned char *row = cairo_image_surface_get_data(s) +
+			16 * cairo_image_surface_get_stride(s);
+		CHECK(((const unsigned *)(const void *)row)[5] == 0xffff0000);
+		cairo_surface_destroy(s);
+	}
+	/* A window can't name a file to read, nor pass an option. */
+	const char *const none[] = {"", png, "../org.test.App", "--help"};
+	for (size_t i = 0; i < sizeof(none) / sizeof(none[0]); i++) {
+		CHECK(!(s = icon(none[i], 40)));
+	}
+	setenv("VISIWM_ICON", "/nowhere/visiwm-icon", 1);
+	char err[256] = "";
+	CHECK(!decode_start_icon("org.test.App", 40, 5, err, sizeof(err)) &&
+		strstr(err, "can't run visiwm-icon"));
+	unlink(file);
+	rmdir(apps);
+	rmdir(data);
+}
+
 int main(int argc, char *argv[]) {
-	if (argc != 4) {
-		fprintf(stderr, "Usage: %s DIR BAD_HELPER HELPER\n", argv[0]);
+	if (argc != 5) {
+		fprintf(stderr, "Usage: %s DIR BAD_HELPER HELPER ICON_HELPER\n",
+			argv[0]);
 		return 2;
 	}
 	snprintf(png, sizeof(png), "%s/test-decode-%d.png", argv[1], getpid());
@@ -130,6 +193,7 @@ int main(int argc, char *argv[]) {
 	setenv("VISIWM_DECODE", argv[2], 1);
 	test_bad_helper();
 	test_real_helper(argv[3]);
+	test_icon_helper(argv[1], argv[4]);
 	unlink(png);
 	unlink(text);
 	if (failures) {

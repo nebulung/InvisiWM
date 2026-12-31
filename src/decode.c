@@ -36,6 +36,7 @@ struct decode_job {
 	int fd;          /* its answer */
 	int pixels;      /* the memory it writes to */
 	int max_side;
+	const char *program;
 	struct decode_reply reply;
 	size_t got;
 	bool done;
@@ -47,10 +48,11 @@ int64_t decode_now(void) {
 	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
-/* Where the program is: VISIWM_DECODE, for tests; or next to this one, as
- * in the build folder; or where it's installed. */
-static const char *program(char *buf, size_t size) {
-	const char *env = getenv("VISIWM_DECODE");
+/* Where a program is: what the variable env says, for tests; or next to this
+ * one, as in the build folder; or where it's installed. */
+static const char *program(const char *name, const char *var,
+		const char *installed, char *buf, size_t size) {
+	const char *env = getenv(var);
 	if (env && env[0]) {
 		return env;
 	}
@@ -61,13 +63,13 @@ static const char *program(char *buf, size_t size) {
 		char *slash = strrchr(self, '/');
 		if (slash) {
 			*slash = '\0';
-			int len = snprintf(buf, size, "%s/visiwm-decode", self);
+			int len = snprintf(buf, size, "%s/%s", self, name);
 			if (len > 0 && (size_t)len < size && access(buf, X_OK) == 0) {
 				return buf;
 			}
 		}
 	}
-	return VISIWM_INSTALLED_DECODE;
+	return installed;
 }
 
 static bool limit(pid_t pid, int what, rlim_t most) {
@@ -102,13 +104,14 @@ static int out_of_the_way(int fd) {
 	return up;
 }
 
-static int run(pid_t *pid, enum decode_kind kind, int max_side, int file,
-		int answer, int pixels) {
-	char buf[4200], side[16];
-	const char *path = program(buf, sizeof(buf));
-	snprintf(side, sizeof(side), "%d", max_side);
-	char *argv[] = {"visiwm-decode", kind == DECODE_PNG ? "png" : "any",
-		side, NULL};
+static int run(pid_t *pid, char *const argv[], int file, int answer,
+		int pixels) {
+	char buf[4200];
+	const char *path = strcmp(argv[0], "visiwm-icon") == 0 ?
+		program(argv[0], "VISIWM_ICON", VISIWM_INSTALLED_ICON, buf,
+			sizeof(buf)) :
+		program(argv[0], "VISIWM_DECODE", VISIWM_INSTALLED_DECODE, buf,
+			sizeof(buf));
 	posix_spawn_file_actions_t files;
 	posix_spawnattr_t attr;
 	int e = posix_spawn_file_actions_init(&files);
@@ -148,12 +151,9 @@ static int reap(pid_t pid) {
 	return status;
 }
 
-struct decode_job *decode_start(const char *path, enum decode_kind kind,
-		int max_side, int cpu_seconds, char *err, size_t err_len) {
-	int file = picture_open(path, err, err_len);
-	if (file < 0) {
-		return NULL;
-	}
+/* Run argv with file as its input; file is closed. */
+static struct decode_job *start(char *const argv[], int file, int max_side,
+		int cpu_seconds, char *err, size_t err_len) {
 	struct decode_job *job = calloc(1, sizeof(*job));
 	int answer[2] = {-1, -1};
 	int pixels = -1;
@@ -168,7 +168,7 @@ struct decode_job *decode_start(const char *path, enum decode_kind kind,
 			fcntl(answer[0], F_SETFL, O_NONBLOCK) != 0) {
 		goto failed;
 	}
-	errno = run(&job->pid, kind, max_side, file, answer[1], pixels);
+	errno = run(&job->pid, argv, file, answer[1], pixels);
 	if (errno) {
 		goto failed;
 	}
@@ -183,10 +183,12 @@ struct decode_job *decode_start(const char *path, enum decode_kind kind,
 	job->fd = answer[0];
 	job->pixels = pixels;
 	job->max_side = max_side;
+	job->program = strcmp(argv[0], "visiwm-icon") == 0 ? "visiwm-icon" :
+		"visiwm-decode";
 	return job;
 
 failed:
-	snprintf(err, err_len, "can't run visiwm-decode: %s", strerror(errno));
+	snprintf(err, err_len, "can't run %s: %s", argv[0], strerror(errno));
 	int fds[] = {file, answer[0], answer[1], pixels};
 	for (size_t i = 0; i < sizeof(fds) / sizeof(fds[0]); i++) {
 		if (fds[i] >= 0) {
@@ -195,6 +197,28 @@ failed:
 	}
 	free(job);
 	return NULL;
+}
+
+struct decode_job *decode_start(const char *path, enum decode_kind kind,
+		int max_side, int cpu_seconds, char *err, size_t err_len) {
+	int file = picture_open(path, err, err_len);
+	if (file < 0) {
+		return NULL;
+	}
+	char side[16];
+	snprintf(side, sizeof(side), "%d", max_side);
+	char *argv[] = {"visiwm-decode", kind == DECODE_PNG ? "png" : "any",
+		side, NULL};
+	return start(argv, file, max_side, cpu_seconds, err, err_len);
+}
+
+struct decode_job *decode_start_icon(const char *app_id, int px,
+		int cpu_seconds, char *err, size_t err_len) {
+	char side[16];
+	snprintf(side, sizeof(side), "%d", px);
+	char *argv[] = {"visiwm-icon", side, (char *)app_id, NULL};
+	return start(argv, open("/dev/null", O_RDONLY | O_CLOEXEC), px,
+		cpu_seconds, err, err_len);
 }
 
 int decode_fd(const struct decode_job *job) {
@@ -278,13 +302,13 @@ cairo_surface_t *decode_finish(struct decode_job *job, char *err,
 		if (sig == SIGXCPU) {
 			snprintf(err, err_len, "decoding it took too long");
 		} else if (sig && sig != SIGKILL) {
-			snprintf(err, err_len, "it crashed visiwm-decode (%s)",
-				strsignal(sig));
+			snprintf(err, err_len, "it crashed %s (%s)",
+				job->program, strsignal(sig));
 		} else {
-			snprintf(err, err_len, "visiwm-decode gave no answer");
+			snprintf(err, err_len, "%s gave no answer", job->program);
 		}
 	} else if (r->magic != DECODE_MAGIC) {
-		snprintf(err, err_len, "visiwm-decode gave a wrong answer");
+		snprintf(err, err_len, "%s gave a wrong answer", job->program);
 	} else if (r->w == 0 && r->h == 0) {
 		/* Into the log and no further, but kept to one line of text. */
 		r->err[sizeof(r->err) - 1] = '\0';
@@ -296,7 +320,7 @@ cairo_surface_t *decode_finish(struct decode_job *job, char *err,
 		snprintf(err, err_len, "%s", r->err);
 	} else if (r->w < 1 || r->h < 1 || r->w > job->max_side ||
 			r->h > job->max_side || !(s = take_pixels(job))) {
-		snprintf(err, err_len, "visiwm-decode gave a wrong answer");
+		snprintf(err, err_len, "%s gave a wrong answer", job->program);
 	}
 	close(job->fd);
 	close(job->pixels);

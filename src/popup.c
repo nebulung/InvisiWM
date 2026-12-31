@@ -65,17 +65,54 @@ static void draw_text(cairo_t *cr, const struct theme *theme,
 	g_object_unref(layout);
 }
 
+/* What a row's icon and the gap after it take. */
+static int icon_room(const struct theme *theme,
+		const struct popup_content *c) {
+	return c->icons ? theme->popup.icon_size +
+		theme->popup.item_padding.left : 0;
+}
+
+static void more_text(char *buf, size_t size, int n) {
+	snprintf(buf, size, "%d more", n);
+}
+
+/* How many rows there are past an end of those shown, if any. */
+static void draw_more(cairo_t *cr, const struct theme *theme, int n,
+		double x, double y, int width) {
+	if (n > 0) {
+		char more[32];
+		more_text(more, sizeof(more), n);
+		draw_text(cr, theme, more, width, &theme->popup.text, x, y, width,
+			true);
+	}
+}
+
+static void draw_icon(cairo_t *cr, cairo_surface_t *s, double x, double y,
+		int size) {
+	cairo_save(cr);
+	cairo_translate(cr, x, y);
+	cairo_scale(cr, (double)size / cairo_image_surface_get_width(s),
+		(double)size / cairo_image_surface_get_height(s));
+	cairo_set_source_surface(cr, s, 0, 0);
+	cairo_paint(cr);
+	cairo_restore(cr);
+}
+
 /* The sizes of each part, worked out before drawing. */
 struct measure {
 	int width, height;          /* the whole box */
 	int title_h, row_h;
+	int first, shown;           /* the rows there is room for */
+	int more_h;                 /* a line for the others, over and under */
 	int grid_rows, grid_w, grid_h;
 };
 
 static void measure(cairo_t *cr, const struct theme *theme,
-		const struct popup_content *c, int max, struct measure *m) {
+		const struct popup_content *c, int max, int max_h,
+		struct measure *m) {
 	const struct theme_box *pad = &theme->popup.padding;
 	const struct theme_box *ipad = &theme->popup.item_padding;
+	int icon = icon_room(theme, c);
 	int inner_w = 0, inner_h = 0, parts = 0, w, h;
 	*m = (struct measure){0};
 	if (c->title) {
@@ -85,18 +122,35 @@ static void measure(cairo_t *cr, const struct theme *theme,
 		parts++;
 	}
 	if (c->nrows > 0) {
-		int row_max = max > 0 ? max - ipad->left - ipad->right : -1;
-		if (row_max == 0) {
+		int row_max = max > 0 ? max - ipad->left - ipad->right - icon : -1;
+		if (max > 0 && row_max < 1) {
 			row_max = 1;
 		}
 		for (int i = 0; i < c->nrows; i++) {
 			text_size(cr, theme, c->rows[i], row_max, &w, &h);
-			w += ipad->left + ipad->right;
+			w += ipad->left + ipad->right + icon;
+			h = icon && theme->popup.icon_size > h ?
+				theme->popup.icon_size : h;
 			inner_w = w > inner_w ? w : inner_w;
 			h += ipad->top + ipad->bottom;
 			m->row_h = h > m->row_h ? h : m->row_h;
 		}
-		inner_h += (parts ? theme->popup.spacing : 0) + c->nrows * m->row_h;
+		inner_h += parts ? theme->popup.spacing : 0;
+		m->shown = c->nrows;
+		if (max_h > 0 && inner_h + c->nrows * m->row_h > max_h) {
+			char more[32];
+			more_text(more, sizeof(more), c->nrows);
+			text_size(cr, theme, more, max, &w, &m->more_h);
+			inner_w = w > inner_w ? w : inner_w;
+			m->shown = (max_h - inner_h - 2 * m->more_h) / m->row_h;
+			m->shown = m->shown < 1 ? 1 : m->shown;
+			m->first = c->selected - m->shown / 2;
+			if (m->first > c->nrows - m->shown) {
+				m->first = c->nrows - m->shown;
+			}
+			m->first = m->first < 0 ? 0 : m->first;
+		}
+		inner_h += m->shown * m->row_h + 2 * m->more_h;
 		parts++;
 	}
 	if (c->cells > 0 && c->cols > 0) {
@@ -135,16 +189,35 @@ static void draw(cairo_t *cr, const struct theme *theme,
 	}
 	if (c->nrows > 0) {
 		y += first ? 0 : theme->popup.spacing;
-		int row_max = max > 0 ? max - ipad->left - ipad->right : -1;
-		for (int i = 0; i < c->nrows; i++) {
+		int icon = icon_room(theme, c), size = theme->popup.icon_size;
+		int row_max = max > 0 ? max - ipad->left - ipad->right - icon : -1;
+		if (m->more_h) {
+			draw_more(cr, theme, m->first, pad->left, y, inner_w);
+			y += m->more_h;
+		}
+		int content = m->row_h - ipad->top - ipad->bottom;
+		for (int i = m->first; i < m->first + m->shown; i++) {
 			const struct theme_item *item = i == c->selected ?
 				&theme->popup.selected : &theme->popup.item;
 			draw_look(cr, theme, &item->look, pad->left, y, inner_w,
 				m->row_h);
+			if (icon && c->icons[i]) {
+				draw_icon(cr, c->icons[i], pad->left + ipad->left,
+					y + ipad->top + (content - size) / 2, size);
+			}
+			int w, h;
+			text_size(cr, theme, c->rows[i], row_max > 0 ? row_max : 1, &w,
+				&h);
 			draw_text(cr, theme, c->rows[i], row_max > 0 ? row_max : 1,
-				&item->text, pad->left + ipad->left, y + ipad->top,
-				inner_w - ipad->left - ipad->right, false);
+				&item->text, pad->left + ipad->left + icon,
+				y + ipad->top + (icon ? (content - h) / 2 : 0),
+				inner_w - ipad->left - ipad->right - icon, false);
 			y += m->row_h;
+		}
+		if (m->more_h) {
+			draw_more(cr, theme, c->nrows - m->first - m->shown, pad->left,
+				y, inner_w);
+			y += m->more_h;
 		}
 		first = false;
 	}
@@ -189,6 +262,7 @@ static void describe(struct popup *popup, const struct popup_content *c) {
 	for (int i = 0; i < c->nrows; i++) {
 		add_text(popup, i == c->selected ? "row\t*\t" : "row\t-\t", false);
 		add_text(popup, c->rows[i] ? c->rows[i] : "", true);
+		add_text(popup, c->icons && c->icons[i] ? "\ticon" : "", false);
 		add_text(popup, "\n", false);
 	}
 	if (c->cells > 0) {
@@ -200,7 +274,7 @@ static void describe(struct popup *popup, const struct popup_content *c) {
 }
 
 static void show(struct popup *popup, const struct theme *theme,
-		const struct popup_content *c, double scale, int max, bool centred,
+		const struct popup_content *c, double scale, int max, int max_h, bool centred,
 		struct wlr_box area, int x, int y) {
 	describe(popup, c);
 	/* Measure first, on a scratch surface. */
@@ -208,7 +282,7 @@ static void show(struct popup *popup, const struct theme *theme,
 		cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
 	cairo_t *cr = cairo_create(scratch);
 	struct measure m;
-	measure(cr, theme, c, max, &m);
+	measure(cr, theme, c, max, max_h, &m);
 	cairo_destroy(cr);
 	cairo_surface_destroy(scratch);
 
@@ -238,13 +312,15 @@ void popup_show_centred(struct popup *popup, const struct theme *theme,
 		struct wlr_box area) {
 	const struct theme_box *pad = &theme->popup.padding;
 	int max = area.width * 2 / 3 - pad->left - pad->right;
-	show(popup, theme, content, scale, max > 1 ? max : 1, true, area, 0, 0);
+	int max_h = area.height * 9 / 10 - pad->top - pad->bottom;
+	show(popup, theme, content, scale, max > 1 ? max : 1,
+		max_h > 1 ? max_h : 1, true, area, 0, 0);
 }
 
 void popup_show(struct popup *popup, const struct theme *theme,
 		const char *text, double scale, int x, int y) {
 	struct popup_content c = { .title = text, .selected = -1, .current = -1 };
-	show(popup, theme, &c, scale, -1, false, (struct wlr_box){0}, x, y);
+	show(popup, theme, &c, scale, -1, -1, false, (struct wlr_box){0}, x, y);
 }
 
 void popup_hide(struct popup *popup) {

@@ -31,6 +31,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include "app_icons.h"
 #include "server.h"
 #include "remember.h"
 
@@ -101,17 +102,13 @@ struct view *next_focus(struct visiwm_server *server) {
 	return NULL;
 }
 
-static void restack_fullscreen(struct visiwm_server *server);
-
 void focus_view(struct view *view) {
 	/* Note: this function only deals with keyboard focus. */
 	if (view == NULL) {
 		return;
 	}
 	struct visiwm_server *server = view->server;
-	if (!server->cycle.stepping) {
-		cycle_end(server);
-	}
+	cycle_drop(server);
 	struct wlr_seat *seat = server->seat;
 	struct wlr_surface *surface = view->impl->surface(view);
 	show_desktop_end(server);
@@ -245,15 +242,21 @@ void lower_view(struct view *view) {
 	place_dialogs(root);
 }
 
-/* Which scene tree a frame belongs in. A fullscreen window is above the
- * rest only while it, or one of its dialogs, has focus: then Alt-Tab
- * away from a game shows the window you went to. */
+/* The window that stands in front: the one Alt-Tab shows, else the one with
+ * focus. */
+static struct view *front_view(struct visiwm_server *server) {
+	return server->cycle.shown ? server->cycle.shown->view :
+		focused_view(server);
+}
 
+/* Which scene tree a frame belongs in. A fullscreen window is above the
+ * rest only while it, or one of its dialogs, is in front: then Alt-Tab
+ * away from a game shows the window you went to. */
 static struct wlr_scene_tree *frame_layer_tree(struct view *view) {
 	struct visiwm_server *server = view->server;
 	struct frame *f = view->frame;
 	if (f->fullscreen) {
-		struct view *focus = focused_view(server);
+		struct view *focus = front_view(server);
 		if (focus && (focus->frame == f || view_descends(focus, f->view))) {
 			return server->layers[FRAME_LAYER_FULLSCREEN];
 		}
@@ -262,8 +265,8 @@ static struct wlr_scene_tree *frame_layer_tree(struct view *view) {
 }
 
 /* Move fullscreen windows in or out of the top layer as focus changes. */
-static void restack_fullscreen(struct visiwm_server *server) {
-	struct view *v, *focus = focused_view(server);
+void restack_fullscreen(struct visiwm_server *server) {
+	struct view *v, *focus = front_view(server);
 	wl_list_for_each(v, &server->views, link) {
 		if (v != v->frame->view || !v->frame->fullscreen) {
 			continue;
@@ -561,6 +564,14 @@ void view_set_shaded(struct view *view, bool shaded) {
  * window under the pointer, else the last one focused. RaiseAfterClose
  * says whether it is raised too. */
 void focus_fallback(struct visiwm_server *server) {
+	if (server->cycle.active) {
+		/* Alt-Tab is choosing one. */
+		if (!session_locked(server)) {
+			wlr_seat_keyboard_notify_clear_focus(server->seat);
+		}
+		server->cycle.cleared = true;
+		return;
+	}
 	struct view *next = NULL;
 	if (focus_follows_mouse(server)) {
 		double sx, sy;
@@ -597,7 +608,7 @@ void view_iconify(struct view *view) {
 	if (f->iconified || !view->mapped) {
 		return;
 	}
-	cycle_end(server);
+	cycle_pause(server);
 	if (view == server->grabbed_view) {
 		reset_cursor_mode(server);
 	}
@@ -617,170 +628,7 @@ void view_iconify(struct view *view) {
 	if (was_focused) {
 		focus_fallback(server);
 	}
-}
-
-/* ---- NextWindow and PreviousWindow --------------------------------------- */
-
-/* Each step really focuses a window, so it looks focused, but the order the
- * steps follow is the one from the start: otherwise the second step would
- * lead back to the first window. Windows passed over go back to where they
- * were in the stacking, or to being iconified. */
-static void cycle_start(struct visiwm_server *server) {
-	int n = 0;
-	struct view *view;
-	wl_list_for_each(view, &server->views, link) {
-		view->cycle_order = n++;
-		view->frame->cycle_iconified = view->frame->iconified;
-	}
-	n = 0;
-	for (int i = 0; i < FRAME_LAYERS; i++) {
-		struct wlr_scene_node *node;
-		wl_list_for_each(node, &server->layers[i]->children, link) {
-			struct frame *f = node->data;
-			f->cycle_z = ++n;
-		}
-	}
-	/* Shift only turns the direction round, unless it is all there is. */
-	uint32_t mods = keyboard_mods(server);
-	server->cycle.mods = mods & ~WLR_MODIFIER_SHIFT ?
-		mods & ~WLR_MODIFIER_SHIFT : mods;
-	server->cycle.active = true;
-}
-
-static struct view *cycle_view(struct visiwm_server *server, int order) {
-	struct view *view;
-	wl_list_for_each(view, &server->views, link) {
-		if (view->cycle_order == order) {
-			return view;
-		}
-	}
-	return NULL;
-}
-
-/* Every frame back to its place in the stacking at the start. */
-static void cycle_restack(struct visiwm_server *server) {
-	int n = wl_list_length(&server->frames);
-	for (int z = 1; z <= n; z++) {
-		struct frame *f;
-		wl_list_for_each(f, &server->frames, link) {
-			if (f->cycle_z == z) {
-				wlr_scene_node_raise_to_top(&f->tree->node);
-			}
-		}
-	}
-}
-
-/* Keep the window reached. It goes to the front of the focus order, and
- * the rest stay in the order they had. */
-void cycle_end(struct visiwm_server *server) {
-	if (!server->cycle.active) {
-		return;
-	}
-	server->cycle.active = false;
-	popup_hide(server->cycle_popup);
-	struct view *reached = focused_view(server);
-	for (int i = wl_list_length(&server->views) - 1; i >= 0; i--) {
-		struct view *view = cycle_view(server, i);
-		if (view) {
-			wl_list_remove(&view->link);
-			wl_list_insert(&server->views, &view->link);
-		}
-	}
-	if (reached) {
-		wl_list_remove(&reached->link);
-		wl_list_insert(&server->views, &reached->link);
-	}
-}
-
-/* Whether NextWindow can reach view: a frame counts once, as its shown
- * tab, and only on the workspace shown. */
-static bool cycle_reaches(struct visiwm_server *server, struct view *view) {
-	return view && view->mapped && view == view->frame->view &&
-		frame_here(server, view->frame);
-}
-
-/* List the windows NextWindow steps through, in its order, picking out the
- * focused one. Shown only while the modifiers are held. Iconified windows
- * are in brackets, as in Openbox. */
-void cycle_popup_update(struct visiwm_server *server) {
-	if (!server->cycle.active || !server->cycle.mods ||
-			!server->settings.cycle_popup) {
-		popup_hide(server->cycle_popup);
-		return;
-	}
-	int n = wl_list_length(&server->views);
-	const char **rows = calloc(n ? n : 1, sizeof(*rows));
-	char **owned = calloc(n ? n : 1, sizeof(*owned));
-	struct view *focused = focused_view(server);
-	int count = 0, selected = -1;
-	for (int i = 0; i < n; i++) {
-		struct view *view = cycle_view(server, i);
-		if (!cycle_reaches(server, view)) {
-			continue;
-		}
-		if (focused && focused->frame == view->frame) {
-			selected = count;
-		}
-		const char *title = view_title(view);
-		if (view->frame->iconified) {
-			size_t len = strlen(title) + 3;
-			owned[count] = malloc(len);
-			snprintf(owned[count], len, "(%s)", title);
-			title = owned[count];
-		}
-		rows[count++] = title;
-	}
-	if (count == 0) {
-		popup_hide(server->cycle_popup);
-	} else {
-		struct popup_content c = { .rows = rows, .nrows = count,
-			.selected = selected, .current = -1 };
-		popup_show_centred(server->cycle_popup, server->theme, &c,
-			frame_scale(server), active_output_box(server));
-	}
-	for (int i = 0; i < count; i++) {
-		free(owned[i]);
-	}
-	free(owned);
-	free(rows);
-}
-
-/* Go to the next window in the focus order (step 1), or the previous one
- * (-1), iconified ones too. A frame counts once, as its shown tab. Returns
- * the window reached, or NULL if there is none. */
-struct view *cycle_step(struct visiwm_server *server, int step) {
-	if (!server->cycle.active) {
-		cycle_start(server);
-	}
-	int n = wl_list_length(&server->views);
-	struct view *from = focused_view(server), *to = NULL;
-	int at = from ? from->cycle_order : step > 0 ? -1 : n;
-	for (int i = 0; i < n && !to; i++) {
-		at = (at + step + n) % n;
-		struct view *view = cycle_view(server, at);
-		if (cycle_reaches(server, view)) {
-			to = view;
-		}
-	}
-	if (to && to != from) {
-		server->cycle.stepping = true;
-		focus_view(to);
-		server->cycle.stepping = false;
-		if (from && from->frame->cycle_iconified) {
-			forget_buttons(server, from->frame);
-			from->frame->iconified = true;
-			wlr_scene_node_set_enabled(&from->frame->tree->node, false);
-		}
-		cycle_restack(server);
-		raise_view(to);
-	}
-	if (!server->cycle.mods) {
-		/* No modifier to wait for, as from visiwm-ctl or a chain. */
-		cycle_end(server);
-	} else {
-		cycle_popup_update(server);
-	}
-	return to;
+	cycle_resume(server);
 }
 
 /* ---- Tabs ---------------------------------------------------------------- */
@@ -797,6 +645,7 @@ struct frame *new_frame(struct visiwm_server *server,
 
 void destroy_frame(struct visiwm_server *server, struct frame *f) {
 	forget_buttons(server, f);
+	cycle_frame_gone(server, f);
 	wl_list_remove(&f->link);
 	if (server->tagged == f) {
 		server->tagged = NULL;
@@ -1418,12 +1267,9 @@ static bool new_takes_focus(struct view *view, const struct rule_props *rp) {
 	return view->server->settings.focus_new;
 }
 
-/* A window is shown for the first time, or again: rules, its place, its
- * frame and focus. want_fullscreen and want_maximized are the states the
- * app asked for before it was shown. */
-void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
+static void map_view(struct view *view, bool want_fullscreen,
+		bool want_maximized) {
 	struct visiwm_server *server = view->server;
-	cycle_end(server);
 	/* A new window ends ToggleShowDesktop. */
 	show_desktop_end(server);
 	foreign_sync(server);
@@ -1433,12 +1279,14 @@ void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
 	rules_match(&server->settings.rules, view->impl->get_app_id(view),
 		view->impl->get_title(view), view->impl->get_type(view), RULE_ON_NEW,
 		view->impl->is_dialog(view), &rp);
-	bool take_focus = new_takes_focus(view, &rp);
+	/* Never from Alt-Tab, whose list it joins. */
+	bool cycling = server->cycle.active;
+	bool take_focus = !cycling && new_takes_focus(view, &rp);
 	/* A tagged frame takes new windows as tabs, and so does the frame of
 	 * a window in the same Group. */
 	struct frame *join = server->tagged != view->frame ? server->tagged : NULL;
 	if (join) {
-		take_focus = rp.focus != 0;
+		take_focus = !cycling && rp.focus != 0;
 	}
 	if (rp.group) {
 		free(view->group);
@@ -1501,6 +1349,9 @@ void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
 		if (n->parent == on->parent) {
 			wlr_scene_node_place_below(n, on);
 		}
+	} else if (cycling) {
+		wl_list_remove(&view->link);
+		wl_list_insert(&server->views, &view->link);
 	} else {
 		/* focus_view puts it at the front of the list, after unfocusing
 		 * the window that was there. */
@@ -1511,11 +1362,26 @@ void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
 	}
 }
 
+/* A window is shown for the first time, or again: rules, its place, its
+ * frame and focus. want_fullscreen and want_maximized are the states the
+ * app asked for before it was shown. */
+void view_map(struct view *view, bool want_fullscreen, bool want_maximized) {
+	struct visiwm_server *server = view->server;
+	cycle_pause(server);
+	map_view(view, want_fullscreen, want_maximized);
+	cycle_resume(server);
+	if (server->settings.cycle_popup) {
+		/* Found by now, it's there at the first Alt-Tab. */
+		app_icon(server, view->impl->get_app_id(view),
+			server->theme->popup.icon_size, frame_scale(server));
+	}
+}
+
 /* A window is hidden by its app. */
 void view_unmap(struct view *view) {
 	struct visiwm_server *server = view->server;
 
-	cycle_end(server);
+	cycle_pause(server);
 	/* Reset the cursor mode if the grabbed view was unmapped. */
 	if (view == server->grabbed_view) {
 		reset_cursor_mode(server);
@@ -1563,6 +1429,7 @@ void view_unmap(struct view *view) {
 	if (was_focused) {
 		focus_fallback(server);
 	}
+	cycle_resume(server);
 }
 
 /* A window is gone for good: out of every list, and out of its frame,
