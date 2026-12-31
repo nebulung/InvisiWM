@@ -302,9 +302,9 @@ void idle_reconfigure(void *data) {
 			sizeof(err))) {
 		wlr_log(WLR_ERROR, "%s %s: %s", c->section, c->key, err);
 	} else if (reconfigure(server) > 0 && c->checked) {
+		choices_restore(path, old);
 		wlr_log(WLR_ERROR, "Theme \"%s\" not applied; keeping the old one",
 			c->value);
-		choices_restore(path, old);
 	}
 	free(old);
 	pending_choice_free(c);
