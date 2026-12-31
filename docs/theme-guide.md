@@ -674,11 +674,13 @@ the icons opens are drawn from the `Menu` blocks.
 
 The systembar's settings, opened from Configure... in the bar's right-click menu: a title, a line
 for each thing on the bar with three buttons on it, a heading, and a line for
-each that can be added.
+each that can be added. Below those, two more lines like them: the bar's
+position, with `Earlier` or `Later` as the mark for the way it would go, and
+Reset.
 
 | Block | Keys besides the look | Left out: drawn as |
 |---|---|---|
-| `BarPanel` | `Width` (300), `Padding`, `Spacing` (before the last line), `Font` | `Menu` |
+| `BarPanel` | `Width` (300), `Padding`, `Spacing` (before the last two lines), `Font` | `Menu` |
 | `BarPanel.Title` | `Padding`, `Font`, `Text` | `Menu.Title` |
 | `BarPanel.Heading` | `Padding`, `Text` | no box, `Menu.Separator`'s text |
 | `BarPanel.Item` | `Padding`, `Text` | `Menu.Item` |

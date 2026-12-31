@@ -14,7 +14,7 @@ static struct bar_panel open_with(const char *text) {
 	struct bar_panel p;
 	char bad[80];
 	CHECK(bar_items_parse(&items, text, bad, sizeof(bad)));
-	bar_panel_open(&p, &items);
+	bar_panel_open(&p, &items, false);
 	bar_panel_layout(&p, t);
 	return p;
 }
@@ -98,6 +98,8 @@ static void test_pointer(void) {
 	CHECK(p.height > before);
 	CHECK(press(&p, PANEL_ADD, ITEM_START) == PANEL_CHANGED);
 	CHECK(press(&p, PANEL_DEFAULT, 0) == PANEL_RESET);
+	CHECK(press(&p, PANEL_POSITION, 0) == PANEL_CHANGED && p.top);
+	CHECK(press(&p, PANEL_POSITION, 0) == PANEL_CHANGED && !p.top);
 	/* Dragged past both ends. */
 	p = open_with("Start Workspaces Tasks Clock");
 	int x = 0, y = 0;
@@ -127,6 +129,10 @@ static void test_keys(void) {
 	p.selected = 0;
 	bar_panel_key(&p, PANEL_KEY_UP); /* round to the last line */
 	CHECK(bar_panel_key(&p, PANEL_KEY_ENTER) == PANEL_RESET);
+	bar_panel_key(&p, PANEL_KEY_UP); /* the position */
+	CHECK(bar_panel_key(&p, PANEL_KEY_ENTER) == PANEL_CHANGED && p.top);
+	CHECK(bar_panel_key(&p, PANEL_KEY_LATER) == PANEL_CHANGED && !p.top);
+	CHECK(bar_panel_key(&p, PANEL_KEY_DELETE) == PANEL_SAME);
 	/* Everything off, and more keys than there are lines. */
 	p.selected = 0;
 	for (int i = 0; i < 5; i++) {

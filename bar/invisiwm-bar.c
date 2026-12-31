@@ -145,6 +145,7 @@ static struct {
 	char theme_name[256];
 	/* bar.conf */
 	bool top, reserve;
+	bool chose_items, chose_position;  /* set in bar-choices.conf */
 	char monitors[1024];
 	char clock[128];
 	char start_action[1024];
@@ -173,6 +174,7 @@ static struct {
 		struct wl_surface *surface;   /* once the shield has its size */
 		struct zwlr_layer_surface_v1 *layer;
 		bool configured, redraw;
+		int edge, margin;    /* its distance from the bar's edge and the left */
 		int height;          /* as configured */
 		int most;            /* the room there is beside the bar */
 		bool pointer, dragging;
@@ -466,9 +468,18 @@ static bool load_settings(void) {
 		conf_add_file(&conf, user, warn, NULL);
 	}
 	/* What was chosen in the bar's own panel wins over both. */
+	size_t before = conf.len;
 	if (config_path(user, sizeof(user), "bar-choices.conf", "") &&
 			access(user, R_OK) == 0) {
 		conf_add_file(&conf, user, warn, NULL);
+	}
+	app.chose_items = app.chose_position = false;
+	for (size_t i = before; i < conf.len; i++) {
+		if (strcasecmp(conf.entries[i].section, "Bar") == 0) {
+			const char *key = conf.entries[i].key;
+			app.chose_items |= strcasecmp(key, "Items") == 0;
+			app.chose_position |= strcasecmp(key, "Position") == 0;
+		}
 	}
 	load_buttons(&conf, system_entries);
 	bool enabled = yes(conf_get(&conf, "Bar", "Enabled"), true);
@@ -1248,6 +1259,13 @@ static bool wanted(const struct output *o) {
 	return false;
 }
 
+/* Along the edge of the monitor that the bar is on, from its left. */
+static uint32_t bar_edge(void) {
+	return ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+		(app.top ? ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP :
+			ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
+}
+
 static void bar_create(struct output *o) {
 	if (o->bar || !wanted(o) || !app.layer_shell) {
 		return;
@@ -1262,9 +1280,7 @@ static void bar_create(struct output *o) {
 	zwlr_layer_surface_v1_add_listener(bar->layer, &layer_listener, bar);
 	zwlr_layer_surface_v1_set_size(bar->layer, 0, bar->height);
 	zwlr_layer_surface_v1_set_anchor(bar->layer,
-		ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT |
-		(app.top ? ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP :
-			ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM));
+		bar_edge() | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
 	int zone = app.theme->bar.reserve >= 0 ? app.theme->bar.reserve :
 		bar->height;
 	zwlr_layer_surface_v1_set_exclusive_zone(bar->layer,
@@ -1441,6 +1457,30 @@ static const struct zwlr_layer_surface_v1_listener start_listener = {
 	.closed = start_closed,
 };
 
+/* Beside the bar. Takes effect with the surface's next commit. */
+static void start_place(void) {
+	int edge = app.start.edge;
+	zwlr_layer_surface_v1_set_anchor(app.start.layer, bar_edge());
+	zwlr_layer_surface_v1_set_margin(app.start.layer, app.top ? edge : 0, 0,
+		app.top ? 0 : edge, app.start.margin);
+}
+
+/* The bars, and the panel with them, to the edge app.top says. */
+static void bars_move(void) {
+	struct output *o;
+	wl_list_for_each(o, &app.outputs, link) {
+		if (o->bar) {
+			zwlr_layer_surface_v1_set_anchor(o->bar->layer,
+				bar_edge() | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
+			wl_surface_commit(o->bar->surface);
+		}
+	}
+	if (app.start.layer) {
+		start_place();
+		wl_surface_commit(app.start.surface);
+	}
+}
+
 /* The menu itself, on a monitor w by h, beside its bar. */
 static void start_create(int w, int h) {
 	struct output *o = app.start.output;
@@ -1490,12 +1530,9 @@ static void start_create(int w, int h) {
 	struct zwlr_layer_surface_v1 *layer = app.start.layer;
 	zwlr_layer_surface_v1_add_listener(layer, &start_listener, NULL);
 	zwlr_layer_surface_v1_set_size(layer, width, height);
-	zwlr_layer_surface_v1_set_anchor(layer,
-		ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
-		(app.top ? ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP :
-			ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM));
-	zwlr_layer_surface_v1_set_margin(layer, app.top ? edge : 0, 0,
-		app.top ? 0 : edge, left);
+	app.start.edge = edge;
+	app.start.margin = left;
+	start_place();
 	zwlr_layer_surface_v1_set_exclusive_zone(layer, -1);
 	zwlr_layer_surface_v1_set_keyboard_interactivity(layer, 1);
 	wl_surface_commit(app.start.surface);
@@ -1572,7 +1609,7 @@ static void start_toggle(struct output *o, enum popup popup, int left) {
 		}
 	}
 	if (popup == POPUP_PANEL) {
-		bar_panel_open(&app.panel, &app.items);
+		bar_panel_open(&app.panel, &app.items, app.top);
 	} else if (popup == POPUP_CALENDAR) {
 		struct tm now;
 		time_now(&now);
@@ -1674,13 +1711,29 @@ static void panel_done(enum panel_result result) {
 		return;
 	}
 	app.start.redraw = true;
+	bool was_top = app.top;
 	if (result == PANEL_CHANGED) {
-		char items[256], text[600];
-		app.items = app.panel.items;
+		/* Only what was changed here is kept: the rest still follows
+		 * bar.conf. */
+		if (app.panel.top != app.top) {
+			app.top = app.panel.top;
+			app.chose_position = true;
+		} else {
+			app.items = app.panel.items;
+			app.chose_items = true;
+		}
+		char items[256], text[600], chosen[300] = "", position[40] = "";
 		bar_items_print(&app.items, items, sizeof(items));
+		if (app.chose_items) {
+			snprintf(chosen, sizeof(chosen), "Bar { Items = \"%s\" }\n", items);
+		}
+		if (app.chose_position) {
+			snprintf(position, sizeof(position), "Bar { Position = \"%s\" }\n",
+				app.top ? "Top" : "Bottom");
+		}
 		snprintf(text, sizeof(text), "# Chosen in the systembar's own panel, "
 			"and read after bar.conf, so it wins.\n# Delete this file to go "
-			"back to bar.conf.\nBar { Items = \"%s\" }\n", items);
+			"back to bar.conf.\n%s%s", chosen, position);
 		config_write("bar-choices.conf", text);
 	} else if (result == PANEL_RESET) {
 		char path[4096];
@@ -1688,10 +1741,13 @@ static void panel_done(enum panel_result result) {
 			unlink(path);
 		}
 		load_settings();
-		bar_panel_open(&app.panel, &app.items);
+		bar_panel_open(&app.panel, &app.items, app.top);
 	}
 	if (result != PANEL_DRAW) {
 		app.redraw = true;
+	}
+	if (app.top != was_top) {
+		bars_move();
 	}
 }
 
@@ -2819,7 +2875,7 @@ static int preview(const char *file, const char *theme_name, bool start,
 		return write_preview(s, file);
 	}
 	if (panel) {
-		bar_panel_open(&app.panel, &app.items);
+		bar_panel_open(&app.panel, &app.items, app.top);
 		app.panel.hover = (struct panel_hit){PANEL_LATER, 1};
 		bar_panel_layout(&app.panel, app.theme);
 		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,

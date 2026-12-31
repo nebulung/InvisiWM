@@ -347,7 +347,7 @@ Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added 
 
 ### Milestone D: daily use (Stitch, Dec 30)
 
-Asked for by Stitch; not started. Each option goes in the menus as well as
+Asked for by Stitch; started Dec 31. Each option goes in the menus as well as
 the settings files, and everything drawn is skinnable, hover included.
 
 1. New windows start centred, as an option. Partly there: Settings >
@@ -366,8 +366,8 @@ the settings files, and everything drawn is skinnable, hover included.
    window picked.
 6. Browse for a wallpaper anywhere on the disk. There now: the Wallpapers
    menu, which starts only from a few set folders and lists file names.
-7. Systembar placement, as an option in the systembar's settings.
-   There now: `Position = "Top"` or `"Bottom"` in the settings file only.
+7. Systembar placement, as an option in the systembar's settings: top or
+   bottom. Done Dec 31: Configure... > Position.
 
 ### Milestone E: desktop essentials (Stitch, Dec 30)
 

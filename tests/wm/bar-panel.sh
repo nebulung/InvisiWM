@@ -34,5 +34,15 @@ ctl reload >/dev/null; sleep .4
 ptr to 800,$((y+h/2)) click 3 key c key Up key Return
 check "Reset goes back to bar.conf" "$(ls "$XDG_CONFIG_HOME/invisiwm")" bar.conf
 ptr key Escape; check "Esc closes it" "$(panel)" 0; shot reset
+place() { ctl layers | awk -F'\t' -v n="$1" '$1 == n { print $3 }' | cut -d+ -f3; }
+position() { sed -n 's/^Bar { Position = "\(.*\)" }$/\1/p' "$XDG_CONFIG_HOME/invisiwm/bar-choices.conf" 2>/dev/null; }
+ptr to 800,$((y+h/2)) click 3 key c key Up key Up key Return
+check "Position moves the bar to the top" "$(place invisiwm-bar)" 0
+check "with the panel under it" "$(($(place invisiwm-bar-panel) >= h && $(place invisiwm-bar-panel) < 100))" 1
+check "and keeps only that" "$(position)/$(items)" "Top/"; shot top
+ctl reload >/dev/null; sleep .4
+check "still there after a reload" "$(place invisiwm-bar)" 0
+ptr to 800,$((h/2)) click 3 key c key Up key Return key Escape
+check "Reset moves it back" "$(place invisiwm-bar)" "$y"
 check "nothing went wrong" "$(cat $R/bar)" ""
 finish; exit $bad

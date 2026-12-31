@@ -82,6 +82,8 @@ Done and green in CI on `46431b2`:
   a panel to add, remove and arrange what is on it. `bar/bar_panel.c` is the model and drawing; it
   shares the start menu's window code (`app.start`, `panel` set). It writes
   `bar-choices.conf`, read after `bar.conf`. New item: `Spacer`.
+  Its Position line moves the bar to the top or bottom at once (Dec 31). Only
+  what was changed there is written, so the rest still follows `bar.conf`.
 - **Tray and status icons, done Dec 30** (Stitch asked for a tray that needs
   no other tray program, plus the status icons). `bar/tray.c`: the bar owns
   `org.kde.StatusNotifierWatcher` (queued if another has it: it then hosts
