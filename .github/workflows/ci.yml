@@ -101,6 +101,7 @@ jobs:
             themes/orbital/theme.conf \
             themes/bulkhead/theme.conf \
             themes/bayou/theme.conf \
+            themes/invisigoth-noir/theme.conf \
             fuzz/corpus/theme
           fuzz image fuzz/corpus/image
           fuzz apps fuzz/corpus/apps

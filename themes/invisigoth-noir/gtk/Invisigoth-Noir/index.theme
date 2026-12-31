@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Invisigoth-Noir
+Comment=Near-black panels and violet, to match the VisiWM theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Invisigoth-Noir
