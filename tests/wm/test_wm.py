@@ -3672,7 +3672,10 @@ def xwayland_frame(wm):
             capture_output=True, timeout=TIMEOUT)
         wait_for("it to resize itself", lambda:
             wm.windows()["XLogo"].w == 320)
-        fits("it resized itself", lambda m: m == first)
+        # The last row of the shadow is so faint that it can round to nothing
+        # at one size and not at another.
+        fits("it resized itself", lambda m: m[:4] == first[:4] and
+            abs(m[4] - first[4]) <= 1)
     finally:
         x.kill()
         x.wait()
@@ -4380,32 +4383,35 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
     check(colors() == "0e1318 e0e5ea c01020", "back again")
     use("amber", 'TerminalColors = "no"')
     check(colors() == own, "turned off")
+    version = re.search(r"version: (\d+)\.(\d+)", subprocess.run(["foot",
+        "--version"], capture_output=True, text=True).stdout)
+    section = ("colors" if tuple(map(int, version.groups())) < (1, 26)
+        else "colors-dark")
     # With a foot.ini of the user's, only its include line brings them.
     mine = os.path.join(wm.dir, "config", "foot")
     os.makedirs(mine)
     use("amber")
     with open(os.path.join(mine, "foot.ini"), "w") as f:
-        f.write("[colors]\nbackground=334455\n")
+        f.write("[%s]\nbackground=334455\n" % section)
     check(colors() == "334455 " + own.split(" ", 1)[1], "the user's file")
     with open(os.path.join(mine, "foot.ini"), "w") as f:
-        f.write("include=%s\n[colors]\nbackground=334455\n" % state)
+        f.write("include=%s\n[%s]\nbackground=334455\n" % (state, section))
     check(colors() == "334455 e0e5ea c01020", "the user's, with the line")
     with open(os.path.join(mine, "foot.ini"), "w") as f:
-        f.write("include=%s\n[colors]\nbackground=334455\n" % old_state)
+        f.write("include=%s\n[%s]\nbackground=334455\n" %
+            (old_state, section))
     check(colors() == "334455 e0e5ea c01020", "with the file's old name")
     with open(os.path.join(wm.dir, "foot.log")) as f:
         log = f.read()
-    # An older foot skips the padding line with the centering, whose word is
-    # then in the error once, not a second time among those it knows.
-    word = "center-when-maximized-and-fullscreen"
-    errors = [line for line in log.splitlines() if " err:" in line
-        and not ("[main].pad:" in line and line.count(word) == 1)]
+    # Only VisiWM's own file: the system's can be for another version.
+    errors = [line for line in log.splitlines() if "/visiwm/foot-colo" in line
+        and (" err:" in line or "deprecated" in line)]
     check(not errors, "foot takes the file whole: %s" % errors)
     wm.action("Exit")
     wm.proc.wait(TIMEOUT)
     with open(state) as f:
         text = f.read()
-    check("[colors]" not in text and "font=" not in text,
+    check("[colors" not in text and "font=" not in text,
         "given back on exit")
     with open(old_state) as f:
         check(f.read() == text, "and under the old name")
