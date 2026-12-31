@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/inotify.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -43,6 +44,7 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "app_ids.h"
 #include "bar_panel.h"
 #include "blur_math.h"
 #include "calendar.h"
@@ -60,6 +62,8 @@
 
 #define MAX_WORKSPACES 64
 #define MAX_HITS 256
+#define MAX_SHORTCUTS 64
+#define SHORTCUTS_FILE "bar-shortcuts"
 #define ICON_GAP 6  /* between a window's icon and its name */
 
 struct task {
@@ -74,7 +78,8 @@ struct task {
 struct hit {
 	int x0, x1;
 	enum item_kind kind;
-	int workspace;        /* ITEM_WORKSPACES: from 0; ITEM_TRAY: the icon */
+	int workspace;        /* ITEM_WORKSPACES: from 0; ITEM_TRAY: the icon;
+	                       * ITEM_SHORTCUTS: into app.shortcuts */
 	struct task *task;    /* ITEM_TASKS */
 	unsigned generation;  /* ITEM_TRAY: tray_generation() then */
 };
@@ -170,6 +175,15 @@ static struct {
 	char icon_theme[256];
 	struct app_list installed;  /* to know a window's app by */
 	time_t installed_at;     /* when that was read; 0: not yet */
+	/* The bar's shortcuts: ids, as in SHORTCUTS_FILE, and what is known of
+	 * their apps once shortcuts_read. */
+	char *shortcuts[MAX_SHORTCUTS];
+	int nshortcuts;
+	struct {
+		char *name, *icon;   /* name: NULL if it isn't installed */
+	} shortcut_apps[MAX_SHORTCUTS];
+	bool shortcuts_read;
+	int files_fd;            /* inotify, for that file */
 	/* The start menu's window, while it is open; or that of the bar's
 	 * settings or the calendar. */
 	struct {
@@ -327,6 +341,16 @@ static bool config_path(char *path, size_t size, const char *name,
 	return n > 0 && (size_t)n < size;
 }
 
+/* Have word of changes to the shortcuts' file: the menu of a shortcut makes
+ * them from outside. Its folder may not be there until something is kept. */
+static void watch_files(void) {
+	char path[4096];
+	if (app.files_fd > 0 && config_path(path, sizeof(path), "", "")) {
+		inotify_add_watch(app.files_fd, path,
+			IN_MOVED_TO | IN_CLOSE_WRITE | IN_DELETE | IN_ONLYDIR);
+	}
+}
+
 /* Write text to that file: beside it and put in its place, so it is never
  * half there. */
 static void config_write(const char *name, const char *text) {
@@ -349,6 +373,7 @@ static void config_write(const char *name, const char *text) {
 		fprintf(stderr, "visiwm-bar: can't write %s: %s\n", path,
 			strerror(errno));
 	}
+	watch_files();
 }
 
 static void warn(void *data, const char *name, int line, const char *msg) {
@@ -447,6 +472,23 @@ static void load_calendar(const struct conf *conf) {
 	} else if (day && day[0]) {
 		fprintf(stderr, "visiwm-bar: Calendar FirstDay: a day such as "
 			"Monday, not \"%s\"\n", day);
+	}
+}
+
+static void forget_shortcuts(void) {
+	for (int i = 0; i < MAX_SHORTCUTS; i++) {
+		free(app.shortcut_apps[i].name);
+		free(app.shortcut_apps[i].icon);
+		app.shortcut_apps[i].name = app.shortcut_apps[i].icon = NULL;
+	}
+	app.shortcuts_read = false;
+}
+
+static void load_shortcuts(void) {
+	char path[4096];
+	forget_shortcuts();
+	if (config_path(path, sizeof(path), SHORTCUTS_FILE, "")) {
+		app_ids_load(app.shortcuts, &app.nshortcuts, MAX_SHORTCUTS, path);
 	}
 }
 
@@ -549,17 +591,19 @@ static bool load_settings(void) {
 	app.icons = NULL;
 	apps_finish(&app.installed);
 	app.installed_at = 0;
+	load_shortcuts();
+	watch_files();
 	struct task *task;
 	wl_list_for_each(task, &app.tasks, link) {
 		task->looked = false;
 	}
 	char items[256];
 	copy(items, sizeof(items), conf_get(&conf, "Bar", "Items"),
-		"Start Workspaces Tasks Tray Clock");
+		"Start Shortcuts Workspaces Tasks Tray Clock");
 	char bad[80];
 	if (!bar_items_parse(&app.items, items, bad, sizeof(bad))) {
-		fprintf(stderr, "visiwm-bar: Items: \"%s\" is not Start, Workspaces, "
-			"Tasks, Clock, Tray or Spacer, or is one too many\n", bad);
+		fprintf(stderr, "visiwm-bar: Items: \"%s\" is not Start, Shortcuts, "
+			"Workspaces, Tasks, Clock, Tray or Spacer, or is one too many\n", bad);
 	}
 	conf_finish(&conf);
 	return enabled;
@@ -638,6 +682,8 @@ static int bar_height(void) {
 	 * height when that changes. */
 	text = max(text, t->bar.task_icon_size + t->bar.task.padding.top +
 		t->bar.task.padding.bottom - pad);
+	text = max(text, t->bar.shortcut_icon_size +
+		t->bar.shortcut.padding.top + t->bar.shortcut.padding.bottom - pad);
 	text = max(text, t->bar.status_icon_size + t->bar.status.padding.top +
 		t->bar.status.padding.bottom - pad);
 	return text + pad + t->bar.padding.top + t->bar.padding.bottom;
@@ -682,6 +728,8 @@ static const struct theme_bar_item *hit_look(const struct bar *bar, int i) {
 		return hover ? &t->bar.clock_hover : &t->bar.clock;
 	case ITEM_TRAY:
 		return hover ? &t->bar.tray_hover : &t->bar.tray;
+	case ITEM_SHORTCUTS:
+		return hover ? &t->bar.shortcut_hover : &t->bar.shortcut;
 	case ITEM_NETWORK:
 	case ITEM_VOLUME:
 	case ITEM_BATTERY:
@@ -773,19 +821,69 @@ static cairo_surface_t *status_surface(enum status_kind kind, int px,
 		tint);
 }
 
-/* Find the icon of a window's app, by the app_id it gives itself. */
-static void look_up_task(struct task *task) {
+static void read_installed(time_t now) {
+	apps_finish(&app.installed);
+	apps_load(&app.installed);
+	app.installed_at = now;
+	icons_retry(app.icons);
+}
+
+static time_t uptime(void) {
 	struct timespec ts;
 	clock_gettime(CLOCK_MONOTONIC, &ts);
-	time_t now = ts.tv_sec + 1;  /* never 0 */
+	return ts.tv_sec + 1;  /* never 0 */
+}
+
+/* The installed app with that id, or NULL. */
+static const struct app *app_by_id(const struct app_list *list,
+		const char *id) {
+	for (size_t i = 0; i < list->len; i++) {
+		if (strcmp(list->apps[i].id, id) == 0) {
+			return &list->apps[i];
+		}
+	}
+	return NULL;
+}
+
+/* Find the shortcuts' names and icons. */
+static void look_up_shortcuts(void) {
+	if (app.shortcuts_read) {
+		return;
+	}
+	forget_shortcuts();
+	app.shortcuts_read = true;
+	if (app.nshortcuts && !app.installed_at) {
+		read_installed(uptime());
+	}
+	for (int i = 0; i < app.nshortcuts; i++) {
+		const struct app *a = app_by_id(&app.installed, app.shortcuts[i]);
+		if (a) {
+			app.shortcut_apps[i].name = strdup(a->name);
+			app.shortcut_apps[i].icon = a->icon ? strdup(a->icon) : NULL;
+		}
+	}
+}
+
+static cairo_surface_t *shortcut_surface(int i, int px, bool *tint) {
+	const char *icon = app.shortcut_apps[i].icon;
+	cairo_surface_t *s = icon ? icons_get(app.icons, icon, px) : NULL;
+	if (s) {
+		*tint = icon[0] != '/' && g_str_has_suffix(icon, "-symbolic");
+		return s;
+	}
+	static const char *const any[] = {"application-x-executable",
+		"application-default-icon", NULL};
+	return named_icon(any, NULL, px, tint);
+}
+
+/* Find the icon of a window's app, by the app_id it gives itself. */
+static void look_up_task(struct task *task) {
+	time_t now = uptime();
 	const struct app *a = app_of_window(&app.installed, task->app_id);
 	/* It may have been installed since; but a window that keeps changing
 	 * its name shouldn't keep the bar reading. */
 	if (!a && (!app.installed_at || now - app.installed_at >= 10)) {
-		apps_finish(&app.installed);
-		apps_load(&app.installed);
-		app.installed_at = now;
-		icons_retry(app.icons);
+		read_installed(now);
 		a = app_of_window(&app.installed, task->app_id);
 	}
 	free(task->icon);
@@ -868,6 +966,9 @@ static void layout(struct bar *bar, cairo_t *cr) {
 	int tray_w = tray_px + t->bar.tray.padding.left +
 		t->bar.tray.padding.right;
 	int ntray = tray_count();
+	int shortcut_w = icon_size(bar, t->bar.shortcut_icon_size,
+		&t->bar.shortcut.padding) + t->bar.shortcut.padding.left +
+		t->bar.shortcut.padding.right;
 	int status_px = icon_size(bar, t->bar.status_icon_size,
 		&t->bar.status.padding);
 	int status_w[STATUS_KINDS];
@@ -916,6 +1017,15 @@ static void layout(struct bar *bar, cairo_t *cr) {
 			for (int k = 0; k < STATUS_KINDS; k++) {
 				if (status_present(tray_status[k])) {
 					fixed += status_w[tray_status[k]];
+					nparts++;
+				}
+			}
+			break;
+		case ITEM_SHORTCUTS:
+			look_up_shortcuts();
+			for (int k = 0; k < app.nshortcuts; k++) {
+				if (app.shortcut_apps[k].name) {
+					fixed += shortcut_w;
 					nparts++;
 				}
 			}
@@ -981,6 +1091,14 @@ static void layout(struct bar *bar, cairo_t *cr) {
 				if (status_present(sk)) {
 					add_hit(bar, x, x + status_w[sk], tray_part[k], 0, NULL);
 					x += status_w[sk] + gap;
+				}
+			}
+			break;
+		case ITEM_SHORTCUTS:
+			for (int k = 0; k < app.nshortcuts; k++) {
+				if (app.shortcut_apps[k].name) {
+					add_hit(bar, x, x + shortcut_w, ITEM_SHORTCUTS, k, NULL);
+					x += shortcut_w + gap;
 				}
 			}
 			break;
@@ -1258,10 +1376,15 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 				continue;
 			}
 			break;
-		case ITEM_TRAY: {
-			int px = icon_size(bar, t->bar.tray_icon_size, &look->padding);
-			cairo_surface_t *s = tray_icon(hit->workspace, px * scale,
-				app.icons);
+		case ITEM_TRAY:
+		case ITEM_SHORTCUTS: {
+			bool tray = hit->kind == ITEM_TRAY, tint = false;
+			int px = icon_size(bar, tray ? t->bar.tray_icon_size :
+				t->bar.shortcut_icon_size, &look->padding);
+			cairo_surface_t *s = tray ? tray_icon(hit->workspace, px * scale,
+				app.icons) : shortcut_surface(hit->workspace, px * scale,
+				&tint);
+			tint = tray ? tray_symbolic(hit->workspace) : tint;
 			double room = hit->x1 - hit->x0 - look->padding.left -
 				look->padding.right;
 			draw_behind(cr, bar, hit, look, hit->x0 + look->padding.left +
@@ -1269,9 +1392,10 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 			if (s) {
 				draw_icon(cr, s, hit->x0 + look->padding.left +
 					(room - px) / 2, y + (h - px) / 2, px,
-					tray_symbolic(hit->workspace) ? &look->text : NULL);
+					tint ? &look->text : NULL);
 			} else {
-				const char *title = tray_title(hit->workspace);
+				const char *title = tray ? tray_title(hit->workspace) :
+					app.shortcut_apps[hit->workspace].name;
 				char letter[8] = "?";
 				if (title && title[0]) {
 					snprintf(letter, sizeof(letter), "%.*s",
@@ -1437,6 +1561,10 @@ static cairo_surface_t *menu_icon(void *data, const char *const *names,
 	return named_icon(names, app.theme->start_menu.icons, px, tint);
 }
 
+static bool is_shortcut(void *data, const struct app *a) {
+	return app_ids_find(app.shortcuts, app.nshortcuts, a->id) >= 0;
+}
+
 static void prepare_icons(void) {
 	if (!app.icons) {
 		app.icons = icons_create(app.icon_theme);
@@ -1444,48 +1572,22 @@ static void prepare_icons(void) {
 	icons_retry(app.icons);
 	app.menu.icon = app_icon;
 	app.menu.named_icon = menu_icon;
+	app.menu.is_shortcut = is_shortcut;
 }
 
-/* The apps pinned in the start menu: an id on each line. */
+/* The apps pinned in the start menu. */
 static void load_pins(void) {
-	struct start_menu *m = &app.menu;
-	while (m->npinned) {
-		free(m->pinned[--m->npinned]);
-	}
-	char path[4096], line[1024];
-	int fd = config_path(path, sizeof(path), "pinned-apps", "") ?
-		open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK) : -1;
-	struct stat st;
-	if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-		if (fd >= 0) {
-			close(fd);
-		}
-		return;
-	}
-	FILE *f = fdopen(fd, "r");
-	while (f && m->npinned < START_MAX_PINNED &&
-			fgets(line, sizeof(line), f)) {
-		line[strcspn(line, "\r\n")] = '\0';
-		if (line[0] && line[0] != '#') {
-			m->pinned[m->npinned++] = strdup(line);
-		}
-	}
-	if (f) {
-		fclose(f);
+	char path[4096];
+	if (config_path(path, sizeof(path), "pinned-apps", "")) {
+		app_ids_load(app.menu.pinned, &app.menu.npinned, START_MAX_PINNED,
+			path);
 	}
 }
 
-static void save_pins(void) {
-	size_t size = 1;
-	for (int i = 0; i < app.menu.npinned; i++) {
-		size += strlen(app.menu.pinned[i]) + 1;
-	}
-	char *text = calloc(1, size);
-	for (int i = 0, o = 0; text && i < app.menu.npinned; i++) {
-		o += sprintf(text + o, "%s\n", app.menu.pinned[i]);
-	}
+static void save_ids(const char *name, char *const *ids, int n) {
+	char *text = app_ids_print(ids, n);
 	if (text) {
-		config_write("pinned-apps", text);
+		config_write(name, text);
 	}
 	free(text);
 }
@@ -1757,6 +1859,14 @@ static void start_toggle(struct output *o, enum popup popup, int left) {
 		apps_load(&app.menu.apps);
 		prepare_icons();
 		load_pins();
+		for (int i = 0; app.shortcuts_read && i < app.nshortcuts; i++) {
+			if (!app.shortcut_apps[i].name) {
+				/* It may have been installed since. */
+				app.installed_at = 0;
+				app.shortcuts_read = false;
+				app.redraw = true;
+			}
+		}
 		start_menu_open(&app.menu);
 	}
 	struct output *each;
@@ -1804,22 +1914,56 @@ static void start_toggle_on(const char *name, enum popup popup) {
 	start_toggle(found, popup, left);
 }
 
+static void open_app(const struct app *a) {
+	char *terminal = NULL;
+	if (a->terminal) {
+		char *reply = ctl("terminal");
+		terminal = strdup(reply ? reply + 3 : "");
+		terminal[strcspn(terminal, "\n")] = '\0';
+		free(reply);
+	}
+	if (!app_start(a, terminal)) {
+		fprintf(stderr, "visiwm-bar: couldn't start %s (%s)\n", a->name,
+			a->exec);
+	}
+	free(terminal);
+}
+
+/* Start the app with that id, as its file is now: an update may have changed
+ * its command. */
+static bool open_id(const char *id) {
+	struct app_list list = {0};
+	apps_load(&list);
+	const struct app *a = app_by_id(&list, id);
+	if (a) {
+		open_app(a);
+	}
+	apps_finish(&list);
+	return a != NULL;
+}
+
+static void toggle_pin(int shown);
+static void toggle_shortcut(int shown);
+
 /* An app or a button was chosen: do it, and close. */
 static void start_choose(struct start_hit hit) {
 	if (hit.kind == START_APP) {
 		const struct app *a = start_menu_app(&app.menu, hit.index);
-		char *terminal = NULL;
-		if (a && a->terminal) {
-			char *reply = ctl("terminal");
-			terminal = strdup(reply ? reply + 3 : "");
-			terminal[strcspn(terminal, "\n")] = '\0';
-			free(reply);
+		if (a) {
+			open_app(a);
 		}
-		if (a && !app_start(a, terminal)) {
-			fprintf(stderr, "visiwm-bar: couldn't start %s (%s)\n",
-				a->name, a->exec);
+	} else if (hit.kind == START_CHOICE && hit.index != START_OPEN) {
+		app.menu.asking = false;
+		app.start.redraw = true;
+		if (hit.index == START_PIN) {
+			toggle_pin(app.menu.asked);
+		} else {
+			toggle_shortcut(app.menu.asked);
 		}
-		free(terminal);
+		return;
+	} else if (hit.kind == START_CHOICE) {
+		start_choose((struct start_hit){START_APP, app.menu.asked});
+		return;
 	} else if (hit.kind == START_BUTTON) {
 		free(app.pending);
 		app.pending = strdup(app.menu.buttons[hit.index].actions);
@@ -1832,9 +1976,51 @@ static void start_choose(struct start_hit hit) {
 static void toggle_pin(int shown) {
 	const struct app *a = start_menu_app(&app.menu, shown);
 	if (a && start_menu_toggle_pin(&app.menu, a)) {
-		save_pins();
+		save_ids("pinned-apps", app.menu.pinned, app.menu.npinned);
 		app.start.redraw = true;
 	}
+}
+
+/* Keep what was chosen in the bar itself; the rest still follows bar.conf. */
+static void save_choices(void) {
+	char items[256], text[600], chosen[300] = "", position[40] = "";
+	char buttons[48] = "";
+	bar_items_print(&app.items, items, sizeof(items));
+	if (app.chose_items) {
+		snprintf(chosen, sizeof(chosen), "Bar { Items = \"%s\" }\n", items);
+	}
+	if (app.chose_buttons) {
+		snprintf(buttons, sizeof(buttons), "Bar { WindowButtons = \"%s\" }\n",
+			window_button_names[app.buttons]);
+	}
+	if (app.chose_position) {
+		snprintf(position, sizeof(position), "Bar { Position = \"%s\" }\n",
+			app.top ? "Top" : "Bottom");
+	}
+	snprintf(text, sizeof(text), "# Chosen in the systembar's own panel, "
+		"and read after bar.conf, so it wins.\n# Delete this file to go "
+		"back to bar.conf.\n%s%s%s", chosen, buttons, position);
+	config_write("bar-choices.conf", text);
+}
+
+static void toggle_shortcut(int shown) {
+	const struct app *a = start_menu_app(&app.menu, shown);
+	if (!a) {
+		return;
+	}
+	bool on = !is_shortcut(NULL, a);
+	if (!app_ids_toggle(app.shortcuts, &app.nshortcuts, MAX_SHORTCUTS,
+			a->id)) {
+		return;
+	}
+	forget_shortcuts();
+	app.installed_at = 0;  /* the start menu's list may be newer */
+	save_ids(SHORTCUTS_FILE, app.shortcuts, app.nshortcuts);
+	if (on && bar_items_add_shortcuts(&app.items)) {
+		app.chose_items = true;
+		save_choices();
+	}
+	app.redraw = true;
 }
 
 /* Something was done in the bar's settings: show it on the bar and keep
@@ -1858,25 +2044,7 @@ static void panel_done(enum panel_result result) {
 			app.items = app.panel.items;
 			app.chose_items = true;
 		}
-		char items[256], text[600], chosen[300] = "", position[40] = "";
-		char buttons[48] = "";
-		bar_items_print(&app.items, items, sizeof(items));
-		if (app.chose_items) {
-			snprintf(chosen, sizeof(chosen), "Bar { Items = \"%s\" }\n", items);
-		}
-		if (app.chose_buttons) {
-			snprintf(buttons, sizeof(buttons),
-				"Bar { WindowButtons = \"%s\" }\n",
-				window_button_names[app.buttons]);
-		}
-		if (app.chose_position) {
-			snprintf(position, sizeof(position), "Bar { Position = \"%s\" }\n",
-				app.top ? "Top" : "Bottom");
-		}
-		snprintf(text, sizeof(text), "# Chosen in the systembar's own panel, "
-			"and read after bar.conf, so it wins.\n# Delete this file to go "
-			"back to bar.conf.\n%s%s%s", chosen, buttons, position);
-		config_write("bar-choices.conf", text);
+		save_choices();
 	} else if (result == PANEL_RESET) {
 		char path[4096];
 		if (config_path(path, sizeof(path), "bar-choices.conf", "")) {
@@ -1945,8 +2113,18 @@ static void start_button(uint32_t button, bool pressed) {
 		return;
 	}
 	struct start_hit hit = start_menu_hit(m, app.start.x, app.start.y);
+	if (m->asking && hit.kind != START_CHOICE) {
+		/* A click beside it puts it away, and a right one may ask anew. */
+		m->asking = false;
+		app.start.redraw = true;
+		if (button != BTN_RIGHT) {
+			return;
+		}
+		hit = start_menu_hit(m, app.start.x, app.start.y);
+	}
 	if (button == BTN_RIGHT && hit.kind == START_APP) {
-		toggle_pin(hit.index);
+		start_menu_ask(m, hit.index, (int)app.start.x, (int)app.start.y);
+		app.start.redraw = true;
 	}
 	if (button != BTN_LEFT) {
 		return;
@@ -2129,20 +2307,22 @@ static void start_sym(xkb_keysym_t sym, const char *text) {
 		}
 	}
 	if (sym == XKB_KEY_Escape) {
-		if (m->query[0]) {
+		if (m->query[0] || m->asking) {
 			start_menu_key(m, START_KEY_CLEAR);
 		} else {
 			start_close();
 		}
 	} else if (sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) {
-		if (m->focus == START_CATEGORY) {
+		if (m->focus == START_CATEGORY && !m->asking) {
 			start_menu_key(m, START_KEY_RIGHT);
 		} else {
 			start_choose(start_menu_chosen(m));
 		}
 	} else if (sym == XKB_KEY_Menu) {
-		if (m->focus == START_APP) {
-			toggle_pin(m->selected);
+		if (m->asking) {
+			m->asking = false;
+		} else if (m->focus == START_APP) {
+			start_menu_ask(m, m->selected, -1, 0);
 		}
 	} else if (text[0]) {
 		start_menu_type(m, text);
@@ -2634,6 +2814,23 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		}
 		return;
 	}
+	if (button == BTN_RIGHT && h && h->kind == ITEM_SHORTCUTS &&
+			h->workspace < app.nshortcuts) {
+		/* Escaped, so whatever the file is called it is one plain word. */
+		char self[2048];
+		char *id = g_uri_escape_string(app.shortcuts[h->workspace], NULL,
+			false);
+		char *menu = tray_self(self, sizeof(self)) ? g_strdup_printf(
+			"ShowPipeMenu %s --shortcut-menu %s", self, id) : NULL;
+		if (menu) {
+			app.clicked = bar->output;
+			app.clicked_x = (int)app.pointer_x;
+			run_action(menu);
+		}
+		g_free(menu);
+		g_free(id);
+		return;
+	}
 	if (button == BTN_RIGHT) {
 		app.clicked = bar->output;
 		app.clicked_x = (int)app.pointer_x;
@@ -2651,6 +2848,14 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 			start_toggle(bar->output, POPUP_START, 0);  /* on this monitor */
 		} else if (button == BTN_LEFT) {
 			run_action(app.start_action);
+		}
+		break;
+	case ITEM_SHORTCUTS:
+		if (button == BTN_LEFT && h->workspace < app.nshortcuts &&
+				!open_id(app.shortcuts[h->workspace])) {
+			app.installed_at = 0;  /* it has gone */
+			app.shortcuts_read = false;
+			app.redraw = true;
 		}
 		break;
 	case ITEM_WORKSPACES:
@@ -3098,6 +3303,106 @@ static void tray_menu(const char *bus, const char *path) {
 	}
 }
 
+/* --shortcut-menu ID: print the menu of a shortcut. The id is escaped as in a
+ * URI, here and in what the menu does. */
+static int shortcut_menu_main(const char *escaped) {
+	char self[2048], label[300];
+	char *id = g_uri_unescape_string(escaped, NULL);
+	load_shortcuts();
+	int at = id ? app_ids_find(app.shortcuts, app.nshortcuts, id) : -1;
+	g_free(id);
+	if (at < 0 || !tray_self(self, sizeof(self))) {
+		printf("Separator = \"No menu\"\n");
+		return 1;
+	}
+	look_up_shortcuts();
+	const char *name = app.shortcut_apps[at].name;
+	char *word = g_uri_escape_string(app.shortcuts[at], NULL, false);
+	GString *s = g_string_new("Separator = ");
+	menu_plain(label, sizeof(label), "", name ? name : app.shortcuts[at]);
+	tray_quote(s, label);
+	g_string_append_c(s, '\n');
+	int before = 0, after = 0;
+	for (int i = 0; i < app.nshortcuts; i++) {
+		if (app.shortcut_apps[i].name) {
+			before += i < at;
+			after += i > at;
+		}
+	}
+	const struct {
+		const char *label, *what;
+		bool offered;
+	} lines[] = {
+		{"_Open", "open", name != NULL},
+		{"Move _left", "left", before > 0},
+		{"Move _right", "right", after > 0},
+		{"_Unpin from systembar", "remove", true},
+	};
+	for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
+		if (lines[i].offered) {
+			char *action = g_strdup_printf("Execute %s --shortcut-do %s %s",
+				self, lines[i].what, word);
+			menu_line(s, lines[i].label, action, false);
+			g_free(action);
+		}
+	}
+	g_string_append(s, "Separator = \"\"\n");
+	menu_line(s, "_Configure systembar...", "ShowBarPanel", false);
+	fputs(s->str, stdout);
+	g_string_free(s, true);
+	g_free(word);
+	return 0;
+}
+
+/* --shortcut-do open|left|right|remove ID. The bar sees its file change. */
+static int shortcut_do_main(const char *what, const char *escaped) {
+	char *id = g_uri_unescape_string(escaped, NULL);
+	load_shortcuts();
+	int at = id ? app_ids_find(app.shortcuts, app.nshortcuts, id) : -1;
+	int step = strcmp(what, "left") == 0 ? -1 : strcmp(what, "right") == 0;
+	bool ok = at >= 0;
+	if (ok && strcmp(what, "open") == 0) {
+		ok = open_id(id);
+	} else if (ok && strcmp(what, "remove") == 0) {
+		app_ids_toggle(app.shortcuts, &app.nshortcuts, MAX_SHORTCUTS, id);
+		save_ids(SHORTCUTS_FILE, app.shortcuts, app.nshortcuts);
+	} else if (ok && step) {
+		/* Past those that aren't installed, so it moves on the bar too. */
+		look_up_shortcuts();
+		int to = at + step;
+		while (to >= 0 && to < app.nshortcuts &&
+				!app.shortcut_apps[to].name) {
+			to += step;
+		}
+		app_ids_move(app.shortcuts, app.nshortcuts, at, to);
+		save_ids(SHORTCUTS_FILE, app.shortcuts, app.nshortcuts);
+	} else {
+		ok = false;
+	}
+	g_free(id);
+	return ok ? 0 : 1;
+}
+
+/* Something in the settings' folder changed: read the shortcuts again if it
+ * was them. */
+static void files_changed(void) {
+	char buf[4096] __attribute__((aligned(8)));
+	ssize_t n;
+	bool ours = false;
+	while ((n = read(app.files_fd, buf, sizeof(buf))) > 0) {
+		for (char *p = buf; p < buf + n;) {
+			const struct inotify_event *e = (const void *)p;
+			ours |= (e->mask & IN_Q_OVERFLOW) ||
+				(e->len && strcmp(e->name, SHORTCUTS_FILE) == 0);
+			p += sizeof(*e) + e->len;
+		}
+	}
+	if (ours) {
+		load_shortcuts();
+		app.redraw = true;
+	}
+}
+
 /* GLib's main context, which the tray and the status icons run in, polled
  * along with everything else. */
 _Static_assert(sizeof(GPollFD) == sizeof(struct pollfd),
@@ -3142,6 +3447,12 @@ int main(int argc, char *argv[]) {
 		return status_menu_main(kind, kind < STATUS_KINDS ?
 			app.status_settings[kind] : "");
 	}
+	if (argc == 3 && strcmp(argv[1], "--shortcut-menu") == 0) {
+		return shortcut_menu_main(argv[2]);
+	}
+	if (argc == 4 && strcmp(argv[1], "--shortcut-do") == 0) {
+		return shortcut_do_main(argv[2], argv[3]);
+	}
 	if (argc == 4 && strcmp(argv[1], "--status-do") == 0) {
 		return status_do_main(argv[2], argv[3]);
 	}
@@ -3162,12 +3473,14 @@ int main(int argc, char *argv[]) {
 			"           --preview-volume|--preview-network|--preview-battery "
 			"FILE.png [THEME]]\n"
 			"       %s --tray-menu BUS PATH [ID] | --tray-event BUS PATH ID |\n"
-			"           --status-menu KIND | --status-do WHAT ARG\n"
+			"           --status-menu KIND | --status-do WHAT ARG |\n"
+			"           --shortcut-menu ID | --shortcut-do WHAT ID\n"
 			"Settings: ~/.config/visiwm/bar.conf; the look: the theme's "
 			"Bar, StartMenu, Calendar, StatusPanel and BarPanel blocks.\n", argv[0], argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
 	}
+	app.files_fd = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
 	if (!load_settings()) {
 		return 0;  /* Enabled = "no" */
 	}
@@ -3233,21 +3546,22 @@ int main(int argc, char *argv[]) {
 			wl_display_cancel_read(app.display);
 			break;
 		}
-		struct pollfd fds[4 + 32] = {
+		struct pollfd fds[5 + 32] = {
 			{wl_display_get_fd(app.display), POLLIN, 0},
 			{app.watch_fd, POLLIN, 0},
 			{app.clock_fd, POLLIN, 0},
 			{app.repeat_fd, POLLIN, 0},
+			{app.files_fd, POLLIN, 0},
 		};
 		int timeout = -1;
-		int nglib = glib_prepare(fds + 4, 32, &timeout);
-		int polled = poll(fds, 4 + nglib, timeout);
+		int nglib = glib_prepare(fds + 5, 32, &timeout);
+		int polled = poll(fds, 5 + nglib, timeout);
 		if (polled < 0) {
-			for (int i = 0; i < 4 + nglib; i++) {
+			for (int i = 0; i < 5 + nglib; i++) {
 				fds[i].revents = 0;
 			}
 		}
-		glib_done(fds + 4, nglib);
+		glib_done(fds + 5, nglib);
 		if (polled < 0) {
 			wl_display_cancel_read(app.display);
 			if (errno == EINTR) {
@@ -3293,6 +3607,9 @@ int main(int argc, char *argv[]) {
 				press_key(app.repeat_key);
 			}
 		}
+		if (fds[4].revents & POLLIN) {
+			files_changed();
+		}
 	}
 	start_close();
 
@@ -3309,6 +3626,8 @@ int main(int argc, char *argv[]) {
 		free(task);
 	}
 	start_menu_finish(&app.menu);
+	forget_shortcuts();
+	app_ids_clear(app.shortcuts, &app.nshortcuts);
 	apps_finish(&app.installed);
 	icons_destroy(app.icons);
 	free(app.pending);

@@ -364,6 +364,9 @@ the settings files, and everything drawn is skinnable, hover included.
    Text, Icons, or Icons and text (`WindowButtons` in `bar.conf`; Text by
    default). Themes size the icon with `Bar.Task`'s `IconSize`.
 4. Pinned shortcuts on the systembar: apps that start with a click.
+   Done Dec 31: right-click an app in the start menu > Pin to systembar;
+   right-click it on the bar to move or unpin it. They are the `Shortcuts`
+   item, on the bar by default; themes draw them with `Bar.Shortcut`.
 5. A robust Alt-Tab. There now: a list of titles in the order last used,
    iconified windows included, on the current workspace. From §13: icons,
    Esc to cancel, live updates, optionally all workspaces, an outline of the

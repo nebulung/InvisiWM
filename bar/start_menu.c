@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #define _GNU_SOURCE
+#include "app_ids.h"
 #include "start_menu.h"
 
 #include <stdlib.h>
@@ -42,17 +43,8 @@ const struct app *start_menu_app(const struct start_menu *m, int shown) {
 		NULL;
 }
 
-static int pin_index(const struct start_menu *m, const struct app *app) {
-	for (int i = 0; i < m->npinned; i++) {
-		if (strcmp(m->pinned[i], app->id) == 0) {
-			return i;
-		}
-	}
-	return -1;
-}
-
 bool start_menu_is_pinned(const struct start_menu *m, const struct app *app) {
-	return pin_index(m, app) >= 0;
+	return app_ids_find(m->pinned, m->npinned, app->id) >= 0;
 }
 
 /* How well one word of a search, case folded, fits a text: 0 best, or -1. */
@@ -118,6 +110,7 @@ static void refill(struct start_menu *m) {
 	m->scroll = 0;
 	m->selected = 0;
 	m->hover = (struct start_hit){0};
+	m->asking = false;
 	if (!m->shown) {
 		return;
 	}
@@ -188,15 +181,7 @@ void start_menu_open(struct start_menu *m) {
 }
 
 bool start_menu_toggle_pin(struct start_menu *m, const struct app *app) {
-	int at = pin_index(m, app);
-	if (at >= 0) {
-		free(m->pinned[at]);
-		m->npinned--;
-		memmove(&m->pinned[at], &m->pinned[at + 1],
-			(m->npinned - at) * sizeof(m->pinned[0]));
-	} else if (m->npinned < START_MAX_PINNED) {
-		m->pinned[m->npinned++] = strdup(app->id);
-	} else {
+	if (!app_ids_toggle(m->pinned, &m->npinned, START_MAX_PINNED, app->id)) {
 		return false;
 	}
 	if (!m->query[0] && m->categories[m->category] == START_PINNED) {
@@ -466,6 +451,11 @@ static bool within(const struct start_rect *r, double x, double y) {
 struct start_hit start_menu_hit(const struct start_menu *m, double x,
 		double y) {
 	struct start_hit none = {0};
+	if (m->asking) {
+		struct start_rect in = inside(m->ask_box, &m->theme->menu.padding);
+		return within(&in, x, y) ? (struct start_hit){START_CHOICE,
+			((int)y - in.y) / m->ask_h} : none;
+	}
 	for (int i = 0; i < m->nbuttons && m->footer.h; i++) {
 		if (within(&m->button_at[i], x, y)) {
 			return (struct start_hit){START_BUTTON, i};
@@ -497,10 +487,67 @@ bool start_menu_set_hover(struct start_menu *m, struct start_hit hit) {
 		return false;
 	}
 	m->hover = hit;
+	if (hit.kind == START_CHOICE) {
+		m->answer = (enum start_choice)hit.index;
+	}
 	return true;
 }
 
+static int choices(const struct start_menu *m) {
+	return m->is_shortcut ? START_CHOICES : START_SHORTCUT;
+}
+
+static const char *choice_text(const struct start_menu *m, int choice) {
+	const struct app *app = start_menu_app(m, m->asked);
+	switch (choice) {
+	case START_PIN:
+		return start_menu_is_pinned(m, app) ? "Unpin from start menu" :
+			"Pin to start menu";
+	case START_SHORTCUT:
+		return m->is_shortcut(m->icon_data, app) ? "Unpin from systembar" :
+			"Pin to systembar";
+	default:
+		return "Open";
+	}
+}
+
+void start_menu_ask(struct start_menu *m, int shown, int x, int y) {
+	const struct theme *t = m->theme;
+	if (!t || !start_menu_app(m, shown)) {
+		return;
+	}
+	m->focus = START_APP;
+	m->selected = m->asked = shown;
+	m->answer = START_OPEN;
+	m->hover = (struct start_hit){0};
+	if (x < 0) {
+		struct start_rect r = cell(m, shown);
+		x = r.x + r.w / 4;
+		y = r.y + r.h;
+	}
+	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
+	cairo_t *cr = cairo_create(s);
+	const struct theme_box *p = &t->menu.item_padding, *b = &t->menu.padding;
+	int w = 0;
+	for (int i = 0; i < choices(m); i++) {
+		PangoLayout *l = draw_layout(cr, t->menu.font, choice_text(m, i), -1);
+		int tw, th;
+		pango_layout_get_pixel_size(l, &tw, &th);
+		g_object_unref(l);
+		w = max(w, tw);
+	}
+	m->ask_h = max(font_height(cr, t->menu.font) + p->top + p->bottom, 1);
+	cairo_destroy(cr);
+	cairo_surface_destroy(s);
+	w += p->left + p->right + b->left + b->right;
+	int h = choices(m) * m->ask_h + b->top + b->bottom;
+	m->ask_box = (struct start_rect){max(min(x, m->width - w), 0),
+		max(min(y, m->height - h), 0), w, h};
+	m->asking = true;
+}
+
 void start_menu_wheel(struct start_menu *m, double x, double y, int pixels) {
+	m->asking = false;
 	if (within(&m->categories_box, x, y)) {
 		m->categories_scroll = clamp(m->categories_scroll + pixels, 0,
 			categories_room(m));
@@ -603,6 +650,13 @@ static void app_key(struct start_menu *m, enum start_key key) {
 }
 
 void start_menu_key(struct start_menu *m, enum start_key key) {
+	if (m->asking) {
+		int step = key == START_KEY_UP ? -1 : key == START_KEY_DOWN;
+		m->answer = (enum start_choice)(((int)m->answer + step + choices(m)) %
+			choices(m));
+		m->asking = step != 0;  /* any other key only puts it away */
+		return;
+	}
 	if (key == START_KEY_TAB || key == START_KEY_BACK_TAB) {
 		next_focus(m, key == START_KEY_TAB ? 1 : -1);
 	} else if (key == START_KEY_CLEAR) {
@@ -654,6 +708,9 @@ void start_menu_type(struct start_menu *m, const char *text) {
 }
 
 struct start_hit start_menu_chosen(const struct start_menu *m) {
+	if (m->asking) {
+		return (struct start_hit){START_CHOICE, m->answer};
+	}
 	if (m->focus == START_BUTTON && m->button < m->nbuttons) {
 		return (struct start_hit){START_BUTTON, m->button};
 	}
@@ -785,6 +842,32 @@ static void paint_app(struct start_menu *m, cairo_t *cr, int i, int scale) {
 	draw_text(cr, t->start_menu.font, app->name, &look->text, in, grid);
 }
 
+/* What to do with an app, drawn as a menu. */
+static void paint_ask(struct start_menu *m, cairo_t *cr) {
+	const struct theme *t = m->theme;
+	struct start_rect r = m->ask_box;
+	/* The start menu's own ground under it, not the words it covers: a
+	 * theme's menus may be seen through. */
+	clip(cr, r);
+	cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+	cairo_paint(cr);
+	cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+	draw_box(cr, m, &t->start_menu.look,
+		(struct start_rect){0, 0, m->width, m->height});
+	draw_box(cr, m, &t->menu.look, r);
+	r = inside(r, &t->menu.padding);
+	r.h = m->ask_h;
+	for (int i = 0; i < choices(m); i++) {
+		const struct theme_item *look = i == (int)m->answer ?
+			&t->menu.selected : &t->menu.item;
+		draw_box(cr, m, &look->look, r);
+		draw_text(cr, t->menu.font, choice_text(m, i), &look->text,
+			inside(r, &t->menu.item_padding), false);
+		r.y += r.h;
+	}
+	cairo_restore(cr);
+}
+
 void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 	const struct theme *t = m->theme;
 	const char *font = t->start_menu.font;
@@ -914,5 +997,8 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 					!icon);
 			}
 		}
+	}
+	if (m->asking) {
+		paint_ask(m, cr);
 	}
 }

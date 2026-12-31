@@ -7,12 +7,12 @@
 #include "draw.h"
 
 const char *const item_names[ITEM_KINDS] = {
-	"Start", "Workspaces", "Tasks", "Clock", "Tray", "Spacer",
+	"Start", "Workspaces", "Tasks", "Clock", "Tray", "Shortcuts", "Spacer",
 };
 
 static const char *const labels[ITEM_KINDS] = {
 	"Start button", "Workspaces", "Windows", "Clock", "System Tray",
-	"Empty space",
+	"Shortcuts", "Empty space",
 };
 
 const char *const window_button_names[BUTTONS_KINDS] = {
@@ -59,6 +59,24 @@ bool bar_items_parse(struct bar_items *items, const char *text, char *bad,
 		text += len;
 	}
 	return ok;
+}
+
+bool bar_items_add_shortcuts(struct bar_items *items) {
+	int at = 0;
+	for (int i = 0; i < items->n; i++) {
+		if (items->kind[i] == ITEM_SHORTCUTS) {
+			return false;
+		}
+		at = items->kind[i] == ITEM_START ? i + 1 : at;
+	}
+	if (items->n >= BAR_MAX_ITEMS) {
+		return false;
+	}
+	memmove(&items->kind[at + 1], &items->kind[at],
+		(size_t)(items->n - at) * sizeof(items->kind[0]));
+	items->kind[at] = ITEM_SHORTCUTS;
+	items->n++;
+	return true;
 }
 
 void bar_items_print(const struct bar_items *items, char *out, size_t len) {

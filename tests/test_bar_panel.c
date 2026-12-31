@@ -80,6 +80,17 @@ static void test_parse(void) {
 	char text[8];
 	bar_items_print(&items, text, sizeof(text)); /* cut, not past the end */
 	CHECK(strlen(text) == 7);
+	/* A first shortcut puts them on, after the start button. */
+	char out[256];
+	CHECK(bar_items_parse(&items, "Workspaces Start Clock", bad, sizeof(bad)));
+	CHECK(bar_items_add_shortcuts(&items) && !bar_items_add_shortcuts(&items));
+	bar_items_print(&items, out, sizeof(out));
+	CHECK(strcmp(out, "Workspaces Start Shortcuts Clock") == 0);
+	items.n = 0;
+	CHECK(bar_items_add_shortcuts(&items) && items.n == 1);
+	bar_items_parse(&items, many, bad, sizeof(bad));
+	CHECK(items.n == BAR_MAX_ITEMS && !bar_items_add_shortcuts(&items) &&
+		items.n == BAR_MAX_ITEMS);
 }
 
 static void test_pointer(void) {

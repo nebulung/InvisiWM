@@ -345,6 +345,9 @@ struct theme {
 		struct theme_bar_item tray, tray_hover;
 		int tray_icon_size;
 		struct theme_bar_item status, status_hover;
+		/* Apps that start with a click, IconSize square (0: fit the bar). */
+		struct theme_bar_item shortcut, shortcut_hover;
+		int shortcut_icon_size;
 		int status_icon_size;
 		char *status_icons;
 		/* Between the tray and the clock, upright. */

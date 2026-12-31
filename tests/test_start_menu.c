@@ -278,6 +278,70 @@ static void test_buttons(struct theme *t) {
 	start_menu_finish(&m);
 }
 
+static bool shortcut;
+static bool is_shortcut(void *data, const struct app *app) {
+	return shortcut;
+}
+
+/* A right click on an app, or the Menu key, asks what to do with it. */
+static void test_ask(struct theme *t, int w, int h) {
+	struct start_menu m;
+	fill(&m);
+	m.is_shortcut = is_shortcut;
+	start_menu_open(&m);
+	start_menu_ask(&m, 0, 5, 5);
+	CHECK(!m.asking);  /* not laid out yet */
+	start_menu_layout(&m, t, w, h);
+	start_menu_ask(&m, 44, 5, 5);
+	CHECK(!m.asking);  /* no such app */
+	start_menu_ask(&m, 1, w - 3, h - 3);
+	struct start_rect b = m.ask_box;
+	CHECK(m.asking && m.selected == 1 && b.x + b.w <= w && b.y + b.h <= h);
+	/* Only its lines can be hit, each of them. */
+	int seen = 0;
+	for (int y = 0; y < h; y++) {
+		for (int x = 0; x < w; x += 5) {
+			struct start_hit hit = start_menu_hit(&m, x, y);
+			CHECK(hit.kind == START_NONE || (hit.kind == START_CHOICE &&
+				hit.index >= 0 && hit.index < START_CHOICES));
+			seen |= hit.kind == START_CHOICE ? 1 << hit.index : 0;
+		}
+	}
+	CHECK(seen == 7);
+	CHECK(start_menu_set_hover(&m, (struct start_hit){START_CHOICE, 2}));
+	CHECK(start_menu_chosen(&m).kind == START_CHOICE &&
+		start_menu_chosen(&m).index == START_SHORTCUT);
+	start_menu_key(&m, START_KEY_DOWN);
+	CHECK(m.asking && m.answer == START_OPEN);
+	start_menu_key(&m, START_KEY_UP);
+	CHECK(m.asking && m.answer == START_SHORTCUT);
+	shortcut = true;
+	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+	cairo_t *cr = cairo_create(s);
+	start_menu_paint(&m, cr, 1);
+	CHECK(cairo_status(cr) == CAIRO_STATUS_SUCCESS);
+	cairo_destroy(cr);
+	cairo_surface_destroy(s);
+	/* Esc puts it away and leaves the search; typing does too. */
+	start_menu_key(&m, START_KEY_CLEAR);
+	CHECK(!m.asking && start_menu_chosen(&m).kind == START_APP);
+	start_menu_type(&m, "fire");
+	start_menu_ask(&m, 1, -1, 0);
+	CHECK(m.asking);
+	start_menu_key(&m, START_KEY_CLEAR);
+	CHECK(!m.asking && strcmp(m.query, "fire") == 0);
+	start_menu_ask(&m, 1, -1, 0);
+	start_menu_type(&m, "f");
+	CHECK(!m.asking);
+	/* With no bar to put it on, that isn't offered. */
+	m.is_shortcut = NULL;
+	start_menu_key(&m, START_KEY_CLEAR);
+	start_menu_ask(&m, 0, 5, 5);
+	start_menu_key(&m, START_KEY_UP);
+	CHECK(m.answer == START_PIN);
+	start_menu_finish(&m);
+}
+
 int main(void) {
 	struct theme *t = theme_builtin();
 	test_lists(t);
@@ -286,6 +350,8 @@ int main(void) {
 	test_keys(t, 4);
 	test_hits(t, 1, 480, 480);
 	test_hits(t, 3, 400, 300);
+	test_ask(t, 480, 480);
+	test_ask(t, 300, 200);
 	test_buttons(t);
 	test_tiny(t);
 	theme_destroy(t);

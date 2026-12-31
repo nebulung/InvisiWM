@@ -6,6 +6,7 @@
 #define VISIWM_STATUS_VIEW_H
 
 #include <stdbool.h>
+#include <glib.h>
 #include "status.h"
 #include "status_panel.h"
 
@@ -25,6 +26,11 @@ void status_view_sample(struct status_panel *p, enum status_kind kind);
 /* "volume", "network" or "battery"; STATUS_KINDS if it is none. */
 enum status_kind status_kind_of(const char *name);
 const char *status_kind_name(enum status_kind kind);
+
+/* For printing pipe menus: a line that does action; and a label with its _ as
+ * they are, as in a menu one marks a key. */
+void menu_line(GString *s, const char *label, const char *action, bool mark);
+void menu_plain(char *out, size_t size, const char *before, const char *text);
 
 /* visiwm-bar --status-menu KIND: print its menu. */
 int status_menu_main(enum status_kind kind, const char *settings);

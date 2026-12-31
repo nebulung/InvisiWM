@@ -87,6 +87,14 @@ Done and green in CI on `46431b2`:
   Its Window buttons line gives them app icons, with or without the title
   (Dec 31). `app_of_window` in `src/apps.c` finds a window's app by its
   app_id; an app_id is never used as a path.
+- **Shortcuts on the systembar, done Dec 31** (milestone D item 4): the
+  `Shortcuts` item, on the bar by default and empty until an app is pinned.
+  A right click on an app in the start menu asks (`start_menu_ask`, drawn
+  inside the start menu with the theme's `Menu` blocks) to open it or pin it.
+  `bar-shortcuts` holds the ids (`bar/app_ids.c`, shared with the start menu's
+  pins). A shortcut's own menu is a pipe menu, `--shortcut-menu ID`, whose
+  lines run `--shortcut-do WHAT ID`, with the id URI-escaped as it goes in a
+  shell command; the bar sees the file change through inotify.
 - **Tray and status icons, done Dec 30** (Stitch asked for a tray that needs
   no other tray program, plus the status icons). `bar/tray.c`: the bar owns
   `org.kde.StatusNotifierWatcher` (queued if another has it: it then hosts
@@ -231,7 +239,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
-| `bar/visiwm-bar.c`, `bar/start_menu.c`, `bar/bar_panel.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu and settings, icons, and the installed apps |
+| `bar/visiwm-bar.c`, `bar/start_menu.c`, `bar/bar_panel.c`, `bar/app_ids.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu and settings, icons, and the installed apps |
 | `session/` | Login entry, `start-visiwm`, portals config |
 | `fuzz/` | Fuzz targets, the plain driver, corpora |
 

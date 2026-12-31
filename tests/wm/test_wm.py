@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 from collections import namedtuple
 
 SOURCE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -2260,6 +2261,61 @@ def bar_window_buttons(wm):
     wait_for("a word about the nonsense", lambda: "Nonsense" in log())
     check(len(log().splitlines()) == 1, "and about nothing else: " + log())
     check(wm.clients[0].proc.poll() is None, "the bar lives through it all")
+
+
+@test()
+def bar_shortcuts(wm):
+    """Apps on the bar: their menu, and what it does. shortcuts.sh does the
+    rest, with a pointer."""
+    folder = wm.dir + "/data/applications"
+    os.makedirs(folder)
+    ids = ["one.desktop", "gone.desktop", "o'dd $(x) _;.desktop"]
+    for id in ids[::2]:
+        with open(os.path.join(folder, id), "w") as f:
+            f.write("[Desktop Entry]\nType=Application\nName=App %s\n"
+                "Exec=touch %s/ran\n" % (id[:3], wm.dir))
+    wm.env.update(XDG_DATA_HOME=wm.dir + "/data",
+        XDG_DATA_DIRS=wm.dir + "/none")
+    kept = wm.dir + "/config/visiwm/bar-shortcuts"
+    write_bar_conf(wm, "")
+    with open(kept, "w") as f:
+        f.write("\n".join(ids) + "\n")
+    start_bar(wm)
+    before = wait_for("the bar to map", lambda: bar_layer(wm))
+    bar = wm.build + "/visiwm-bar"
+    odd = urllib.parse.quote(ids[2], safe="")
+
+    env = dict(wm.env)
+    out = subprocess.run([bar, "--shortcut-menu", odd], env=env,
+        capture_output=True, text=True).stdout
+    check("App o'd" in out and "Move _left" in out and
+        "Move _right" not in out, "the menu of the last: " + out)
+    check("$(x)" not in out, "its id is never as it is in a command: " + out)
+    out = subprocess.run([bar, "--shortcut-menu", "one.desktop"], env=env,
+        capture_output=True, text=True).stdout
+    check("Move _left" not in out and "Move _right" in out,
+        "the menu of the first: " + out)
+    for bad in ("none.desktop", "%", "%00"):
+        done = subprocess.run([bar, "--shortcut-do", "remove", bad], env=env)
+        check(done.returncode == 1, "no such shortcut: " + bad)
+
+    def lines():
+        with open(kept) as f:
+            return f.read().splitlines()
+
+    def do(what):
+        subprocess.run([bar, "--shortcut-do", what, odd], env=env, check=True)
+    do("open")
+    wait_for("it to run", lambda: os.path.exists(wm.dir + "/ran"))
+    do("left")
+    check(lines() == [ids[2], ids[0], ids[1]],
+        "moved past the one that isn't installed: %s" % lines())
+    do("remove")
+    check(lines() == ids[:2], "taken off, the others kept: %s" % lines())
+    time.sleep(0.3)
+    check(bar_layer(wm) == before, "the bar lives through it all")
+    with open(os.path.join(wm.dir, "bar.log"), errors="replace") as f:
+        check(f.read() == "", "with nothing to say")
 
 
 @test()

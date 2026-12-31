@@ -17,10 +17,18 @@
 #define START_ALL (-1)
 
 enum start_kind {
-	START_NONE, START_CATEGORY, START_APP, START_BUTTON, START_SCROLLBAR
+	START_NONE, START_CATEGORY, START_APP, START_BUTTON, START_SCROLLBAR,
+	START_CHOICE,  /* a line of what a right click on an app offers */
 };
 
-/* A place in the menu. index: into categories, shown or buttons. */
+/* What can be done with an app. */
+enum start_choice {
+	START_OPEN, START_PIN, START_SHORTCUT,
+	START_CHOICES,
+};
+
+/* A place in the menu. index: into categories, shown or buttons, or a
+ * start_choice. */
 struct start_hit {
 	enum start_kind kind;
 	int index;
@@ -53,6 +61,16 @@ struct start_menu {
 	int selected, button;
 	struct start_hit hover;
 
+	/* A right click on an app: what to do with it, over all the rest. */
+	bool asking;
+	int asked;         /* the app: into shown */
+	enum start_choice answer;  /* the line selected */
+	struct start_rect ask_box;
+	int ask_h;         /* a line's height */
+
+	/* Whether it is one of the systembar's shortcuts; NULL: there are none
+	 * to be had, and it isn't offered. */
+	bool (*is_shortcut)(void *data, const struct app *app);
 	/* An app's icon, px pixels square, or NULL; borrowed. */
 	cairo_surface_t *(*icon)(void *data, const struct app *app, int px);
 	/* The first there is of the icons called names (NULL at the end), or
@@ -95,6 +113,10 @@ void start_menu_wheel(struct start_menu *m, double x, double y, int pixels);
 void start_menu_drag(struct start_menu *m, double y);
 void start_menu_choose_category(struct start_menu *m, int index);
 
+/* Ask what to do with an app, at x, y; or beside it, if x is below 0. Until
+ * that is answered the rest doesn't answer to the pointer. */
+void start_menu_ask(struct start_menu *m, int shown, int x, int y);
+
 enum start_key {
 	START_KEY_UP, START_KEY_DOWN, START_KEY_LEFT, START_KEY_RIGHT,
 	START_KEY_PAGE_UP, START_KEY_PAGE_DOWN, START_KEY_HOME, START_KEY_END,
@@ -103,7 +125,7 @@ enum start_key {
 void start_menu_key(struct start_menu *m, enum start_key key);
 /* UTF-8 typed into the search. */
 void start_menu_type(struct start_menu *m, const char *text);
-/* What Enter chooses: an app, a button, or nothing. */
+/* What Enter chooses: an app, a button, a choice, or nothing. */
 struct start_hit start_menu_chosen(const struct start_menu *m);
 
 const struct app *start_menu_app(const struct start_menu *m, int shown);

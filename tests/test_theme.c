@@ -868,9 +868,16 @@ static void test_bar(void) {
 		"      Background = \"#101010\"\n"
 		"      Start { Label = \"Go\"  Width = \"40\"  Text = \"#ffffff\" }\n"
 		"      Task { Width = \"150\"  IconSize = \"20\"  Padding = \"1 1 1 1\"\n"
-		"             Hover { Background = \"#202020\" } } }\n");
+		"             Hover { Background = \"#202020\" } }\n"
+		"      Tray { IconSize = \"22\"  Padding = \"3 3 3 3\" }\n"
+		"      Shortcut { Text = \"#ff0000\"  Padding = \"4 4 4 4\"\n"
+		"                 Hover { Background = \"#00ff00\" } } }\n");
 	struct theme *t = load(tmp);
 	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->bar.shortcut_icon_size == 22 && t->bar.shortcut.text.r == 1 &&
+		t->bar.shortcut.padding.left == 4);
+	CHECK(!t->bar.shortcut_hover.tint &&
+		t->bar.shortcut_hover.look.background.g == 1);
 	CHECK(t->bar.height == 30 && t->bar.spacing == 2 && t->bar.reserve == -1);
 	CHECK(strcmp(t->bar.font, "Mono 9") == 0 &&
 		strcmp(t->bar.clock_font, "Mono 9") == 0);
@@ -904,6 +911,7 @@ static void test_bar(void) {
 
 	struct theme *b = theme_builtin();
 	CHECK(b->bar.font && strcmp(b->bar.start_label, "Menu") == 0);
+	CHECK(b->bar.shortcut_hover.tint);
 	theme_destroy(b);
 }
 

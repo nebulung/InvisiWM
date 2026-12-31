@@ -387,6 +387,7 @@ void theme_destroy(struct theme *t) {
 		&t->bar.clock_hover.look,
 		&t->bar.tray.look, &t->bar.tray_hover.look,
 		&t->bar.status.look, &t->bar.status_hover.look, &t->bar.separator,
+		&t->bar.shortcut.look, &t->bar.shortcut_hover.look,
 		&t->start_menu.category_selected_hover.look,
 		&t->start_menu.app_selected_hover.look,
 		&t->start_menu.thumb_hover.look,
@@ -954,6 +955,10 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 	{"Bar.Status", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
 		"Icons", "Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Status.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Shortcut", "Picture", "Slice", "Fill", "Padding", "Text", "IconSize",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Bar.Shortcut.Hover", "Picture", "Slice", "Fill", "Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Bar.Separator", "Picture", "Slice", "Fill", "Padding", "Width",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
@@ -1976,11 +1981,17 @@ static void load_bar(struct loader *ld, struct theme *t) {
 	base.text = t->bar.tray.text;
 	get_bar_item(ld, "Bar.Status", false, &base, &t->bar.status);
 	get_hover(ld, "Bar.Status.Hover", &t->bar.status, &t->bar.status_hover);
+	get_bar_item(ld, "Bar.Shortcut", false, &base, &t->bar.shortcut);
+	get_hover(ld, "Bar.Shortcut.Hover", &t->bar.shortcut,
+		&t->bar.shortcut_hover);
 	if (ld) {
 		get_ints(ld, "Bar.Tray", "IconSize", &t->bar.tray_icon_size, 1, 0, 256);
 		t->bar.status_icon_size = t->bar.tray_icon_size;
 		get_ints(ld, "Bar.Status", "IconSize", &t->bar.status_icon_size, 1, 0,
 			256);
+		t->bar.shortcut_icon_size = t->bar.tray_icon_size;
+		get_ints(ld, "Bar.Shortcut", "IconSize", &t->bar.shortcut_icon_size,
+			1, 0, 256);
 	}
 	t->bar.status_icons = get_icons(ld, "Bar.Status");
 	/* A clock with a box of its own already stands apart. */

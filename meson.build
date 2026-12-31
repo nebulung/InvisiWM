@@ -224,10 +224,15 @@ test('apps', executable('test_apps', 'tests/test_apps.c',
   args: [meson.current_build_dir()])
 
 test('start-menu', executable('test_start_menu',
-    ['tests/test_start_menu.c', 'bar/start_menu.c', 'src/draw.c'],
+    ['tests/test_start_menu.c', 'bar/start_menu.c', 'bar/app_ids.c',
+      'src/draw.c'],
     include_directories: include_directories('src'),
     dependencies: [cairo, pangocairo, m],
     link_with: [apps_lib, theme_lib, parts_lib, conf_lib]))
+
+test('app-ids', executable('test_app_ids',
+    ['tests/test_app_ids.c', 'bar/app_ids.c']),
+  args: [meson.current_build_dir()])
 
 test('bar-panel', executable('test_bar_panel',
     ['tests/test_bar_panel.c', 'bar/bar_panel.c', 'src/draw.c'],
@@ -313,7 +318,7 @@ endforeach
 # The systembar: a separate program, so a crash in it can't take the window
 # manager down. Its settings file is read like the window manager's.
 bar_src = ['bar/visiwm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c',
-  'bar/calendar.c',
+  'bar/calendar.c', 'bar/app_ids.c',
   'bar/tray.c', 'bar/status.c', 'bar/status_panel.c', 'bar/status_view.c',
   'bar/network.c', 'src/draw.c',
   'src/blur_math.c']

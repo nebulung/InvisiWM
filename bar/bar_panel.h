@@ -16,7 +16,7 @@
  * ITEM_KINDS as they are parts of it, not items of their own. */
 enum item_kind {
 	ITEM_START, ITEM_WORKSPACES, ITEM_TASKS, ITEM_CLOCK, ITEM_TRAY,
-	ITEM_SPACER,
+	ITEM_SHORTCUTS, ITEM_SPACER,
 	ITEM_KINDS,
 	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY,
 };
@@ -34,6 +34,9 @@ extern const char *const item_names[ITEM_KINDS];
  * many, with the first such word in bad. */
 bool bar_items_parse(struct bar_items *items, const char *text, char *bad,
 	size_t bad_len);
+/* Put the shortcuts on, after the start button, if they aren't there. True if
+ * that changed anything. */
+bool bar_items_add_shortcuts(struct bar_items *items);
 void bar_items_print(const struct bar_items *items, char *out, size_t len);
 
 /* What a window's button shows. */

@@ -27,7 +27,7 @@ ptr to "$(line 3)" down 1 to "$(line 1)" up 1
 check "the clock dragged to the front" "$(items)" "Clock Tasks Workspaces"; shot dragged
 ptr to $((px+pw-24)),$((py+12+27*2+13)) click 1
 check "the windows taken off with their x" "$(items)" "Clock Workspaces"
-ptr to "$(line 6)" click 1
+ptr to "$(line 7)" click 1
 check "a spacer put on" "$(items | wc -w)" 3; shot spacer
 ptr to 500,100 click 1; check "a click outside closes it" "$(panel)" 0
 ctl reload >/dev/null; sleep .4

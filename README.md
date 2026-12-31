@@ -167,9 +167,14 @@ Milestone Y (the systembar):
 - The start button, or the `ShowStartMenu` action on a key, opens the start
   menu: the installed apps by category. Type to search them; arrows, Tab,
   Enter and Esc work, and a click outside closes it. Right-click an app (or
-  press the Menu key) to pin it; pins are kept in
+  press the Menu key) to open it or pin it, to the start menu or the
+  systembar; the start menu's pins are kept in
   `~/.config/visiwm/pinned-apps`. The buttons along its bottom are set in
   `bar.conf`; its look is the theme's `StartMenu` blocks.
+- Apps pinned to the systembar start with a click on their icon. Right-click
+  one to move it, unpin it or see its name. They are the `Shortcuts` item, and
+  are kept in `~/.config/visiwm/bar-shortcuts`, an app's `.desktop` file name
+  on each line.
 - A click on the clock, or the `ShowCalendar` action, opens a calendar. The
   arrows, the wheel, or Page Up and Page Down turn the months; a click on the
   month's name shows the year, and another twelve years. Home, or a click on

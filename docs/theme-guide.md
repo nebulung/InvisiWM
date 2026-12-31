@@ -506,9 +506,10 @@ number if the user gave it none.
 | `Bar.Clock` | `Font`, `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Tray`, each app's icon | `IconSize` (0: 16, or less if the bar is lower), `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Status`, the network, volume and battery icons | `Icons`, `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
+| `Bar.Shortcut`, each pinned app's icon | `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
 | `Bar.Separator`, between the tray and the clock | `Width` (0: none), `Padding` | a gap 2 px wide, `Padding` `0 4 0 4`, beside the bar's own `Spacing`; in `Menu.Separator`'s colours if it has any; none if `Bar.Clock` has a box |
 | `Bar.Workspace.Current`, `Bar.Task.Focused` | `Text` | `Menu.Selected` |
-| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`, `Bar.Tray.Hover`, `Bar.Status.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
+| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`, `Bar.Tray.Hover`, `Bar.Status.Hover`, `Bar.Shortcut.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
 | `Bar.Task.Iconified` | `Text` | `Bar.Task`, text half as strong |
 | `Bar.Task.Iconified.Hover` | `Text` | `Bar.Task.Hover` |
 
@@ -528,6 +529,9 @@ out still come from the icon theme. The names it looks for, best first:
 | Volume | `audio-volume-muted-symbolic`, `-low-`, `-medium-`, `-high-` (up to a third, two thirds, more) |
 | Network | `network-wired-symbolic`, `network-wireless-signal-none-symbolic`, `-weak-`, `-ok-`, `-good-`, `-excellent-`, `network-wireless-acquiring-symbolic`, `network-vpn-symbolic`, `network-offline-symbolic` |
 | Battery | `battery-level-0-symbolic` to `battery-level-100-symbolic` in tens, each also `-charging-symbolic`, and `battery-level-100-charged-symbolic` when plugged in and full |
+
+A pinned app's icon is the app's own picture, or its first letter in `Text`
+if there is none.
 
 An app's tray icon is the app's own picture, drawn as it is, unless it is a
 symbolic one, which is drawn in `Text` too. Its menu is a VisiWM menu,

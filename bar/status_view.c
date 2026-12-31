@@ -367,7 +367,7 @@ void status_view_sample(struct status_panel *p, enum status_kind kind) {
 
 /* ---- The menus ------------------------------------------------------------ */
 
-static void line(GString *s, const char *label, const char *action,
+void menu_line(GString *s, const char *label, const char *action,
 		bool mark) {
 	g_string_append(s, "Entry = ");
 	tray_quote(s, label);
@@ -376,8 +376,7 @@ static void line(GString *s, const char *label, const char *action,
 	g_string_append(s, mark ? " Mark = \"yes\"\n" : "\n");
 }
 
-/* A label with its _ as they are: in a menu one marks a key. */
-static void plain(char *out, size_t size, const char *before,
+void menu_plain(char *out, size_t size, const char *before,
 		const char *text) {
 	size_t n = (size_t)snprintf(out, size, "%s", before);
 	for (; *text && n + 3 < size; text++) {
@@ -407,8 +406,8 @@ static void volume_menu(GString *s) {
 		g_string_append(s, "Separator = \"No sound\"\n");
 		return;
 	}
-	line(s, "_Mute", mute, status_volume_muted());
-	line(s, "_Volume...", "ShowVolume", false);
+	menu_line(s, "_Mute", mute, status_volume_muted());
+	menu_line(s, "_Volume...", "ShowVolume", false);
 	int n = status_sinks(&sinks);
 	if (n > 1) {
 		g_string_append(s, "Separator = \"Play through\"\n");
@@ -416,10 +415,10 @@ static void volume_menu(GString *s) {
 	for (int i = 0; n > 1 && i < n; i++) {
 		if (safe_word(sinks[i].name)) {
 			char label[300], action[400];
-			plain(label, sizeof(label), "", sinks[i].label);
+			menu_plain(label, sizeof(label), "", sinks[i].label);
 			snprintf(action, sizeof(action),
 				"Execute pactl set-default-sink %s", sinks[i].name);
-			line(s, label, action, sinks[i].current);
+			menu_line(s, label, action, sinks[i].current);
 		}
 	}
 }
@@ -427,20 +426,20 @@ static void volume_menu(GString *s) {
 static void network_menu(GString *s, const char *self) {
 	struct network_list *list = g_new0(struct network_list, 1);
 	network_read_now(list);
-	line(s, "_Networks...", "ShowNetwork", false);
+	menu_line(s, "_Networks...", "ShowNetwork", false);
 	char action[PATH_MAX + 256], label[300];
 	if (list->wifi) {
 		snprintf(action, sizeof(action), "Execute %s --status-do wifi %s", self,
 			list->wifi_on ? "off" : "on");
-		line(s, "_Wi-Fi", action, list->wifi_on);
+		menu_line(s, "_Wi-Fi", action, list->wifi_on);
 	}
 	for (int i = 0; i < list->count; i++) {
 		const struct network *n = &list->n[i];
 		if (n->live[0] && tray_safe_path(n->live)) {
-			plain(label, sizeof(label), "Disconnect ", n->name);
+			menu_plain(label, sizeof(label), "Disconnect ", n->name);
 			snprintf(action, sizeof(action),
 				"Execute %s --status-do disconnect %s", self, n->live);
-			line(s, label, action, false);
+			menu_line(s, label, action, false);
 		}
 	}
 	g_free(list);
@@ -458,7 +457,7 @@ static void battery_menu(GString *s) {
 	g_string_append(s, "Separator = ");
 	tray_quote(s, left[0] ? left : status_text(STATUS_BATTERY));
 	g_string_append_c(s, '\n');
-	line(s, "_Battery...", "ShowBattery", false);
+	menu_line(s, "_Battery...", "ShowBattery", false);
 }
 
 int status_menu_main(enum status_kind kind, const char *settings) {
@@ -481,9 +480,9 @@ int status_menu_main(enum status_kind kind, const char *settings) {
 	}
 	g_string_append(s, "Separator = \"\"\n");
 	if (settings[0]) {
-		line(s, more[kind], settings, false);
+		menu_line(s, more[kind], settings, false);
 	}
-	line(s, "_Configure systembar...", "ShowBarPanel", false);
+	menu_line(s, "_Configure systembar...", "ShowBarPanel", false);
 	fputs(s->str, stdout);
 	g_string_free(s, true);
 	return 0;
