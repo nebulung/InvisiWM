@@ -3792,6 +3792,43 @@ def session_script(wm):
     check(seen.get("VISIWM_SOCK"), "no VISIWM_SOCK")
 
 
+@test()
+def lock_script(wm):
+    """visiwm-lock starts swaylock, or says why it can't. Stand-ins on a
+    PATH of their own, so the real ones never run."""
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+        "..", "..", "session", "visiwm-lock")
+    bin_dir = os.path.join(wm.dir, "lock-bin")
+    out = os.path.join(wm.dir, "lock.out")
+    os.makedirs(bin_dir)
+
+    def stand_in(name):
+        path = os.path.join(bin_dir, name)
+        with open(path, "w") as f:
+            f.write('#!/bin/sh\necho %s "$@" >> "%s"\n' % (name, out))
+        os.chmod(path, 0o700)
+
+    def run():
+        if os.path.exists(out):
+            os.unlink(out)
+        p = subprocess.run(["/bin/sh", script], env={"PATH": bin_dir},
+            stderr=subprocess.PIPE, text=True, timeout=TIMEOUT)
+        said = open(out).read() if os.path.exists(out) else ""
+        return p.returncode, said, p.stderr
+
+    code, said, err = run()
+    check(code == 1 and "swaylock is not installed" in err,
+        "with neither: %s %r" % (code, err))
+    stand_in("notify-send")
+    code, said, err = run()
+    check(code == 1 and "swaylock is not installed" in said,
+        "no notification: %s %r" % (code, said))
+    stand_in("swaylock")
+    code, said, err = run()
+    check(code == 0 and said == "swaylock -f\n",
+        "swaylock: %s %r" % (code, said))
+
+
 # ---- Theme ------------------------------------------------------------------
 
 SHADOW_THEME = ('Shadow { Radius = "12" Color = "#000000a0" Offset = "2 4" }\n'

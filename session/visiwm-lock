@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Lock the session: what Lock in the Power menu and the start menu runs.
+# It starts swaylock, and says so on the screen if that isn't installed.
+
+if command -v swaylock >/dev/null 2>&1; then
+	exec swaylock -f "$@"
+fi
+text="The screen was not locked: swaylock is not installed."
+echo "visiwm-lock: $text" >&2
+if command -v notify-send >/dev/null 2>&1; then
+	notify-send -u critical -a VisiWM "Can't lock" "$text"
+fi
+exit 1

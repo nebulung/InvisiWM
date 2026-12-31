@@ -64,11 +64,13 @@ Linux Mint 27 / Ubuntu 26.04, wlroots 0.19 from the distribution:
     sudo apt install meson ninja-build pkg-config libwlroots-0.19-dev \
         libwayland-dev wayland-protocols libxkbcommon-dev \
         libcairo2-dev libpango1.0-dev libdrm-dev libpixman-1-dev libxcb1-dev \
-        libglib2.0-dev foot fonts-jetbrains-mono
+        libglib2.0-dev foot fonts-jetbrains-mono swaylock libnotify-bin
 
 VisiWM needs wlroots 0.19 exactly (the API changes between releases).
 Mint 22 / Ubuntu 24.04 have only 0.17; last commit that builds there is
 `1aa0c74`.
+
+`swaylock` draws the lock screen: without it Lock can't lock, and says so.
 
 Optional: `librsvg2-dev` (SVG icons), `libjpeg-dev` (JPEG wallpapers),
 `xwayland` (X11 apps), `pulseaudio-utils` (volume icon), `grim` (screen

@@ -180,7 +180,8 @@ Milestone Y (the systembar):
   `~/.config/visiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
 - The start menu's Power button (or `SessionLogout` on a key) opens a menu to
   lock, log out, suspend, restart or shut down. It is the `Power` menu of
-  `menu.conf`. Locking needs `swaylock`.
+  `menu.conf`. Locking needs `swaylock`; without it, a notification says
+  the screen was not locked.
 - Screenshots, with no other program: Print takes the monitor, Alt+Print the
   window, and Shift+Print lets you drag over an area or click a window (Esc
   cancels). They are in the root menu too. Each is saved in the Screenshots

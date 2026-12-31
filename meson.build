@@ -107,6 +107,8 @@ configure_file(input: 'session/start-visiwm.in', output: 'start-visiwm',
 configure_file(input: 'session/visiwm.desktop.in',
   output: 'visiwm.desktop', configuration: session_conf, install: true,
   install_dir: get_option('datadir') / 'wayland-sessions')
+install_data('session/visiwm-lock', install_dir: get_option('bindir'),
+  install_mode: 'rwxr-xr-x')
 install_data('session/visiwm-portals.conf',
   install_dir: get_option('datadir') / 'xdg-desktop-portal')
 
