@@ -31,9 +31,9 @@ static const struct invisi_option options[] = {
 		{"Follows the mouse and _raises", "Focus; Raise"}}},
 	{"FocusNew", "New windows take f_ocus", "General", "FocusNew", {
 		{"_Yes", "yes"}, {"_No", "no"}}},
-	{"Placement", "_Placement", "General", "Placement", {
-		{"_Smart: where they cover least", "CenteredOnParent Smart"},
-		{"_Centred", "CenteredOnParent Centered"},
+	{"Placement", "New windows o_pen", "General", "Placement", {
+		{"In the _centre", "CenteredOnParent Centered"},
+		{"Where they cover _least", "CenteredOnParent Smart"},
 		{"Under the _mouse", "CenteredOnParent UnderMouse"}}},
 	{"PlaceOn", "Open on _monitor", "General", "PlaceOn", {
 		{"The _mouse's", "Mouse"}, {"The _focused window's", "Active"},

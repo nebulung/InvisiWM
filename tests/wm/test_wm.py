@@ -954,6 +954,32 @@ def menu_settings(wm):
         fails=True)
 
 
+@test()
+def centred(wm):
+    def off_centre(name, bar):
+        """How far its middle is from that of the room beside the bar. The
+        titlebar puts the window itself a little low."""
+        w = wm.windows()[name]
+        return (abs(w.x + w.w / 2 - SCREEN[0] / 2),
+            w.y + w.h / 2 - (SCREEN[1] - bar) / 2)
+
+    def check_centred(name, bar):
+        dx, dy = off_centre(name, bar)
+        check(dx <= 8 and 0 <= dy <= 30, "%s in the middle: off by %s, %s" %
+            (name, dx, dy))
+
+    wm.open("one")
+    check(off_centre("one", 0)[0] > 30, "one in a corner to begin with")
+    wm.action('SetOption Placement "CenteredOnParent Centered"')
+    wait_for("the reload", lambda: "Menu choices from" in wm.log())
+    wm.open("two")
+    check_centred("two", 0)
+    start_bar(wm)
+    h = wait_for("the bar to map", lambda: bar_layer(wm))[1]
+    wm.open("three")
+    check_centred("three", h)
+
+
 @test('Workspaces { Count = "2" PopupTime = "0" }')
 def menu_window(wm):
     one = wm.open("one")

@@ -350,9 +350,8 @@ Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added 
 Asked for by Stitch; started Dec 31. Each option goes in the menus as well as
 the settings files, and everything drawn is skinnable, hover included.
 
-1. New windows start centred, as an option. Partly there: Settings >
-   Placement > Centred (`Placement = "CenteredOnParent Centered"`).
-   Left: check it does what's wanted, and make it easy to find.
+1. New windows start centred, as an option. Done Dec 31: Settings > New
+   windows open > In the centre (`Placement = "CenteredOnParent Centered"`).
 2. Windows remember their size and position, as an option (§14). Kept per
    app, across restarts. A rule's Geometry wins over what's remembered, and
    a window never opens off screen when a monitor is gone.
