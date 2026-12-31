@@ -1,0 +1,730 @@
+/* Augment Bay for GTK 3, to match the VisiWM theme.
+ * It starts from GTK's own dark theme and changes the colours, the corners
+ * and the titlebar. The colours are the ones in ../../../theme.conf. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color ab_window #1b2026;
+@define-color ab_view #10151a;
+@define-color ab_menu #171c21;
+@define-color ab_raised #252c33;
+@define-color ab_raised_hi #303941;
+@define-color ab_line #4a5661;
+@define-color ab_line_dim #333d46;
+@define-color ab_text #d8dcd8;
+@define-color ab_dim #8b98a2;
+@define-color ab_bone #ece8dc;
+@define-color ab_cyan #37bed6;
+@define-color ab_cyan_hi #4fcde3;
+@define-color ab_ink #0c181e;
+@define-color ab_steel #5c6f7e;
+@define-color ab_red #c84234;
+
+/* The names apps look up. */
+@define-color theme_fg_color @ab_text;
+@define-color theme_text_color @ab_text;
+@define-color theme_bg_color @ab_window;
+@define-color theme_base_color @ab_view;
+@define-color theme_selected_bg_color @ab_cyan;
+@define-color theme_selected_fg_color @ab_ink;
+@define-color insensitive_bg_color @ab_window;
+@define-color insensitive_fg_color #66727b;
+@define-color insensitive_base_color @ab_view;
+@define-color theme_unfocused_fg_color @ab_dim;
+@define-color theme_unfocused_text_color @ab_text;
+@define-color theme_unfocused_bg_color @ab_window;
+@define-color theme_unfocused_base_color @ab_view;
+@define-color theme_unfocused_selected_bg_color @ab_cyan;
+@define-color theme_unfocused_selected_fg_color @ab_ink;
+@define-color unfocused_insensitive_color #525d65;
+@define-color borders @ab_line_dim;
+@define-color unfocused_borders @ab_line_dim;
+@define-color warning_color #f0b95c;
+@define-color error_color #ee7c68;
+@define-color success_color #56d69c;
+@define-color content_view_bg @ab_view;
+@define-color text_view_bg @ab_view;
+
+/* --- windows */
+
+* {
+  -gtk-secondary-caret-color: @ab_cyan;
+}
+
+.background,
+.background:backdrop {
+  color: @ab_text;
+  background-color: @ab_window;
+}
+
+.view,
+.view:backdrop,
+.view text,
+.view text:backdrop,
+textview text,
+textview text:backdrop,
+iconview,
+iconview:backdrop,
+treeview.view,
+treeview.view:backdrop {
+  color: @ab_text;
+  background-color: @ab_view;
+}
+
+decoration {
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 2px #606c76;
+}
+
+decoration:backdrop {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 2px #3f474e;
+}
+
+.maximized decoration,
+.fullscreen decoration,
+.tiled decoration,
+.solid-csd decoration {
+  border-radius: 0;
+}
+
+.csd.popup decoration {
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* GTK 3 can't clip what is inside a window, only round its own background. */
+window.csd.background:not(.maximized):not(.fullscreen):not(.tiled):not(.popup) {
+  border-radius: 0 0 6px 6px;
+}
+
+.titlebar:not(headerbar),
+headerbar {
+  min-height: 40px;
+  color: #ece8dc;
+  background: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2) 1px, transparent 1px, transparent 3px),
+    linear-gradient(to bottom, #2b333a, #20262c);
+  border-color: #404b55;
+  box-shadow: none;
+}
+
+.titlebar:backdrop:not(headerbar),
+headerbar:backdrop {
+  color: @ab_dim;
+  background: linear-gradient(to bottom, #1f252b, #1a1f25);
+  border-color: #2b333a;
+  box-shadow: none;
+}
+
+.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar,
+.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar headerbar:only-child {
+  border-radius: 6px 8px 0 0;
+}
+
+/* The window buttons: the frame's dark tiles, cyan or red under the pointer. */
+button.titlebutton:not(.appmenu),
+button.titlebutton:not(.appmenu):backdrop,
+.default-decoration.titlebar:not(headerbar) button.titlebutton {
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0 2px;
+  padding: 0;
+  color: @ab_bone;
+  background: #181d22;
+  border: 1px solid #4c565e;
+  border-radius: 4px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button.titlebutton:not(.appmenu):backdrop {
+  color: #707980;
+  border-color: #30383e;
+}
+
+button.titlebutton:not(.appmenu):hover {
+  color: @ab_ink;
+  background: @ab_cyan;
+  border-color: #7fd8e8;
+}
+
+button.titlebutton:not(.appmenu):active { background: #28899a; }
+
+button.titlebutton.close:not(.appmenu):hover {
+  color: #fff6ee;
+  background: @ab_red;
+  border-color: #dc8a80;
+}
+
+button.titlebutton.close:not(.appmenu):active { background: #902f25; }
+
+/* --- buttons */
+
+button,
+button:backdrop,
+headerbar button:not(.titlebutton),
+headerbar button:not(.titlebutton):backdrop {
+  color: @ab_text;
+  background: @ab_raised;
+  border-color: @ab_line;
+  border-radius: 5px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button:hover,
+headerbar button:hover:not(.titlebutton) {
+  color: #ffffff;
+  background: @ab_raised_hi;
+  border-color: #70808c;
+}
+
+button:active,
+button:checked,
+button:backdrop:checked,
+headerbar button:active:not(.titlebutton),
+headerbar button:checked:not(.titlebutton) {
+  color: @ab_bone;
+  background: #18363e;
+  border-color: @ab_cyan;
+}
+
+button:disabled,
+button:backdrop:disabled,
+headerbar button:disabled:not(.titlebutton) {
+  color: #66727b;
+  background: #1d2329;
+  border-color: @ab_line_dim;
+}
+
+button.flat,
+button.flat:backdrop,
+modelbutton.flat,
+modelbutton.flat:backdrop,
+headerbar button.flat:not(.titlebutton),
+headerbar button.flat:not(.titlebutton):backdrop {
+  background: none;
+  border-color: transparent;
+}
+
+button.flat:hover,
+modelbutton.flat:hover,
+headerbar button.flat:hover:not(.titlebutton) {
+  background: alpha(@ab_steel, 0.35);
+}
+
+button.flat:active,
+button.flat:checked {
+  color: @ab_bone;
+  background: alpha(@ab_cyan, 0.18);
+}
+
+button.suggested-action,
+button.suggested-action:backdrop,
+headerbar button.suggested-action:not(.titlebutton) {
+  color: @ab_ink;
+  background: linear-gradient(to bottom, @ab_cyan_hi, #31afc6);
+  border-color: #2791a5;
+}
+
+button.suggested-action:hover,
+headerbar button.suggested-action:hover:not(.titlebutton) {
+  color: @ab_ink;
+  background: #6bd9ec;
+  border-color: #2791a5;
+}
+
+button.suggested-action:active,
+button.suggested-action:checked {
+  color: @ab_ink;
+  background: #2b9db3;
+}
+
+button.suggested-action:disabled,
+button.suggested-action:backdrop:disabled {
+  color: #6c8a91;
+  background: #18363e;
+  border-color: #2b5661;
+}
+
+button.destructive-action,
+button.destructive-action:backdrop,
+headerbar button.destructive-action:not(.titlebutton) {
+  color: #ffffff;
+  background: #a8382c;
+  border-color: #7c2a21;
+}
+
+button.destructive-action:hover {
+  background: @ab_red;
+}
+
+/* Joined buttons and entries are round only at the ends. */
+.linked:not(.vertical) > button:not(:first-child):not(:last-child),
+.linked:not(.vertical) > entry:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked:not(.vertical) > button:first-child:not(:last-child) { border-radius: 5px 0 0 5px; }
+.linked:not(.vertical) > button:last-child:not(:first-child) { border-radius: 0 5px 5px 0; }
+.linked.vertical > button:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked.vertical > button:first-child:not(:last-child) { border-radius: 5px 5px 0 0; }
+.linked.vertical > button:last-child:not(:first-child) { border-radius: 0 0 5px 5px; }
+
+*:link, button:link > label, button:link { color: @ab_cyan; }
+*:link:hover, button:link:hover > label { color: #a4e8f4; }
+*:link:visited, button:visited > label { color: #6fb0be; }
+
+/* --- entries */
+
+entry,
+entry:backdrop,
+spinbutton:not(.vertical),
+spinbutton:not(.vertical):backdrop {
+  color: #ece8dc;
+  caret-color: @ab_cyan;
+  background: #0c1014;
+  border-color: @ab_line;
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+entry:focus,
+spinbutton:focus:not(.vertical) {
+  border-color: @ab_cyan;
+  box-shadow: inset 0 0 0 1px alpha(@ab_cyan, 0.45);
+}
+
+entry:disabled,
+spinbutton:disabled:not(.vertical) {
+  color: #66727b;
+  background: @ab_window;
+  border-color: @ab_line_dim;
+}
+
+spinbutton:not(.vertical) button,
+spinbutton:not(.vertical) button:backdrop,
+spinbutton:not(.vertical) button:disabled {
+  color: @ab_dim;
+  background: none;
+  border-color: @ab_line_dim;
+  border-radius: 0;
+}
+
+spinbutton:not(.vertical) button:hover {
+  color: @ab_cyan;
+  background: alpha(@ab_steel, 0.25);
+}
+
+/* --- what is chosen */
+
+.view:selected,
+.view:selected:backdrop,
+.view:selected:focus,
+treeview.view:selected,
+treeview.view:selected:backdrop,
+treeview.view:selected:focus,
+iconview:selected,
+iconview:selected:backdrop,
+iconview:selected:focus,
+flowbox flowboxchild:selected,
+flowbox flowboxchild:selected:backdrop,
+row:selected,
+row:selected:backdrop,
+calendar:selected,
+calendar:selected:backdrop,
+label selection,
+label selection:backdrop,
+entry selection,
+entry selection:backdrop,
+spinbutton:not(.vertical) selection,
+spinbutton:not(.vertical) selection:backdrop,
+textview text selection,
+textview text selection:backdrop,
+textview text selection:focus,
+.view text selection,
+.view text selection:backdrop,
+.view text selection:focus,
+treeview.view acceleditor > label,
+treeview.view acceleditor > label:backdrop {
+  color: @ab_ink;
+  background-color: @ab_cyan;
+}
+
+row.activatable:selected:hover {
+  background-color: @ab_cyan_hi;
+}
+
+row:selected label,
+row:selected image {
+  color: @ab_ink;
+}
+
+row.activatable:hover:not(:selected) {
+  background-color: alpha(@ab_steel, 0.22);
+}
+
+rubberband,
+.rubberband,
+treeview.view rubberband,
+flowbox rubberband,
+.content-view rubberband {
+  background-color: alpha(@ab_cyan, 0.2);
+  border: 1px solid @ab_cyan;
+}
+
+/* --- lists and sidebars */
+
+list, list:backdrop {
+  color: @ab_text;
+  background-color: @ab_view;
+  border-color: @ab_line_dim;
+}
+
+.sidebar,
+.sidebar:backdrop,
+stacksidebar.sidebar list,
+stacksidebar.sidebar list:backdrop,
+placessidebar list,
+placessidebar list:backdrop {
+  background-color: #14191e;
+}
+
+.sidebar row:selected,
+.sidebar row:selected:backdrop,
+placessidebar row:selected,
+placessidebar row:selected:backdrop {
+  color: @ab_bone;
+  background-color: alpha(@ab_cyan, 0.2);
+  box-shadow: inset 3px 0 @ab_cyan;
+}
+
+.sidebar row:selected label,
+.sidebar row:selected image,
+placessidebar row:selected label,
+placessidebar row:selected image {
+  color: @ab_bone;
+}
+
+treeview.view header button,
+treeview.view header button:backdrop {
+  color: @ab_dim;
+  background: @ab_menu;
+  border-color: @ab_line_dim;
+  border-radius: 0;
+}
+
+treeview.view header button:hover {
+  color: @ab_bone;
+}
+
+treeview.view.progressbar, treeview.view.progressbar:backdrop {
+  color: @ab_ink;
+  background: @ab_cyan;
+}
+
+treeview.view.trough { background-color: @ab_raised; }
+
+treeview.view.trough:selected,
+treeview.view.trough:selected:focus,
+treeview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus {
+  color: @ab_ink;
+  background-color: #2791a5;
+}
+
+treeview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus { background: #a4e8f4; }
+
+/* --- menus */
+
+menu,
+.menu,
+.context-menu,
+menu:backdrop,
+.csd menu,
+.csd .context-menu {
+  padding: 6px;
+  background-color: @ab_menu;
+  border: 1px solid @ab_line;
+  border-radius: 6px;
+}
+
+menu menuitem,
+.context-menu menuitem {
+  min-height: 18px;
+  padding: 5px 10px;
+  color: #d6d8d2;
+  border-radius: 5px;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover,
+menu menuitem:hover label,
+menu menuitem:hover arrow,
+menu menuitem:hover accelerator,
+.context-menu menuitem:hover label {
+  color: @ab_ink;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover {
+  background: linear-gradient(to bottom, @ab_cyan_hi, #31afc6);
+}
+
+menu menuitem:disabled,
+menu menuitem:disabled label { color: #66727b; }
+
+menu separator { background-color: transparent; margin: 5px 4px; }
+
+menubar,
+.menubar,
+menubar:backdrop {
+  background-color: @ab_window;
+  box-shadow: inset 0 -1px @ab_line_dim;
+}
+
+menubar > menuitem:hover,
+.menubar > menuitem:hover {
+  color: @ab_bone;
+  box-shadow: inset 0 -2px @ab_cyan;
+}
+
+popover.background,
+popover.background:backdrop,
+.csd popover.background {
+  padding: 6px;
+  background-color: @ab_menu;
+  border: 1px solid @ab_line;
+  border-radius: 6px;
+}
+
+popover.background list,
+popover.background .view { background-color: transparent; }
+
+popover modelbutton.flat:hover,
+popover modelbutton.flat:selected {
+  color: @ab_ink;
+  background: @ab_cyan;
+}
+
+/* --- tabs */
+
+notebook,
+notebook:backdrop,
+notebook > stack:not(:only-child),
+notebook > stack:not(:only-child):backdrop {
+  background-color: @ab_view;
+  border-color: @ab_line_dim;
+}
+
+notebook > header,
+notebook > header:backdrop {
+  background-color: @ab_menu;
+  border-color: @ab_line_dim;
+}
+
+notebook > header tab,
+notebook > header tab:backdrop {
+  color: @ab_dim;
+}
+
+notebook > header tab:hover {
+  color: @ab_text;
+  background-color: alpha(@ab_steel, 0.2);
+}
+
+notebook > header tab:checked,
+notebook > header tab:checked:backdrop {
+  color: @ab_bone;
+  background-color: alpha(@ab_steel, 0.3);
+}
+
+notebook > header.top > tabs > tab:hover:not(:checked) { box-shadow: none; }
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -2px @ab_cyan; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 2px @ab_cyan; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset -2px 0 @ab_cyan; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 2px 0 @ab_cyan; }
+
+/* --- switches, ticks, sliders and bars */
+
+switch,
+switch:backdrop {
+  color: transparent;
+  background: #0c1014;
+  border: 1px solid @ab_line;
+  border-radius: 14px;
+  text-shadow: none;
+}
+
+switch:checked,
+switch:checked:backdrop {
+  color: transparent;
+  background: @ab_cyan;
+  border-color: #2791a5;
+}
+
+switch slider,
+switch slider:backdrop,
+switch:checked > slider,
+switch:checked > slider:backdrop {
+  background: @ab_bone;
+  border: 1px solid #0c1014;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+check,
+check:backdrop,
+radio,
+radio:backdrop {
+  color: @ab_ink;
+  background: #0c1014;
+  border-color: #62717d;
+  box-shadow: none;
+}
+
+check,
+check:backdrop { border-radius: 4px; }
+
+check:hover,
+radio:hover {
+  background: @ab_raised;
+  border-color: @ab_cyan;
+}
+
+check:checked,
+check:checked:hover,
+check:checked:backdrop,
+radio:checked,
+radio:checked:hover,
+radio:checked:backdrop,
+check:indeterminate,
+check:indeterminate:hover,
+check:indeterminate:backdrop,
+radio:indeterminate,
+radio:indeterminate:hover,
+radio:indeterminate:backdrop {
+  color: @ab_ink;
+  background: @ab_cyan;
+  border-color: #2791a5;
+  -gtk-icon-shadow: none;
+}
+
+check:disabled,
+radio:disabled,
+check:backdrop:disabled,
+radio:backdrop:disabled {
+  color: #66727b;
+  background: @ab_window;
+  border-color: @ab_line_dim;
+}
+
+scale trough,
+scale trough:backdrop,
+progressbar trough,
+progressbar trough:backdrop,
+levelbar trough,
+levelbar trough:backdrop {
+  background: #0c1014;
+  border-color: @ab_line;
+}
+
+scale highlight,
+scale highlight:backdrop,
+progressbar progress,
+progressbar progress:backdrop,
+levelbar block.filled,
+levelbar block.filled:backdrop,
+levelbar block.high,
+levelbar block.high:backdrop,
+levelbar block:not(.empty),
+levelbar block:not(.empty):backdrop {
+  background: @ab_cyan;
+  border-color: @ab_cyan;
+}
+
+scale slider,
+scale slider:backdrop {
+  background: @ab_bone;
+  border-color: #0c1014;
+  box-shadow: none;
+}
+
+scale slider:hover, scale slider:active {
+  background: #a4e8f4;
+}
+
+scrollbar,
+scrollbar:backdrop {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+scrollbar slider,
+scrollbar slider:backdrop { background-color: #46525c; }
+scrollbar slider:hover { background-color: #667682; }
+scrollbar slider:hover:active { background-color: @ab_cyan; }
+
+/* --- the rest */
+
+frame > border,
+frame > border:backdrop,
+.frame,
+.frame:backdrop,
+separator,
+separator:backdrop,
+paned > separator,
+paned > separator:backdrop,
+actionbar > revealer > box,
+actionbar > revealer > box:backdrop,
+statusbar,
+statusbar:backdrop,
+toolbar,
+toolbar:backdrop {
+  border-color: @ab_line_dim;
+}
+
+separator,
+separator:backdrop,
+paned > separator,
+paned > separator:backdrop {
+  background-color: @ab_line_dim;
+  background-image: none;
+}
+
+actionbar > revealer > box,
+actionbar > revealer > box:backdrop,
+searchbar > revealer > box,
+searchbar > revealer > box:backdrop,
+toolbar,
+toolbar:backdrop,
+.inline-toolbar,
+.inline-toolbar:backdrop {
+  background-color: @ab_window;
+  border-color: @ab_line_dim;
+}
+
+expander:checked arrow { color: @ab_cyan; }
+
+calendar,
+calendar:backdrop {
+  color: @ab_text;
+  background-color: @ab_view;
+  border-color: @ab_line_dim;
+}
+
+calendar.header, calendar.button { color: @ab_bone; }
+calendar.highlight { color: @ab_dim; }
+
+tooltip.background,
+tooltip decoration {
+  color: @ab_bone;
+  background-color: @ab_menu;
+  border: 1px solid @ab_line;
+  border-radius: 6px;
+}
+
+tooltip decoration { background-color: transparent; border: none; box-shadow: none; }
+
+/* The dashed line round what the keyboard is on. */
+* { outline-color: alpha(@ab_cyan, 0.6); }

@@ -1,0 +1,35 @@
+/* Augment Bay for libadwaita apps (Files, Settings and other new GNOME
+ * ones). They ignore the GTK theme, but read this file as
+ * ~/.config/gtk-4.0/gtk.css. It only sets their colours; the shapes are
+ * theirs. */
+@define-color accent_color #5fd3e8;
+@define-color accent_bg_color #37bed6;
+@define-color accent_fg_color #0c181e;
+@define-color destructive_color #ee7c68;
+@define-color destructive_bg_color #a8382c;
+@define-color destructive_fg_color #ffffff;
+@define-color success_color #56d69c;
+@define-color warning_color #f0b95c;
+@define-color error_color #ee7c68;
+@define-color window_bg_color #1b2026;
+@define-color window_fg_color #d8dcd8;
+@define-color view_bg_color #10151a;
+@define-color view_fg_color #d8dcd8;
+@define-color headerbar_bg_color #262e35;
+@define-color headerbar_fg_color #ece8dc;
+@define-color headerbar_border_color #4a5661;
+@define-color headerbar_backdrop_color #1c2228;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.36);
+@define-color sidebar_bg_color #14191e;
+@define-color sidebar_fg_color #d8dcd8;
+@define-color sidebar_backdrop_color #14191e;
+@define-color secondary_sidebar_bg_color #161b20;
+@define-color secondary_sidebar_fg_color #d8dcd8;
+@define-color card_bg_color #252c33;
+@define-color card_fg_color #d8dcd8;
+@define-color dialog_bg_color #1b2026;
+@define-color dialog_fg_color #d8dcd8;
+@define-color popover_bg_color #171c21;
+@define-color popover_fg_color #d6d8d2;
+@define-color thumbnail_bg_color #252c33;
+@define-color thumbnail_fg_color #d8dcd8;
