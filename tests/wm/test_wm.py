@@ -2328,10 +2328,14 @@ def status_panels(wm):
         wm.action(action)
         box = wait_for(action, lambda: shown("visiwm-status"))[0]
         check(box[4] == "keyboard", "it has the keyboard")
-        bw, bh, bx, by = map(int, re.fullmatch(
-            r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", box[2]).groups())
-        check(by + bh == y and bx + bw <= SCREEN[0],
-            "it stands on the bar: " + box[2])
+
+        def on_bar():
+            bw, bh, bx, by = map(int, re.fullmatch(
+                r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)",
+                shown("visiwm-status")[0][2]).groups())
+            return by + bh == y and bx + bw <= SCREEN[0]
+        # It grows when the news comes, and is moved a moment before that.
+        wait_for("it to stand on the bar", on_bar)
         wm.action(action)
         wait_for("it to close", lambda: not shown("visiwm-status"))
     wm.action("ShowVolume")
