@@ -338,6 +338,7 @@ static void load_outline(struct loader *ld, struct theme *t);
 static void load_bar(struct loader *ld, struct theme *t);
 static void load_start_menu(struct loader *ld, struct theme *t);
 static void load_calendar(struct loader *ld, struct theme *t);
+static void load_browser(struct loader *ld, struct theme *t);
 static void load_status_panel(struct loader *ld, struct theme *t);
 
 struct theme *theme_builtin(void) {
@@ -359,6 +360,7 @@ struct theme *theme_builtin(void) {
 	load_start_menu(NULL, t);
 	load_bar_panel(NULL, t);
 	load_calendar(NULL, t);
+	load_browser(NULL, t);
 	load_status_panel(NULL, t);
 	return t;
 }
@@ -428,6 +430,14 @@ void theme_destroy(struct theme *t) {
 		&t->start_menu.button.look, &t->start_menu.button_hover.look,
 		&t->start_menu.scrollbar, &t->start_menu.thumb.look,
 		&t->start_menu.separator,
+		&t->browser.look, &t->browser.place.look,
+		&t->browser.place_hover.look, &t->browser.place_selected.look,
+		&t->browser.place_selected_hover.look, &t->browser.item.look,
+		&t->browser.item_hover.look, &t->browser.item_selected.look,
+		&t->browser.item_selected_hover.look, &t->browser.folder,
+		&t->browser.note.look, &t->browser.button.look,
+		&t->browser.button_hover.look, &t->browser.scrollbar,
+		&t->browser.thumb.look, &t->browser.thumb_hover.look,
 		&t->calendar.look, &t->calendar.time.look, &t->calendar.date.look,
 		&t->calendar.date_hover.look, &t->calendar.title.look,
 		&t->calendar.title_hover.look, &t->calendar.button.look,
@@ -461,6 +471,7 @@ void theme_destroy(struct theme *t) {
 	free(t->bar_panel.later);
 	free(t->bar_panel.remove);
 	free(t->bar_panel.add);
+	free(t->browser.font);
 	free(t->dialog.font);
 	free(t->dialog.title_font);
 	free(t->bar.font);
@@ -1014,6 +1025,40 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 	{"StartMenu.Scrollbar.Thumb", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StartMenu.Scrollbar.Thumb.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser", "Picture", "Slice", "Fill",
+		"Padding", "Spacing", "Width", "Height", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Place", "Picture", "Slice", "Fill", "Padding", "Text", "Width",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Item", "Picture", "Slice", "Fill",
+		"Padding", "Text", "Width", "Height", "Spacing",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Place.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Place.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Place.Selected.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Item.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Item.Selected", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Item.Selected.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Button.Hover", "Picture", "Slice", "Fill", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Note", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Button", "Picture", "Slice", "Fill", "Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Scrollbar", "Picture", "Slice", "Fill", "Width",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Folder", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Scrollbar.Thumb", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Browser.Scrollbar.Thumb.Hover", "Picture", "Slice", "Fill",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"Calendar", "Picture", "Slice", "Fill", "Padding", "Spacing",
 		"Width", "Font", "Text",
@@ -1720,6 +1765,14 @@ static void load_dialog(struct loader *ld) {
 	t->dialog.title_font = get_font(ld, "Dialog.Title", t->menu.title_font);
 	if (!conf_has_section(ld->conf, "Dialog")) {
 		t->dialog.look = share_look(&t->menu.look);
+		/* Its picture's edges need the room the menu gives them. */
+		const struct theme_box *room = &t->menu.padding;
+		struct theme_box *pad = &t->dialog.padding;
+		pad->left = pad->left < room->left ? room->left : pad->left;
+		pad->top = pad->top < room->top ? room->top : pad->top;
+		pad->right = pad->right < room->right ? room->right : pad->right;
+		pad->bottom = pad->bottom < room->bottom ? room->bottom :
+			pad->bottom;
 	}
 	if (!conf_has_section(ld->conf, "Dialog.Title")) {
 		t->dialog.title.look = share_look(&t->menu.title.look);
@@ -1828,6 +1881,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_start_menu(&ld, t);
 	load_bar_panel(&ld, t);
 	load_calendar(&ld, t);
+	load_browser(&ld, t);
 	load_status_panel(&ld, t);
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
@@ -2620,6 +2674,93 @@ static void get_with_hover(struct loader *ld, const char *section, bool state,
 	get_bar_item(ld, section, state, base, out);
 	snprintf(name, sizeof(name), "%s.Hover", section);
 	get_hover(ld, name, out, hover);
+}
+
+/* After load_dialog and load_start_menu. ld is NULL for the built-in theme. */
+static void load_browser(struct loader *ld, struct theme *t) {
+	t->browser.font = ld ? get_font(ld, "Browser", t->dialog.font) :
+		strdup(t->dialog.font);
+	t->browser.look = panel_look(ld, "Browser", &t->dialog.look, 0);
+	t->browser.padding = t->dialog.padding;
+	widen_box(&t->browser.padding, 12, 12);
+	t->browser.width = 860;
+	t->browser.height = 580;
+	t->browser.spacing = 8;
+	t->browser.places_width = 150;
+	t->browser.picture_width = 160;
+	t->browser.picture_height = 96;
+	t->browser.item_spacing = 4;
+	t->browser.scrollbar_width = t->start_menu.scrollbar_width;
+	if (ld) {
+		get_box(ld, "Browser", "Padding", &t->browser.padding,
+			THEME_MAX_THICK);
+		get_ints(ld, "Browser", "Width", &t->browser.width, 1, 300,
+			THEME_MAX_LENGTH);
+		get_ints(ld, "Browser", "Height", &t->browser.height, 1, 200,
+			THEME_MAX_LENGTH);
+		get_ints(ld, "Browser", "Spacing", &t->browser.spacing, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "Browser.Place", "Width", &t->browser.places_width, 1,
+			0, THEME_MAX_LENGTH);
+		get_ints(ld, "Browser.Item", "Width", &t->browser.picture_width, 1,
+			16, 512);
+		get_ints(ld, "Browser.Item", "Height", &t->browser.picture_height,
+			1, 16, 512);
+		get_ints(ld, "Browser.Item", "Spacing", &t->browser.item_spacing, 1,
+			0, THEME_MAX_THICK);
+		get_ints(ld, "Browser.Scrollbar", "Width",
+			&t->browser.scrollbar_width, 1, 0, 64);
+	}
+	struct theme_box pad = t->menu.item_padding;
+	widen_box(&pad, 10, 5);
+	struct theme_bar_item base = {rounded(t->menu.item.look, 6), pad,
+		t->menu.item.text, false};
+	get_with_hover(ld, "Browser.Place", false, &base, &t->browser.place,
+		&t->browser.place_hover);
+	base = (struct theme_bar_item){rounded(t->menu.item.look, 6),
+		{6, 6, 6, 6}, t->menu.item.text, false};
+	get_with_hover(ld, "Browser.Item", false, &base, &t->browser.item,
+		&t->browser.item_hover);
+	base = (struct theme_bar_item){rounded(t->menu.selected.look, 6),
+		t->browser.place.padding, t->menu.selected.text, false};
+	get_with_hover(ld, "Browser.Place.Selected", true, &base,
+		&t->browser.place_selected, &t->browser.place_selected_hover);
+	base.padding = t->browser.item.padding;
+	get_with_hover(ld, "Browser.Item.Selected", true, &base,
+		&t->browser.item_selected, &t->browser.item_selected_hover);
+	base = (struct theme_bar_item){{0}, pad, t->menu.item.text, false};
+	base.text.a *= 0.7;
+	get_bar_item(ld, "Browser.Note", false, &base, &t->browser.note);
+	/* A thin line round it, so it looks like something to press. */
+	base.text = t->menu.item.text;
+	base.look.border_colour = base.text;
+	base.look.border_colour.a *= 0.35;
+	base.look.border_width = 1;
+	base.look.radius = 6;
+	get_with_hover(ld, "Browser.Button", false, &base, &t->browser.button,
+		&t->browser.button_hover);
+	if (ld && conf_has_section(ld->conf, "Browser.Folder")) {
+		get_look(ld, "Browser.Folder", &t->browser.folder);
+		t->browser.has_folder = true;
+	}
+	if (ld && conf_has_section(ld->conf, "Browser.Scrollbar")) {
+		get_look(ld, "Browser.Scrollbar", &t->browser.scrollbar);
+	} else {
+		t->browser.scrollbar = share_look(&t->start_menu.scrollbar);
+	}
+	get_bar_item(ld, "Browser.Scrollbar.Thumb", true, &t->start_menu.thumb,
+		&t->browser.thumb);
+	bool own = ld && conf_has_section(ld->conf, "Browser.Scrollbar.Thumb");
+	t->browser.thumb_round = t->start_menu.thumb_round && !own;
+	if (own || (ld && conf_has_section(ld->conf,
+			"Browser.Scrollbar.Thumb.Hover"))) {
+		get_hover(ld, "Browser.Scrollbar.Thumb.Hover", &t->browser.thumb,
+			&t->browser.thumb_hover);
+	} else {
+		t->browser.thumb_hover = t->start_menu.thumb_hover;
+		t->browser.thumb_hover.look =
+			share_look(&t->start_menu.thumb_hover.look);
+	}
 }
 
 /* After load_menu. ld is NULL for the built-in theme. */

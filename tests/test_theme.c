@@ -989,6 +989,46 @@ static void test_start_menu(void) {
 	CHECK(t->status_panel.look.background.a == 0);
 	theme_destroy(t);
 
+	/* The wallpaper browser: the dialogs' and menus' looks, and its own. */
+	fresh_copy();
+	write_conf("Menu { Background = \"#0000ff\"  Padding = \"54 2 12 2\"\n"
+		"    Selected { Background = \"#ff0000\" } }\n");
+	t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	/* The room the menu's look needs at its edges. */
+	CHECK(t->dialog.padding.left == 54 && t->dialog.padding.top == 6 &&
+		t->dialog.padding.right == 12 && t->browser.padding.left == 54);
+	CHECK(t->browser.look.background.b == 1 && !t->browser.has_folder &&
+		t->browser.width == 860 && t->browser.item_hover.tint &&
+		t->browser.item_selected.look.background.r == 1 &&
+		t->browser.place_selected.look.background.r == 1 &&
+		t->browser.thumb_round);
+	theme_destroy(t);
+	fresh_copy();
+	write_conf("Browser { Width = \"700\"  Height = \"400\"  Font = \"Mono 9\"\n"
+		"    Place { Width = \"0\"  Selected { Hover { Text = \"#00ff00\" } } }\n"
+		"    Item { Width = \"100\"  Height = \"60\"  Spacing = \"9\"\n"
+		"        Hover { Background = \"#00ff00\" } }\n"
+		"    Folder { Background = \"#ff0000\" }\n"
+		"    Note { Text = \"#0000ff\" }\n"
+		"    Button { Hover { Gradient = \"Vertical\" } }\n"
+		"    Scrollbar { Width = \"3\"  Thumb { Background = \"#ff0000\" } } }\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->browser.width == 700 && t->browser.height == 400 &&
+		strcmp(t->browser.font, "Mono 9") == 0 &&
+		t->browser.places_width == 0 && t->browser.picture_width == 100 &&
+		t->browser.picture_height == 60 && t->browser.item_spacing == 9);
+	CHECK(!t->browser.item_hover.tint &&
+		t->browser.item_hover.look.background.g == 1 &&
+		t->browser.place_selected_hover.text.g == 1 &&
+		t->browser.has_folder && t->browser.note.text.b == 1);
+	CHECK(t->browser.scrollbar_width == 3 && !t->browser.thumb_round &&
+		t->browser.thumb.look.background.r == 1 &&
+		t->browser.thumb_hover.tint &&
+		t->start_menu.scrollbar_width != 3);
+	theme_destroy(t);
+
 	/* The calendar's blocks, a radius, and one where there is none. */
 	fresh_copy();
 	write_conf("Menu { Selected { Background = \"#ff0000\"  Radius = \"5\" }\n"

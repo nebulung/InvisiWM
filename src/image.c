@@ -50,7 +50,8 @@ static void jpeg_quiet_level(j_common_ptr cinfo, int level) {
 	(void)level;
 }
 
-static cairo_surface_t *load_jpeg(FILE *f, int max_side, char *err,
+/* px: a picture about that large will do; 0: its full size. */
+static cairo_surface_t *load_jpeg(FILE *f, int max_side, int px, char *err,
 		size_t err_len) {
 	struct jpeg_decompress_struct cinfo;
 	struct jpeg_fail fail = {0};
@@ -89,6 +90,16 @@ static cairo_surface_t *load_jpeg(FILE *f, int max_side, char *err,
 	bool cmyk = cinfo.jpeg_color_space == JCS_CMYK ||
 		cinfo.jpeg_color_space == JCS_YCCK;
 	cinfo.out_color_space = cmyk ? JCS_CMYK : JCS_RGB;
+	if (px > 0) {
+		unsigned side = cinfo.image_width > cinfo.image_height ?
+			cinfo.image_width : cinfo.image_height;
+		cinfo.scale_num = 1;
+		cinfo.scale_denom = 1;
+		while (cinfo.scale_denom < 8 &&
+				side / (cinfo.scale_denom * 2) >= (unsigned)px) {
+			cinfo.scale_denom *= 2;
+		}
+	}
 	jpeg_start_decompress(&cinfo);
 	int w = (int)cinfo.output_width, h = (int)cinfo.output_height;
 	int comps = cinfo.output_components;
@@ -147,7 +158,7 @@ cairo_surface_t *image_load(const char *path, int max_side, char *err,
 	return fd < 0 ? NULL : image_load_fd(fd, max_side, err, err_len);
 }
 
-cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
+static cairo_surface_t *load_fd(int fd, int max_side, int px, char *err,
 		size_t err_len) {
 	struct stat st;
 	if (fstat(fd, &st) != 0) {
@@ -171,7 +182,7 @@ cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
 			close(fd);
 			return NULL;
 		}
-		cairo_surface_t *s = load_jpeg(f, max_side, err, err_len);
+		cairo_surface_t *s = load_jpeg(f, max_side, px, err, err_len);
 		fclose(f);
 		return s;
 #else
@@ -189,4 +200,44 @@ cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
 	snprintf(err, err_len, "not a PNG%s file", image_has_jpeg() ?
 		" or JPEG" : "");
 	return NULL;
+}
+
+cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
+		size_t err_len) {
+	return load_fd(fd, max_side, 0, err, err_len);
+}
+
+cairo_surface_t *image_thumb_fd(int fd, int max_side, int px, char *err,
+		size_t err_len) {
+	cairo_surface_t *s = load_fd(fd, max_side, px, err, err_len);
+	if (!s) {
+		return NULL;
+	}
+	int w = cairo_image_surface_get_width(s);
+	int h = cairo_image_surface_get_height(s);
+	double fit = (double)px / (w > h ? w : h);
+	if (fit >= 1) {
+		return s;
+	}
+	int tw = (int)(w * fit + 0.5), th = (int)(h * fit + 0.5);
+	tw = tw < 1 ? 1 : tw;
+	th = th < 1 ? 1 : th;
+	cairo_surface_t *out =
+		cairo_image_surface_create(CAIRO_FORMAT_ARGB32, tw, th);
+	cairo_t *cr = cairo_create(out);
+	cairo_scale(cr, (double)tw / w, (double)th / h);
+	cairo_set_source_surface(cr, s, 0, 0);
+	cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
+	/* No fading into nothing at the edges. */
+	cairo_pattern_set_extend(cairo_get_source(cr), CAIRO_EXTEND_PAD);
+	cairo_paint(cr);
+	bool ok = cairo_status(cr) == CAIRO_STATUS_SUCCESS;
+	cairo_destroy(cr);
+	cairo_surface_destroy(s);
+	if (!ok) {
+		snprintf(err, err_len, "not enough memory to shrink it");
+		cairo_surface_destroy(out);
+		return NULL;
+	}
+	return out;
 }

@@ -25,7 +25,8 @@ Done and green in CI on `46431b2`:
 - **Milestone 7**: menus (a Super tap opens the root menu, a second closes
   it), pipe menus, search and command dialogs, texture parts, menu icons.
 - **Wallpaper**: per monitor and workspace, slideshow with crossfade, the
-  Wallpapers and Themes menus. Nostromo is the default theme.
+  Wallpapers and Themes menus, and a browser with thumbnails
+  (`ShowWallpaperBrowser`). Nostromo is the default theme.
 - **Blur, both steps** (`src/blur.c`): step 1 blurs the wallpaper behind
   glass and frosts over windows; step 2 is a live GLES2 blur of whatever is
   behind.
@@ -235,6 +236,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/remember.c` | Where each app's window was when it closed (`RememberWindows`) |
 | `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
+| `src/browser.c`, `src/listing.c` | The wallpaper browser, in a dialog of `src/dialog.c`; folders read in a thread |
 | `src/decode.c`, `tools/visiwm-decode.c`, `tools/visiwm-icon.c` | Pictures decoded, and apps' icons found, in helper programs |
 | `src/png.c`, `src/image.c` | Image loading, for the helper and the bar |
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |

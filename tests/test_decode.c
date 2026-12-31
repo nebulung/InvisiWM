@@ -66,6 +66,40 @@ static void test_bad_helper(void) {
 	refused("", "can't run visiwm-decode: No such file", 5000, 5000);
 }
 
+/* The picture as decode_start_thumb gives it, or NULL. */
+static cairo_surface_t *thumb(int max_side, int px, char *err, size_t len) {
+	struct decode_job *job = decode_start_thumb(png, max_side, px, 10, err,
+		len);
+	if (!job) {
+		return NULL;
+	}
+	int64_t end = decode_now() + 10000;
+	while (!decode_read(job) && decode_now() < end) {
+		usleep(1000);
+	}
+	return decode_finish(job, err, len);
+}
+
+static void test_thumb(void) {
+	char err[256] = "";
+	cairo_surface_t *s = thumb(100, 15, err, sizeof(err));
+	CHECK(s && cairo_image_surface_get_width(s) == 15 &&
+		cairo_image_surface_get_height(s) == 10);
+	if (s) {
+		CHECK(*(const uint32_t *)cairo_image_surface_get_data(s) ==
+			0xffff0000);
+		cairo_surface_destroy(s);
+	}
+	s = thumb(100, 64, err, sizeof(err)); /* never made larger */
+	CHECK(s && cairo_image_surface_get_width(s) == 30);
+	if (s) {
+		cairo_surface_destroy(s);
+	}
+	/* The limit is on the file's size, not the answer's. */
+	CHECK(!thumb(29, 15, err, sizeof(err)) &&
+		strstr(err, "it is 30x20, and may be at most 29x29"));
+}
+
 static void test_real_helper(const char *program) {
 	setenv("VISIWM_DECODE", program, 1);
 	char err[256] = "";
@@ -193,6 +227,7 @@ int main(int argc, char *argv[]) {
 	setenv("VISIWM_DECODE", argv[2], 1);
 	test_bad_helper();
 	test_real_helper(argv[3]);
+	test_thumb();
 	test_icon_helper(argv[1], argv[4]);
 	unlink(png);
 	unlink(text);

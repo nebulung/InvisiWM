@@ -47,9 +47,9 @@ exit 1 if a check fails; they need a display, so `meson test` leaves them out to
   display number, such as 44. Give each a different N to run several at once.
   They send real keys and clicks, but only to their own Xephyr.
 
-`cycle.sh`, `shortcuts.sh` and `bar-panel.sh` exit with 1 if a check fails.
+`cycle.sh`, `browser.sh`, `shortcuts.sh` and `bar-panel.sh` exit with 1 if a check fails.
 
-They need Xephyr, xdotool (not `cycle.sh`) and python3-xlib; some also need ImageMagick, and
+They need Xephyr, xdotool (not `cycle.sh` or `browser.sh`) and python3-xlib; some also need ImageMagick, and
 `pointer-foot.sh` needs foot. Logs and screenshots go to a new directory in
 `/tmp`, printed at the end.
 

@@ -151,9 +151,10 @@ static int reap(pid_t pid) {
 	return status;
 }
 
-/* Run argv with file as its input; file is closed. */
+/* Run argv with file as its input; file is closed. The answer is at most
+ * max_side pixels wide or tall, and what it decodes at most file_side. */
 static struct decode_job *start(char *const argv[], int file, int max_side,
-		int cpu_seconds, char *err, size_t err_len) {
+		int file_side, int cpu_seconds, char *err, size_t err_len) {
 	struct decode_job *job = calloc(1, sizeof(*job));
 	int answer[2] = {-1, -1};
 	int pixels = -1;
@@ -172,7 +173,7 @@ static struct decode_job *start(char *const argv[], int file, int max_side,
 	if (errno) {
 		goto failed;
 	}
-	if (!set_limits(job->pid, max_side, cpu_seconds)) {
+	if (!set_limits(job->pid, file_side, cpu_seconds)) {
 		int e = errno;
 		reap(job->pid);
 		errno = e;
@@ -209,7 +210,20 @@ struct decode_job *decode_start(const char *path, enum decode_kind kind,
 	snprintf(side, sizeof(side), "%d", max_side);
 	char *argv[] = {"visiwm-decode", kind == DECODE_PNG ? "png" : "any",
 		side, NULL};
-	return start(argv, file, max_side, cpu_seconds, err, err_len);
+	return start(argv, file, max_side, max_side, cpu_seconds, err, err_len);
+}
+
+struct decode_job *decode_start_thumb(const char *path, int max_side, int px,
+		int cpu_seconds, char *err, size_t err_len) {
+	int file = picture_open(path, err, err_len);
+	if (file < 0) {
+		return NULL;
+	}
+	char side[16], to[16];
+	snprintf(side, sizeof(side), "%d", max_side);
+	snprintf(to, sizeof(to), "%d", px);
+	char *argv[] = {"visiwm-decode", "thumb", side, to, NULL};
+	return start(argv, file, px, max_side, cpu_seconds, err, err_len);
 }
 
 struct decode_job *decode_start_icon(const char *app_id, int px,
@@ -218,7 +232,7 @@ struct decode_job *decode_start_icon(const char *app_id, int px,
 	snprintf(side, sizeof(side), "%d", px);
 	char *argv[] = {"visiwm-icon", side, (char *)app_id, NULL};
 	return start(argv, open("/dev/null", O_RDONLY | O_CLOEXEC), px,
-		cpu_seconds, err, err_len);
+		px, cpu_seconds, err, err_len);
 }
 
 int decode_fd(const struct decode_job *job) {

@@ -21,6 +21,7 @@ enum arg_kind {
 	ARG_WHERE,   /* optional: last (the default) or current */
 	ARG_NAME,    /* required: one word, or quoted */
 	ARG_WALLPAPER, /* a monitor, then optionally a picture, each quoted */
+	ARG_MONITOR,   /* optional: a monitor's name */
 	ARG_OPTION,    /* an option's name, then optionally one of its values */
 };
 
@@ -113,6 +114,7 @@ static const struct {
 	{"ShowPipeMenu", ACTION_SHOWPIPEMENU, ARG_COMMAND, IN_ALL},
 	{"ShowSearchDialog", ACTION_SHOWSEARCHDIALOG, ARG_NONE, IN_ALL},
 	{"ShowCmdDialog", ACTION_SHOWCMDDIALOG, ARG_NONE, IN_ALL},
+	{"ShowWallpaperBrowser", ACTION_SHOWWALLPAPERBROWSER, ARG_MONITOR, IN_ALL},
 	{"SetTheme",    ACTION_SETTHEME,    ARG_NAME,    IN_ALL},
 	{"SetWallpaper", ACTION_SETWALLPAPER, ARG_WALLPAPER, IN_ALL},
 	{"SetOption", ACTION_SETOPTION, ARG_OPTION, IN_ALL},
@@ -380,14 +382,23 @@ static char *take_word(const char **s, const char *end, size_t max) {
 	return xstrndup(a, b - a);
 }
 
-/* SetWallpaper's monitor, and its picture after a tab if one was given. */
-static char *wallpaper_arg(const char *s, const char *end) {
-	char *monitor = take_word(&s, end, 64);
+/* A monitor's name, or NULL. */
+static char *take_monitor(const char **s, const char *end) {
+	char *monitor = take_word(s, end, 64);
 	if (!monitor || !monitor[0] ||
 			strspn(monitor, "0123456789") == strlen(monitor) ||
 			strspn(monitor, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnop"
 			"qrstuvwxyz0123456789-_:") != strlen(monitor)) {
 		free(monitor);
+		return NULL;
+	}
+	return monitor;
+}
+
+/* SetWallpaper's monitor, and its picture after a tab if one was given. */
+static char *wallpaper_arg(const char *s, const char *end) {
+	char *monitor = take_monitor(&s, end);
+	if (!monitor) {
 		return NULL;
 	}
 	if (s == end) {
@@ -597,6 +608,18 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			}
 			push(out, (struct action){ .type = actions[i].type,
 				.arg = value });
+			return true;
+		}
+		if (actions[i].arg == ARG_MONITOR) {
+			const char *s = arg;
+			char *monitor = arg == end ? NULL : take_monitor(&s, end);
+			if (arg != end && (!monitor || s != end)) {
+				free(monitor);
+				return fail(p, "%s takes a monitor's name, such as eDP-1, "
+					"or nothing", actions[i].name);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.arg = monitor });
 			return true;
 		}
 		if (actions[i].arg == ARG_WALLPAPER) {

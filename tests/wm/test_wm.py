@@ -1310,6 +1310,107 @@ def keys(wm, *names):
         wm.ctl("menukey", name)
 
 
+def browser(wm):
+    """The wallpaper browser's lines by kind, each split at the tabs; once
+    it has read what it shows."""
+    def ready():
+        lines = [l.split("\t")[1:] for l in wm.ctl("popups").splitlines()[1:]
+            if l.startswith("dialog\t")]
+        if any(f[-1] == "reading" or f[4:5] in (["reading"], ["waiting"])
+                for f in lines):
+            return None
+        found = {}
+        for f in lines:
+            found.setdefault(f[0], []).append(f[1:])
+        return [found]
+    return wait_for("the browser to read", ready)[0]
+
+
+@test(outputs=2)
+def wallpaper_browser(wm):
+    pics = wm.dir + "/pics"
+    os.makedirs(pics + "/sub")
+    odd = "it's $HOME \"odd\"; {x} \\.png"
+    for name in ("b.png", "a.png", ".hidden.png", "sub/" + odd):
+        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+            pics + "/" + name)
+    with open(pics + "/bad.png", "w") as f:
+        f.write("not a picture")
+
+    def tiles():
+        return [(t[0], t[2]) for t in browser(wm).get("tile", [])]
+
+    monitors = [l.split(" ")[0] for l in wallpaper_lines(wm)]
+    second = monitors[1]
+    wm.write_config('Wallpaper { Image = "%s/b.png" }' % pics)
+    wm.ctl("reload")
+    # From the menu, for the monitor whose menu it is.
+    wm.action("ShowMenu Wallpapers")
+    names = [r[3] for r in menu_rows(wm)]
+    for _ in range(names.index(second)):
+        wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Right")
+    wm.ctl("menukey", "b")
+    check(not menu_rows(wm), "Browse... closes the menu")
+    b = browser(wm)
+    check(b["title"] == [["Wallpaper for %s: ~/pics" % second]] or
+        b["title"][0][0].endswith("/pics"), "the title: %s" % b["title"])
+    check(second in b["title"][0][0], "its monitor: %s" % b["title"])
+    check(tiles() == [("-", ""), ("-", "sub"), ("-", "a.png"),
+        ("*", "b.png"), ("-", "bad.png")],
+        "the picture's folder, with it picked: %s" % tiles())
+    check([t[3] for t in b["tile"]] == ["-", "-", "ready", "ready",
+        "failed"], "each is read: %s" % b["tile"])
+    # One that can't be read isn't taken.
+    wm.ctl("menukey", "End")
+    wm.ctl("menukey", "Return")
+    check("not a PNG" in browser(wm)["note"][0][0], "why: %s" %
+        browser(wm)["note"])
+    # Typing finds; hidden ones only by their dot.
+    wm.ctl("type", "HID")
+    check(tiles() == [], "hidden: %s" % tiles())
+    for _ in "HID":
+        wm.ctl("menukey", "BackSpace")
+    wm.ctl("type", ".h")
+    check(tiles() == [("*", ".hidden.png")], "by its dot: %s" % tiles())
+    wm.ctl("menukey", "C-u")
+    # A path, then a name no action could carry.
+    wm.ctl("type", pics + "/su")
+    check(tiles() == [("*", "sub")], "a path: %s" % tiles())
+    wm.ctl("menukey", "Return")
+    check(browser(wm)["input"][0][0] == "" and tiles() == [("-", ""),
+        ("-", odd)], "opened: %s" % tiles())
+    wm.ctl("menukey", "End")
+    wm.ctl("menukey", "Return")
+    check(dialog(wm) is None, "taken")
+    def images():
+        return [l.split("image=")[1] for l in wallpaper_lines(wm)]
+    wait_for("the odd one, on that monitor only", lambda: images() ==
+        [pics + "/b.png", pics + "/sub/" + odd])
+    wm.ctl("reload")
+    check(images()[1].endswith(odd), "kept: %s" % images())
+    # Ctrl+Return: the folder, as a slideshow.
+    wm.action("ShowWallpaperBrowser " + monitors[0])
+    browser(wm)
+    wm.ctl("menukey", "C-Return")
+    wait_for("the slideshow", lambda: wallpaper_lines(wm)[0].endswith(
+        "slideshow=" + pics))
+    # A folder that isn't there, and one gone since: the nearest above.
+    wm.action("ShowWallpaperBrowser")
+    wm.ctl("type", "/no/such/")
+    check(browser(wm)["note"] == [["There is no such folder"]], "says so")
+    wm.ctl("menukey", "Escape")
+    shutil.rmtree(pics)
+    wm.action("ShowWallpaperBrowser")
+    check(browser(wm)["folder"][0][0] == wm.dir, "the nearest: %s" %
+        browser(wm)["folder"])
+    wm.ctl("reload")
+    check(dialog(wm) is None, "a reload closes it")
+    wm.action("ShowWallpaperBrowser NONE-1")
+    check(dialog(wm) is None and 'no monitor called "NONE-1"' in wm.log(),
+        "an unknown monitor")
+
+
 @test()
 def search_dialog(wm):
     for name in ("alpha", "beta", "gamma"):

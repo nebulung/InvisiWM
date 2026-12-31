@@ -124,7 +124,8 @@ Milestone seven:
   picture, so a theme can be all numbers if it wants.
 - Wallpaper drawn by VisiWM itself, per monitor and per workspace,
   with a slideshow and crossfade. A theme may suggest one; your own
-  setting wins. The Wallpapers and Themes menus pick from the desktop.
+  setting wins. The Wallpapers and Themes menus pick from the desktop, and
+  Browse... finds a picture anywhere on the disk, with thumbnails.
 - Blur behind the glass: what shows through a frame, menu, popup, the
   systembar or its start menu is a
   blurred copy of what is really behind it, degrading to frost where a

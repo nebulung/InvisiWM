@@ -176,6 +176,10 @@ visiwm_icon = executable('visiwm-icon', 'tools/visiwm-icon.c',
   include_directories: include_directories('src'), dependencies: cairo,
   link_with: [icons_lib, apps_lib], install: true,
   install_dir: get_option('libexecdir'))
+threads = dependency('threads')
+# Folders read in a thread, for the wallpaper browser.
+listing_lib = static_library('listing', 'src/listing.c',
+  dependencies: [pangocairo, threads])
 action_lib = static_library('action', 'src/action.c')
 ctl_request_lib = static_library('ctl_request', 'src/ctl_request.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
@@ -187,11 +191,11 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
 visiwm = executable('visiwm',
   ['src/visiwm.c', 'src/windows.c', 'src/cycle.c', 'src/outline.c', 'src/app_icons.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/shadow.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
-   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', 'src/terminal.c', xdg_shell_header, layer_shell_header,
+   'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/browser.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', 'src/terminal.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header, glass_header, glass_code],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
-  link_with: [conf_lib, action_lib, settings_lib, theme_lib, decode_lib, parts_lib, menu_lib, ctl_request_lib],
+  link_with: [conf_lib, action_lib, settings_lib, theme_lib, decode_lib, parts_lib, menu_lib, ctl_request_lib, listing_lib],
   c_args: '-DVISIWM_INSTALLED_GTK_THEME="@0@"'.format(installed_gtk_theme),
   install: true,
 )
@@ -236,6 +240,10 @@ test('start-menu', executable('test_start_menu',
     include_directories: include_directories('src'),
     dependencies: [cairo, pangocairo, m],
     link_with: [apps_lib, theme_lib, parts_lib, conf_lib]))
+
+test('listing', executable('test_listing', 'tests/test_listing.c',
+    dependencies: threads, link_with: listing_lib),
+  args: [meson.current_build_dir()])
 
 test('app-ids', executable('test_app_ids',
     ['tests/test_app_ids.c', 'bar/app_ids.c']),

@@ -28,6 +28,8 @@ enum decode_kind {
  * output, and memory for the pixels as DECODE_PIXELS_FD: ARGB32 as Cairo
  * has it, rows w * 4 bytes apart. */
 #define DECODE_PIXELS_FD 3
+/* "visiwm-decode thumb MAX_SIDE PX" answers with the picture shrunk to fit
+ * PX by PX. */
 /* visiwm-icon, which finds an app's icon, is the same but for its
  * arguments, "visiwm-icon PX APP_ID", and has no file. */
 #define DECODE_MAX_ICON 1024
@@ -46,6 +48,11 @@ struct decode_job;
  * in err, such as "file not found". */
 struct decode_job *decode_start(const char *path, enum decode_kind kind,
 	int max_side, int cpu_seconds, char *err, size_t err_len);
+
+/* Start decoding the picture at path, PNG or JPEG and at most max_side pixels
+ * wide or tall, shrunk to fit px by px pixels if it is larger. */
+struct decode_job *decode_start_thumb(const char *path, int max_side, int px,
+	int cpu_seconds, char *err, size_t err_len);
 
 /* Start finding the icon of the app whose windows call themselves app_id, px
  * pixels square. */

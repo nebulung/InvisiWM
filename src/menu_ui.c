@@ -35,6 +35,7 @@
 #include "choices.h"
 #include "decode.h"
 #include "draw.h"
+#include "listing.h"
 #include "menu.h"
 #include "options.h"
 #include "shadow.h"
@@ -496,8 +497,7 @@ static bool plain_path(const char *path) {
 	return !strpbrk(path, "\"\\'$;{}") && strlen(path) < 4000;
 }
 
-/* path with the home folder written ~, into out. */
-static const char *short_path(const char *path, char *out, size_t len) {
+const char *short_path(const char *path, char *out, size_t len) {
 	const char *home = getenv("HOME");
 	size_t n = home ? strlen(home) : 0;
 	if (n > 1 && strncmp(path, home, n) == 0 &&
@@ -509,13 +509,14 @@ static const char *short_path(const char *path, char *out, size_t len) {
 	return out;
 }
 
-static bool is_picture(const char *name) {
-	const char *dot = strrchr(name, '.');
-	return dot && (strcasecmp(dot, ".png") == 0
-#ifdef HAVE_JPEG
-		|| strcasecmp(dot, ".jpg") == 0 || strcasecmp(dot, ".jpeg") == 0
-#endif
-		);
+void wallpaper_folder(char *out, size_t len) {
+	const char *config = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	if (config && config[0] == '/') {
+		snprintf(out, len, "%s/visiwm/wallpapers", config);
+	} else {
+		snprintf(out, len, "%s/.config/visiwm/wallpapers", home ? home : "");
+	}
 }
 
 /* Is choice dir, or inside it? */
@@ -558,15 +559,8 @@ static void fill_wallpaper_top(struct menu_ui *ui, struct level *l,
 	add_pick(l, monitor, NULL, "From the settings", !choice);
 	add_pick(l, monitor, "", "Colour only", choice && !choice[0]);
 	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
-	char user[4096], shown[4096] = "";
-	const char *config = getenv("XDG_CONFIG_HOME");
-	const char *home = getenv("HOME");
-	if (config && config[0] == '/') {
-		snprintf(user, sizeof(user), "%s/visiwm/wallpapers", config);
-	} else {
-		snprintf(user, sizeof(user), "%s/.config/visiwm/wallpapers",
-			home ? home : "");
-	}
+	char user[4096], shown[4096] = "", browse[200];
+	wallpaper_folder(user, sizeof(user));
 	struct wallpaper_props p = wallpaper_resolve(
 		&ui->server->settings.wallpaper, ui->server->theme, monitor,
 		ui->server->workspace);
@@ -598,7 +592,10 @@ static void fill_wallpaper_top(struct menu_ui *ui, struct level *l,
 	for (int d = 0; d < 3; d++) {
 		free(real[d]);
 	}
-	if (l->nrows == before) {
+	bool none = l->nrows == before;
+	snprintf(browse, sizeof(browse), "ShowWallpaperBrowser %s", monitor);
+	add_own(l, MENU_ENTRY, "_Browse...", false, browse, NULL, 0);
+	if (none) {
 		char label[MENU_MAX_LABEL], text[MENU_MAX_LABEL + 30];
 		snprintf(text, sizeof(text), "Put pictures in %s",
 			short_path(user, label, sizeof(label)));
@@ -629,7 +626,7 @@ static void fill_wallpaper_folder(struct level *l, const char *monitor,
 		} else if (S_ISDIR(st.st_mode)) {
 			folders = realloc(folders, (nfolders + 1) * sizeof(*folders));
 			folders[nfolders++] = path;
-		} else if (S_ISREG(st.st_mode) && is_picture(de->d_name)) {
+		} else if (S_ISREG(st.st_mode) && listing_is_picture(de->d_name)) {
 			pictures = realloc(pictures, (npictures + 1) * sizeof(*pictures));
 			pictures[npictures++] = path;
 		} else {

@@ -185,6 +185,13 @@ int main(void) {
 	const char *wp_err = "ERR: SetWallpaper needs a monitor's name, then a "
 		"picture or folder, \"\" for just the colour, or nothing to go back "
 		"to the settings, such as SetWallpaper eDP-1 \"~/Pictures/hull.png\"";
+	RT("ShowWallpaperBrowser", K, "ShowWallpaperBrowser");
+	RT("ShowWallpaperBrowser \"eDP-1\"; Raise", K,
+		"ShowWallpaperBrowser eDP-1; Raise");
+	const char *wb_err = "ERR: ShowWallpaperBrowser takes a monitor's name, "
+		"such as eDP-1, or nothing";
+	RT("ShowWallpaperBrowser a/b", K, wb_err);
+	RT("ShowWallpaperBrowser eDP-1 b", K, wb_err);
 	RT("SetWallpaper", K, wp_err);
 	RT("SetWallpaper 3 a.png", K, wp_err);
 	RT("SetWallpaper a/b a.png", K, wp_err);

@@ -19,6 +19,11 @@ cairo_surface_t *image_load(const char *path, int max_side, char *err,
 cairo_surface_t *image_load_fd(int fd, int max_side, char *err,
 	size_t err_len);
 
+/* The same, but shrunk to fit px by px pixels if it is larger. A JPEG is
+ * decoded at a fraction of its size, which is much quicker. */
+cairo_surface_t *image_thumb_fd(int fd, int max_side, int px, char *err,
+	size_t err_len);
+
 /* Whether JPEG files can be read. */
 bool image_has_jpeg(void);
 

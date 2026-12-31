@@ -595,13 +595,19 @@ bool menu_pinned_press(struct visiwm_server *server,
 void menu_pinned_refresh(struct visiwm_server *server);
 void menu_pinned_reload(struct visiwm_server *server);
 void menu_view_gone(struct view *view);
+/* path with the home folder written ~, into out. */
+const char *short_path(const char *path, char *out, size_t len);
+/* The user's own wallpapers' folder, there or not. */
+void wallpaper_folder(char *out, size_t len);
 void menu_describe(struct visiwm_server *server, struct ctl_reply *reply);
 void menu_finish_all(struct visiwm_server *server);
 /* dialog.c */
-enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND };
+enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND, DIALOG_WALLPAPER };
 /* Open a dialog centred near the top of the monitor with the pointer.
- * Closes any menu or other dialog. */
-void dialog_show(struct visiwm_server *server, enum dialog_kind kind);
+ * Closes any menu or other dialog. monitor: whose wallpaper DIALOG_WALLPAPER
+ * is for, or NULL for the one with the pointer. */
+void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
+	const char *monitor);
 void dialog_close(struct visiwm_server *server);
 /* An open dialog takes every key but modifiers. mods: WLR_MODIFIER_*. */
 bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
@@ -610,6 +616,13 @@ bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
  * their releases, go no further. */
 bool dialog_button(struct visiwm_server *server,
 	struct wlr_pointer_button_event *event);
+/* The wallpaper browser follows the pointer and takes the wheel; false: no
+ * such dialog is open. */
+bool dialog_motion(struct visiwm_server *server);
+bool dialog_scroll(struct visiwm_server *server,
+	struct wlr_pointer_axis_event *event);
+/* It has read a folder or a picture. */
+void dialog_browser_changed(struct visiwm_server *server);
 void dialog_describe(struct visiwm_server *server,
 	struct ctl_reply *reply);
 void dialog_finish_all(struct visiwm_server *server);

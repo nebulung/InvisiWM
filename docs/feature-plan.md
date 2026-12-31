@@ -347,7 +347,7 @@ Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added 
 
 ### Milestone D: daily use (Stitch, Dec 30)
 
-Asked for by Stitch; started Dec 31. Each option goes in the menus as well as
+Asked for by Stitch; all done Dec 31. Each option goes in the menus as well as
 the settings files, and everything drawn is skinnable, hover included.
 
 1. New windows start centred, as an option. Done Dec 31: Settings > New
@@ -377,6 +377,9 @@ the settings files, and everything drawn is skinnable, hover included.
    Icons are found by `visiwm-icon`, a helper program like `visiwm-decode`.
 6. Browse for a wallpaper anywhere on the disk. There now: the Wallpapers
    menu, which starts only from a few set folders and lists file names.
+   Done Dec 31: Wallpapers > Browse... (`ShowWallpaperBrowser`): places,
+   thumbnails, and a line to type a name or a path in (`src/browser.c`).
+   Themes draw it with the `Browser` blocks.
 7. Systembar placement, as an option in the systembar's settings: top or
    bottom. Done Dec 31: Configure... > Position.
 

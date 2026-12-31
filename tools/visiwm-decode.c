@@ -14,8 +14,10 @@
 #include "decode_reply.h"
 
 int main(int argc, char *argv[]) {
-	int max_side = argc == 3 ? atoi(argv[2]) : 0;
-	if (max_side < 1 || isatty(1)) {
+	bool thumb = argc == 4 && strcmp(argv[1], "thumb") == 0;
+	int max_side = argc == 3 || thumb ? atoi(argv[2]) : 0;
+	int px = thumb ? atoi(argv[3]) : 1;
+	if (max_side < 1 || px < 1 || isatty(1)) {
 		fprintf(stderr, "visiwm-decode is run by VisiWM, to read pictures\n");
 		return 2;
 	}
@@ -24,6 +26,10 @@ int main(int argc, char *argv[]) {
 	prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
 
 	char err[200] = "";
+	if (thumb) {
+		return decode_answer(image_thumb_fd(0, max_side, px, err,
+			sizeof(err)), err);
+	}
 	return decode_answer(strcmp(argv[1], "png") == 0 ?
 		png_load_fd(0, max_side, err, sizeof(err)) :
 		image_load_fd(0, max_side, err, sizeof(err)), err);

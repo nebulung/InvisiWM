@@ -464,7 +464,7 @@ static void handle_ctl(void *data, const char *request,
 			menu_key(server, sym, ctrl);
 			ctl_printf(reply, "ok\n");
 		} else {
-			dialog_key(server, sym, 0);
+			dialog_key(server, sym, ctrl ? WLR_MODIFIER_CTRL : 0);
 			ctl_printf(reply, "ok\n");
 		}
 	} else if (verb_len == 10 && strncmp(request, "wallpapers", 10) == 0) {

@@ -94,6 +94,8 @@ enum action_type {
 	ACTION_SHOWPIPEMENU,       /* the menu a command prints, at the pointer */
 	ACTION_SHOWSEARCHDIALOG,   /* type to find a window, Enter goes there */
 	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */
+	ACTION_SHOWWALLPAPERBROWSER, /* arg: a monitor's name, or NULL for the
+	                            * one with the pointer */
 	ACTION_SETTHEME,           /* arg: a theme's folder name; kept in
 	                            * choices.conf, applied at once */
 	ACTION_SETWALLPAPER,       /* arg: a monitor's name, then a tab and a

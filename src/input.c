@@ -936,6 +936,11 @@ static void process_cursor_motion(struct visiwm_server *server, uint32_t time) {
 		wlr_seat_pointer_clear_focus(server->seat);
 		return;
 	}
+	if (dialog_motion(server)) {
+		wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+		wlr_seat_pointer_clear_focus(server->seat);
+		return;
+	}
 	/* If the mode is non-passthrough, delegate to those functions. */
 	if (server->grab_keys) {
 		return;
@@ -1230,6 +1235,9 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 		wlr_seat_pointer_notify_axis(server->seat, event->time_msec,
 			event->orientation, event->delta, event->delta_discrete,
 			event->source, event->relative_direction);
+		return;
+	}
+	if (dialog_scroll(server, event)) {
 		return;
 	}
 	if (menu_takes_scroll(server)) {

@@ -360,6 +360,32 @@ struct theme {
 		int separator_width;      /* 0: none */
 	} bar;
 
+	/* The wallpaper browser: a box (Browser) with Dialog's title and line to
+	 * type in, then the places to start from (Place) beside the folder's
+	 * folders and pictures (Item), a line that says what is there (Note) and
+	 * a Button. A Selected is where the keys are. A part left out is drawn
+	 * as Dialog, as its Menu counterpart, or as the start menu's Scrollbar;
+	 * a Hover, as the look it stands for, tinted. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font;
+		int width, height, spacing;
+		int places_width;
+		struct theme_bar_item place, place_hover;
+		struct theme_bar_item place_selected, place_selected_hover;
+		struct theme_bar_item item, item_hover;
+		struct theme_bar_item item_selected, item_selected_hover;
+		int picture_width, picture_height, item_spacing;
+		struct theme_look folder;
+		bool has_folder;          /* else a plain one in the text's colour */
+		struct theme_bar_item note, button, button_hover;
+		struct theme_look scrollbar;
+		struct theme_bar_item thumb, thumb_hover;
+		bool thumb_round;
+		int scrollbar_width;      /* 0: none */
+	} browser;
+
 	/* The systembar's start menu: a box (StartMenu) with a header line, a
 	 * line to search in, the categories beside the apps, and a row of
 	 * buttons (Footer), Spacing apart. A part left out is drawn as its Menu

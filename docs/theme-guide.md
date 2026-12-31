@@ -464,13 +464,36 @@ dark sunken box.
 
 | Block | Keys | Defaults |
 |---|---|---|
-| `Dialog` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Width Spacing` | the menu's look, the popup's padding, the menu's font, width 480 (100 to 4000; never wider than the screen), spacing 6 |
+| `Dialog` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Width Spacing` | the menu's look, padding `10 6 10 6`, or the menu's on the sides where that is more, the menu's font, width 480 (100 to 4000; never wider than the screen), spacing 6 |
 | `Dialog.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | nothing drawn behind it, padding `2 0 2 0`, font `Sans Bold 10`, the menu title's text colour |
 | `Dialog.Input` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text Cursor` | background `#00000059`, border `#808080` 1 px, padding `6 4 6 4`, the popup's text colour; `Cursor` is the text colour unless given |
 | `Dialog.Item` (a row) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the row, the menu item's padding and text colour |
 | `Dialog.Selected` (the chosen row) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the menu's selected colours |
 
 Ten rows show at once; the rest scroll with the arrow keys.
+
+### Browser — the wallpaper browser
+
+Browse... in the Wallpapers menu (`ShowWallpaperBrowser`) opens a box in the
+middle of the screen. Its title and the line to type in are `Dialog.Title` and
+`Dialog.Input`. Under them are the places to start from, beside the folder's
+folders and pictures as tiles, and a line that says what is there, with a
+button. Every block takes the usual look keys.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `Browser` | `Width` (860), `Height` (580; neither ever larger than the screen), `Padding`, `Spacing` (8), `Font` | `Dialog`, with a padding of at least 12 |
+| `Browser.Place` | `Width` (150; 0: no places), `Padding`, `Text` | `Menu.Item` |
+| `Browser.Item`, a folder or picture | `Width` and `Height` of its picture (160 and 96, or more to fill the box), `Spacing` between tiles (4), `Padding` (6), `Text` | `Menu.Item` |
+| `Selected` in `Place` and `Item`: the folder shown, and the one Return takes | `Text` | `Menu.Selected` |
+| `Browser.Folder`, the picture of a folder | | a plain folder in the `Item`'s `Text` colour |
+| `Browser.Note`, the line at the bottom | `Padding`, `Text` | no box, `Menu.Item`'s text, fainter |
+| `Browser.Button` | `Padding`, `Text` | a thin line around it |
+| `Browser.Scrollbar` | `Width` (0: none) | `StartMenu.Scrollbar` |
+| `Browser.Scrollbar.Thumb` | | `StartMenu.Scrollbar.Thumb` |
+| `Hover` in `Place`, `Place.Selected`, `Item`, `Item.Selected`, `Button` and `Scrollbar.Thumb` | `Text` (not in `Thumb`) | the block it is in, tinted |
+
+The picture in use has the menus' `Mark` before its name.
 
 ### Variant — a different look for one kind of window
 

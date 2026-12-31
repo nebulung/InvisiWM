@@ -12,6 +12,10 @@
  * programs in $PATH, later ones from file names. With more than one match,
  * Tab again goes through them.
  *
+ * ShowWallpaperBrowser looks for a picture anywhere on the disk, and shows it
+ * as a monitor's wallpaper: browser.c draws all but the first two lines, and
+ * has the keys that don't type.
+ *
  * While a dialog is open it has the keyboard; the window that had it keeps
  * it, but gets no keys. A click outside closes the dialog. */
 #define _POSIX_C_SOURCE 200809L
@@ -20,11 +24,13 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <glib.h>
+#include <linux/input-event-codes.h>
 #include <math.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "server.h"
 #include "blur.h"
+#include "browser.h"
 #include "cairo_buffer.h"
 #include "draw.h"
 
@@ -52,6 +58,7 @@ struct dialog {
 	char *draft;                    /* that line, while in the history */
 	struct wlr_box area, box;
 	int title_h, input_h, row_h;
+	struct browser *browser;        /* DIALOG_WALLPAPER's */
 	struct wlr_scene_buffer *buffer;
 };
 
@@ -339,12 +346,37 @@ static void draw_text(cairo_t *cr, const char *font, const char *text,
 }
 
 static const char *title_of(const struct dialog *d) {
-	return d->kind == DIALOG_SEARCH ? "Find a window" :
+	return d->browser ? browser_title(d->browser) :
+		d->kind == DIALOG_SEARCH ? "Find a window" :
 		"Run an action or a command";
 }
 
 static size_t rows_shown(const struct dialog *d) {
 	return d->nrows < DIALOG_ROWS ? d->nrows : DIALOG_ROWS;
+}
+
+/* The box, which the browser has its own of. */
+static const struct theme_box *padding_of(const struct dialog *d) {
+	const struct theme *t = d->server->theme;
+	return d->browser ? &t->browser.padding : &t->dialog.padding;
+}
+
+static int spacing_of(const struct dialog *d) {
+	const struct theme *t = d->server->theme;
+	return d->browser ? t->browser.spacing : t->dialog.spacing;
+}
+
+/* The browser fills the size the theme gives it, as far as there's room, in
+ * the middle of the screen. */
+static void measure_browser(struct dialog *d) {
+	const struct theme *t = d->server->theme;
+	int w = t->browser.width, h = t->browser.height;
+	w = w > d->area.width - 20 ? d->area.width - 20 : w;
+	h = h > d->area.height - 20 ? d->area.height - 20 : h;
+	d->box.width = w < 100 ? 100 : w;
+	d->box.height = h < 100 ? 100 : h;
+	d->box.x = d->area.x + (d->area.width - d->box.width) / 2;
+	d->box.y = d->area.y + (d->area.height - d->box.height) / 2;
 }
 
 static void measure(struct dialog *d) {
@@ -360,6 +392,10 @@ static void measure(struct dialog *d) {
 		t->dialog.item_padding.top + t->dialog.item_padding.bottom;
 	cairo_destroy(cr);
 	cairo_surface_destroy(scratch);
+	if (d->browser) {
+		measure_browser(d);
+		return;
+	}
 	const struct theme_box *pad = &t->dialog.padding;
 	int w = t->dialog.width;
 	if (w > d->area.width - 20) {
@@ -399,7 +435,8 @@ static int rows_top(const struct dialog *d) {
 
 static void redraw(struct dialog *d) {
 	const struct theme *t = d->server->theme;
-	const struct theme_box *pad = &t->dialog.padding;
+	const struct theme_box *pad = padding_of(d);
+	const int spacing = spacing_of(d);
 	const struct theme_box *tpad = &t->dialog.title_padding;
 	const struct theme_box *ipad = &t->dialog.input_padding;
 	const struct theme_box *rpad = &t->dialog.item_padding;
@@ -410,19 +447,26 @@ static void redraw(struct dialog *d) {
 		ceil(d->box.width * scale), ceil(d->box.height * scale));
 	cairo_t *cr = cairo_create(surface);
 	cairo_scale(cr, scale, scale);
-	draw_look(cr, t, &t->dialog.look, 0, 0, d->box.width, d->box.height);
+	draw_look(cr, t, d->browser ? &t->browser.look : &t->dialog.look, 0, 0, d->box.width, d->box.height);
 	int y = pad->top;
 	draw_look(cr, t, &t->dialog.title.look, pad->left, y, inner_w,
 		d->title_h);
 	draw_text(cr, t->dialog.title_font, title_of(d),
 		inner_w - tpad->left - tpad->right, &t->dialog.title.text,
 		pad->left + tpad->left, y + tpad->top);
-	y += d->title_h + t->dialog.spacing;
+	y += d->title_h + spacing;
 
 	/* The line typed, scrolled so the cursor shows. */
 	draw_look(cr, t, &t->dialog.input.look, pad->left, y, inner_w,
 		d->input_h);
 	int room = inner_w - ipad->left - ipad->right;
+	if (d->browser && !d->len) {
+		struct theme_colour faint = t->dialog.input.text;
+		faint.a /= 2;
+		draw_text(cr, t->dialog.font, "Type part of a name, or a path such "
+			"as ~/Pictures", room - 4, &faint, pad->left + ipad->left + 4,
+			y + ipad->top);
+	}
 	PangoLayout *layout = draw_layout(cr, t->dialog.font, d->text, -1);
 	PangoRectangle logical, at;
 	pango_layout_get_pixel_extents(layout, NULL, &logical);
@@ -442,7 +486,11 @@ static void redraw(struct dialog *d) {
 	cairo_fill(cr);
 	cairo_restore(cr);
 	g_object_unref(layout);
-	y += d->input_h + t->dialog.spacing;
+	y += d->input_h + spacing;
+	if (d->browser) {
+		browser_draw(d->browser, cr, (struct wlr_box){pad->left, y, inner_w,
+			d->box.height - y - pad->bottom}, scale);
+	}
 
 	for (size_t i = d->first; i < d->first + rows_shown(d); i++) {
 		const struct theme_item *item = (int)i == d->selected ?
@@ -474,14 +522,42 @@ void dialog_close(struct visiwm_server *server) {
 	free(d->rows);
 	free(d->ids);
 	free(d->draft);
+	if (d->browser) {
+		browser_destroy(d->browser);
+		pointer_refresh_later(server);
+	}
 	wlr_scene_node_destroy(&d->buffer->node);
 	free(d);
 	server->dialog = NULL;
 }
 
-void dialog_show(struct visiwm_server *server, enum dialog_kind kind) {
+static bool has_monitor(struct visiwm_server *server, const char *name) {
+	struct visiwm_output *o;
+	wl_list_for_each(o, &server->outputs, link) {
+		if (strcmp(o->wlr_output->name, name) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
+		const char *monitor) {
 	if (session_locked(server)) {
 		return;
+	}
+	struct wlr_output *output = wlr_output_layout_output_at(
+		server->output_layout, server->cursor->x, server->cursor->y);
+	char name[128] = "";
+	if (kind == DIALOG_WALLPAPER) {
+		/* Copied: closing a menu frees the action it came from. */
+		snprintf(name, sizeof(name), "%s", monitor ? monitor : output ?
+			output->name : active_output_name(server));
+		if (!has_monitor(server, name)) {
+			wlr_log(WLR_ERROR, "ShowWallpaperBrowser: no monitor called "
+				"\"%s\"", name);
+			return;
+		}
 	}
 	menu_close(server);
 	dialog_close(server);
@@ -490,12 +566,12 @@ void dialog_show(struct visiwm_server *server, enum dialog_kind kind) {
 	d->kind = kind;
 	d->selected = -1;
 	d->history_pos = -1;
-	struct wlr_output *output = wlr_output_layout_output_at(
-		server->output_layout, server->cursor->x, server->cursor->y);
 	d->area = output ? output_usable(server, output) :
 		active_output_box(server);
 	if (kind == DIALOG_SEARCH) {
 		find_windows(d);
+	} else if (kind == DIALOG_WALLPAPER) {
+		d->browser = browser_create(server, name);
 	} else {
 		history_load(server);
 	}
@@ -574,6 +650,33 @@ static void run_command(struct dialog *d) {
 	dialog_close(server);
 	run_actions(server, &actions, focused_view(server), -1);
 	action_list_finish(&actions);
+}
+
+/* What the browser made of a key or a click. */
+static void after_browser(struct dialog *d, enum browser_did did) {
+	struct visiwm_server *server = d->server;
+	if (did == BROWSER_OPENED) {
+		d->text[0] = '\0';
+		d->len = d->cursor = 0;
+	} else if (did == BROWSER_CHOSE) {
+		const char *monitor = browser_monitor(d->browser);
+		const char *path = browser_chosen(d->browser);
+		size_t n = strlen(monitor) + strlen(path) + 2;
+		struct action a = { .type = ACTION_SETWALLPAPER, .arg = malloc(n) };
+		snprintf(a.arg, n, "%s\t%s", monitor, path);
+		struct action_list list = { .v = &a, .len = 1 };
+		dialog_close(server);
+		run_actions(server, &list, focused_view(server), -1);
+		free(a.arg);
+		return;
+	}
+	redraw(d);
+}
+
+void dialog_browser_changed(struct visiwm_server *server) {
+	if (server->dialog && server->dialog->browser) {
+		redraw(server->dialog);
+	}
 }
 
 /* ---- Completion ------------------------------------------------------- */
@@ -753,6 +856,8 @@ static void edited(struct dialog *d) {
 	d->history_pos = -1;
 	if (d->kind == DIALOG_SEARCH) {
 		find_windows(d);
+	} else if (d->browser) {
+		browser_typed(d->browser, d->text);
 	} else {
 		clear_rows(d);
 	}
@@ -832,6 +937,13 @@ bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
 		return false;
 	}
 	bool ctrl = mods & WLR_MODIFIER_CTRL;
+	if (d->browser && sym != XKB_KEY_Escape) {
+		enum browser_did did = browser_key(d->browser, sym, mods);
+		if (did != BROWSER_IGNORED) {
+			after_browser(d, did);
+			return true;
+		}
+	}
 	switch (sym) {
 	case XKB_KEY_Escape:
 		dialog_close(server);
@@ -946,12 +1058,22 @@ bool dialog_button(struct visiwm_server *server,
 		return false;
 	}
 	if (event->state != WL_POINTER_BUTTON_STATE_PRESSED) {
+		if (d->browser) {
+			browser_release(d->browser);
+		}
 		return true;
 	}
 	double x = server->cursor->x, y = server->cursor->y;
 	server->menu_swallow_button = event->button;
 	if (!wlr_box_contains_point(&d->box, x, y)) {
 		dialog_close(server);
+		return true;
+	}
+	if (d->browser) {
+		if (event->button == BTN_LEFT) {
+			after_browser(d, browser_press(d->browser, x - d->box.x,
+				y - d->box.y));
+		}
 		return true;
 	}
 	int top = d->box.y + rows_top(d);
@@ -972,6 +1094,45 @@ bool dialog_button(struct visiwm_server *server,
 	return true;
 }
 
+bool dialog_motion(struct visiwm_server *server) {
+	struct dialog *d = server->dialog;
+	if (!d || !d->browser) {
+		return false;
+	}
+	if (browser_motion(d->browser, server->cursor->x - d->box.x,
+			server->cursor->y - d->box.y)) {
+		redraw(d);
+	}
+	return true;
+}
+
+bool dialog_scroll(struct visiwm_server *server,
+		struct wlr_pointer_axis_event *event) {
+	struct dialog *d = server->dialog;
+	if (!d || !d->browser) {
+		return false;
+	}
+	if (event->orientation != WL_POINTER_AXIS_VERTICAL_SCROLL) {
+		return true;
+	}
+	/* A wheel's click is 120; a touchpad only says how far. */
+	int by = event->delta_discrete ? event->delta_discrete :
+		(int)(event->delta * 3);
+	if ((server->scroll_acc < 0) != (by < 0)) {
+		server->scroll_acc = 0;
+	}
+	server->scroll_acc += by;
+	int rows = server->scroll_acc / 120;
+	server->scroll_acc -= rows * 120;
+	if (rows) {
+		browser_scroll(d->browser, rows);
+		browser_motion(d->browser, server->cursor->x - d->box.x,
+			server->cursor->y - d->box.y);
+		redraw(d);
+	}
+	return true;
+}
+
 /* ---- visiwm-ctl ------------------------------------------------------ */
 
 void dialog_describe(struct visiwm_server *server,
@@ -983,6 +1144,9 @@ void dialog_describe(struct visiwm_server *server,
 	ctl_printf(reply, "dialog\ttitle\t%s\n", title_of(d));
 	ctl_printf(reply, "dialog\tinput\t%s\t%ld\n", d->text,
 		g_utf8_pointer_to_offset(d->text, d->text + d->cursor));
+	if (d->browser) {
+		browser_describe(d->browser, reply, d->box.x, d->box.y);
+	}
 	for (size_t i = 0; i < d->nrows; i++) {
 		const char *mark = d->message ? "!" : (int)i == d->selected ? "*" :
 			i < d->first || i >= d->first + rows_shown(d) ? "~" : "-";

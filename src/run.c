@@ -500,11 +500,15 @@ static bool run_list(struct visiwm_server *server,
 		}
 		case ACTION_SHOWSEARCHDIALOG:
 			ctl_broadcast(server->ctl, "menu\n");
-			dialog_show(server, DIALOG_SEARCH);
+			dialog_show(server, DIALOG_SEARCH, NULL);
 			break;
 		case ACTION_SHOWCMDDIALOG:
 			ctl_broadcast(server->ctl, "menu\n");
-			dialog_show(server, DIALOG_COMMAND);
+			dialog_show(server, DIALOG_COMMAND, NULL);
+			break;
+		case ACTION_SHOWWALLPAPERBROWSER:
+			ctl_broadcast(server->ctl, "menu\n");
+			dialog_show(server, DIALOG_WALLPAPER, a->arg);
 			break;
 		case ACTION_SETTHEME:
 		case ACTION_SETWALLPAPER:
