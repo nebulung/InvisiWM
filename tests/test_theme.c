@@ -366,6 +366,10 @@ static void test_menu(void) {
 	CHECK(t->menu.item.text.g == 1 && t->menu.item_padding.bottom == 4);
 	CHECK(t->menu.selected.look.background.r == 1);
 	CHECK(t->menu.title.text.b == 1 && t->menu.title_padding.left == 5);
+	/* Nothing changes under the pointer unless the theme asks. */
+	CHECK(!t->menu.title_hover.tint && t->menu.title_hover.text.b == 1 &&
+		t->menu.title_hover.look.background.a ==
+		t->menu.title.look.background.a);
 	CHECK(t->menu.separator_height == 2 &&
 		t->menu.separator_padding.top == 3 &&
 		t->menu.separator.look.background.a == 1);

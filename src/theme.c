@@ -2103,7 +2103,8 @@ static char *get_icons(struct loader *ld, const char *section) {
 static void load_menu_title(struct loader *ld, struct theme *t) {
 	const struct theme_bar_item title = {t->menu.title.look,
 		t->menu.title_padding, t->menu.title.text, false};
-	get_hover(ld, "Menu.Title.Hover", &title, &t->menu.title_hover);
+	/* Just the title, unless the theme asks for something else. */
+	get_bar_item(ld, "Menu.Title.Hover", true, &title, &t->menu.title_hover);
 	t->menu.close = get_label(ld, "Menu.Title", "Close", "\u00d7");
 	struct theme_bar_item base = {{0}, t->menu.item_padding,
 		t->menu.separator.text, false};

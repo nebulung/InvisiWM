@@ -20,9 +20,9 @@ ptr to 300,100; ctl action "ShowMenu Settings" >/dev/null; sleep .2
 read -r x y w h <<<"$(box 1)"
 ptr to $((x+20)),$((y+12)) click 1
 check "a click on the title doesn't pin" "$(pins)/$(open)" "/1"
-ptr down 1 to $((x+320)),$((y+112)) up 1
+ptr down 1 to $((x+320)),$((y+62)) up 1
 check "dragged by the title: pinned" "$(pins)/$(open)" "Settings /0"
-check "where it was dropped" "$(box Settings)" "$((x+300)) $((y+100)) $w $h"
+check "where it was dropped" "$(box Settings)" "$((x+300)) $((y+50)) $w $h"
 [ -n "$SHOT" ] && grim "$SHOT-pinned.png"
 read -r x y w h <<<"$(box Settings)"
 ptr to $((x+30)),$((y+62))

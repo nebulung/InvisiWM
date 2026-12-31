@@ -429,7 +429,7 @@ the current theme in the Themes menu, ends in `Mark`.
 | `Menu.Item` (a line) | `Picture Slice Fill Background BorderColor BorderWidth Padding Text` | nothing drawn behind the line, padding `12 4 12 4`, the popup's text color |
 | `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColor BorderWidth Text` | the popup's selected colors |
 | `Menu.Title` | `Picture Slice Fill Background BorderColor BorderWidth Padding Font Text Close` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3`; `Close`, the mark that closes a pinned menu, `×` |
-| `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColor BorderWidth Text` | the title, tinted with its text color |
+| `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColor BorderWidth Text` | the title, unchanged |
 | `Menu.Heading` | `Picture Slice Fill Background BorderColor BorderWidth Padding Font Text` | no box, the item's padding, the menu's font, `Menu.Separator`'s text |
 | `Menu.Note` | `Picture Slice Fill Background BorderColor BorderWidth Padding Text` | no box, the item's padding and text, half as strong |
 | `Menu.Separator` | `Picture Slice Fill Background BorderColor BorderWidth Padding Height Text` | nothing drawn, only a gap: 2 px high, padding `6 1 6 1`, text as the title's |
