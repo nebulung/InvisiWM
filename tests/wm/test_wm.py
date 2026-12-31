@@ -1051,6 +1051,27 @@ def overview_keys(wm):
     check(not overview(wm)[1], "its action closes it")
 
 
+@test('Rules { "app_id=one" { Geometry = "+200+150" } }')
+def own_shadow(wm):
+    """An app that draws a shadow around itself, outside its window: the
+    window is where VisiWM says, and the shadow reaches out evenly."""
+    c = wm.open("one")
+    before = wm.windows()["one"]
+    c.send("geo 20 30")
+    wait_for("the smaller window", lambda: wm.windows()["one"].w ==
+        before.w - 40)
+    w = wm.windows()["one"]
+    width, height, pixel = screenshot(wm)
+    inside = bytes((0x33, 0x66, 0xaa))
+    x, y = w.x + w.w // 2, w.y + w.h // 2
+    across = [i for i in range(width) if pixel(i, y) == inside]
+    down = [i for i in range(height) if pixel(x, i) == inside]
+    check((across[0], across[-1] + 1) == (w.x - 20, w.x + w.w + 20) and
+        (down[0], down[-1] + 1) == (w.y - 30, w.y + w.h + 30),
+        "drawn over %d-%d, %d-%d; the window is %s" % (across[0],
+        across[-1], down[0], down[-1], w))
+
+
 @test()
 def overview_empty(wm):
     wm.action("ToggleOverview")

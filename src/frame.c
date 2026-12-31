@@ -751,10 +751,9 @@ void frame_update(struct frame *frame) {
 		if (!view->content) {
 			continue;
 		}
-		struct wlr_box geo;
-		view->impl->get_geometry(view, &geo);
-		wlr_scene_node_set_position(&view->content->node,
-			b.left - geo.x, b.top - geo.y);
+		/* wlroots has already moved the surface inside it, by the shadow
+		 * an app draws around itself. */
+		wlr_scene_node_set_position(&view->content->node, b.left, b.top);
 		wlr_scene_node_set_enabled(&view->content->node,
 			view == frame->view && !frame->shaded);
 	}
