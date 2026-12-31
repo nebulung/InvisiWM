@@ -1,5 +1,5 @@
 """Parts for themes made of worn steel plate: the steel itself, rivets, vents,
-slots, inset panels, round buttons and the knot. Needs Pillow and numpy.
+slots, inset panels, round buttons, the knot and the emblem. Needs Pillow and numpy.
 
 A theme's make-art.py imports this and puts the parts together; hull-plating
 and gunmetal do. Everything is drawn at 2x (ImageScale = "2"). Positions and
@@ -289,3 +289,25 @@ def knot(im, cx, cy, size, colour=(172, 173, 166)):
     for k in range(3):
         strand(lambda wide, k=k: arc(k, wide=wide))
     strand(lambda wide: arc(0, 42, 78, wide))     # the first over the last
+
+
+# ---- The emblem -----------------------------------------------------------
+
+EMBLEM = (                # three interlaced strands, in a 1024 square
+    ((104, 56), (916, 56), (848, 168), (758, 168), (781, 131), (240, 131),
+     (504, 562), (459, 637)),
+    ((25, 177), (167, 177), (213, 252), (165, 252), (435, 691), (701, 261),
+     (794, 261), (481, 767), (512, 816), (543, 767), (517, 726), (563, 652),
+     (588, 691), (859, 252), (325, 252), (279, 177), (998, 177), (512, 968)),
+    ((353, 297), (621, 297), (486, 516), (441, 443), (485, 372), (399, 372)))
+
+
+def emblem(im, cx, cy, size):
+    """The mask of the interlaced triangle, size wide, centred on cx, cy."""
+    u = size / 973
+
+    def draw(d, k):
+        for strand in EMBLEM:
+            d.polygon([((cx + (x - 511.5) * u) * k, (cy + (y - 512) * u) * k)
+                       for x, y in strand], fill=255)
+    return mask(im, draw)

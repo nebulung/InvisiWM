@@ -55,6 +55,10 @@ install_subdir('themes/augment-bay', install_dir: theme_dir,
   exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/augment-bay/gtk/Augment-Bay',
   install_dir: get_option('prefix') / get_option('datadir') / 'themes')
+install_subdir('themes/hi-fi', install_dir: theme_dir,
+  exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/hi-fi/gtk/Hi-Fi',
+  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/imperial-amber', install_dir: theme_dir,
   exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
 # Its GTK theme goes where GTK looks for them.
@@ -430,7 +434,8 @@ fuzz_targets = {
     src / 'themes/hull-plating/theme.conf',
     src / 'themes/gunmetal/theme.conf',
     src / 'themes/invisigoth/theme.conf',
-    src / 'themes/augment-bay/theme.conf', src / 'fuzz/corpus/theme']],
+    src / 'themes/augment-bay/theme.conf',
+    src / 'themes/hi-fi/theme.conf', src / 'fuzz/corpus/theme']],
   'apps': [[apps_lib], [], [src / 'fuzz/corpus/apps']],
   'icons': [[icons_lib], [cairo], [src / 'fuzz/corpus/icons']],
   'image': [[theme_lib], [cairo, jpeg], [src / 'fuzz/corpus/image']],
