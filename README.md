@@ -236,7 +236,7 @@ NumPy (`python3-numpy`) too.
     meson setup build
     ninja -C build
     meson test -C build
-    ./build/visiwm -s "./build/visiwm-bar & foot"
+    ./build/visiwm -s ./build/visiwm-bar
 
 Inside an X11 or Wayland session this opens in a window. Click into it
 first. Run it from its own terminal rather than an editor's.

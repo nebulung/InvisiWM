@@ -235,7 +235,7 @@ Stitch makes the art by hand. Claude does the engine and the metrics only.
     meson setup build
     ninja -C build
     meson test -C build
-    ./build/visiwm -s foot
+    ./build/visiwm -s ./build/visiwm-bar
 
 `build-asan` is the sanitizer build (debug, `werror=false`). `README.md` has
 the packages to install. Run nested from its own terminal, not VS Code's;
