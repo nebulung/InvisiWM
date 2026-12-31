@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Invisigoth
+Comment=Warm black and brushed silver with a pale blue light, to match the VisiWM theme
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Invisigoth

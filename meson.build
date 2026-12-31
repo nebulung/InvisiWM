@@ -36,15 +36,21 @@ add_project_arguments(
   language: 'c')
 # The art's sources and the script that makes it stay in the tree.
 install_subdir('themes/nostromo', install_dir: theme_dir,
-  exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
+  exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/nostromo/gtk/Nostromo',
+  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/hull-plating', install_dir: theme_dir,
-  exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
+  exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/hull-plating/gtk/Hull-Plating',
+  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/gunmetal', install_dir: theme_dir,
   exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/gunmetal/gtk/Gunmetal',
   install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/invisigoth', install_dir: theme_dir,
-  exclude_files: ['make-art.py', 'preview.png'])
+  exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/invisigoth/gtk/Invisigoth',
+  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/augment-bay', install_dir: theme_dir,
   exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/augment-bay/gtk/Augment-Bay',

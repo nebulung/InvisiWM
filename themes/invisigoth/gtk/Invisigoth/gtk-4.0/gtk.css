@@ -1,0 +1,732 @@
+/* Invisigoth for GTK 4, to match the VisiWM theme.
+ * It starts from GTK's own dark theme and changes the colours, the corners
+ * and the titlebar. The colours are the ones in ../../../theme.conf. */
+@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
+
+@define-color ig_window #201f1e;
+@define-color ig_view #1a1a1a;
+@define-color ig_menu #201f1e;
+@define-color ig_raised #2d2b28;
+@define-color ig_raised_hi #3a3733;
+@define-color ig_line #57524a;
+@define-color ig_line_dim #383530;
+@define-color ig_text #e0d8c4;
+@define-color ig_dim #a89f8d;
+@define-color ig_bright #fbf4e2;
+@define-color ig_accent #5a554d;
+@define-color ig_accent_hi #6d675e;
+@define-color ig_fill #7cc8ee;
+@define-color ig_light #7cc8ee;
+@define-color ig_on_accent #fff8e6;
+@define-color ig_steel #6e685e;
+@define-color ig_red #cc6a5a;
+
+/* The names apps look up. */
+@define-color theme_fg_color @ig_text;
+@define-color theme_text_color @ig_text;
+@define-color theme_bg_color @ig_window;
+@define-color theme_base_color @ig_view;
+@define-color theme_selected_bg_color @ig_accent;
+@define-color theme_selected_fg_color @ig_on_accent;
+@define-color insensitive_bg_color @ig_window;
+@define-color insensitive_fg_color #7d776d;
+@define-color insensitive_base_color @ig_view;
+@define-color theme_unfocused_fg_color @ig_dim;
+@define-color theme_unfocused_text_color @ig_text;
+@define-color theme_unfocused_bg_color @ig_window;
+@define-color theme_unfocused_base_color @ig_view;
+@define-color theme_unfocused_selected_bg_color @ig_accent;
+@define-color theme_unfocused_selected_fg_color @ig_on_accent;
+@define-color unfocused_insensitive_color #625d54;
+@define-color borders @ig_line_dim;
+@define-color unfocused_borders @ig_line_dim;
+@define-color warning_color #e8d2a0;
+@define-color error_color #e89482;
+@define-color success_color #b2d0ac;
+@define-color content_view_bg @ig_view;
+@define-color text_view_bg @ig_view;
+
+/* --- windows */
+
+* {
+  -gtk-secondary-caret-color: @ig_light;
+}
+
+.background {
+  color: @ig_text;
+  background-color: @ig_window;
+}
+
+.view,
+textview > text,
+iconview,
+listview,
+gridview,
+columnview.view,
+treeview.view {
+  color: @ig_text;
+  background-color: @ig_view;
+}
+
+window.csd {
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 2px #7d776d;
+}
+
+window.csd:backdrop {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 2px #3d3a35;
+}
+
+window.maximized,
+window.fullscreen,
+window.tiled {
+  border-radius: 0;
+}
+
+.titlebar:not(headerbar),
+headerbar {
+  min-height: 40px;
+  color: #1c1b1a;
+  background: linear-gradient(to bottom, #c4beb4, #a8a299);
+  border-color: #8c857a;
+  box-shadow: none;
+}
+
+.titlebar:backdrop:not(headerbar),
+headerbar:backdrop {
+  color: @ig_dim;
+  background: linear-gradient(to bottom, #3b3835, #2f2d2a);
+  border-color: #c4beb4;
+  box-shadow: none;
+}
+
+window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar {
+  border-radius: 8px 8px 0 0;
+}
+
+/* The window buttons: the frame's plain marks, on a dark tile under the pointer. */
+windowcontrols { border-spacing: 0; }
+
+headerbar windowcontrols > button.minimize,
+headerbar windowcontrols > button.maximize,
+headerbar windowcontrols > button.close {
+  min-width: 20px;
+  margin: 0 2px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+windowcontrols > button > image {
+  min-width: 18px;
+  min-height: 18px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  -gtk-icon-size: 16px;
+  -gtk-icon-shadow: none;
+}
+
+headerbar windowcontrols > button.minimize > image,
+headerbar windowcontrols > button.maximize > image,
+headerbar windowcontrols > button.close > image {
+  color: #1c1b1a;
+  background: none;
+  border-color: transparent;
+}
+
+headerbar windowcontrols > button.minimize:backdrop > image,
+headerbar windowcontrols > button.maximize:backdrop > image,
+headerbar windowcontrols > button.close:backdrop > image {
+  color: #b8b0a0;
+  background: none;
+  border-color: transparent;
+}
+
+headerbar windowcontrols > button.minimize:hover > image,
+headerbar windowcontrols > button.maximize:hover > image {
+  color: #fff8e6;
+  background: #2c2a28;
+  border-color: #57524a;
+}
+
+headerbar windowcontrols > button.close:hover > image {
+  color: #fff8e6;
+  background: #2c2a28;
+  border-color: #cc6a5a;
+}
+
+headerbar windowcontrols > button.minimize:active > image,
+headerbar windowcontrols > button.maximize:active > image {
+  color: #fff8e6;
+  background: #121211;
+  border-color: #57524a;
+}
+
+headerbar windowcontrols > button.close:active > image {
+  color: #fff8e6;
+  background: #7a352a;
+  border-color: #cc6a5a;
+}
+
+/* --- buttons */
+
+button,
+notebook > header > tabs > arrow {
+  color: @ig_text;
+  background: @ig_raised;
+  border-color: @ig_line;
+  border-radius: 3px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button:hover {
+  color: #fff8e6;
+  background: @ig_raised_hi;
+  border-color: #857e72;
+}
+
+button:active,
+button:checked {
+  color: @ig_bright;
+  background: #2b3d48;
+  border-color: @ig_light;
+}
+
+button:disabled {
+  color: #7d776d;
+  background: #242321;
+  border-color: @ig_line_dim;
+}
+
+button.flat,
+modelbutton.flat,
+menubutton.flat > button,
+splitbutton.flat > button {
+  background: none;
+  border-color: transparent;
+}
+
+button.flat:hover,
+modelbutton.flat:hover,
+menubutton.flat > button:hover {
+  background: alpha(@ig_steel, 0.35);
+}
+
+button.flat:active,
+button.flat:checked,
+menubutton.flat > button:checked {
+  color: @ig_bright;
+  background: alpha(@ig_accent, 0.18);
+}
+
+button.suggested-action {
+  color: @ig_on_accent;
+  background: linear-gradient(to bottom, @ig_accent_hi, #524d46);
+  border-color: #8c857a;
+}
+
+button.suggested-action:hover {
+  color: @ig_on_accent;
+  background: #ded8ce;
+  border-color: #8c857a;
+}
+
+button.suggested-action:active,
+button.suggested-action:checked {
+  color: @ig_on_accent;
+  background: #a8a299;
+}
+
+button.suggested-action:disabled {
+  color: #9c9484;
+  background: #2b3d48;
+  border-color: #4a463f;
+}
+
+button.destructive-action {
+  color: #fff8e6;
+  background: #a84c3c;
+  border-color: #7a352a;
+}
+
+button.destructive-action:hover {
+  background: @ig_red;
+}
+
+/* Joined buttons and entries are round only at the ends. */
+.linked:not(.vertical) > button:not(:first-child):not(:last-child),
+.linked:not(.vertical) > entry:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked:not(.vertical) > button:first-child:not(:last-child) { border-radius: 3px 0 0 3px; }
+.linked:not(.vertical) > button:last-child:not(:first-child) { border-radius: 0 3px 3px 0; }
+.linked.vertical > button:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked.vertical > button:first-child:not(:last-child) { border-radius: 3px 3px 0 0; }
+.linked.vertical > button:last-child:not(:first-child) { border-radius: 0 0 3px 3px; }
+
+link, button.link { color: @ig_light; }
+link:hover, button.link:hover { color: #c4e8fa; }
+link:visited, button.link:visited { color: #a0c4d8; }
+
+/* --- entries */
+
+entry,
+spinbutton:not(.vertical) {
+  color: #fbf4e2;
+  caret-color: @ig_light;
+  background: #121211;
+  border-color: @ig_line;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+entry:focus-within,
+spinbutton:focus-within:not(.vertical) {
+  border-color: @ig_light;
+  box-shadow: inset 0 0 0 1px alpha(@ig_light, 0.45);
+  outline-color: transparent;
+}
+
+entry:disabled,
+spinbutton:disabled:not(.vertical) {
+  color: #7d776d;
+  background: @ig_window;
+  border-color: @ig_line_dim;
+}
+
+spinbutton:not(.vertical) > button.image-button.up,
+spinbutton:not(.vertical) > button.image-button.down {
+  color: @ig_dim;
+  background: none;
+  border-color: @ig_line_dim;
+  border-radius: 0;
+}
+
+spinbutton:not(.vertical) > button.image-button.up:hover,
+spinbutton:not(.vertical) > button.image-button.down:hover {
+  color: @ig_light;
+  background: alpha(@ig_steel, 0.25);
+}
+
+/* --- what is chosen */
+
+.view:selected,
+treeview.view:selected,
+treeview.view:selected:focus,
+columnview.view:selected,
+iconview:selected,
+iconview:selected:focus,
+flowbox > flowboxchild:selected,
+gridview > child:selected,
+listview > row:selected,
+columnview > listview > row:selected,
+list > row:selected,
+row.activatable:selected,
+label > selection,
+label > selection:focus-within,
+entry > text > selection,
+entry > text > selection:focus-within,
+spinbutton:not(.vertical) > text > selection,
+textview > text > selection,
+textview > text > selection:focus-within,
+calendar > grid > label.day-number:selected,
+calendar > grid > label.day-number:checked {
+  color: @ig_on_accent;
+  background-color: @ig_accent;
+}
+
+row.activatable:selected:hover {
+  background-color: @ig_accent_hi;
+}
+
+row:selected label,
+row:selected image {
+  color: @ig_on_accent;
+}
+
+row.activatable:hover:not(:selected),
+listview > row.activatable:hover:not(:selected) {
+  background-color: alpha(@ig_steel, 0.22);
+}
+
+rubberband,
+gridview > rubberband,
+columnview.view > rubberband,
+treeview.view > rubberband,
+flowbox > rubberband {
+  background-color: alpha(@ig_accent, 0.2);
+  border: 1px solid @ig_light;
+}
+
+/* --- lists and sidebars */
+
+list {
+  color: @ig_text;
+  background-color: @ig_view;
+  border-color: @ig_line_dim;
+}
+
+.sidebar,
+stacksidebar.sidebar > scrolledwindow > viewport > list,
+placessidebar list,
+.navigation-sidebar {
+  background-color: #1e1d1c;
+}
+
+.sidebar row:selected,
+stacksidebar row:selected,
+placessidebar row:selected,
+.navigation-sidebar > row:selected {
+  color: @ig_bright;
+  background-color: #3a3733;
+}
+
+.sidebar row:selected label,
+.sidebar row:selected image,
+placessidebar row:selected label,
+placessidebar row:selected image,
+.navigation-sidebar > row:selected label,
+.navigation-sidebar > row:selected image {
+  color: @ig_bright;
+}
+
+treeview.view > header > button,
+columnview.view > header > button {
+  color: @ig_dim;
+  background: @ig_menu;
+  border-color: @ig_line_dim;
+  border-radius: 0;
+}
+
+treeview.view > header > button:hover,
+columnview.view > header > button:hover {
+  color: @ig_bright;
+}
+
+treeview.view.progressbar, columnview.view.progressbar {
+  color: @ig_on_accent;
+  background: @ig_accent;
+}
+
+treeview.view.trough,
+columnview.view.trough { background-color: @ig_raised; }
+
+treeview.view.trough:selected,
+columnview.view.trough:selected,
+treeview.view.trough:selected:focus,
+columnview.view.trough:selected:focus,
+treeview.view.progressbar:selected,
+columnview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus,
+columnview.view.progressbar:selected:focus {
+  color: @ig_on_accent;
+  background-color: #6e685e;
+}
+
+treeview.view.progressbar:selected,
+columnview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus,
+columnview.view.progressbar:selected:focus { color: #121211; background: #c4e8fa; }
+
+/* --- menus */
+
+popover.background > contents,
+popover.menu.background > contents {
+  color: #d8cfba;
+  background-color: @ig_menu;
+  border: 1px solid @ig_line;
+  border-radius: 4px;
+}
+
+popover.background > arrow,
+popover.menu > arrow {
+  background-color: @ig_menu;
+  border: 1px solid @ig_line;
+}
+
+popover.menu.background > contents { padding: 6px; }
+
+popover.menu modelbutton {
+  min-height: 24px;
+  padding: 3px 10px;
+  color: #d8cfba;
+  border-radius: 3px;
+}
+
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+  box-shadow: inset 0 0 0 1px #8c857a;
+  color: @ig_on_accent;
+  background: linear-gradient(to bottom, @ig_accent_hi, #524d46);
+}
+
+popover.menu modelbutton:disabled { color: #7d776d; }
+
+popover listview,
+popover list { background-color: transparent; }
+
+popover listview > row,
+popover list > row { border-radius: 3px; }
+
+popover.background > contents separator { background-color: transparent; }
+
+menubar {
+  background-color: @ig_window;
+  box-shadow: inset 0 -1px @ig_line_dim;
+}
+
+menubar > item:hover,
+menubar > item:selected {
+  color: @ig_bright;
+  box-shadow: inset 0 -2px @ig_light;
+}
+
+/* --- tabs */
+
+notebook,
+notebook > stack {
+  background-color: @ig_view;
+  border-color: @ig_line_dim;
+}
+
+notebook > header {
+  background-color: @ig_menu;
+  border-color: @ig_line_dim;
+}
+
+notebook > header tab {
+  color: @ig_dim;
+}
+
+notebook > header tab:hover {
+  color: @ig_text;
+  background-color: alpha(@ig_steel, 0.2);
+}
+
+notebook > header tab:checked {
+  color: @ig_bright;
+  background: linear-gradient(to bottom, #46423c, #3a3733);
+  border-radius: 3px;
+}
+
+notebook > header.top > tabs > tab:hover:not(:checked) { box-shadow: none; }
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 0 0 1px #625d54; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 0 0 1px #625d54; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset 0 0 0 1px #625d54; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 0 0 0 1px #625d54; }
+
+/* --- switches, ticks, sliders and bars */
+
+switch {
+  color: transparent;
+  background: #121211;
+  border: 1px solid @ig_line;
+  border-radius: 14px;
+  text-shadow: none;
+}
+
+switch:checked {
+  color: transparent;
+  background: @ig_accent;
+  border-color: #8c857a;
+}
+
+switch > slider,
+switch:checked > slider {
+  background: @ig_bright;
+  border: 1px solid #121211;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+check,
+radio {
+  color: @ig_on_accent;
+  background: #121211;
+  border-color: #6e685e;
+  box-shadow: none;
+}
+
+check { border-radius: 3px; }
+
+check:hover,
+radio:hover {
+  background: @ig_raised;
+  border-color: @ig_light;
+}
+
+check:checked,
+check:checked:hover,
+check:checked:active,
+radio:checked,
+radio:checked:hover,
+radio:checked:active,
+check:indeterminate,
+check:indeterminate:hover,
+check:indeterminate:active,
+radio:indeterminate,
+radio:indeterminate:hover,
+radio:indeterminate:active {
+  color: @ig_on_accent;
+  background: @ig_accent;
+  border-color: #8c857a;
+  -gtk-icon-shadow: none;
+}
+
+check:disabled,
+radio:disabled {
+  color: #7d776d;
+  background: @ig_window;
+  border-color: @ig_line_dim;
+}
+
+scale > trough,
+progressbar > trough,
+levelbar > trough {
+  background: #121211;
+  border-color: @ig_line;
+}
+
+scale > trough > highlight,
+progressbar > trough > progress,
+levelbar > trough > block.filled,
+levelbar > trough > block.high,
+levelbar > trough > block:not(.empty) {
+  background: @ig_fill;
+  border-color: @ig_fill;
+}
+
+scale > trough > slider {
+  background: @ig_bright;
+  border-color: #121211;
+  box-shadow: none;
+}
+
+scale > trough > slider:hover, scale > trough > slider:active {
+  background: #c4e8fa;
+}
+
+scrollbar {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+scrollbar > range > trough > slider { background-color: #57524a; }
+scrollbar > range > trough > slider:hover { background-color: #857e72; }
+scrollbar > range > trough > slider:hover:active { background-color: @ig_accent; }
+
+levelbar > trough > block.empty {
+  background: #121211;
+  border-color: @ig_line;
+}
+
+/* --- the rest */
+
+frame > border,
+.frame,
+separator,
+paned > separator,
+actionbar > revealer > box,
+statusbar {
+  border-color: @ig_line_dim;
+}
+
+separator,
+paned > separator {
+  background-color: @ig_line_dim;
+  background-image: none;
+}
+
+actionbar > revealer > box,
+searchbar > revealer > box,
+.toolbar {
+  background-color: @ig_window;
+  border-color: @ig_line_dim;
+}
+
+expander:checked { color: @ig_light; }
+
+calendar {
+  color: @ig_text;
+  background-color: @ig_view;
+  border-color: @ig_line_dim;
+}
+
+calendar > header { border-color: @ig_line_dim; }
+calendar > grid > label.today { color: @ig_light; box-shadow: inset 0 0 0 1px #625d54; }
+calendar > grid > label.today:selected { color: @ig_on_accent; }
+
+tooltip.background {
+  color: @ig_bright;
+  background-color: @ig_menu;
+  border: 1px solid @ig_line;
+  border-radius: 4px;
+}
+
+/* The ring round what the keyboard is on. */
+*:focus-visible { outline-color: alpha(@ig_light, 0.7); }
+switch:focus:focus-visible,
+button:focus:focus-visible,
+checkbutton:focus:focus-visible,
+row:focus:focus-visible,
+scale:focus:focus-visible > trough,
+notebook:focus:focus-visible > header > tabs > tab:checked { outline-color: alpha(@ig_light, 0.7); }
+
+/* --- the silver bar: dark on light while the window has the focus */
+
+headerbar:not(:backdrop) .title,
+headerbar:not(:backdrop) .subtitle { color: #1c1b1a; }
+
+headerbar:not(:backdrop) button:not(.minimize):not(.maximize):not(.close):not(:checked):not(.suggested-action):not(.destructive-action) {
+  color: #1c1b1a;
+  background: alpha(#fff8e6, 0.28);
+  border-color: #8c857a;
+}
+
+headerbar:not(:backdrop) button.flat:not(.minimize):not(.maximize):not(.close):not(:checked):not(.suggested-action):not(.destructive-action) {
+  background: none;
+  border-color: transparent;
+}
+
+headerbar:not(:backdrop) button:not(.minimize):not(.maximize):not(.close):hover:not(:checked):not(:disabled):not(.suggested-action):not(.destructive-action) {
+  background: alpha(#fff8e6, 0.5);
+  border-color: #6e685e;
+}
+
+headerbar:not(:backdrop) button:not(.minimize):not(.maximize):not(.close):disabled:not(:checked):not(.suggested-action):not(.destructive-action) {
+  color: #6e685e;
+  background: none;
+}
+
+headerbar:not(:backdrop) button:not(.minimize):not(.maximize):not(.close):checked {
+  color: #fff8e6;
+  background: #3a3733;
+  border-color: #1c1b1a;
+}
+
+/* Popovers that hang from the bar are dark again. */
+headerbar:not(:backdrop) popover button:not(.minimize):not(.maximize):not(.close):not(:checked):not(.suggested-action):not(.destructive-action),
+headerbar:not(:backdrop) popover .title,
+headerbar:not(:backdrop) popover .subtitle { color: @ig_text; }
+
+/* Switches, ticks and radios light up blue, as the frame's lamp does. */
+switch:checked,
+check:checked, check:checked:hover,
+radio:checked, radio:checked:hover,
+check:indeterminate, check:indeterminate:hover,
+radio:indeterminate, radio:indeterminate:hover {
+  color: #121211;
+  background: @ig_light;
+  border-color: #a0d8f6;
+}
+
+/* The main button is silver, like the bar. */
+button.suggested-action:not(:disabled) {
+  color: #1c1b1a;
+  background: linear-gradient(to bottom, #c4beb4, #a8a299);
+  border-color: #ded8ce;
+}
+button.suggested-action:hover:not(:disabled) { background: #ded8ce; }
+button.suggested-action:active:not(:disabled) { background: #968f84; }

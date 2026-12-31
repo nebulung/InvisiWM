@@ -1,0 +1,781 @@
+/* Hull Plating for GTK 3, to match the VisiWM theme.
+ * It starts from GTK's own dark theme and changes the colours, the corners
+ * and the titlebar. The colours are the ones in ../../../theme.conf. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color hp_window #181b1f;
+@define-color hp_view #0f1316;
+@define-color hp_menu #181b1f;
+@define-color hp_raised #272b2e;
+@define-color hp_raised_hi #343a3d;
+@define-color hp_line #4c5254;
+@define-color hp_line_dim #33383a;
+@define-color hp_text #c9ccc6;
+@define-color hp_dim #9a9e98;
+@define-color hp_bright #e6e7e1;
+@define-color hp_accent #1f5362;
+@define-color hp_accent_hi #286577;
+@define-color hp_fill #3f98ac;
+@define-color hp_light #70bfd0;
+@define-color hp_on_accent #ffffff;
+@define-color hp_steel #666c6a;
+@define-color hp_red #c2473c;
+
+/* The names apps look up. */
+@define-color theme_fg_color @hp_text;
+@define-color theme_text_color @hp_text;
+@define-color theme_bg_color @hp_window;
+@define-color theme_base_color @hp_view;
+@define-color theme_selected_bg_color @hp_accent;
+@define-color theme_selected_fg_color @hp_on_accent;
+@define-color insensitive_bg_color @hp_window;
+@define-color insensitive_fg_color #747a78;
+@define-color insensitive_base_color @hp_view;
+@define-color theme_unfocused_fg_color @hp_dim;
+@define-color theme_unfocused_text_color @hp_text;
+@define-color theme_unfocused_bg_color @hp_window;
+@define-color theme_unfocused_base_color @hp_view;
+@define-color theme_unfocused_selected_bg_color @hp_accent;
+@define-color theme_unfocused_selected_fg_color @hp_on_accent;
+@define-color unfocused_insensitive_color #5b615f;
+@define-color borders @hp_line_dim;
+@define-color unfocused_borders @hp_line_dim;
+@define-color warning_color #e8b860;
+@define-color error_color #e0665a;
+@define-color success_color #6fc080;
+@define-color content_view_bg @hp_view;
+@define-color text_view_bg @hp_view;
+
+/* --- windows */
+
+* {
+  -gtk-secondary-caret-color: @hp_light;
+}
+
+.background,
+.background:backdrop {
+  color: @hp_text;
+  background-color: @hp_window;
+}
+
+.view,
+.view:backdrop,
+.view text,
+.view text:backdrop,
+textview text,
+textview text:backdrop,
+iconview,
+iconview:backdrop,
+treeview.view,
+treeview.view:backdrop {
+  color: @hp_text;
+  background-color: @hp_view;
+}
+
+decoration {
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 2px #6b6c66;
+}
+
+decoration:backdrop {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 2px #353734;
+}
+
+.maximized decoration,
+.fullscreen decoration,
+.tiled decoration,
+.solid-csd decoration {
+  border-radius: 0;
+}
+
+.csd.popup decoration {
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+/* GTK 3 can't clip what is inside a window, only round its own background. */
+window.csd.background:not(.maximized):not(.fullscreen):not(.tiled):not(.popup) {
+  border-radius: 0 0 4px 4px;
+}
+
+.titlebar:not(headerbar),
+headerbar {
+  min-height: 40px;
+  color: #e6e7e1;
+  background: linear-gradient(to bottom, #575853, #454642);
+  border-color: #6e6f69;
+  box-shadow: none;
+}
+
+.titlebar:backdrop:not(headerbar),
+headerbar:backdrop {
+  color: @hp_dim;
+  background: linear-gradient(to bottom, #2f312e, #262825);
+  border-color: #575853;
+  box-shadow: none;
+}
+
+.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar,
+.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar headerbar:only-child {
+  border-radius: 4px 4px 0 0;
+}
+
+/* The window buttons: the frame's red, grey and teal discs. */
+button.titlebutton:not(.appmenu),
+button.titlebutton:not(.appmenu):backdrop,
+.default-decoration.titlebar:not(headerbar) button.titlebutton {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0 2px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button.titlebutton.minimize:not(.appmenu) {
+  color: #1a0c0a;
+  background: #b8443a;
+  border-color: #d0675c;
+}
+
+button.titlebutton.maximize:not(.appmenu) {
+  color: #d3d6d0;
+  background: #3a3d3c;
+  border-color: #7a7e7a;
+}
+
+button.titlebutton.close:not(.appmenu) {
+  color: #ffffff;
+  background: #2f8aa0;
+  border-color: #70bfd0;
+}
+
+button.titlebutton.minimize:not(.appmenu):backdrop {
+  color: #0f1214;
+  background: #5c2a26;
+  border-color: #6e3b36;
+}
+
+button.titlebutton.maximize:not(.appmenu):backdrop {
+  color: #8f938e;
+  background: #2a2c2b;
+  border-color: #4c4f4d;
+}
+
+button.titlebutton.close:not(.appmenu):backdrop {
+  color: #a3a7a1;
+  background: #234e5a;
+  border-color: #37626d;
+}
+
+button.titlebutton.minimize:not(.appmenu):hover {
+  color: #ffffff;
+  background: #d85a4e;
+  border-color: #f08c80;
+}
+
+button.titlebutton.maximize:not(.appmenu):hover {
+  color: #ffffff;
+  background: #5b615f;
+  border-color: #a3a7a1;
+}
+
+button.titlebutton.close:not(.appmenu):hover {
+  color: #ffffff;
+  background: #3fa6be;
+  border-color: #a8dde8;
+}
+
+button.titlebutton.minimize:not(.appmenu):active {
+  color: #ffffff;
+  background: #86332b;
+  border-color: #c2473c;
+}
+
+button.titlebutton.maximize:not(.appmenu):active {
+  color: #ffffff;
+  background: #272b2e;
+  border-color: #7a7e7a;
+}
+
+button.titlebutton.close:not(.appmenu):active {
+  color: #ffffff;
+  background: #236a7c;
+  border-color: #3f98ac;
+}
+
+/* --- buttons */
+
+button,
+button:backdrop,
+headerbar button:not(.titlebutton),
+headerbar button:not(.titlebutton):backdrop {
+  color: @hp_text;
+  background: @hp_raised;
+  border-color: @hp_line;
+  border-radius: 3px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button:hover,
+headerbar button:hover:not(.titlebutton) {
+  color: #ffffff;
+  background: @hp_raised_hi;
+  border-color: #707775;
+}
+
+button:active,
+button:checked,
+button:backdrop:checked,
+headerbar button:active:not(.titlebutton),
+headerbar button:checked:not(.titlebutton) {
+  color: @hp_bright;
+  background: #1c3a44;
+  border-color: @hp_light;
+}
+
+button:disabled,
+button:backdrop:disabled,
+headerbar button:disabled:not(.titlebutton) {
+  color: #747a78;
+  background: #1d2023;
+  border-color: @hp_line_dim;
+}
+
+button.flat,
+button.flat:backdrop,
+modelbutton.flat,
+modelbutton.flat:backdrop,
+headerbar button.flat:not(.titlebutton),
+headerbar button.flat:not(.titlebutton):backdrop {
+  background: none;
+  border-color: transparent;
+}
+
+button.flat:hover,
+modelbutton.flat:hover,
+headerbar button.flat:hover:not(.titlebutton) {
+  background: alpha(@hp_steel, 0.35);
+}
+
+button.flat:active,
+button.flat:checked {
+  color: @hp_bright;
+  background: alpha(@hp_accent, 0.18);
+}
+
+button.suggested-action,
+button.suggested-action:backdrop,
+headerbar button.suggested-action:not(.titlebutton) {
+  color: @hp_on_accent;
+  background: linear-gradient(to bottom, @hp_accent_hi, #1b4753);
+  border-color: #3f98ac;
+}
+
+button.suggested-action:hover,
+headerbar button.suggested-action:hover:not(.titlebutton) {
+  color: @hp_on_accent;
+  background: #2c7186;
+  border-color: #3f98ac;
+}
+
+button.suggested-action:active,
+button.suggested-action:checked {
+  color: @hp_on_accent;
+  background: #1a4552;
+}
+
+button.suggested-action:disabled,
+button.suggested-action:backdrop:disabled {
+  color: #8a9ea4;
+  background: #1c3a44;
+  border-color: #2c4d57;
+}
+
+button.destructive-action,
+button.destructive-action:backdrop,
+headerbar button.destructive-action:not(.titlebutton) {
+  color: #ffffff;
+  background: #a43c32;
+  border-color: #762c25;
+}
+
+button.destructive-action:hover {
+  background: @hp_red;
+}
+
+/* Joined buttons and entries are round only at the ends. */
+.linked:not(.vertical) > button:not(:first-child):not(:last-child),
+.linked:not(.vertical) > entry:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked:not(.vertical) > button:first-child:not(:last-child) { border-radius: 3px 0 0 3px; }
+.linked:not(.vertical) > button:last-child:not(:first-child) { border-radius: 0 3px 3px 0; }
+.linked.vertical > button:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked.vertical > button:first-child:not(:last-child) { border-radius: 3px 3px 0 0; }
+.linked.vertical > button:last-child:not(:first-child) { border-radius: 0 0 3px 3px; }
+
+*:link, button:link > label, button:link { color: @hp_light; }
+*:link:hover, button:link:hover > label { color: #a8dde8; }
+*:link:visited, button:visited > label { color: #a2c0c8; }
+
+/* --- entries */
+
+entry,
+entry:backdrop,
+spinbutton:not(.vertical),
+spinbutton:not(.vertical):backdrop {
+  color: #e6e7e1;
+  caret-color: @hp_light;
+  background: #0a0d10;
+  border-color: @hp_line;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+entry:focus,
+spinbutton:focus:not(.vertical) {
+  border-color: @hp_light;
+  box-shadow: inset 0 0 0 1px alpha(@hp_light, 0.45);
+}
+
+entry:disabled,
+spinbutton:disabled:not(.vertical) {
+  color: #747a78;
+  background: @hp_window;
+  border-color: @hp_line_dim;
+}
+
+spinbutton:not(.vertical) button,
+spinbutton:not(.vertical) button:backdrop,
+spinbutton:not(.vertical) button:disabled {
+  color: @hp_dim;
+  background: none;
+  border-color: @hp_line_dim;
+  border-radius: 0;
+}
+
+spinbutton:not(.vertical) button:hover {
+  color: @hp_light;
+  background: alpha(@hp_steel, 0.25);
+}
+
+/* --- what is chosen */
+
+.view:selected,
+.view:selected:backdrop,
+.view:selected:focus,
+treeview.view:selected,
+treeview.view:selected:backdrop,
+treeview.view:selected:focus,
+iconview:selected,
+iconview:selected:backdrop,
+iconview:selected:focus,
+flowbox flowboxchild:selected,
+flowbox flowboxchild:selected:backdrop,
+row:selected,
+row:selected:backdrop,
+calendar:selected,
+calendar:selected:backdrop,
+label selection,
+label selection:backdrop,
+entry selection,
+entry selection:backdrop,
+spinbutton:not(.vertical) selection,
+spinbutton:not(.vertical) selection:backdrop,
+textview text selection,
+textview text selection:backdrop,
+textview text selection:focus,
+.view text selection,
+.view text selection:backdrop,
+.view text selection:focus,
+treeview.view acceleditor > label,
+treeview.view acceleditor > label:backdrop {
+  color: @hp_on_accent;
+  background-color: @hp_accent;
+}
+
+row.activatable:selected:hover {
+  background-color: @hp_accent_hi;
+}
+
+row:selected label,
+row:selected image {
+  color: @hp_on_accent;
+}
+
+row.activatable:hover:not(:selected) {
+  background-color: alpha(@hp_steel, 0.22);
+}
+
+rubberband,
+.rubberband,
+treeview.view rubberband,
+flowbox rubberband,
+.content-view rubberband {
+  background-color: alpha(@hp_accent, 0.2);
+  border: 1px solid @hp_light;
+}
+
+/* --- lists and sidebars */
+
+list, list:backdrop {
+  color: @hp_text;
+  background-color: @hp_view;
+  border-color: @hp_line_dim;
+}
+
+.sidebar,
+.sidebar:backdrop,
+stacksidebar.sidebar list,
+stacksidebar.sidebar list:backdrop,
+placessidebar list,
+placessidebar list:backdrop {
+  background-color: #161a1d;
+}
+
+.sidebar row:selected,
+.sidebar row:selected:backdrop,
+placessidebar row:selected,
+placessidebar row:selected:backdrop {
+  color: @hp_bright;
+  background-color: #2b3336;
+}
+
+.sidebar row:selected label,
+.sidebar row:selected image,
+placessidebar row:selected label,
+placessidebar row:selected image {
+  color: @hp_bright;
+}
+
+treeview.view header button,
+treeview.view header button:backdrop {
+  color: @hp_dim;
+  background: @hp_menu;
+  border-color: @hp_line_dim;
+  border-radius: 0;
+}
+
+treeview.view header button:hover {
+  color: @hp_bright;
+}
+
+treeview.view.progressbar, treeview.view.progressbar:backdrop {
+  color: @hp_on_accent;
+  background: @hp_accent;
+}
+
+treeview.view.trough { background-color: @hp_raised; }
+
+treeview.view.trough:selected,
+treeview.view.trough:selected:focus,
+treeview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus {
+  color: @hp_on_accent;
+  background-color: #2c7186;
+}
+
+treeview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus { color: #0a0d10; background: #a8dde8; }
+
+/* --- menus */
+
+menu,
+.menu,
+.context-menu,
+menu:backdrop,
+.csd menu,
+.csd .context-menu {
+  padding: 6px;
+  background-color: @hp_menu;
+  border: 1px solid @hp_line;
+  border-radius: 4px;
+}
+
+menu menuitem,
+.context-menu menuitem {
+  min-height: 18px;
+  padding: 5px 10px;
+  color: #c9ccc6;
+  border-radius: 3px;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover,
+menu menuitem:hover label,
+menu menuitem:hover arrow,
+menu menuitem:hover accelerator,
+.context-menu menuitem:hover label {
+  color: @hp_on_accent;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover {
+  box-shadow: inset 0 0 0 1px #3f98ac;
+  background: linear-gradient(to bottom, @hp_accent_hi, #1b4753);
+}
+
+menu menuitem:disabled,
+menu menuitem:disabled label { color: #747a78; }
+
+menu separator { background-color: transparent; margin: 5px 4px; }
+
+menubar,
+.menubar,
+menubar:backdrop {
+  background-color: @hp_window;
+  box-shadow: inset 0 -1px @hp_line_dim;
+}
+
+menubar > menuitem:hover,
+.menubar > menuitem:hover {
+  color: @hp_bright;
+  box-shadow: inset 0 -2px @hp_light;
+}
+
+popover.background,
+popover.background:backdrop,
+.csd popover.background {
+  padding: 6px;
+  background-color: @hp_menu;
+  border: 1px solid @hp_line;
+  border-radius: 4px;
+}
+
+popover.background list,
+popover.background .view { background-color: transparent; }
+
+popover modelbutton.flat:hover,
+popover modelbutton.flat:selected {
+  color: @hp_on_accent;
+  background: @hp_accent;
+}
+
+/* --- tabs */
+
+notebook,
+notebook:backdrop,
+notebook > stack:not(:only-child),
+notebook > stack:not(:only-child):backdrop {
+  background-color: @hp_view;
+  border-color: @hp_line_dim;
+}
+
+notebook > header,
+notebook > header:backdrop {
+  background-color: @hp_menu;
+  border-color: @hp_line_dim;
+}
+
+notebook > header tab,
+notebook > header tab:backdrop {
+  color: @hp_dim;
+}
+
+notebook > header tab:hover {
+  color: @hp_text;
+  background-color: alpha(@hp_steel, 0.2);
+}
+
+notebook > header tab:checked,
+notebook > header tab:checked:backdrop {
+  color: @hp_bright;
+  background: linear-gradient(to bottom, #3d4244, #33383a);
+  border-radius: 3px;
+}
+
+notebook > header.top > tabs > tab:hover:not(:checked) { box-shadow: none; }
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 0 0 1px #5b615f; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 0 0 1px #5b615f; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset 0 0 0 1px #5b615f; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 0 0 0 1px #5b615f; }
+
+/* --- switches, ticks, sliders and bars */
+
+switch,
+switch:backdrop {
+  color: transparent;
+  background: #0a0d10;
+  border: 1px solid @hp_line;
+  border-radius: 14px;
+  text-shadow: none;
+}
+
+switch:checked,
+switch:checked:backdrop {
+  color: transparent;
+  background: @hp_accent;
+  border-color: #3f98ac;
+}
+
+switch slider,
+switch slider:backdrop,
+switch:checked > slider,
+switch:checked > slider:backdrop {
+  background: @hp_bright;
+  border: 1px solid #0a0d10;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+check,
+check:backdrop,
+radio,
+radio:backdrop {
+  color: @hp_on_accent;
+  background: #0a0d10;
+  border-color: #666c6a;
+  box-shadow: none;
+}
+
+check,
+check:backdrop { border-radius: 3px; }
+
+check:hover,
+radio:hover {
+  background: @hp_raised;
+  border-color: @hp_light;
+}
+
+check:checked,
+check:checked:hover,
+check:checked:backdrop,
+radio:checked,
+radio:checked:hover,
+radio:checked:backdrop,
+check:indeterminate,
+check:indeterminate:hover,
+check:indeterminate:backdrop,
+radio:indeterminate,
+radio:indeterminate:hover,
+radio:indeterminate:backdrop {
+  color: @hp_on_accent;
+  background: @hp_accent;
+  border-color: #3f98ac;
+  -gtk-icon-shadow: none;
+}
+
+check:disabled,
+radio:disabled,
+check:backdrop:disabled,
+radio:backdrop:disabled {
+  color: #747a78;
+  background: @hp_window;
+  border-color: @hp_line_dim;
+}
+
+scale trough,
+scale trough:backdrop,
+progressbar trough,
+progressbar trough:backdrop,
+levelbar trough,
+levelbar trough:backdrop {
+  background: #0a0d10;
+  border-color: @hp_line;
+}
+
+scale highlight,
+scale highlight:backdrop,
+progressbar progress,
+progressbar progress:backdrop,
+levelbar block.filled,
+levelbar block.filled:backdrop,
+levelbar block.high,
+levelbar block.high:backdrop,
+levelbar block:not(.empty),
+levelbar block:not(.empty):backdrop {
+  background: @hp_fill;
+  border-color: @hp_fill;
+}
+
+scale slider,
+scale slider:backdrop {
+  background: @hp_bright;
+  border-color: #0a0d10;
+  box-shadow: none;
+}
+
+scale slider:hover, scale slider:active {
+  background: #a8dde8;
+}
+
+scrollbar,
+scrollbar:backdrop {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+scrollbar slider,
+scrollbar slider:backdrop { background-color: #4c5254; }
+scrollbar slider:hover { background-color: #707775; }
+scrollbar slider:hover:active { background-color: @hp_accent; }
+
+/* --- the rest */
+
+frame > border,
+frame > border:backdrop,
+.frame,
+.frame:backdrop,
+separator,
+separator:backdrop,
+paned > separator,
+paned > separator:backdrop,
+actionbar > revealer > box,
+actionbar > revealer > box:backdrop,
+statusbar,
+statusbar:backdrop,
+toolbar,
+toolbar:backdrop {
+  border-color: @hp_line_dim;
+}
+
+separator,
+separator:backdrop,
+paned > separator,
+paned > separator:backdrop {
+  background-color: @hp_line_dim;
+  background-image: none;
+}
+
+actionbar > revealer > box,
+actionbar > revealer > box:backdrop,
+searchbar > revealer > box,
+searchbar > revealer > box:backdrop,
+toolbar,
+toolbar:backdrop,
+.inline-toolbar,
+.inline-toolbar:backdrop {
+  background-color: @hp_window;
+  border-color: @hp_line_dim;
+}
+
+expander:checked arrow { color: @hp_light; }
+
+calendar,
+calendar:backdrop {
+  color: @hp_text;
+  background-color: @hp_view;
+  border-color: @hp_line_dim;
+}
+
+calendar.header, calendar.button { color: @hp_bright; }
+calendar.highlight { color: @hp_dim; }
+
+tooltip.background,
+tooltip decoration {
+  color: @hp_bright;
+  background-color: @hp_menu;
+  border: 1px solid @hp_line;
+  border-radius: 4px;
+}
+
+tooltip decoration { background-color: transparent; border: none; box-shadow: none; }
+
+/* The dashed line round what the keyboard is on. */
+* { outline-color: alpha(@hp_light, 0.6); }

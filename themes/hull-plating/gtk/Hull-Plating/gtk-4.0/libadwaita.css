@@ -1,0 +1,35 @@
+/* Hull Plating for libadwaita apps (Files, Settings and other new GNOME
+ * ones). They ignore the GTK theme, but read this file as
+ * ~/.config/gtk-4.0/gtk.css. It only sets their colours; the shapes are
+ * theirs. */
+@define-color accent_color #70bfd0;
+@define-color accent_bg_color #1f5362;
+@define-color accent_fg_color #ffffff;
+@define-color destructive_color #e0665a;
+@define-color destructive_bg_color #a43c32;
+@define-color destructive_fg_color #ffffff;
+@define-color success_color #6fc080;
+@define-color warning_color #e8b860;
+@define-color error_color #e0665a;
+@define-color window_bg_color #181b1f;
+@define-color window_fg_color #c9ccc6;
+@define-color view_bg_color #0f1316;
+@define-color view_fg_color #c9ccc6;
+@define-color headerbar_bg_color #454642;
+@define-color headerbar_fg_color #e6e7e1;
+@define-color headerbar_border_color #4c5254;
+@define-color headerbar_backdrop_color #2f312e;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.36);
+@define-color sidebar_bg_color #161a1d;
+@define-color sidebar_fg_color #c9ccc6;
+@define-color sidebar_backdrop_color #161a1d;
+@define-color secondary_sidebar_bg_color #14181b;
+@define-color secondary_sidebar_fg_color #c9ccc6;
+@define-color card_bg_color #272b2e;
+@define-color card_fg_color #c9ccc6;
+@define-color dialog_bg_color #181b1f;
+@define-color dialog_fg_color #c9ccc6;
+@define-color popover_bg_color #181b1f;
+@define-color popover_fg_color #c9ccc6;
+@define-color thumbnail_bg_color #272b2e;
+@define-color thumbnail_fg_color #c9ccc6;

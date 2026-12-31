@@ -317,18 +317,16 @@ explains every key. Copy that folder, rename it, change its pictures or
 numbers, and run `visiwm-ctl reload` to see the change. `docs/theme-guide.md`
 is the guide to making one. The Themes menu switches between them.
 
-Seven themes are included:
+Seven themes are included, each with a matching GTK theme:
 - Gunmetal, the default: smooth blue-grey panels with hatched edges and a blue
-  accent. It brings a matching GTK theme too.
+  accent.
 - Nostromo, gunmetal and green glass.
-- Imperial Amber, which brings a matching GTK theme.
+- Imperial Amber, slate blue and amber.
 - DieHard4, dark navy with a burnt orange stripe down each window's left edge.
-  It brings a matching GTK theme too.
 - Hull Plating, worn grey steel with rivets, vents and dark inset panels.
 - Invisigoth, brushed silver titlebars over smoked black glass, with an ice-blue
   light.
 - Augment Bay, a stepped steel rim round dark woven panels, with a cyan accent.
-  It brings a matching GTK theme too.
 
 VisiWM switches GTK apps to a theme's own GTK theme along with it;
 `GtkThemes = "no"` in `visiwm.conf` turns that off. New foot terminals take
