@@ -657,6 +657,7 @@ static void arrange(struct visiwm_server *server, double fade) {
 	}
 	drop_images(server, false);
 	drop_loads(server, false);
+	lock_draw_covers(server);
 }
 
 /* A copy of src shrunk by a whole factor and blurred, radius in src's
@@ -720,6 +721,11 @@ struct wlr_buffer *wallpaper_blurred(struct visiwm_output *output,
 		return d->blurred;
 	}
 	return NULL;
+}
+
+struct wlr_buffer *wallpaper_shown(struct visiwm_output *output) {
+	struct wallpaper_output *wo = output->wallpaper;
+	return wo && wo->node->node.enabled ? wo->node->buffer : NULL;
 }
 
 void wallpaper_arrange(struct visiwm_server *server) {

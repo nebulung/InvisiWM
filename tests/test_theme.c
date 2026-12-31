@@ -737,6 +737,35 @@ static void test_old_spelling(void) {
 	theme_destroy(t);
 }
 
+/* The lock screen takes the popup's and the menu's look, or its own. */
+static void test_lock(void) {
+	fresh_copy();
+	write_conf("Popup { Background = \"#0000ff\" Text = \"#00ff00\" "
+		"Font = \"Mono 9\" }\n"
+		"Menu { Selected { Background = \"#ff000080\" } }\n"
+		"Lock { Color = \"#ffffff00\" }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->lock.color.a == 1 && t->lock.shade.r == 1 && t->lock.wallpaper);
+	CHECK(t->lock.fill.b == 1 && t->lock.fill.a == 0.85);
+	CHECK(t->lock.text.g == 1 && strcmp(t->lock.font, "Mono 9") == 0);
+	CHECK(t->lock.key.r == 1 && t->lock.key.a == 1);
+	theme_destroy(t);
+	write_conf("Popup { Picture = \"frame-focused.png\" }\n"
+		"Lock { Wallpaper = \"no\" Blur = \"99\" Radius = \"1\" "
+		"Thickness = \"3\" Key = \"#0000ff\" Font = \"Mono 8\" }\n");
+	t = load(tmp);
+	CHECK(warnings == 3); /* no Frame picture, Blur and Radius */
+	CHECK(!t->lock.wallpaper && t->lock.blur == 64 && t->lock.radius == 90);
+	CHECK(t->lock.thickness == 3 && t->lock.key.b == 1);
+	CHECK(strcmp(t->lock.font, "Mono 8") == 0);
+	CHECK(t->lock.fill.r <= 1 && t->lock.fill.g <= 1 && t->lock.fill.b <= 1);
+	theme_destroy(t);
+	t = theme_builtin();
+	CHECK(t->lock.color.a == 1 && t->lock.abandoned.r > 0 && t->lock.font);
+	theme_destroy(t);
+}
+
 /* Without a usable frame picture a theme keeps its title colors. */
 static void test_gtk(void) {
 	fresh_copy();
@@ -1250,6 +1279,7 @@ int main(int argc, char *argv[]) {
 	test_dropdown();
 	test_title_colors();
 	test_old_spelling();
+	test_lock();
 	test_gtk();
 	test_terminal();
 	test_template_blocks();

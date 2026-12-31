@@ -19,6 +19,8 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include <math.h>
+#include <pango/pangocairo.h>
 #include "server.h"
 
 struct lock_surface {
@@ -42,12 +44,118 @@ bool session_locked(struct visiwm_server *server) {
 	return server->lock != NULL;
 }
 
+/* ---- The lock program's look ----------------------------------------------- */
+
+/* The family that font comes to on this system. swaylock takes one name, not
+ * a list to choose from. */
+static char *font_family(const char *font) {
+	PangoFontMap *map = pango_cairo_font_map_new();
+	PangoContext *context = pango_font_map_create_context(map);
+	PangoFontDescription *want = pango_font_description_from_string(font);
+	PangoFont *found = pango_font_map_load_font(map, context, want);
+	char *name = NULL;
+	if (found) {
+		PangoFontDescription *is = pango_font_describe(found);
+		const char *family = pango_font_description_get_family(is);
+		name = family ? strdup(family) : NULL;
+		pango_font_description_free(is);
+		g_object_unref(found);
+	}
+	pango_font_description_free(want);
+	g_object_unref(context);
+	g_object_unref(map);
+	return name;
+}
+
+static void put_color(struct ctl_reply *reply, const char *key,
+		const struct theme_color *c) {
+	ctl_printf(reply, "%s=%02x%02x%02x%02x\n", key, (int)lround(c->r * 255),
+		(int)lround(c->g * 255), (int)lround(c->b * 255),
+		(int)lround(c->a * 255));
+}
+
+/* A settings file for swaylock in the theme's look, for visiwm-lock. */
+void lock_describe(struct visiwm_server *server, struct ctl_reply *reply) {
+	const struct theme *t = server->theme;
+	const struct theme_color none = {0};
+	/* See-through, over the cover VisiWM draws. */
+	put_color(reply, "color", &none);
+	char *family = font_family(t->lock.font);
+	if (family && !strpbrk(family, "\n\r")) {
+		ctl_printf(reply, "font=%s\n", family);
+	}
+	free(family);
+	ctl_printf(reply, "indicator-idle-visible\nindicator-radius=%d\n"
+		"indicator-thickness=%d\n", t->lock.radius, t->lock.thickness);
+	const struct {
+		const char *key;
+		const struct theme_color *color;
+	} colors[] = {
+		{"inside-color", &t->lock.fill},
+		{"inside-clear-color", &t->lock.fill},
+		{"inside-caps-lock-color", &t->lock.fill},
+		{"inside-ver-color", &t->lock.fill},
+		{"inside-wrong-color", &t->lock.fill},
+		{"ring-color", &t->lock.ring},
+		{"ring-clear-color", &t->lock.erase},
+		{"ring-caps-lock-color", &t->lock.ring},
+		{"ring-ver-color", &t->lock.key},
+		{"ring-wrong-color", &t->lock.wrong},
+		{"key-hl-color", &t->lock.key},
+		{"caps-lock-key-hl-color", &t->lock.key},
+		{"bs-hl-color", &t->lock.erase},
+		{"caps-lock-bs-hl-color", &t->lock.erase},
+		{"line-color", &none},
+		{"line-clear-color", &none},
+		{"line-caps-lock-color", &none},
+		{"line-ver-color", &none},
+		{"line-wrong-color", &none},
+		{"separator-color", &none},
+		{"text-color", &t->lock.text},
+		{"text-clear-color", &t->lock.text},
+		{"text-caps-lock-color", &t->lock.text},
+		{"text-ver-color", &t->lock.text},
+		{"text-wrong-color", &t->lock.wrong},
+		{"layout-bg-color", &t->lock.fill},
+		{"layout-border-color", &t->lock.ring},
+		{"layout-text-color", &t->lock.text},
+	};
+	for (size_t i = 0; i < sizeof(colors) / sizeof(colors[0]); i++) {
+		put_color(reply, colors[i].key, colors[i].color);
+	}
+}
+
 /* ---- Covers and lock surfaces --------------------------------------------- */
 
-/* An opaque cover over each monitor in the layout, and each lock surface
- * sized to its monitor. */
-static void arrange(struct visiwm_lock *lock) {
-	struct visiwm_server *server = lock->server;
+/* The wallpaper over a cover, and the theme's shade over that. Only the
+ * picture VisiWM drew: never a window, nor another program's wallpaper. */
+static void add_wallpaper(struct visiwm_lock *lock, struct visiwm_output *o,
+		const struct wlr_box *b) {
+	const struct theme *t = lock->server->theme;
+	struct wlr_buffer *picture = t->lock.blur > 0 ?
+		wallpaper_blurred(o, t->lock.blur) : wallpaper_shown(o);
+	struct wlr_scene_buffer *node = picture ?
+		wlr_scene_buffer_create(lock->covers, picture) : NULL;
+	if (!node) {
+		return;
+	}
+	wlr_scene_buffer_set_dest_size(node, b->width, b->height);
+	wlr_scene_node_set_position(&node->node, b->x, b->y);
+	const struct theme_color *c = &t->lock.shade;
+	const float rgba[4] = { c->r * c->a, c->g * c->a, c->b * c->a, c->a };
+	struct wlr_scene_rect *r = c->a > 0 ? wlr_scene_rect_create(
+		lock->covers, b->width, b->height, rgba) : NULL;
+	if (r) {
+		wlr_scene_node_set_position(&r->node, b->x, b->y);
+	}
+}
+
+/* An opaque cover over each monitor in the layout. */
+void lock_draw_covers(struct visiwm_server *server) {
+	struct visiwm_lock *lock = server->lock;
+	if (!lock) {
+		return;
+	}
 	struct wlr_scene_node *n, *tmp;
 	wl_list_for_each_safe(n, tmp, &lock->covers->children, link) {
 		wlr_scene_node_destroy(n);
@@ -66,7 +174,16 @@ static void arrange(struct visiwm_lock *lock) {
 		if (r) {
 			wlr_scene_node_set_position(&r->node, b.x, b.y);
 		}
+		if (lock->wlr && server->theme->lock.wallpaper) {
+			add_wallpaper(lock, o, &b);
+		}
 	}
+}
+
+/* The covers, and each lock surface sized to its monitor. */
+static void arrange(struct visiwm_lock *lock) {
+	struct visiwm_server *server = lock->server;
+	lock_draw_covers(server);
 	struct lock_surface *ls;
 	wl_list_for_each(ls, &lock->surfaces, link) {
 		struct wlr_box b = output_box(server, ls->wlr->output);

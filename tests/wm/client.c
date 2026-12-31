@@ -29,7 +29,7 @@ static struct win top={.w=300,.h=200,.name="top"}, pop={.w=200,.h=150,.name="pop
 #define LOG(...) (printf(__VA_ARGS__), fflush(stdout))
 static struct wl_buffer *buf(int w,int h,uint32_t c){ int fd=memfd_create("b",0); size_t n=(size_t)w*h*4; if(ftruncate(fd,n))exit(2);
  uint32_t*d=mmap(0,n,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0); for(size_t i=0;i<n/4;i++)d[i]=c; munmap(d,n);
- struct wl_shm_pool*p=wl_shm_create_pool(shm,fd,n); struct wl_buffer*b=wl_shm_pool_create_buffer(p,0,w,h,w*4,WL_SHM_FORMAT_XRGB8888); wl_shm_pool_destroy(p); close(fd); return b; }
+ struct wl_shm_pool*p=wl_shm_create_pool(shm,fd,n); struct wl_buffer*b=wl_shm_pool_create_buffer(p,0,w,h,w*4,(c>>24?WL_SHM_FORMAT_XRGB8888:WL_SHM_FORMAT_ARGB8888)); wl_shm_pool_destroy(p); close(fd); return b; }
 static void xconf(void*d,struct xdg_surface*x,uint32_t ser){ struct win*w=d; xdg_surface_ack_configure(x,ser); LOG("%s configure %dx%d\n",w->name,w->w,w->h);
  if(w->want){ wl_surface_attach(w->s,buf(w->w,w->h,w==&top?0xff3366aa:0xffaa6633),0,0); wl_surface_damage(w->s,0,0,9999,9999);} wl_surface_commit(w->s);} 
 static const struct xdg_surface_listener xl={xconf};
@@ -122,7 +122,8 @@ static void pcf_on(void*d,struct zwp_confined_pointer_v1*l){LOG("pointer confine
 static const struct zwp_confined_pointer_v1_listener pcfl={pcf_on,pcf_off};
 static void lk_locked(void*d,struct ext_session_lock_v1*l){LOG("lock locked\n");} static void lk_fin(void*d,struct ext_session_lock_v1*l){LOG("lock finished\n");}
 static const struct ext_session_lock_v1_listener lkl={lk_locked,lk_fin};
-static void lks_conf(void*d,struct ext_session_lock_surface_v1*s,uint32_t ser,uint32_t w,uint32_t h){ext_session_lock_surface_v1_ack_configure(s,ser);wl_surface_attach(lks,buf(w,h,0xff112233),0,0);wl_surface_damage(lks,0,0,9999,9999);wl_surface_commit(lks);LOG("lock configure %ux%u\n",w,h);}
+static uint32_t lkcol=0xff112233; /* seelock: see-through */
+static void lks_conf(void*d,struct ext_session_lock_surface_v1*s,uint32_t ser,uint32_t w,uint32_t h){ext_session_lock_surface_v1_ack_configure(s,ser);wl_surface_attach(lks,buf(w,h,lkcol),0,0);wl_surface_damage(lks,0,0,9999,9999);wl_surface_commit(lks);LOG("lock configure %ux%u\n",w,h);}
 static const struct ext_session_lock_surface_v1_listener lksl={lks_conf};
 static void lock_on(void){lk=ext_session_lock_manager_v1_lock(slm);ext_session_lock_v1_add_listener(lk,&lkl,0);lks=wl_compositor_create_surface(comp);lksf=ext_session_lock_v1_get_lock_surface(lk,lks,out);ext_session_lock_surface_v1_add_listener(lksf,&lksl,0);}
 static void gone(void*d,struct wl_registry*r,uint32_t n){} static const struct wl_registry_listener rl={glob,gone};
@@ -154,7 +155,7 @@ static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d"
  else if(!strcmp(c,"pasteimage"))pasteimage();
  else if(!strcmp(c,"outturn")){struct zwlr_output_configuration_v1*q=zwlr_output_manager_v1_create_configuration(om,om_serial);zwlr_output_configuration_v1_add_listener(q,&ocl,0);struct zwlr_output_configuration_head_v1*h=zwlr_output_configuration_v1_enable_head(q,om_head);zwlr_output_configuration_head_v1_set_transform(h,a);zwlr_output_configuration_head_v1_set_scale(h,wl_fixed_from_int(b));zwlr_output_configuration_v1_apply(q);}
  else if(!strcmp(c,"outon"))outconf(1,a,b); else if(!strcmp(c,"outoff"))outconf(0,0,0);
- else if(!strcmp(c,"lock"))lock_on(); else if(!strcmp(c,"unlock")){ext_session_lock_surface_v1_destroy(lksf);wl_surface_destroy(lks);ext_session_lock_v1_unlock_and_destroy(lk);}
+ else if(!strcmp(c,"lock")||!strcmp(c,"seelock")){if(c[0]=='s')lkcol=0;lock_on();} else if(!strcmp(c,"unlock")){ext_session_lock_surface_v1_destroy(lksf);wl_surface_destroy(lks);ext_session_lock_v1_unlock_and_destroy(lk);}
  else if(!strcmp(c,"idleinhibit"))inh=zwp_idle_inhibit_manager_v1_create_inhibitor(iim,top.s); else if(!strcmp(c,"idleuninhibit"))zwp_idle_inhibitor_v1_destroy(inh);
  else if((!strcmp(c,"plock")||!strcmp(c,"pconfine"))&&!ptr)LOG("no pointer\n");
  else if(!strcmp(c,"activate"))xdg_activation_v1_activate(xact,w,top.s);

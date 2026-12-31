@@ -107,7 +107,8 @@ Milestone S (running as your desktop):
 - Locking (swaylock): everything is hidden and nothing but the lock
   screen gets input until it unlocks. If the locker dies, the session
   stays locked; start a new one from another terminal with this session's
-  `WAYLAND_DISPLAY`. The cover's color is themeable (`Lock`).
+  `WAYLAND_DISPLAY`. The lock screen shows the wallpaper, blurred, and takes
+  the theme's colors and font (`Lock`), unless you have a swaylock config.
 - X11 apps through XWayland, started when the first one connects: frames,
   rules (app_id is the X11 class), focus, maximize, fullscreen and size
   limits. X11 menus and tooltips show where they ask. `General XWayland =

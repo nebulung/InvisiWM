@@ -3802,16 +3802,16 @@ def lock_script(wm):
     out = os.path.join(wm.dir, "lock.out")
     os.makedirs(bin_dir)
 
-    def stand_in(name):
+    def stand_in(name, then=""):
         path = os.path.join(bin_dir, name)
         with open(path, "w") as f:
-            f.write('#!/bin/sh\necho %s "$@" >> "%s"\n' % (name, out))
+            f.write('#!/bin/sh\necho %s "$@" >> "%s"\n%s' % (name, out, then))
         os.chmod(path, 0o700)
 
-    def run():
+    def run(**env):
         if os.path.exists(out):
             os.unlink(out)
-        p = subprocess.run(["/bin/sh", script], env={"PATH": bin_dir},
+        p = subprocess.run(["/bin/sh", script], env=dict(env, PATH=bin_dir),
             stderr=subprocess.PIPE, text=True, timeout=TIMEOUT)
         said = open(out).read() if os.path.exists(out) else ""
         return p.returncode, said, p.stderr
@@ -3826,7 +3826,75 @@ def lock_script(wm):
     stand_in("swaylock")
     code, said, err = run()
     check(code == 0 and said == "swaylock -f\n",
-        "swaylock: %s %r" % (code, said))
+        "no VisiWM to ask for the look: %s %r" % (code, said))
+    # In the theme's look, which swaylock reads from its standard input.
+    stand_in("visiwm-ctl", 'printf "ok\\nring-color=112233ff\\n"\n')
+    stand_in("swaylock", 'while read -r l; do echo "$l" >> "%s"; done\n' % out)
+    code, said, err = run()
+    check(code == 0 and said.split("\n") == ["visiwm-ctl lockscreen",
+        "swaylock -f -C /dev/stdin", "", "ring-color=112233ff", ""],
+        "the theme's look: %s %r" % (code, said))
+    # A swaylock that won't have those settings still locks.
+    stand_in("swaylock", '[ $# = 1 ]\n')
+    code, said, err = run()
+    check(code == 0 and said.endswith("swaylock -f\n") and not err,
+        "settings refused: %s %r %r" % (code, said, err))
+    stand_in("swaylock", 'exit 2\n')
+    code, said, err = run()
+    check(code == 1 and "swaylock failed" in err and "notify-send" in said,
+        "it failed: %s %r %r" % (code, said, err))
+    # The user's own settings are left to swaylock.
+    stand_in("swaylock")
+    own = os.path.join(wm.dir, "home", ".swaylock")
+    os.makedirs(own)
+    open(own + "/config", "w").close()
+    code, said, err = run(HOME=os.path.dirname(own))
+    check(code == 0 and said == "swaylock -f\n",
+        "the user's own look: %s %r" % (code, said))
+
+
+@test('General { Theme = "locky" }\nWallpaper { Color = "#c86432" }\n')
+def lock_look(wm):
+    """Under a see-through lock screen is the wallpaper, shaded, and never a
+    window. Once the locker is dead it is the Abandoned color."""
+    themes = os.path.join(wm.dir, "config", "visiwm", "themes", "locky")
+    shutil.copytree(SMOKE, themes)
+    path = os.path.join(themes, "theme.conf")
+    base = open(path).read()
+
+    def theme(text):
+        with open(path, "w") as f:
+            f.write(base + text)
+        check(wm.ctl("reload").startswith("ok"), "reload")
+
+    def middle():
+        w, h, pixel = screenshot(wm)
+        return pixel(w // 2, h // 2)
+
+    def near(want):
+        return lambda: all(abs(a - b) <= 2 for a, b in zip(middle(), want))
+
+    theme('Lock { Color = "#0a141e" Shade = "#00000080" Abandoned = "#400020"'
+        ' Ring = "#11223344" Radius = "70" Font = "Sans 12" }\n')
+    look = wm.ctl("lockscreen").split("\n")
+    for line in ("color=00000000", "ring-color=11223344",
+            "indicator-radius=70", "indicator-thickness=8"):
+        check(line in look, "no %s in %s" % (line, look))
+    check(any(re.fullmatch("font=[^,]+", l) for l in look), "one font")
+    c = wm.open("one")
+    wm.action("Maximize")
+    locker = wm.client("locker")
+    locker.send("seelock")
+    wait_for("the lock", lambda: "lock locked" in locker.lines())
+    if not shutil.which("grim"):
+        return
+    wait_for("the wallpaper, shaded by half", near((100, 50, 25)))
+    theme('Lock { Color = "#0a141e" Wallpaper = "no" }\n')
+    wait_for("the plain cover", near((10, 20, 30)))
+    theme('Lock { Blur = "0" Shade = "#00000000" Abandoned = "#400020" }\n')
+    wait_for("the wallpaper as it is", near((200, 100, 50)))
+    locker.quit()
+    wait_for("the cover of a dead locker", near((64, 0, 32)))
 
 
 # ---- Theme ------------------------------------------------------------------

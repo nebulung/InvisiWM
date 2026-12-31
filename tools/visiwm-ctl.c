@@ -27,6 +27,7 @@ static const char usage[] =
 	"  wallpapers      what each monitor shows as its wallpaper\n"
 	"  glass           blur behind glass: on or off, then each glass\n"
 	"                  picture's place, size and backdrop pieces\n"
+	"  lockscreen      settings for swaylock in the theme's look\n"
 	"  session         lock state, who has the keyboard, idle inhibited\n"
 	"  reload          read the settings and theme again\n"
 	"  help            list the requests VisiWM knows\n"

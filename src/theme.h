@@ -240,6 +240,15 @@ struct theme {
 	 * died without unlocking. Always opaque. */
 	struct {
 		struct theme_color color, abandoned;
+		/* Over Color while a locker lives: the wallpaper, blurred by blur
+		 * logical pixels (0: sharp), and shade over it. */
+		bool wallpaper;
+		int blur;
+		struct theme_color shade;
+		/* swaylock's ring: see lock_describe. */
+		char *font;
+		int radius, thickness;
+		struct theme_color fill, ring, text, key, erase, wrong;
 	} lock;
 
 	/* Each shown only if the theme has its block. */

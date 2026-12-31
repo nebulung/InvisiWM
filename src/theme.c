@@ -343,6 +343,7 @@ static void load_browser(struct loader *ld, struct theme *t);
 static void load_overview(struct loader *ld, struct theme *t);
 static void load_status_panel(struct loader *ld, struct theme *t);
 static void load_notifications(struct loader *ld, struct theme *t);
+static void load_lock(struct loader *ld, struct theme *t);
 
 struct theme *theme_builtin(void) {
 	struct theme *t = calloc(1, sizeof(*t));
@@ -358,6 +359,7 @@ struct theme *theme_builtin(void) {
 	use_builtin_frame(t);
 	set_builtin_wallpaper(t);
 	load_menu_title(NULL, t);
+	load_lock(NULL, t);
 	load_outline(NULL, t);
 	load_bar(NULL, t);
 	load_start_menu(NULL, t);
@@ -489,6 +491,7 @@ void theme_destroy(struct theme *t) {
 	free(t->name);
 	free(t->title.font);
 	free(t->popup.font);
+	free(t->lock.font);
 	free(t->menu.font);
 	free(t->menu.title_font);
 	free(t->menu.arrow);
@@ -930,7 +933,9 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 		"Unfocused", "Attention", "Shadow"},
 	{"Shadow", "Radius", "Colour", "Color", "Offset"},
 	{"Blur", "Radius", "Frost", "Glass"},
-	{"Lock", "Colour", "Color", "Abandoned"},
+	{"Lock", "Colour", "Color", "Abandoned", "Wallpaper", "Blur", "Shade",
+		"Font", "Radius", "Thickness", "Fill", "Ring", "Text", "Key",
+		"Erase", "Wrong"},
 	{"Wallpaper", "Image", "Mode", "Focus", "Colour", "Color"},
 	{"Gtk", "Theme", "Colours", "Colors"},
 	{"Terminal", "Background", "Text", "Cursor", "CursorText", "Selection",
@@ -1984,14 +1989,6 @@ static struct theme *load_theme(struct loader *ld_) {
 	t->shadow.color = (struct theme_color){0, 0, 0, 0.5};
 	get_shadow(&ld, t);
 	get_blur(&ld, t);
-	t->lock.color = (struct theme_color){0, 0, 0, 1};
-	t->lock.abandoned = (struct theme_color){0.3, 0, 0, 1};
-	get_color(&ld, "Lock", "Colour", &t->lock.color);
-	get_color(&ld, "Lock", "Color", &t->lock.color);
-	get_color(&ld, "Lock", "Abandoned", &t->lock.abandoned);
-	/* Nothing may show through. */
-	t->lock.color.a = t->lock.abandoned.a = 1;
-
 	t->popup.font = get_font(&ld, "Popup", "Sans 11");
 
 	load_frame(&ld);
@@ -2026,6 +2023,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_menu(&ld);
 	load_dialog(&ld);
 	load_menu_title(&ld, t);
+	load_lock(&ld, t);
 	load_bar(&ld, t);
 	load_start_menu(&ld, t);
 	load_bar_panel(&ld, t);
@@ -2128,6 +2126,85 @@ static void load_outline(struct loader *ld, struct theme *t) {
 	if (ld) {
 		get_look(ld, "Outline", &t->outline);
 	}
+}
+
+/* The one color that stands for a look: its picture's average, or its
+ * background. otherwise if it has neither. Always opaque. */
+static struct theme_color look_color(const struct theme_look *look,
+		struct theme_color otherwise) {
+	struct theme_color c = look->background.a > 0 ? look->background :
+		otherwise;
+	cairo_surface_t *s = look->picture;
+	if (s && cairo_image_surface_get_format(s) == CAIRO_FORMAT_ARGB32) {
+		cairo_surface_flush(s);
+		const unsigned char *data = cairo_image_surface_get_data(s);
+		int w = cairo_image_surface_get_width(s);
+		int h = cairo_image_surface_get_height(s);
+		int stride = cairo_image_surface_get_stride(s);
+		uint64_t sum[4] = {0};
+		for (int y = 0; data && y < h; y++) {
+			const uint32_t *row = (const uint32_t *)(data + y * stride);
+			for (int x = 0; x < w; x++) {
+				for (int i = 0; i < 4; i++) {
+					sum[i] += row[x] >> (8 * i) & 0xff;
+				}
+			}
+		}
+		if (sum[3] > 0) {  /* premultiplied, so this weighs by opacity */
+			double a = sum[3];
+			c = (struct theme_color){sum[2] / a, sum[1] / a, sum[0] / a, 1};
+		}
+	}
+	c.a = 1;
+	return c;
+}
+
+/* After the popup and the menu, whose colors the lock screen takes unless
+ * the theme says otherwise. ld is NULL for the built-in theme. */
+static void load_lock(struct loader *ld, struct theme *t) {
+	t->lock.color = (struct theme_color){0, 0, 0, 1};
+	t->lock.abandoned = (struct theme_color){0.3, 0, 0, 1};
+	t->lock.wallpaper = true;
+	t->lock.blur = 24;
+	t->lock.radius = 90;
+	t->lock.thickness = 8;
+	t->lock.text = t->popup.text;
+	t->lock.fill = look_color(&t->popup.look, t->lock.color);
+	t->lock.fill.a = 0.85;
+	t->lock.ring = t->popup.text;
+	t->lock.ring.a = 0.25;
+	t->lock.key = look_color(&t->menu.selected.look, t->popup.text);
+	t->lock.erase = t->popup.text;
+	t->lock.wrong = (struct theme_color){0.85, 0.25, 0.2, 1};
+	t->lock.font = ld ? get_font(ld, "Lock", t->popup.font) :
+		strdup(t->popup.font);
+	if (ld) {
+		get_color(ld, "Lock", "Colour", &t->lock.color);
+		get_color(ld, "Lock", "Color", &t->lock.color);
+		get_color(ld, "Lock", "Abandoned", &t->lock.abandoned);
+	}
+	/* Nothing may show through. */
+	t->lock.color.a = t->lock.abandoned.a = 1;
+	t->lock.shade = t->lock.color;
+	t->lock.shade.a = 0.4;
+	if (!ld) {
+		return;
+	}
+	static const char *const words[] = {"no", "yes"};
+	int word = get_word(ld, "Lock", "Wallpaper", words, 2, "yes or no");
+	if (word >= 0) {
+		t->lock.wallpaper = word == 1;
+	}
+	get_ints(ld, "Lock", "Blur", &t->lock.blur, 1, 0, 64);
+	get_ints(ld, "Lock", "Radius", &t->lock.radius, 1, 10, 400);
+	get_ints(ld, "Lock", "Thickness", &t->lock.thickness, 1, 1, 100);
+	get_color(ld, "Lock", "Shade", &t->lock.shade);
+	get_color(ld, "Lock", "Fill", &t->lock.fill);
+	get_color(ld, "Lock", "Ring", &t->lock.ring);
+	get_color(ld, "Lock", "Text", &t->lock.text);
+	get_color(ld, "Lock", "Key", &t->lock.key);
+	get_color(ld, "Lock", "Erase", &t->lock.erase);
+	get_color(ld, "Lock", "Wrong", &t->lock.wrong);
 }
 
 /* After load_menu. ld is NULL for the built-in theme. */

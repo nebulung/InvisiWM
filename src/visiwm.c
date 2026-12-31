@@ -563,6 +563,9 @@ static void handle_ctl(void *data, const char *request,
 		char name[256];
 		ctl_printf(reply, "ok\n%s\n", one_line(server->settings.theme ?
 			server->settings.theme : "", name, sizeof(name)));
+	} else if (verb_len == 10 && strncmp(request, "lockscreen", 10) == 0) {
+		ctl_printf(reply, "ok\n");
+		lock_describe(server, reply);
 	} else if (verb_len == 8 && strncmp(request, "terminal", 8) == 0) {
 		char command[1024];
 		ctl_printf(reply, "ok\n%s\n", one_line(server->settings.terminal,
@@ -570,7 +573,7 @@ static void handle_ctl(void *data, const char *request,
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\nsession\n"
 			"layers\npopups\nmonitors\n"
-			"wallpapers\nglass\ntheme\nterminal\nwatch\n"
+			"wallpapers\nglass\ntheme\nlockscreen\nterminal\nwatch\n"
 			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {
 		ctl_printf(reply, "error: unknown request \"%.*s\"; try help\n",
@@ -628,10 +631,10 @@ static void shut_down(struct visiwm_server *server) {
 	xwayland_finish(server);
 	wl_display_destroy_clients(server->wl_display);
 	pointer_finish(server);
+	host_keys_finish(server);
 	stop_listening(server);
 	lock_finish(server);
 	outputs_finish(server);
-	host_keys_finish(server);
 	popup_destroy(server->chain_popup);
 	popup_destroy(server->workspace_popup);
 	popup_destroy(server->cycle_popup);
@@ -709,10 +712,10 @@ int main(int argc, char *argv[]) {
 		wlr_log(WLR_ERROR, "failed to create wlr_backend");
 		return 1;
 	}
+	host_keys_init(&server);
 
 	/* Autocreates a renderer, either Pixman, GLES2 or Vulkan for us. The user
 	 * can also specify a renderer using the WLR_RENDERER env var.
-	host_keys_init(&server);
 	 * The renderer is responsible for defining the various pixel formats it
 	 * supports for shared memory, this configures that for clients. */
 	server.renderer = wlr_renderer_autocreate(server.backend);

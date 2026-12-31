@@ -240,16 +240,35 @@ never the wallpaper. Glass never shows a blurred copy of something that
 isn't there. If the user sets `General { Blur = "no" }`, or the theme has
 no Blur section, the glass is drawn plain.
 
-### Lock — what covers the screen while the session is locked
+### Lock — the lock screen
+
+VisiWM covers every screen while the session is locked. `swaylock` draws its
+ring on top and checks the password.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `Color` | color | `#000000` | Covers every screen while the session is locked. The lock program (swaylock or similar) draws on top of it. |
+| `Color` | color | `#000000` | The cover, under everything else here. |
 | `Abandoned` | color | `#4c0000` | Used instead if the lock program has died without unlocking. The session **stays locked**. |
 
-Both colors are always fully opaque, and any opacity you give is ignored.
-This is deliberate, for safety (§19): nothing on your desktop may show
-through a locked screen, whatever a theme says.
+| `Wallpaper` | `yes`, `no` | `yes` | Show the wallpaper on the cover. Only the one VisiWM draws, never a window. |
+| `Blur` | pixels, 0 to 64 | `24` | How far the wallpaper is blurred. `0` leaves it sharp. |
+| `Shade` | color | `Color` at 40% | Drawn over the wallpaper, to calm it down. |
+| `Font` | font | `Popup`'s | The words in the ring. swaylock takes the family only, not the weight, and sizes it to the ring. |
+| `Radius` | pixels, 10 to 400 | `90` | The ring's size. |
+| `Thickness` | pixels, 1 to 100 | `8` | The ring's width. |
+| `Fill` | color | `Popup`'s, 85% | Inside the ring. From a picture: its average color. |
+| `Ring` | color | `Popup`'s text, 25% | The ring at rest. |
+| `Text` | color | `Popup`'s text | The words. |
+| `Key` | color | `Menu.Selected`'s | The part of the ring that lights up for each key, and the whole ring while the password is checked. From a picture: its average color. |
+| `Erase` | color | `Popup`'s text | The same, for Backspace and for clearing the password. |
+| `Wrong` | color | `#d94033` | The ring and its words after a wrong password. |
+
+`Color` and `Abandoned` are always fully opaque, and any opacity you give is
+ignored. This is deliberate, for safety (§19): nothing on your desktop may
+show through a locked screen, whatever a theme says.
+
+A user with a swaylock config of their own (`~/.config/swaylock/config`)
+gets that instead of the ring's keys here.
 
 ### Wallpaper — the picture the theme suggests
 
@@ -1011,7 +1030,7 @@ Resize {
 }
 
 #> Left out, so these take their defaults: Shadow (none drawn: it's painted),
-#> Lock (black / dark red), Popup (built-in gray), Variant (none).
+#> Lock (black, the wallpaper blurred), Popup (built-in gray), Variant (none).
 ```
 
 ---

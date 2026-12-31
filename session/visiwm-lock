@@ -1,12 +1,28 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Lock the session: what Lock in the Power menu and the start menu runs.
-# It starts swaylock, and says so on the screen if that isn't installed.
+# It starts swaylock in the theme's look, or in your own if you have a
+# swaylock config, and says so on the screen if that fails.
+
+lock() {
+	for own in "$HOME/.swaylock/config" \
+			"${XDG_CONFIG_HOME:-$HOME/.config}/swaylock/config"; do
+		if [ -e "$own" ]; then
+			swaylock -f "$@"
+			return
+		fi
+	done
+	look=$(visiwm-ctl lockscreen 2>/dev/null) &&
+		printf '%s\n' "${look#ok}" | swaylock -f -C /dev/stdin "$@" ||
+		swaylock -f "$@"  # no theme is better than no lock
+}
 
 if command -v swaylock >/dev/null 2>&1; then
-	exec swaylock -f "$@"
+	lock "$@" && exit
+	text="The screen was not locked: swaylock failed."
+else
+	text="The screen was not locked: swaylock is not installed."
 fi
-text="The screen was not locked: swaylock is not installed."
 echo "visiwm-lock: $text" >&2
 if command -v notify-send >/dev/null 2>&1; then
 	notify-send -u critical -a VisiWM "Can't lock" "$text"

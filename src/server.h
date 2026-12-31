@@ -529,6 +529,8 @@ void wallpaper_output_gone(struct visiwm_output *output);
  * picture: don't drop it. */
 struct wlr_buffer *wallpaper_blurred(struct visiwm_output *output,
 	int radius);
+/* What output shows, in full; NULL if none. The same rules. */
+struct wlr_buffer *wallpaper_shown(struct visiwm_output *output);
 size_t wallpaper_describe(struct visiwm_server *server,
 	struct visiwm_output *output, char *out, size_t len);
 
@@ -573,6 +575,9 @@ void lock_watch_seat(struct visiwm_server *server);
 void outputs_finish(struct visiwm_server *server);
 bool session_locked(struct visiwm_server *server);
 void lock_arrange(struct visiwm_server *server);
+/* The theme or the wallpaper under the lock changed. */
+void lock_draw_covers(struct visiwm_server *server);
+void lock_describe(struct visiwm_server *server, struct ctl_reply *reply);
 void lock_output_drawn(struct visiwm_output *output);
 void lock_output_gone(struct visiwm_server *server);
 void lock_cursor_motion(struct visiwm_server *server, uint32_t time);
