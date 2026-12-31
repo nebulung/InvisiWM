@@ -631,6 +631,7 @@ static void shut_down(struct visiwm_server *server) {
 	stop_listening(server);
 	lock_finish(server);
 	outputs_finish(server);
+	host_keys_finish(server);
 	popup_destroy(server->chain_popup);
 	popup_destroy(server->workspace_popup);
 	popup_destroy(server->cycle_popup);
@@ -711,6 +712,7 @@ int main(int argc, char *argv[]) {
 
 	/* Autocreates a renderer, either Pixman, GLES2 or Vulkan for us. The user
 	 * can also specify a renderer using the WLR_RENDERER env var.
+	host_keys_init(&server);
 	 * The renderer is responsible for defining the various pixel formats it
 	 * supports for shared memory, this configures that for clients. */
 	server.renderer = wlr_renderer_autocreate(server.backend);

@@ -3,8 +3,8 @@
 
 Usage: xpointer.py COMMAND...   to X,Y   down N   up N   click N
                     key NAME   keydown NAME   keyup NAME
-                    focus top
-focus: keys go to the top window, wherever the pointer is. NAME may be a chord: shift+Tab.
+                    focus top   focus away
+focus: keys go to the top window, wherever the pointer is, or to none. NAME may be a chord: shift+Tab.
 """
 import sys
 import time
@@ -24,6 +24,8 @@ while args:
                 (y - old.root_y) * i // 8)
             d.sync()
             time.sleep(0.01)
+    elif what == "focus" and arg == "away":
+        d.set_input_focus(X.NONE, X.RevertToNone, X.CurrentTime)
     elif what == "focus":
         d.screen().root.query_tree().children[-1].set_input_focus(
             X.RevertToPointerRoot, X.CurrentTime)

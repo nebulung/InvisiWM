@@ -39,6 +39,8 @@ exit 1 if a check fails; they need a display, so `meson test` leaves them out to
 - `menu-pin.sh BUILD N`: pinned menus, with a real pointer. It checks itself
   and exits 1 if something fails. `xpointer.py` moves the pointer and clicks,
   through the X server's own test extension.
+- `host-keys.sh BUILD N`: a key let go while another X window has the keyboard,
+  as in an Alt+Tab away from the nested window. Exits 1 if a check fails.
 - `client.c`: a scripted Wayland client, built as `build/test_client`. It takes
   its title as an argument, reads commands on stdin and prints events. Commands:
   `map`, `draw`, `unmap`, `rewin HIDE`, `repop X Y`, `min`, `max`, `full`, `popup X Y`,

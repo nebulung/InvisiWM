@@ -257,6 +257,7 @@ struct visiwm_server {
 	struct outline *cycle_outline;    /* round the one picked */
 	struct screenshot *screenshot;    /* screenshot.h */
 	struct app_icons *app_icons;      /* app_icons.h; NULL: none yet */
+	struct xcb_connection_t *host_x;  /* the X server VisiWM is nested in */
 	uint32_t used_keys[16];
 	size_t nused_keys;
 	/* A modifier key bound on its own, such as Super_L, runs on release
@@ -469,6 +470,9 @@ void dropdowns_configure(struct visiwm_server *server);
 void dropdowns_finish(struct visiwm_server *server);
 
 /* keyboard.c */
+void host_keys_init(struct visiwm_server *server);
+void host_keys_finish(struct visiwm_server *server);
+void host_keys_check(struct visiwm_server *server);
 bool is_modifier_key(struct visiwm_keyboard *keyboard,
 		uint32_t keycode);
 int chain_popup_timeout(void *data);

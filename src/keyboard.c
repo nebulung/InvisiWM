@@ -31,6 +31,9 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include <string.h>
+#include <wlr/backend/x11.h>
+#include <xcb/xcb.h>
 #include "screenshot.h"
 #include "server.h"
 
@@ -387,6 +390,59 @@ static bool handle_key_press(struct visiwm_keyboard *keyboard,
 	}
 	use_key(server, k);
 	return true;
+}
+
+/* Nested in an X server, a key let go while another of its windows has the
+ * keyboard is never reported, so an Alt+Tab away would leave Alt held here,
+ * and a drag of a titlebar would be an Alt+drag. The server knows. */
+void host_keys_init(struct visiwm_server *server) {
+	/* Now, because $DISPLAY is VisiWM's own XWayland later on. */
+	if (server->session || !getenv("DISPLAY")) {
+		return;
+	}
+	server->host_x = xcb_connect(NULL, NULL);
+	if (xcb_connection_has_error(server->host_x)) {
+		host_keys_finish(server);
+	}
+}
+
+void host_keys_finish(struct visiwm_server *server) {
+	if (server->host_x) {
+		xcb_disconnect(server->host_x);
+		server->host_x = NULL;
+	}
+}
+
+/* Let go of the keys that the X server says nobody holds. */
+void host_keys_check(struct visiwm_server *server) {
+	struct wlr_keyboard *k = wlr_seat_get_keyboard(server->seat);
+	if (!server->host_x || !k || k->num_keycodes == 0 ||
+			!wlr_input_device_is_x11(&k->base)) {
+		return;
+	}
+	xcb_query_keymap_reply_t *held = xcb_query_keymap_reply(server->host_x,
+		xcb_query_keymap(server->host_x), NULL);
+	if (!held) {
+		return;
+	}
+	uint32_t keys[WLR_KEYBOARD_KEYS_CAP];
+	size_t n = k->num_keycodes;
+	memcpy(keys, k->keycodes, n * sizeof(keys[0]));
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	for (size_t i = 0; i < n; i++) {
+		uint32_t code = keys[i] + 8;
+		if (code < 256 && !(held->keys[code / 8] & 1 << code % 8)) {
+			struct wlr_keyboard_key_event up = {
+				.time_msec = now.tv_sec * 1000 + now.tv_nsec / 1000000,
+				.keycode = keys[i],
+				.update_state = true,
+				.state = WL_KEYBOARD_KEY_STATE_RELEASED,
+			};
+			wlr_keyboard_notify_key(k, &up);
+		}
+	}
+	free(held);
 }
 
 /* A bound modifier was let go with nothing pressed while it was held. */
