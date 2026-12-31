@@ -7,12 +7,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "media.h"
 #include "network.h"
 #include "tray.h"
 
 /* The rows' ids. */
 enum {
-	ID_NONE, ID_VOLUME, ID_SETTINGS, ID_WIFI, ID_PASSWORD,
+	ID_NONE, ID_VOLUME, ID_SETTINGS, ID_WIFI, ID_PASSWORD, ID_PLAYER,
 	ID_SINK = 100,
 	ID_NETWORK = 200,
 };
@@ -23,6 +24,7 @@ static struct {
 	const char *settings;
 	/* What the rows were made of, so that a click means what was seen. */
 	struct status_sink sinks[STATUS_SINKS];
+	struct media_player player;
 	struct network_list net;
 	bool asking;             /* for the password of: */
 	struct network ask;
@@ -59,6 +61,7 @@ void status_view_open(struct status_panel *p, enum status_kind kind,
 	status_panel_open(p);
 	if (kind == STATUS_VOLUME) {
 		status_sinks_watch(true);
+		media_watch(true, changed);
 	} else if (kind == STATUS_NETWORK) {
 		network_watch(true, changed);
 	}
@@ -72,6 +75,7 @@ void status_view_close(struct status_panel *p) {
 	v.open = v.asking = false;
 	status_panel_open(p);   /* what was typed goes */
 	status_sinks_watch(false);
+	media_watch(false, NULL);
 	network_watch(false, NULL);
 }
 
@@ -101,13 +105,42 @@ static void fill_settings(struct status_panel *p, const char *label) {
 	}
 }
 
+/* What is playing, if anything is. */
+static void fill_player(struct status_panel *p,
+		const struct media_player *player) {
+	if (!player) {
+		return;
+	}
+	v.player = *player;
+	char label[400];
+	snprintf(label, sizeof(label), "%s%s%s", player->title[0] ?
+		player->title : player->playing ? "Playing" : "Paused",
+		player->artist[0] ? " \u2013 " : "", player->artist);
+	struct status_row *r = status_panel_add(p, STATUS_ROW_PLAYER, ID_PLAYER,
+		"", "");
+	if (!r) {
+		return;
+	}
+	g_strlcpy(r->label, label, sizeof(r->label));
+	const char *end;
+	if (!g_utf8_validate(r->label, -1, &end)) {
+		r->label[end - r->label] = '\0';
+	}
+	r->playing = player->playing;
+	for (int b = 0; b < MEDIA_BUTTONS; b++) {
+		r->value |= player->can[b] ? 1 << b : 0;
+	}
+}
+
 static void fill_volume(struct status_panel *p, int percent, bool muted,
-		const struct status_sink *sinks, int nsinks) {
+		const struct media_player *player, const struct status_sink *sinks,
+		int nsinks) {
 	status_panel_add(p, STATUS_ROW_TITLE, ID_NONE, "Volume",
 		muted ? "Muted" : "");
 	if (percent < 0) {
 		status_panel_add(p, STATUS_ROW_NOTE, ID_NONE,
 			"No sound: neither PipeWire nor PulseAudio answers pactl.", "");
+		fill_player(p, player);
 		return;
 	}
 	struct status_row *r = status_panel_add(p, STATUS_ROW_SLIDER, ID_VOLUME,
@@ -117,6 +150,7 @@ static void fill_volume(struct status_panel *p, int percent, bool muted,
 	set_icons(r, icons);
 	r->value = percent > 100 ? 100 : percent;
 	r->muted = muted;
+	fill_player(p, player);
 	if (nsinks > 0) {
 		status_panel_add(p, STATUS_ROW_GAP, ID_NONE, "", "");
 		status_panel_add(p, STATUS_ROW_HEADING, ID_NONE, "Play through", "");
@@ -235,8 +269,8 @@ void status_view_fill(struct status_panel *p) {
 		const struct status_sink *sinks;
 		int n = status_sinks(&sinks);
 		fill_volume(p, status_present(STATUS_VOLUME) ?
-			status_percent(STATUS_VOLUME) : -1, status_volume_muted(), sinks,
-			n);
+			status_percent(STATUS_VOLUME) : -1, status_volume_muted(),
+			media_now(), sinks, n);
 		fill_settings(p, "Sound settings...");
 	} else if (v.kind == STATUS_NETWORK) {
 		v.net = *network_now();
@@ -290,7 +324,11 @@ bool status_view_do(struct status_panel *p, struct status_event e) {
 	case STATUS_DRAW:
 		return false;
 	case STATUS_BUTTON:
-		status_volume_mute();
+		if (e.id == ID_PLAYER) {
+			media_press(&v.player, (enum media_button)e.value);
+		} else {
+			status_volume_mute();
+		}
 		break;
 	case STATUS_SLID:
 		status_volume_set(e.value);
@@ -339,7 +377,10 @@ void status_view_sample(struct status_panel *p, enum status_kind kind) {
 		static const struct status_sink sinks[] = {
 			{"speakers", "Built-in Speakers", true},
 			{"bluez", "Headphones", false}, {"hdmi", "Monitor", false}};
-		fill_volume(p, 65, false, sinks, 3);
+		static const struct media_player player = {.title = "Blue Monday",
+			.artist = "New Order", .playing = true,
+			.can = {true, true, true}};
+		fill_volume(p, 65, false, &player, sinks, 3);
 		fill_settings(p, "Sound settings...");
 	} else if (kind == STATUS_NETWORK) {
 		v.net = (struct network_list){true, true, true, {
@@ -399,7 +440,31 @@ static bool safe_word(const char *word) {
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:+-") == strlen(word);
 }
 
-static void volume_menu(GString *s) {
+static void player_menu(GString *s, const char *self) {
+	static const struct {
+		enum media_button button;
+		const char *label, *word;
+	} lines[] = {{MEDIA_PLAY, "_Play", "play"}, {MEDIA_NEXT, "_Next", "next"},
+		{MEDIA_PREVIOUS, "P_revious", "previous"}};
+	struct media_player player;
+	if (!media_read_now(&player)) {
+		return;
+	}
+	g_string_append(s, "Separator = ");
+	tray_quote(s, player.title[0] ? player.title : "Playing");
+	g_string_append_c(s, '\n');
+	for (int i = 0; i < 3; i++) {
+		if (player.can[lines[i].button]) {
+			char action[PATH_MAX + 60];
+			snprintf(action, sizeof(action), "Execute %s --status-do media %s",
+				self, lines[i].word);
+			menu_line(s, i == 0 && player.playing ? "_Pause" : lines[i].label,
+				action, false);
+		}
+	}
+}
+
+static void volume_menu(GString *s, const char *self) {
 	const char *mute = "Execute pactl set-sink-mute @DEFAULT_SINK@ toggle";
 	const struct status_sink *sinks;
 	status_read_now(STATUS_VOLUME);
@@ -409,6 +474,7 @@ static void volume_menu(GString *s) {
 	}
 	menu_line(s, "_Mute", mute, status_volume_muted());
 	menu_line(s, "_Volume...", "ShowVolume", false);
+	player_menu(s, self);
 	int n = status_sinks(&sinks);
 	if (n > 1) {
 		g_string_append(s, "Separator = \"Play through\"\n");
@@ -480,7 +546,7 @@ int status_menu_main(enum status_kind kind, const char *settings) {
 		[STATUS_BATTERY] = "Power _settings...",
 	};
 	if (kind == STATUS_VOLUME) {
-		volume_menu(s);
+		volume_menu(s, self);
 	} else if (kind == STATUS_NETWORK) {
 		network_menu(s, self);
 	} else if (kind == STATUS_NOTICES) {
@@ -501,6 +567,11 @@ int status_menu_main(enum status_kind kind, const char *settings) {
 int status_do_main(const char *what, const char *arg) {
 	if (strcmp(what, "wifi") == 0) {
 		return network_wifi_now(strcmp(arg, "on") == 0) ? 0 : 1;
+	}
+	if (strcmp(what, "media") == 0) {
+		return strcmp(arg, "play") == 0 ? !media_press_now(MEDIA_PLAY) :
+			strcmp(arg, "next") == 0 ? !media_press_now(MEDIA_NEXT) :
+			strcmp(arg, "previous") == 0 ? !media_press_now(MEDIA_PREVIOUS) : 2;
 	}
 	if (strcmp(what, "disconnect") == 0 && g_variant_is_object_path(arg)) {
 		return network_leave_now(arg) ? 0 : 1;

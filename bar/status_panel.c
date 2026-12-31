@@ -125,6 +125,9 @@ void status_panel_layout(struct status_panel *p, const struct theme *t) {
 				t->status_panel.separator_height + g->bottom : 0;
 			break;
 		}
+		case STATUS_ROW_PLAYER:
+			r->h = content + bp->top + bp->bottom;
+			break;
 		case STATUS_ROW_SLIDER:
 		case STATUS_ROW_GAUGE:
 			r->h = max(content + bp->top + bp->bottom,
@@ -158,7 +161,9 @@ void status_panel_layout(struct status_panel *p, const struct theme *t) {
 	cairo_destroy(cr);
 	cairo_surface_destroy(s);
 	/* The rows may be others than when the pointer came. */
-	if (p->hover.row >= p->nrows) {
+	if (p->hover.row >= p->nrows || (p->hover.part == STATUS_PART_BUTTON &&
+			p->rows[p->hover.row].kind != STATUS_ROW_SLIDER &&
+			p->rows[p->hover.row].kind != STATUS_ROW_PLAYER)) {
 		p->hover = (struct status_hit){0};
 	}
 	if (p->dragged >= p->nrows ||
@@ -171,6 +176,17 @@ static struct rect button_rect(const struct status_panel *p, int i) {
 	struct rect r = row_rect(p, i);
 	r.w = p->button_w < r.w ? p->button_w : r.w;
 	return r;
+}
+
+/* A player's button number b. */
+static struct rect player_rect(const struct status_panel *p, int i, int b) {
+	struct rect r = button_rect(p, i);
+	r.x += b * (r.w + p->theme->status_panel.spacing);
+	return r;
+}
+
+static bool works(const struct status_row *r, int button) {
+	return r->value & (1 << button);
 }
 
 /* The groove, whole knob's width shorter at the ends than what answers to
@@ -200,11 +216,17 @@ struct status_hit status_panel_hit(const struct status_panel *p, double x,
 			continue;
 		}
 		if (p->rows[i].kind == STATUS_ROW_ITEM) {
-			return (struct status_hit){STATUS_PART_ROW, i};
+			return (struct status_hit){STATUS_PART_ROW, i, 0};
+		}
+		for (int b = 0; p->rows[i].kind == STATUS_ROW_PLAYER &&
+				b < STATUS_PLAYER_BUTTONS; b++) {
+			if (works(&p->rows[i], b) && within(player_rect(p, i, b), x, y)) {
+				return (struct status_hit){STATUS_PART_BUTTON, i, b};
+			}
 		}
 		if (p->rows[i].kind == STATUS_ROW_SLIDER) {
 			return (struct status_hit){within(button_rect(p, i), x, y) ?
-				STATUS_PART_BUTTON : STATUS_PART_SLIDER, i};
+				STATUS_PART_BUTTON : STATUS_PART_SLIDER, i, 0};
 		}
 	}
 	return (struct status_hit){0};
@@ -241,7 +263,8 @@ struct status_event status_panel_motion(struct status_panel *p, double x,
 		return slide_to(p, p->dragged, x);
 	}
 	struct status_hit hit = status_panel_hit(p, x, y);
-	if (hit.part == p->hover.part && hit.row == p->hover.row) {
+	if (hit.part == p->hover.part && hit.row == p->hover.row &&
+			hit.button == p->hover.button) {
 		return event(STATUS_SAME, 0, 0);
 	}
 	p->hover = hit;
@@ -256,7 +279,7 @@ struct status_event status_panel_press(struct status_panel *p, double x,
 		return event(STATUS_CHOSEN, p->rows[hit.row].id, 0);
 	}
 	if (hit.part == STATUS_PART_BUTTON) {
-		return event(STATUS_BUTTON, p->rows[hit.row].id, 0);
+		return event(STATUS_BUTTON, p->rows[hit.row].id, hit.button);
 	}
 	if (hit.part == STATUS_PART_SLIDER) {
 		p->dragged = hit.row;
@@ -289,10 +312,16 @@ struct status_event status_panel_wheel(struct status_panel *p, double amount) {
 static struct status_event step_to(struct status_panel *p, int by) {
 	int from = p->hover.part ? p->hover.row : by > 0 ? -1 : p->nrows;
 	for (int i = from + by; i >= 0 && i < p->nrows; i += by) {
+		if (p->rows[i].kind == STATUS_ROW_PLAYER && p->rows[i].value) {
+			/* On play, if that works, else the first that does. */
+			int b = works(&p->rows[i], 1) ? 1 : works(&p->rows[i], 0) ? 0 : 2;
+			p->hover = (struct status_hit){STATUS_PART_BUTTON, i, b};
+			return event(STATUS_DRAW, 0, 0);
+		}
 		if (p->rows[i].kind == STATUS_ROW_ITEM ||
 				p->rows[i].kind == STATUS_ROW_SLIDER) {
 			p->hover = (struct status_hit){p->rows[i].kind ==
-				STATUS_ROW_ITEM ? STATUS_PART_ROW : STATUS_PART_SLIDER, i};
+				STATUS_ROW_ITEM ? STATUS_PART_ROW : STATUS_PART_SLIDER, i, 0};
 			return event(STATUS_DRAW, 0, 0);
 		}
 	}
@@ -310,6 +339,19 @@ struct status_event status_panel_key(struct status_panel *p,
 		return step_to(p, 1);
 	case STATUS_KEY_LEFT:
 	case STATUS_KEY_RIGHT:
+		if (p->hover.part == STATUS_PART_BUTTON &&
+				p->rows[p->hover.row].kind == STATUS_ROW_PLAYER) {
+			int by = key == STATUS_KEY_LEFT ? -1 : 1, b = p->hover.button + by;
+			while (b >= 0 && b < STATUS_PLAYER_BUTTONS &&
+					!works(&p->rows[p->hover.row], b)) {
+				b += by;
+			}
+			if (b < 0 || b >= STATUS_PLAYER_BUTTONS) {
+				return event(STATUS_SAME, 0, 0);
+			}
+			p->hover.button = b;
+			return event(STATUS_DRAW, 0, 0);
+		}
 		return slider < 0 ? event(STATUS_SAME, 0, 0) : slide(p, slider,
 			p->rows[slider].value + (key == STATUS_KEY_LEFT ? -STEP : STEP));
 	case STATUS_KEY_ENTER:
@@ -320,7 +362,7 @@ struct status_event status_panel_key(struct status_panel *p,
 			return event(STATUS_CHOSEN, p->rows[p->hover.row].id, 0);
 		}
 		return p->hover.part ? event(STATUS_BUTTON,
-			p->rows[p->hover.row].id, 0) : event(STATUS_SAME, 0, 0);
+			p->rows[p->hover.row].id, p->hover.button) : event(STATUS_SAME, 0, 0);
 	case STATUS_KEY_BACKSPACE: {
 		size_t n = strlen(p->input);
 		if (input < 0 || n == 0) {
@@ -351,6 +393,10 @@ struct status_event status_panel_type(struct status_panel *p,
 		memcpy(p->input + n, text, more + 1);
 		return event(STATUS_DRAW, 0, 0);
 	}
+	int player = row_of(p, STATUS_ROW_PLAYER);
+	if (player >= 0 && strcmp(text, " ") == 0 && works(&p->rows[player], 1)) {
+		return event(STATUS_BUTTON, p->rows[player].id, 1);
+	}
 	if (slider >= 0 && strcasecmp(text, "m") == 0) {
 		return event(STATUS_BUTTON, p->rows[slider].id, 0);
 	}
@@ -376,19 +422,14 @@ static int draw_text(cairo_t *cr, const char *font, const char *text,
 	return w;
 }
 
-/* A row's icon at the left of r. Returns whether there was one. */
-static bool draw_icon(const struct status_panel *p, cairo_t *cr,
-		const struct status_row *row, const struct theme_colour *colour,
+/* The first there is of the icons called names, at the left of r. Returns
+ * whether there was one. */
+static bool draw_named(const struct status_panel *p, cairo_t *cr,
+		const char *const *names, const struct theme_colour *colour,
 		struct rect r, int scale) {
-	int size = p->theme->status_panel.icon_size, n = 0;
-	const char *names[STATUS_ROW_ICONS + 1] = {0};
-	for (int i = 0; i < STATUS_ROW_ICONS; i++) {
-		if (row->icon[i][0]) {
-			names[n++] = row->icon[i];
-		}
-	}
+	int size = p->theme->status_panel.icon_size;
 	bool tint = false;
-	cairo_surface_t *s = n && size > 0 && p->named_icon ?
+	cairo_surface_t *s = names[0] && size > 0 && p->named_icon ?
 		p->named_icon(p->icon_data, names, size * scale, &tint) : NULL;
 	int w = s ? cairo_image_surface_get_width(s) : 0;
 	int h = s ? cairo_image_surface_get_height(s) : 0;
@@ -410,6 +451,87 @@ static bool draw_icon(const struct status_panel *p, cairo_t *cr,
 	}
 	cairo_restore(cr);
 	return true;
+}
+
+/* A row's icon at the left of r. */
+static bool draw_icon(const struct status_panel *p, cairo_t *cr,
+		const struct status_row *row, const struct theme_colour *colour,
+		struct rect r, int scale) {
+	const char *names[STATUS_ROW_ICONS + 1] = {0};
+	for (int i = 0, n = 0; i < STATUS_ROW_ICONS; i++) {
+		if (row->icon[i][0]) {
+			names[n++] = row->icon[i];
+		}
+	}
+	return draw_named(p, cr, names, colour, r, scale);
+}
+
+/* A triangle to x pointing right, w wide (left if w < 0), h high. */
+static void triangle(cairo_t *cr, double x, double y, double w, double h) {
+	cairo_move_to(cr, x, y);
+	cairo_line_to(cr, x + w, y + h / 2);
+	cairo_line_to(cr, x, y + h);
+	cairo_close_path(cr);
+}
+
+/* A player's button drawn by hand, where there is no icon for it. */
+static void draw_player_shape(cairo_t *cr, int button, bool playing,
+		const struct theme_colour *colour, struct rect r, int size) {
+	double u = size / 16.0, x = r.x + 3 * u;
+	double y = r.y + (r.h - 10 * u) / 2, bar = 2 * u;
+	draw_colour(cr, colour);
+	if (button == 0) {
+		cairo_rectangle(cr, x, y, bar, 10 * u);
+		triangle(cr, x + 10 * u, y, -8 * u, 10 * u);
+	} else if (button == 2) {
+		triangle(cr, x, y, 8 * u, 10 * u);
+		cairo_rectangle(cr, x + 8 * u, y, bar, 10 * u);
+	} else if (playing) {
+		cairo_rectangle(cr, x + u, y, 3 * u, 10 * u);
+		cairo_rectangle(cr, x + 6 * u, y, 3 * u, 10 * u);
+	} else {
+		triangle(cr, x + u, y, 9 * u, 10 * u);
+	}
+	cairo_fill(cr);
+}
+
+static void paint_player(const struct status_panel *p, cairo_t *cr, int i,
+		int scale) {
+	const struct theme *t = p->theme;
+	const struct status_row *row = &p->rows[i];
+	const char *const icons[STATUS_PLAYER_BUTTONS][3] = {
+		{"media-skip-backward-symbolic", "media-skip-backward"},
+		{row->playing ? "media-playback-pause-symbolic" :
+			"media-playback-start-symbolic", row->playing ?
+			"media-playback-pause" : "media-playback-start"},
+		{"media-skip-forward-symbolic", "media-skip-forward"},
+	};
+	for (int b = 0; b < STATUS_PLAYER_BUTTONS; b++) {
+		bool over = p->hover.row == i && p->hover.button == b &&
+			p->hover.part == STATUS_PART_BUTTON && works(row, b);
+		const struct theme_bar_item *look = over ?
+			&t->status_panel.button_hover : &t->status_panel.button;
+		struct theme_colour colour = look->text;
+		struct rect r = player_rect(p, i, b);
+		draw_item(cr, t, look, r.x, r.y, r.w, r.h);
+		r = inside(r, &look->padding);
+		r.x += (r.w - t->status_panel.icon_size) / 2;
+		cairo_push_group(cr);
+		if (!draw_named(p, cr, icons[b], &colour, r, scale)) {
+			draw_player_shape(cr, b, row->playing, &colour, r,
+				t->status_panel.icon_size);
+		}
+		cairo_pop_group_to_source(cr);
+		cairo_paint_with_alpha(cr, works(row, b) ? 1 : 0.35);
+	}
+	/* What is playing, where the slider's groove starts or after them. */
+	const struct theme_bar_item *look = &t->status_panel.item;
+	struct rect all = row_rect(p, i);
+	struct rect last = player_rect(p, i, STATUS_PLAYER_BUTTONS - 1);
+	int x = last.x + last.w + look->padding.left;
+	all.w -= x - all.x + look->padding.right;
+	all.x = x;
+	draw_text(cr, t->status_panel.font, row->label, &look->text, all, false);
 }
 
 static void paint_slider(const struct status_panel *p, cairo_t *cr, int i,
@@ -563,6 +685,9 @@ void status_panel_paint(const struct status_panel *p, cairo_t *cr,
 			break;
 		case STATUS_ROW_ITEM:
 			paint_item(p, cr, i, scale);
+			break;
+		case STATUS_ROW_PLAYER:
+			paint_player(p, cr, i, scale);
 			break;
 		case STATUS_ROW_INPUT:
 			paint_input(p, cr, i);

@@ -140,8 +140,53 @@ static void test_keys(void) {
 	CHECK(n == STATUS_ROWS);
 }
 
+static void test_player(void) {
+	struct status_panel p = {0};
+	status_panel_open(&p);
+	status_panel_add(&p, STATUS_ROW_SLIDER, 1, "", "")->value = 40;
+	struct status_row *r = status_panel_add(&p, STATUS_ROW_PLAYER, 5,
+		"A song with a name far too long for one line of the panel", "");
+	r->value = 6;   /* there is none before it */
+	r->playing = true;
+	status_panel_layout(&p, t);
+	draw(&p);
+	double y = middle(&p, 1), left = t->status_panel.padding.left + 3;
+	double step = p.button_w + t->status_panel.spacing;
+	CHECK(status_panel_press(&p, left, y).what == STATUS_SAME);
+	struct status_event e = status_panel_press(&p, left + step, y);
+	CHECK(e.what == STATUS_BUTTON && e.id == 5 && e.value == 1);
+	draw(&p);
+	e = status_panel_motion(&p, left + 2 * step, y);
+	CHECK(e.what == STATUS_DRAW && p.hover.button == 2);
+	draw(&p);
+	CHECK(status_panel_press(&p, p.width / 2.0 + 20, y).what == STATUS_SAME);
+	/* The keys: down to play, across, and not to one that doesn't work. */
+	status_panel_leave(&p);
+	status_panel_key(&p, STATUS_KEY_DOWN);
+	status_panel_key(&p, STATUS_KEY_DOWN);
+	CHECK(p.hover.row == 1 && p.hover.button == 1);
+	CHECK(status_panel_key(&p, STATUS_KEY_LEFT).what == STATUS_SAME);
+	CHECK(status_panel_key(&p, STATUS_KEY_RIGHT).what == STATUS_DRAW);
+	e = status_panel_key(&p, STATUS_KEY_ENTER);
+	CHECK(e.what == STATUS_BUTTON && e.id == 5 && e.value == 2);
+	e = status_panel_type(&p, " ");
+	CHECK(e.what == STATUS_BUTTON && e.id == 5 && e.value == 1);
+	CHECK(status_panel_type(&p, "m").id == 1);
+	/* Off the player, left and right are the slider's again. */
+	status_panel_key(&p, STATUS_KEY_UP);
+	CHECK(status_panel_key(&p, STATUS_KEY_RIGHT).what == STATUS_SLID);
+	/* The player went, and a line took its place under the pointer. */
+	status_panel_motion(&p, left + step, y);
+	status_panel_clear(&p);
+	status_panel_add(&p, STATUS_ROW_SLIDER, 1, "", "");
+	status_panel_add(&p, STATUS_ROW_ITEM, 7, "One", "");
+	status_panel_layout(&p, t);
+	CHECK(status_panel_key(&p, STATUS_KEY_ENTER).what == STATUS_SAME);
+}
+
 int main(void) {
 	t = theme_builtin();
+	test_player();
 	test_pointer();
 	test_keys();
 	theme_destroy(t);

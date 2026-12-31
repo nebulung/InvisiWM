@@ -10,7 +10,7 @@ if [ -z "$PART" ]; then
 	for p in $pids; do wait $p || bad=1; done
 	exit $bad
 fi
-T=$(mktemp -d); trap 'kill $NM $DBUS 2>/dev/null; rm -r "$T"' EXIT
+T=$(mktemp -d); trap 'kill $NM $DBUS $PLAYER 2>/dev/null; rm -r "$T"' EXIT
 export XDG_CONFIG_HOME=$T/config FAKE_PACTL=$T/sound VISIWM_POWER_SUPPLY=$T/power
 mkdir -p "$XDG_CONFIG_HOME/visiwm" "$FAKE_PACTL" "$T/bin" "$T/power/BAT0"
 ln -s "$HERE/fake-pactl" "$T/bin/pactl"; export PATH=$T/bin:$PATH
@@ -60,6 +60,15 @@ ptr key Right; until_ok "louder unmutes" 'cat $FAKE_PACTL/mute' no
 ptr key Escape; until_ok "Esc closes it" open 0
 ptr to $vx,$mid click 3; until_ok "the volume's menu" 'rows | tr "\n" ,' "Mute,Volume...,Play through,Fake Speakers,Fake Headphones,,Sound settings...,Configure systembar...,"
 pick Mute; until_ok "whose first line mutes" 'cat $FAKE_PACTL/mute' yes
+# A player: its row is under the slider's.
+sleep 100 | python3 -u "$HERE/mpris-player.py" radio >"$T/player" & PLAYER=$!
+until_ok "a player starts" 'head -1 $T/player' ready
+ptr to $vx,$mid click 1; until_ok "the panel opens again" open 1; sleep .6
+read -r pw ph px py <<<"$(box visiwm-status | tr 'x+' '  ')"; shot player
+ptr key space; until_ok "the space bar pauses" 'tail -1 $T/player' PlayPause; sleep .3; shot paused
+ptr key Down key Down key Right key Return; until_ok "the keys reach the next song" 'tail -1 $T/player' Next; sleep .3; shot next
+ptr to $((px+26)),$((py+88)) click 1; until_ok "a click goes back" 'tail -1 $T/player' Previous
+kill $PLAYER
 elif [ $PART = network ]; then
 ptr to $nx,$mid click 1; until_ok "a click opens the network panel" open 1; sleep .6; shot network
 until_ok "it looks for networks" 'grep -c scan $T/nm' 1

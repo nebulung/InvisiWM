@@ -274,6 +274,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
 | `bar/visiwm-bar.c`, `bar/start_menu.c`, `bar/bar_panel.c`, `bar/app_ids.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu and settings, icons, and the installed apps |
 | `bar/tray.c`, `bar/status.c`, `bar/status_panel.c`, `bar/status_view.c`, `bar/network.c`, `bar/calendar.c` | The tray, the status icons and their panels, the calendar |
+| `bar/media.c` | What is playing, over MPRIS, for the volume panel and its menu |
 | `bar/notify.c`, `bar/notify_view.c` | Notifications: the service, and how they are drawn |
 | `session/` | Login entry, `start-visiwm`, portals config |
 | `fuzz/` | Fuzz targets, the plain driver, corpora |

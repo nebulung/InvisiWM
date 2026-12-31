@@ -109,6 +109,8 @@ class WM:
         # user's: or none at all.
         self.bus = None
         env.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        # Long enough to be answered on a slow machine.
+        env["VISIWM_TRIAL_SECONDS"] = "7"
         if shutil.which("dbus-daemon"):
             # No services started on demand: gvfs and the like stay out.
             address = "unix:path=%s/bus" % self.dir
@@ -1026,7 +1028,7 @@ def monitor_trial(wm):
     wait_for("the second", lambda:
         monitors(wm)["HEADLESS-1"][1] == "800x600")
     wait_for("the question again", lambda: dialog_rows(wm))
-    end = time.monotonic() + 25
+    end = time.monotonic() + 15
     while monitors(wm)["HEADLESS-1"][1] != "1280x720":
         check(time.monotonic() < end, "it never went back")
         time.sleep(0.5)
@@ -2696,6 +2698,79 @@ def status_panels(wm):
     text = menu("network")
     check("ShowNetwork" in text and "Wi-Fi" not in text,
         "the network's, with no NetworkManager: " + text)
+
+
+@test()
+def media(wm):
+    """The song playing, in the volume panel and its menu, and the menu's
+    lines. status.sh presses the panel's buttons."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        import gi  # noqa: F401
+    except ImportError:
+        gi = None
+    if not wm.bus or not gi:
+        print("      media skipped: needs dbus-daemon and python3-gi")
+        return
+    os.makedirs(wm.dir + "/sound")
+    os.makedirs(wm.dir + "/bin")
+    os.symlink(here + "/fake-pactl", wm.dir + "/bin/pactl")
+    wm.env.update(FAKE_PACTL=wm.dir + "/sound",
+        PATH=wm.dir + "/bin:" + wm.env.get("PATH", "/usr/bin:/bin"),
+        DBUS_SYSTEM_BUS_ADDRESS="unix:path=" + wm.dir + "/no-such-bus")
+
+    def bar(*args):
+        return subprocess.run([wm.build + "/visiwm-bar", *args], env=wm.env,
+            capture_output=True, text=True, timeout=TIMEOUT)
+
+    def menu():
+        return bar("--status-menu", "volume").stdout
+
+    def player(name, *more):
+        p = Program(wm, name, [sys.executable, "-u",
+            here + "/mpris-player.py", name, *more], subprocess.PIPE)
+        wm.clients.append(p)
+        wait_for(name, lambda: "ready" in p.lines())
+        return p
+
+    def height():
+        for l in layers(wm):
+            if l[0] == "visiwm-status" and l[3] == "mapped":
+                return int(re.match(r"\d+x(\d+)", l[2]).group(1))
+        return 0
+    check("--status-do media" not in menu(), "nothing plays: " + menu())
+    start_bar(wm)
+    wait_for("the bar to map", lambda: bar_layer(wm))
+    wm.action("ShowVolume")
+    # Both outputs listed: as tall as it gets with nothing playing.
+    last = []
+
+    def settled():
+        last.append(height())
+        time.sleep(0.2)
+        return len(last) > 5 and last[-1] and len(set(last[-5:])) == 1
+    wait_for("the volume panel", settled)
+    plain = last[-1]
+    radio = player("radio", "paused")
+    wait_for("a line more, for the player", lambda: height() > plain)
+    text = menu()
+    check('"First _Song"' in text and "_Play" in text and "_Next" in text and
+        "P_revious" not in text, "the menu, paused: " + text)
+    check(bar("--status-do", "media", "next").returncode == 0, "next")
+    wait_for("the player to be told", lambda: "Next" in radio.lines())
+    check("Second Song" in menu() and "P_revious" in menu(),
+        "the next song: " + menu())
+    # One that plays comes before one that is paused.
+    disc = player("disc")
+    text = menu()
+    check("First _Song" in text and "_Pause" in text, "playing: " + text)
+    check(bar("--status-do", "media", "play").returncode == 0, "pause")
+    wait_for("the right one to be told", lambda: "PlayPause" in disc.lines())
+    check("PlayPause" not in radio.lines(), "and not the other")
+    check(bar("--status-do", "media", "stop").returncode == 2, "no such thing")
+    for p in (radio, disc):
+        p.proc.stdin.close()
+    wait_for("the line to go", lambda: height() == plain)
 
 
 @test()

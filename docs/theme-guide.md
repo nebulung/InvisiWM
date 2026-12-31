@@ -706,7 +706,7 @@ the slider with no knob. Every block takes the usual look keys.
 | `StatusPanel.Separator`, a gap | `Height` (0: none), `Padding` | `Menu.Separator` |
 | `StatusPanel.Item` | `Padding`, `Text` | `Menu.Item` |
 | `StatusPanel.Item.Current`, the output or network in use | `Text` | `Menu.Selected` |
-| `StatusPanel.Button`, the speaker that mutes | `Padding`, `Text` | no box |
+| `StatusPanel.Button`, the speaker that mutes, and a player's back, play and next | `Padding`, `Text` | no box |
 | `StatusPanel.Track`, the slider's groove | `Height` (6) | `Menu.Item`'s text colour, faint |
 | `StatusPanel.Fill`, as much of it as is on | | `Menu.Selected`'s `Background`; the text colour if that is a `Picture` or hardly shows |
 | `StatusPanel.Fill.Muted` | | the text colour, faint |
@@ -719,7 +719,10 @@ A `Fill` is drawn along the whole groove and shown up to the knob, so a
 folder of pictures as `Bar.Status`'s is, and is that one if left out; besides
 those names the panels look for `audio-speakers-symbolic`,
 `audio-headphones-symbolic`, `video-display-symbolic`,
-`network-wireless-symbolic` and `preferences-system-symbolic`.
+`network-wireless-symbolic` and `preferences-system-symbolic`, and for a
+player's buttons `media-skip-backward-symbolic`,
+`media-playback-start-symbolic`, `media-playback-pause-symbolic` and
+`media-skip-forward-symbolic`. The song beside them is in `Item`'s text.
 
 `visiwm-bar --preview-volume volume.png THEME` draws one into a PNG, and so
 do `--preview-network` and `--preview-battery`. The menus that a right click on

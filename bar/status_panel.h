@@ -13,6 +13,7 @@
 #define STATUS_ROWS 48
 #define STATUS_ROW_ICONS 4
 #define STATUS_INPUT 128
+#define STATUS_PLAYER_BUTTONS 3
 
 enum status_row_kind {
 	STATUS_ROW_TITLE,
@@ -21,6 +22,7 @@ enum status_row_kind {
 	STATUS_ROW_SLIDER,    /* a button, the slider, and its percent */
 	STATUS_ROW_GAUGE,     /* a slider only to look at */
 	STATUS_ROW_ITEM,      /* a line to choose */
+	STATUS_ROW_PLAYER,    /* back, play or pause, and on; then the label */
 	STATUS_ROW_INPUT,     /* a password; label: the hint */
 	STATUS_ROW_GAP,
 };
@@ -32,7 +34,9 @@ struct status_row {
 	char icon[STATUS_ROW_ICONS][64];  /* names, best first; "" for none */
 	bool current;            /* the one in use */
 	bool muted;
-	int value;               /* percent */
+	int value;               /* percent; a player's: a bit for each button
+	                          * that works, from the left */
+	bool playing;            /* a player's: the middle button pauses */
 	int y, h;                /* from status_panel_layout */
 };
 
@@ -44,13 +48,15 @@ enum status_part {
 struct status_hit {
 	enum status_part part;
 	int row;
+	int button;              /* a player's, from the left */
 };
 
 enum status_what {
 	STATUS_SAME,
 	STATUS_DRAW,             /* it looks different, and no more */
 	STATUS_CHOSEN,           /* the row called id */
-	STATUS_BUTTON,           /* the button beside a slider */
+	STATUS_BUTTON,           /* the button beside a slider; or a player's
+	                          * button number value */
 	STATUS_SLID,             /* a slider, to value */
 	STATUS_TYPED,            /* Enter in the input: text is in p->input */
 	STATUS_CANCELLED,        /* Esc in it */
@@ -110,7 +116,8 @@ enum status_key {
 /* Esc with no input to leave is STATUS_SAME: close the panel. */
 struct status_event status_panel_key(struct status_panel *p,
 	enum status_key key);
-/* Text typed: into the input, if there is one; else m is the button. */
+/* Text typed: into the input, if there is one; else m is the slider's
+ * button, and a space the player's middle one. */
 struct status_event status_panel_type(struct status_panel *p,
 	const char *text);
 

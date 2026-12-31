@@ -450,7 +450,9 @@ void monitor_trial_start(struct visiwm_server *server, const char *section,
 	t->section = strdup(section);
 	t->key = strdup(key);
 	t->old = back;
-	t->left = TRIAL_SECONDS;
+	/* The tests can't wait that long. */
+	const char *seconds = getenv("VISIWM_TRIAL_SECONDS");
+	t->left = seconds && atoi(seconds) > 0 ? atoi(seconds) : TRIAL_SECONDS;
 	t->timer = wl_event_loop_add_timer(
 		wl_display_get_event_loop(server->wl_display), trial_tick, server);
 	wl_event_source_timer_update(t->timer, 1000);

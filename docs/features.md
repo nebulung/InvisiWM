@@ -150,7 +150,9 @@ Milestone Y (the systembar):
 - A click on one of them opens its panel (`ShowVolume`, `ShowNetwork` and
   `ShowBattery` on a key do too): a volume slider with mute and the outputs to
   choose from; the Wi-Fi networks, cable and VPNs to join or leave, with a
-  password asked for where one is needed; the charge and the time left. A right
+  password asked for where one is needed; the charge and the time left. Under
+  the volume is what is playing, in any player that speaks MPRIS, with buttons
+  to pause and skip; the space bar pauses too. A right
   click opens a menu with the same at hand. The look is the theme's
   `StatusPanel` and `Menu` blocks.
 - Apps' notifications pop up in a corner, in the theme's look (its

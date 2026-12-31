@@ -436,7 +436,8 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    goes back after 15 seconds unless kept. Windows go along when their
    monitor moves.
 8. Media controls in the tray: song title, play/pause and skip, beside the
-   volume slider.
+   volume slider. Done Dec 31: under the slider in the volume panel, and in
+   its right-click menu, for any player that speaks MPRIS (`bar/media.c`).
 9. Changing the theme changes the desktop with it: the theme's wallpaper, or
    its colour if it has no picture. Today a wallpaper picked by the user
    wins over every theme. Instead, a pick made after the change holds until
