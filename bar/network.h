@@ -2,8 +2,8 @@
 /* The networks there are, and joining and leaving them, by NetworkManager
  * on the system bus. Only for the systembar's network panel and menu, so it
  * asks nothing until they open: the icon on the bar is status.c's. */
-#ifndef INVISIWM_NETWORK_H
-#define INVISIWM_NETWORK_H
+#ifndef VISIWM_NETWORK_H
+#define VISIWM_NETWORK_H
 
 #include <gio/gio.h>
 #include <stdbool.h>

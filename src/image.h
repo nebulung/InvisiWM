@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Pictures for wallpapers: PNG always, JPEG when InvisiWM was built with
+/* Pictures for wallpapers: PNG always, JPEG when VisiWM was built with
  * libjpeg. */
-#ifndef INVISIWM_IMAGE_H
-#define INVISIWM_IMAGE_H
+#ifndef VISIWM_IMAGE_H
+#define VISIWM_IMAGE_H
 
 #include <stdbool.h>
 #include <stddef.h>

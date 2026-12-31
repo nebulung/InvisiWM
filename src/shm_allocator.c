@@ -58,7 +58,7 @@ static const struct wlr_buffer_impl shm_buffer_impl = {
 	.end_data_ptr_access = shm_buffer_end_access,
 };
 
-/* The formats InvisiWM and wlroots' outputs ask for: four bytes a pixel. */
+/* The formats VisiWM and wlroots' outputs ask for: four bytes a pixel. */
 static bool four_bytes(uint32_t format) {
 	switch (format) {
 	case DRM_FORMAT_ARGB8888:
@@ -87,7 +87,7 @@ static struct wlr_buffer *shm_create_buffer(struct wlr_allocator *allocator,
 		return NULL;
 	}
 	size_t size = (size_t)width * 4 * (size_t)height;
-	int fd = memfd_create("invisiwm-buffer", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+	int fd = memfd_create("visiwm-buffer", MFD_CLOEXEC | MFD_ALLOW_SEALING);
 	if (fd < 0 || ftruncate(fd, (off_t)size) < 0) {
 		wlr_log_errno(WLR_ERROR, "No shared memory for a buffer");
 		if (fd >= 0) {

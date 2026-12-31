@@ -2,8 +2,8 @@
 /* The systembar's own settings: a panel listing what is on the bar, to be
  * dragged into order, taken off or put on, and where the bar is. No Wayland here, as in
  * start_menu.h. All lengths are in logical pixels. */
-#ifndef INVISIWM_BAR_PANEL_H
-#define INVISIWM_BAR_PANEL_H
+#ifndef VISIWM_BAR_PANEL_H
+#define VISIWM_BAR_PANEL_H
 
 #include <cairo.h>
 #include <stdbool.h>

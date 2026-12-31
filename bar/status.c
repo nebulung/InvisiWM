@@ -794,7 +794,7 @@ static void got_system(GObject *source, GAsyncResult *res, gpointer data) {
 /* ---- Battery ------------------------------------------------------------ */
 
 static void battery_read(void) {
-	const char *dir = getenv("INVISIWM_POWER_SUPPLY");   /* for tests */
+	const char *dir = getenv("VISIWM_POWER_SUPPLY");   /* for tests */
 	dir = dir && dir[0] ? dir : "/sys/class/power_supply";
 	DIR *d = opendir(dir);
 	int n = 0;

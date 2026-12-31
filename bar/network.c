@@ -676,7 +676,7 @@ static GVariant *call_now(const char *path, const char *iface,
 	GVariant *r = g_dbus_connection_call_sync(bus, NM, path, iface, method,
 		args, NULL, G_DBUS_CALL_FLAGS_NONE, 3000, NULL, &error);
 	if (error) {
-		fprintf(stderr, "invisiwm-bar: %s: %s\n", method, error->message);
+		fprintf(stderr, "visiwm-bar: %s: %s\n", method, error->message);
 		g_error_free(error);
 	}
 	g_object_unref(bus);

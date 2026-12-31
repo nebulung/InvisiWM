@@ -18,9 +18,9 @@ void choices_path(char *out, size_t len) {
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (xdg && xdg[0]) {
-		snprintf(out, len, "%s/invisiwm/choices.conf", xdg);
+		snprintf(out, len, "%s/visiwm/choices.conf", xdg);
 	} else {
-		snprintf(out, len, "%s/.config/invisiwm/choices.conf",
+		snprintf(out, len, "%s/.config/visiwm/choices.conf",
 			home ? home : "");
 	}
 }
@@ -114,9 +114,9 @@ bool choices_set(const char *path, const char *section, const char *key,
 		conf_finish(&conf);
 		return false;
 	}
-	fputs("# Choices made in InvisiWM's menus. InvisiWM writes this file\n"
-		"# and reads it after invisiwm.conf, so these win. Delete a line,\n"
-		"# or the file, to go back to invisiwm.conf.\n", f);
+	fputs("# Choices made in VisiWM's menus. VisiWM writes this file\n"
+		"# and reads it after visiwm.conf, so these win. Delete a line,\n"
+		"# or the file, to go back to visiwm.conf.\n", f);
 	for (size_t i = 0; i < conf.len; i++) {
 		const struct conf_entry *e = &conf.entries[i];
 		if (strcasecmp(e->section, section) == 0 &&

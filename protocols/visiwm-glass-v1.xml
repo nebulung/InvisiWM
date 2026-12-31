@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<protocol name="invisiwm_glass_v1">
+<protocol name="visiwm_glass_v1">
   <copyright>
     SPDX-License-Identifier: GPL-2.0-or-later
   </copyright>
 
-  <description summary="blur behind InvisiWM's own panels">
-    How the systembar tells InvisiWM where its pictures are glass, so what
-    is behind them can be blurred. Private to InvisiWM's own programs: the
+  <description summary="blur behind VisiWM's own panels">
+    How the systembar tells VisiWM where its pictures are glass, so what
+    is behind them can be blurred. Private to VisiWM's own programs: the
     standard ext-background-effect protocol would promise every app a blur,
-    and InvisiWM blurs only behind what it draws itself.
+    and VisiWM blurs only behind what it draws itself.
   </description>
 
-  <interface name="invisiwm_glass_manager_v1" version="1">
+  <interface name="visiwm_glass_manager_v1" version="1">
     <request name="destroy" type="destructor">
       <description summary="done with it; glass already set stays"/>
     </request>

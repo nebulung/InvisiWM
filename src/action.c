@@ -118,7 +118,7 @@ static const struct {
 	{"SetOption", ACTION_SETOPTION, ARG_OPTION, IN_ALL},
 };
 
-/* Other spellings: PekWM's, and the names InvisiWM used before. */
+/* Other spellings: PekWM's, and the names VisiWM used before. */
 static const struct {
 	const char *alias, *name;
 } aliases[] = {
@@ -152,7 +152,7 @@ static const char *where_name(enum action_where where) {
 	case ACTION_IN_KEY:   return "a key binding";
 	case ACTION_IN_MOUSE: return "a mouse binding";
 	case ACTION_IN_MENU:  return "a menu";
-	case ACTION_IN_CTL:   return "invisiwm-ctl";
+	case ACTION_IN_CTL:   return "visiwm-ctl";
 	}
 	return "here";
 }
@@ -411,7 +411,7 @@ static char *wallpaper_arg(const char *s, const char *end) {
  * those options.h knows. */
 static char *option_arg(const char *s, const char *end) {
 	char *name = take_word(&s, end, 64);
-	const struct invisi_option *o = name ? option_find(name) : NULL;
+	const struct visi_option *o = name ? option_find(name) : NULL;
 	if (!o) {
 		free(name);
 		return NULL;

@@ -193,7 +193,7 @@ Match (all given must match; glob `*` `?`): name (WM_CLASS instance), class, gro
 
 ## Dock (dock.c) 
 - Swallows WindowMaker/BlackBox dockapps (WM_HINTS withdrawn + icon window) into one themed container (dock.c:138-200). **[X]** XEmbed-style reparenting; no Wayland equivalent (could only host XWayland dockapps; layer-shell panels replace it).
-- Ideas worth keeping for any compositor-drawn bar: position/floating, orientation, autohide with show/hide delays, noStrut, stacking layer, drag-to-reorder with a chosen button (dock.c:234-560, 566-672). **[A]** only if InvisiWM grows a slit/dock.
+- Ideas worth keeping for any compositor-drawn bar: position/floating, orientation, autohide with show/hide delays, noStrut, stacking layer, drag-to-reorder with a chosen button (dock.c:234-560, 566-672). **[A]** only if VisiWM grows a slit/dock.
 
 ## Window cycling (actions/cyclewindows.c, focus_cycle*.c)
 - Options: dialog=list|icons|none, linear (map order vs MRU), bar (outline around target), raise (temporary), panels, desktop, hilite (urgent only), allDesktops, interactive, finalactions (default Focus, Raise, Unshade) (cyclewindows.c:64-124). **[T]** all.
@@ -226,7 +226,7 @@ Match (all given must match; glob `*` `?`): name (WM_CLASS instance), class, gro
 - Prompts before logout/exit (exit.c). **[T]**
 
 ## obxprop (tools/obxprop/obxprop.c, 354 lines, no header)
-- xprop clone: `--id`, `--root`, click-to-pick, prints UTF-8 properties; used to find `_OB_APP_*` for rules. **[X]** the tool; **[T]** the idea: `invisiwm-ctl windows`/pick-a-window.
+- xprop clone: `--id`, `--root`, click-to-pick, prints UTF-8 properties; used to find `_OB_APP_*` for rules. **[X]** the tool; **[T]** the idea: `visiwm-ctl windows`/pick-a-window.
 - tools/gdm-control, gnome-panel-control: DE helpers. **[X]**
 
 ## Worth stealing first

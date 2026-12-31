@@ -3,8 +3,8 @@
  * column of rows. It knows nothing of sound or networks: status_view.c says
  * what the rows are and does what they say. No Wayland here, as in
  * start_menu.h. All lengths are in logical pixels. */
-#ifndef INVISIWM_STATUS_PANEL_H
-#define INVISIWM_STATUS_PANEL_H
+#ifndef VISIWM_STATUS_PANEL_H
+#define VISIWM_STATUS_PANEL_H
 
 #include <cairo.h>
 #include <stdbool.h>

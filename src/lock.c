@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * InvisiWM. Locking the session (ext-session-lock: swaylock and others),
+ * VisiWM. Locking the session (ext-session-lock: swaylock and others),
  * and idle: telling idle daemons about activity, and idle inhibitors.
  *
  * Locking is security-sensitive (docs/feature-plan.md §19), so it fails
@@ -23,14 +23,14 @@
 
 struct lock_surface {
 	struct wl_list link;
-	struct invisiwm_lock *lock;
+	struct visiwm_lock *lock;
 	struct wlr_session_lock_surface_v1 *wlr;
 	struct wlr_scene_tree *tree;
 	struct wl_listener map, destroy;
 };
 
-struct invisiwm_lock {
-	struct invisiwm_server *server;
+struct visiwm_lock {
+	struct visiwm_server *server;
 	struct wlr_session_lock_v1 *wlr;   /* NULL once the locker died */
 	bool confirmed;                    /* "locked" was sent */
 	struct wl_list surfaces;           /* struct lock_surface */
@@ -38,7 +38,7 @@ struct invisiwm_lock {
 	struct wl_listener new_surface, unlock, destroy;
 };
 
-bool session_locked(struct invisiwm_server *server) {
+bool session_locked(struct visiwm_server *server) {
 	return server->lock != NULL;
 }
 
@@ -46,8 +46,8 @@ bool session_locked(struct invisiwm_server *server) {
 
 /* An opaque cover over each monitor in the layout, and each lock surface
  * sized to its monitor. */
-static void arrange(struct invisiwm_lock *lock) {
-	struct invisiwm_server *server = lock->server;
+static void arrange(struct visiwm_lock *lock) {
+	struct visiwm_server *server = lock->server;
 	struct wlr_scene_node *n, *tmp;
 	wl_list_for_each_safe(n, tmp, &lock->covers->children, link) {
 		wlr_scene_node_destroy(n);
@@ -55,7 +55,7 @@ static void arrange(struct invisiwm_lock *lock) {
 	const struct theme_colour *c = lock->wlr ?
 		&server->theme->lock.colour : &server->theme->lock.abandoned;
 	const float rgba[4] = { c->r, c->g, c->b, 1 };
-	struct invisiwm_output *o;
+	struct visiwm_output *o;
 	wl_list_for_each(o, &server->outputs, link) {
 		struct wlr_box b = output_box(server, o->wlr_output);
 		if (b.width <= 0 || b.height <= 0) {
@@ -78,13 +78,13 @@ static void arrange(struct invisiwm_lock *lock) {
 	}
 }
 
-void lock_arrange(struct invisiwm_server *server) {
+void lock_arrange(struct visiwm_server *server) {
 	if (server->lock) {
 		arrange(server->lock);
 	}
 }
 
-static void keyboard_to(struct invisiwm_server *server,
+static void keyboard_to(struct visiwm_server *server,
 		struct wlr_surface *surface) {
 	struct wlr_keyboard *kb = wlr_seat_get_keyboard(server->seat);
 	if (!surface) {
@@ -99,8 +99,8 @@ static void keyboard_to(struct invisiwm_server *server,
 
 /* The keyboard goes to a shown lock surface: the one on the monitor with
  * the pointer if it has one. */
-static void focus_some_surface(struct invisiwm_lock *lock) {
-	struct invisiwm_server *server = lock->server;
+static void focus_some_surface(struct visiwm_lock *lock) {
+	struct visiwm_server *server = lock->server;
 	struct wlr_output *here = wlr_output_layout_output_at(
 		server->output_layout, server->cursor->x, server->cursor->y);
 	struct wlr_surface *pick = NULL;
@@ -116,7 +116,7 @@ static void focus_some_surface(struct invisiwm_lock *lock) {
 	keyboard_to(server, pick);
 }
 
-static bool is_lock_surface(struct invisiwm_lock *lock,
+static bool is_lock_surface(struct visiwm_lock *lock,
 		struct wlr_surface *surface) {
 	struct lock_surface *ls;
 	wl_list_for_each(ls, &lock->surfaces, link) {
@@ -129,7 +129,7 @@ static bool is_lock_surface(struct invisiwm_lock *lock,
 
 static void surface_map(struct wl_listener *listener, void *data) {
 	struct lock_surface *ls = wl_container_of(listener, ls, map);
-	struct invisiwm_server *server = ls->lock->server;
+	struct visiwm_server *server = ls->lock->server;
 	struct wlr_surface *f = server->seat->keyboard_state.focused_surface;
 	if (!f || !is_lock_surface(ls->lock, f)) {
 		focus_some_surface(ls->lock);
@@ -139,8 +139,8 @@ static void surface_map(struct wl_listener *listener, void *data) {
 
 static void surface_destroy(struct wl_listener *listener, void *data) {
 	struct lock_surface *ls = wl_container_of(listener, ls, destroy);
-	struct invisiwm_lock *lock = ls->lock;
-	struct invisiwm_server *server = lock->server;
+	struct visiwm_lock *lock = ls->lock;
+	struct visiwm_server *server = lock->server;
 	bool had_keyboard =
 		server->seat->keyboard_state.focused_surface == ls->wlr->surface;
 	wl_list_remove(&ls->map.link);
@@ -154,7 +154,7 @@ static void surface_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void new_surface(struct wl_listener *listener, void *data) {
-	struct invisiwm_lock *lock = wl_container_of(listener, lock, new_surface);
+	struct visiwm_lock *lock = wl_container_of(listener, lock, new_surface);
 	struct wlr_session_lock_surface_v1 *wlr = data;
 	struct lock_surface *ls = calloc(1, sizeof(*ls));
 	if (!ls) {
@@ -181,7 +181,7 @@ static void new_surface(struct wl_listener *listener, void *data) {
 /* ---- Locking and unlocking ------------------------------------------------ */
 
 /* Everything but the lock goes out of sight, or comes back. */
-static void show_desktop_trees(struct invisiwm_server *server, bool on) {
+static void show_desktop_trees(struct visiwm_server *server, bool on) {
 	struct wlr_scene_tree *trees[] = {
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND],
 		server->shell_layers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM],
@@ -201,11 +201,11 @@ static void show_desktop_trees(struct invisiwm_server *server, bool on) {
 
 /* Each lit monitor in the layout has drawn a covered frame: tell the
  * locker the session is locked. */
-static void check_confirmed(struct invisiwm_lock *lock) {
+static void check_confirmed(struct visiwm_lock *lock) {
 	if (lock->confirmed || !lock->wlr) {
 		return;
 	}
-	struct invisiwm_output *o;
+	struct visiwm_output *o;
 	wl_list_for_each(o, &lock->server->outputs, link) {
 		if (o->wlr_output->enabled && !o->lock_shown &&
 				wlr_output_layout_get(lock->server->output_layout,
@@ -218,15 +218,15 @@ static void check_confirmed(struct invisiwm_lock *lock) {
 	wlr_log(WLR_INFO, "Session locked");
 }
 
-void lock_output_drawn(struct invisiwm_output *output) {
-	struct invisiwm_lock *lock = output->server->lock;
+void lock_output_drawn(struct visiwm_output *output) {
+	struct visiwm_lock *lock = output->server->lock;
 	if (lock && !lock->confirmed) {
 		output->lock_shown = true;
 		check_confirmed(lock);
 	}
 }
 
-void lock_output_gone(struct invisiwm_server *server) {
+void lock_output_gone(struct visiwm_server *server) {
 	if (server->lock) {
 		check_confirmed(server->lock);
 	}
@@ -235,7 +235,7 @@ void lock_output_gone(struct invisiwm_server *server) {
 static void lock_unlock(struct wl_listener *listener, void *data);
 static void lock_destroy(struct wl_listener *listener, void *data);
 
-static void attach(struct invisiwm_lock *lock,
+static void attach(struct visiwm_lock *lock,
 		struct wlr_session_lock_v1 *wlr) {
 	lock->wlr = wlr;
 	lock->new_surface.notify = new_surface;
@@ -246,7 +246,7 @@ static void attach(struct invisiwm_lock *lock,
 	wl_signal_add(&wlr->events.destroy, &lock->destroy);
 }
 
-static void detach(struct invisiwm_lock *lock) {
+static void detach(struct visiwm_lock *lock) {
 	wl_list_remove(&lock->new_surface.link);
 	wl_list_remove(&lock->unlock.link);
 	wl_list_remove(&lock->destroy.link);
@@ -255,8 +255,8 @@ static void detach(struct invisiwm_lock *lock) {
 
 /* The locker unlocked: everything comes back. */
 static void lock_unlock(struct wl_listener *listener, void *data) {
-	struct invisiwm_lock *lock = wl_container_of(listener, lock, unlock);
-	struct invisiwm_server *server = lock->server;
+	struct visiwm_lock *lock = wl_container_of(listener, lock, unlock);
+	struct visiwm_server *server = lock->server;
 	detach(lock);
 	/* Its surfaces go when it is destroyed, right after this. */
 	struct lock_surface *ls, *tmp;
@@ -281,7 +281,7 @@ static void lock_unlock(struct wl_listener *listener, void *data) {
 
 /* The locker went away without unlocking: stay locked. */
 static void lock_destroy(struct wl_listener *listener, void *data) {
-	struct invisiwm_lock *lock = wl_container_of(listener, lock, destroy);
+	struct visiwm_lock *lock = wl_container_of(listener, lock, destroy);
 	detach(lock);
 	wlr_log(WLR_ERROR, "The locker died without unlocking; the session "
 		"stays locked until another locker unlocks it");
@@ -291,10 +291,10 @@ static void lock_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void new_lock(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, new_lock);
 	struct wlr_session_lock_v1 *wlr = data;
-	struct invisiwm_lock *lock = server->lock;
+	struct visiwm_lock *lock = server->lock;
 	if (lock && lock->wlr) {
 		wlr_log(WLR_INFO, "Refused a second locker");
 		wlr_session_lock_v1_destroy(wlr);
@@ -334,7 +334,7 @@ static void new_lock(struct wl_listener *listener, void *data) {
 	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
 	show_desktop_trees(server, false);
 	arrange(lock);
-	struct invisiwm_output *o;
+	struct visiwm_output *o;
 	wl_list_for_each(o, &server->outputs, link) {
 		o->lock_shown = false;
 		wlr_output_schedule_frame(o->wlr_output);
@@ -345,7 +345,7 @@ static void new_lock(struct wl_listener *listener, void *data) {
 
 /* ---- Input while locked --------------------------------------------------- */
 
-static struct wlr_surface *surface_at(struct invisiwm_server *server,
+static struct wlr_surface *surface_at(struct visiwm_server *server,
 		double *sx, double *sy) {
 	struct wlr_scene_node *n = wlr_scene_node_at(&server->lock_tree->node,
 		server->cursor->x, server->cursor->y, sx, sy);
@@ -358,7 +358,7 @@ static struct wlr_surface *surface_at(struct invisiwm_server *server,
 		ss->surface : NULL;
 }
 
-void lock_cursor_motion(struct invisiwm_server *server, uint32_t time) {
+void lock_cursor_motion(struct visiwm_server *server, uint32_t time) {
 	double sx, sy;
 	struct wlr_surface *s = surface_at(server, &sx, &sy);
 	if (s) {
@@ -371,7 +371,7 @@ void lock_cursor_motion(struct invisiwm_server *server, uint32_t time) {
 }
 
 /* A click on a lock surface gives it the keyboard. */
-void lock_cursor_button(struct invisiwm_server *server,
+void lock_cursor_button(struct visiwm_server *server,
 		struct wlr_pointer_button_event *event) {
 	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
 		double sx, sy;
@@ -388,7 +388,7 @@ void lock_cursor_button(struct invisiwm_server *server,
  * locked: end it as soon as the request that started it is done (ending
  * it inside the request could free what the request still uses). */
 static void end_grabs(void *data) {
-	struct invisiwm_server *server = data;
+	struct visiwm_server *server = data;
 	server->lock_grab_idle = NULL;
 	if (server->lock) {
 		wlr_log(WLR_INFO, "Ended a seat grab made while locked");
@@ -398,7 +398,7 @@ static void end_grabs(void *data) {
 	}
 }
 
-static void grab_begun(struct invisiwm_server *server) {
+static void grab_begun(struct visiwm_server *server) {
 	if (server->lock && !server->lock_grab_idle) {
 		server->lock_grab_idle = wl_event_loop_add_idle(
 			wl_display_get_event_loop(server->wl_display), end_grabs, server);
@@ -406,24 +406,24 @@ static void grab_begun(struct invisiwm_server *server) {
 }
 
 static void pointer_grab(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, lock_pointer_grab);
 	grab_begun(server);
 }
 
 static void keyboard_grab(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, lock_keyboard_grab);
 	grab_begun(server);
 }
 
 static void touch_grab(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, lock_touch_grab);
 	grab_begun(server);
 }
 
-void lock_watch_seat(struct invisiwm_server *server) {
+void lock_watch_seat(struct visiwm_server *server) {
 	struct wlr_seat *seat = server->seat;
 	server->lock_pointer_grab.notify = pointer_grab;
 	wl_signal_add(&seat->events.pointer_grab_begin, &server->lock_pointer_grab);
@@ -434,8 +434,8 @@ void lock_watch_seat(struct invisiwm_server *server) {
 	wl_signal_add(&seat->events.touch_grab_begin, &server->lock_touch_grab);
 }
 
-/* For invisiwm-ctl session. */
-void lock_status(struct invisiwm_server *server, struct ctl_reply *reply) {
+/* For visiwm-ctl session. */
+void lock_status(struct visiwm_server *server, struct ctl_reply *reply) {
 	const char *state = !server->lock ? "unlocked" :
 		!server->lock->wlr ? "abandoned" :
 		server->lock->confirmed ? "locked" : "locking";
@@ -453,19 +453,19 @@ void lock_status(struct invisiwm_server *server, struct ctl_reply *reply) {
 
 struct idle_inhibitor {
 	struct wl_list link;
-	struct invisiwm_server *server;
+	struct visiwm_server *server;
 	struct wlr_idle_inhibitor_v1 *wlr;
 	struct wl_listener destroy;
 };
 
-void idle_activity(struct invisiwm_server *server) {
+void idle_activity(struct visiwm_server *server) {
 	wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
 }
 
 /* An inhibitor counts only while its window is shown: on this workspace,
  * not iconified, its frame's shown tab. Never while locked, so no app can
  * keep the screen from blanking under the lock. */
-static bool inhibitor_counts(struct invisiwm_server *server,
+static bool inhibitor_counts(struct visiwm_server *server,
 		struct idle_inhibitor *in) {
 	if (server->lock) {
 		return false;
@@ -484,7 +484,7 @@ static bool inhibitor_counts(struct invisiwm_server *server,
 	return false;
 }
 
-void idle_update(struct invisiwm_server *server) {
+void idle_update(struct visiwm_server *server) {
 	bool inhibited = false;
 	struct idle_inhibitor *in;
 	wl_list_for_each(in, &server->idle_inhibitors, link) {
@@ -501,7 +501,7 @@ void idle_update(struct invisiwm_server *server) {
 
 static void inhibitor_destroy(struct wl_listener *listener, void *data) {
 	struct idle_inhibitor *in = wl_container_of(listener, in, destroy);
-	struct invisiwm_server *server = in->server;
+	struct visiwm_server *server = in->server;
 	wl_list_remove(&in->destroy.link);
 	wl_list_remove(&in->link);
 	free(in);
@@ -509,7 +509,7 @@ static void inhibitor_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void new_inhibitor(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, new_idle_inhibitor);
 	struct wlr_idle_inhibitor_v1 *wlr = data;
 	struct idle_inhibitor *in = calloc(1, sizeof(*in));
@@ -525,7 +525,7 @@ static void new_inhibitor(struct wl_listener *listener, void *data) {
 }
 
 /* At exit, after the clients are gone. */
-void lock_finish(struct invisiwm_server *server) {
+void lock_finish(struct visiwm_server *server) {
 	wl_list_remove(&server->new_lock.link);
 	wl_list_remove(&server->new_idle_inhibitor.link);
 	wl_list_remove(&server->lock_pointer_grab.link);
@@ -543,7 +543,7 @@ void lock_finish(struct invisiwm_server *server) {
 	}
 }
 
-void lock_init(struct invisiwm_server *server) {
+void lock_init(struct visiwm_server *server) {
 	struct wl_display *d = server->wl_display;
 	server->lock_tree = wlr_scene_tree_create(&server->scene->tree);
 	wlr_scene_node_set_enabled(&server->lock_tree->node, false);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Stands in for invisiwm-decode in test_decode.c, and misbehaves as the
+/* Stands in for visiwm-decode in test_decode.c, and misbehaves as the
  * environment's DECODE_HELPER says. */
 #define _GNU_SOURCE
 #include <signal.h>

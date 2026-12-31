@@ -1,4 +1,4 @@
-/* Imperial Amber for GTK 4, to match the InvisiWM theme.
+/* Imperial Amber for GTK 4, to match the VisiWM theme.
  * It starts from GTK's own dark theme and changes the colours, the corners
  * and the titlebar. The colours are the ones in ../../../theme.conf. */
 @import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");

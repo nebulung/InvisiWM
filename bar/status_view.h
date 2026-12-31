@@ -2,8 +2,8 @@
 /* What is in the systembar's volume, network and battery panels, and in the
  * menus a right click on their icons opens: between status.h and network.h,
  * which know, and status_panel.h, which shows. */
-#ifndef INVISIWM_STATUS_VIEW_H
-#define INVISIWM_STATUS_VIEW_H
+#ifndef VISIWM_STATUS_VIEW_H
+#define VISIWM_STATUS_VIEW_H
 
 #include <stdbool.h>
 #include "status.h"
@@ -26,9 +26,9 @@ void status_view_sample(struct status_panel *p, enum status_kind kind);
 enum status_kind status_kind_of(const char *name);
 const char *status_kind_name(enum status_kind kind);
 
-/* invisiwm-bar --status-menu KIND: print its menu. */
+/* visiwm-bar --status-menu KIND: print its menu. */
 int status_menu_main(enum status_kind kind, const char *settings);
-/* invisiwm-bar --status-do WHAT ARG: what a line of it does. */
+/* visiwm-bar --status-do WHAT ARG: what a line of it does. */
 int status_do_main(const char *what, const char *arg);
 
 #endif

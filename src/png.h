@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* PNG files, read with a size check first, for themes and menu icons. The
  * compositor has them read by a helper program: see decode.h. */
-#ifndef INVISIWM_PNG_H
-#define INVISIWM_PNG_H
+#ifndef VISIWM_PNG_H
+#define VISIWM_PNG_H
 
 #include <stddef.h>
 #include <cairo.h>

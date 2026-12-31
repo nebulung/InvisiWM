@@ -25,8 +25,8 @@
  *
  * Knows nothing about wlroots, so it can be tested alone.
  */
-#ifndef INVISIWM_RULES_H
-#define INVISIWM_RULES_H
+#ifndef VISIWM_RULES_H
+#define VISIWM_RULES_H
 
 #include <stdbool.h>
 #include "conf.h"

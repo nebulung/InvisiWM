@@ -209,14 +209,14 @@ bool tray_self(char *out, size_t size) {
 
 static GDBusConnection *helper_bus(const char *bus, const char *path) {
 	if (!tray_safe_bus(bus) || !tray_safe_path(path)) {
-		fprintf(stderr, "invisiwm-bar: not a bus name and path: %s %s\n",
+		fprintf(stderr, "visiwm-bar: not a bus name and path: %s %s\n",
 			bus, path);
 		return NULL;
 	}
 	GError *error = NULL;
 	GDBusConnection *c = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &error);
 	if (!c) {
-		fprintf(stderr, "invisiwm-bar: no session bus: %s\n", error->message);
+		fprintf(stderr, "visiwm-bar: no session bus: %s\n", error->message);
 		g_error_free(error);
 	}
 	return c;
@@ -244,7 +244,7 @@ int tray_menu_main(const char *bus, const char *path, int id) {
 		G_VARIANT_TYPE("(u(ia{sv}av))"), G_DBUS_CALL_FLAGS_NONE, 3000, NULL,
 		&error);
 	if (!r) {
-		fprintf(stderr, "invisiwm-bar: %s's menu: %s\n", bus, error->message);
+		fprintf(stderr, "visiwm-bar: %s's menu: %s\n", bus, error->message);
 		g_error_free(error);
 		printf("Separator = \"No menu\"\n");
 		g_object_unref(c);
@@ -271,7 +271,7 @@ int tray_event_main(const char *bus, const char *path, int id) {
 		g_variant_new_int32(0), (guint32)time(NULL)), NULL,
 		G_DBUS_CALL_FLAGS_NONE, 3000, NULL, &error);
 	if (!r) {
-		fprintf(stderr, "invisiwm-bar: %s's menu: %s\n", bus, error->message);
+		fprintf(stderr, "visiwm-bar: %s's menu: %s\n", bus, error->message);
 		g_error_free(error);
 		g_object_unref(c);
 		return 1;
@@ -408,7 +408,7 @@ static void got_properties(GObject *source, GAsyncResult *res, gpointer data) {
 			fetch(it);
 			return;
 		}
-		fprintf(stderr, "invisiwm-bar: tray icon %s: %s\n", it->id,
+		fprintf(stderr, "visiwm-bar: tray icon %s: %s\n", it->id,
 			error->message);
 		g_error_free(error);
 		return;
@@ -501,7 +501,7 @@ static void host_add(const char *id) {
 	char *bus = slash ? g_strndup(id, slash - id) : g_strdup(id);
 	const char *path = slash ? slash : ITEM_PATH;
 	if (!g_dbus_is_name(bus) || !g_variant_is_object_path(path)) {
-		fprintf(stderr, "invisiwm-bar: not a tray icon: %s\n", id);
+		fprintf(stderr, "visiwm-bar: not a tray icon: %s\n", id);
 		g_free(bus);
 		return;
 	}
@@ -820,7 +820,7 @@ bool tray_start(const struct tray_callbacks *callbacks) {
 	GError *error = NULL;
 	t.bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &error);
 	if (!t.bus) {
-		fprintf(stderr, "invisiwm-bar: no tray, as there is no session bus: "
+		fprintf(stderr, "visiwm-bar: no tray, as there is no session bus: "
 			"%s\n", error->message);
 		g_error_free(error);
 		return false;

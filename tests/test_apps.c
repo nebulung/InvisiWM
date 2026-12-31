@@ -23,7 +23,7 @@ static int failures;
 
 static bool parse(struct app *app, const char *text, const char *locale) {
 	return app_parse(app, text, strlen(text), "a.desktop", "/x/a.desktop",
-		locale, "Test:InvisiWM");
+		locale, "Test:VisiWM");
 }
 
 static bool shown(const char *text) {
@@ -63,8 +63,8 @@ static void test_shown(void) {
 	CHECK(!shown(APP "Hidden=true\n"));
 	CHECK(shown(APP "NoDisplay=false\n"));
 	CHECK(!shown(APP "OnlyShowIn=GNOME;KDE;\n"));
-	CHECK(shown(APP "OnlyShowIn=GNOME;InvisiWM;\n"));
-	CHECK(!shown(APP "NotShowIn=InvisiWM\n"));
+	CHECK(shown(APP "OnlyShowIn=GNOME;VisiWM;\n"));
+	CHECK(!shown(APP "NotShowIn=VisiWM\n"));
 	CHECK(shown(APP "NotShowIn=Trinity;\n"));
 	/* Not UTF-8, and overlong. */
 	CHECK(!shown(HEAD "Name=\xff\nExec=a\n"));

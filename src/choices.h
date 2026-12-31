@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Choices made in the menus, such as the theme: kept in
- * ~/.config/invisiwm/choices.conf, which InvisiWM writes and reads after
- * the user's own invisiwm.conf, so a choice made in a menu wins. The
+ * ~/.config/visiwm/choices.conf, which VisiWM writes and reads after
+ * the user's own visiwm.conf, so a choice made in a menu wins. The
  * user's file is never touched. Deleting a line, or the file, goes back to
- * invisiwm.conf. */
-#ifndef INVISIWM_CHOICES_H
-#define INVISIWM_CHOICES_H
+ * visiwm.conf. */
+#ifndef VISIWM_CHOICES_H
+#define VISIWM_CHOICES_H
 
 #include <stdbool.h>
 #include <stddef.h>

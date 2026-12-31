@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * InvisiWM. Keyboards: bindings, key chains and switching terminals.
+ * VisiWM. Keyboards: bindings, key chains and switching terminals.
  *
- * Split from invisiwm.c, which was adapted from tinywl (wlroots 0.17.1).
+ * Split from visiwm.c, which was adapted from tinywl (wlroots 0.17.1).
  * See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -37,7 +37,7 @@ static void keyboard_handle_modifiers(
 		struct wl_listener *listener, void *data) {
 	/* This event is raised when a modifier key, such as shift or alt, is
 	 * pressed. We simply communicate this to the client. */
-	struct invisiwm_keyboard *keyboard =
+	struct visiwm_keyboard *keyboard =
 		wl_container_of(listener, keyboard, modifiers);
 	/*
 	 * A seat can only have one keyboard, but this is a limitation of the
@@ -59,9 +59,9 @@ static void keyboard_handle_modifiers(
  * settings.keys, or -1. Looked up by the key's unshifted symbol first, so
  * Mod+Shift+E matches although Shift turns e into E, then by the symbol the
  * key produces now. */
-static int find_key(struct invisiwm_keyboard *keyboard, uint32_t keycode,
+static int find_key(struct visiwm_keyboard *keyboard, uint32_t keycode,
 		int chain) {
-	struct invisiwm_server *server = keyboard->server;
+	struct visiwm_server *server = keyboard->server;
 	struct xkb_state *state = keyboard->wlr_keyboard->xkb_state;
 	uint32_t mods = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
 	const xkb_keysym_t *syms;
@@ -84,7 +84,7 @@ static int find_key(struct invisiwm_keyboard *keyboard, uint32_t keycode,
 	return -1;
 }
 
-bool is_modifier_key(struct invisiwm_keyboard *keyboard,
+bool is_modifier_key(struct visiwm_keyboard *keyboard,
 		uint32_t keycode) {
 	const xkb_keysym_t *syms;
 	int nsyms = xkb_state_key_get_syms(keyboard->wlr_keyboard->xkb_state,
@@ -102,7 +102,7 @@ bool is_modifier_key(struct invisiwm_keyboard *keyboard,
 }
 
 /* The keys typed so far in the chain, such as "C-x r". */
-static void chain_text(struct invisiwm_server *server, char *buf,
+static void chain_text(struct visiwm_server *server, char *buf,
 		size_t size) {
 	int path[16];
 	int n = 0;
@@ -125,12 +125,12 @@ static void chain_text(struct invisiwm_server *server, char *buf,
 
 /* The keys typed so far, at the top left of the first screen, as in
  * Openbox. */
-static void show_chain_popup(struct invisiwm_server *server) {
+static void show_chain_popup(struct visiwm_server *server) {
 	char text[256];
 	chain_text(server, text, sizeof(text));
 	struct wlr_box area = {0};
 	if (!wl_list_empty(&server->outputs)) {
-		struct invisiwm_output *output =
+		struct visiwm_output *output =
 			wl_container_of(server->outputs.prev, output, link);
 		wlr_output_layout_get_box(server->output_layout,
 			output->wlr_output, &area);
@@ -141,7 +141,7 @@ static void show_chain_popup(struct invisiwm_server *server) {
 }
 
 int chain_popup_timeout(void *data) {
-	struct invisiwm_server *server = data;
+	struct visiwm_server *server = data;
 	if (server->chain >= 0) {
 		show_chain_popup(server);
 	}
@@ -149,7 +149,7 @@ int chain_popup_timeout(void *data) {
 }
 
 /* After ChainPopupDelay in a chain, show the keys typed so far. */
-static void chain_popup_update(struct invisiwm_server *server) {
+static void chain_popup_update(struct visiwm_server *server) {
 	if (!server->chain_popup || !server->chain_popup_timer) {
 		return;
 	}
@@ -165,7 +165,7 @@ static void chain_popup_update(struct invisiwm_server *server) {
 	}
 }
 
-static void set_chain(struct invisiwm_server *server, int chain) {
+static void set_chain(struct visiwm_server *server, int chain) {
 	server->chain = chain;
 	if (server->chain_timer) {
 		wl_event_source_timer_update(server->chain_timer,
@@ -179,7 +179,7 @@ static void set_chain(struct invisiwm_server *server, int chain) {
  * is 0, past that many chroots if more, or all the way if -1. Adapted from
  * keyboard_reset_chains() in Openbox's keyboard.c,
  * Copyright (c) 2003-2007 Dana Jansens, GPL-2.0-or-later. */
-void reset_chains(struct invisiwm_server *server, int break_chroots) {
+void reset_chains(struct visiwm_server *server, int break_chroots) {
 	int p = server->chain;
 	for (; p >= 0; p = server->settings.keys[p].parent) {
 		if (server->settings.keys[p].chroot) {
@@ -201,7 +201,7 @@ int chain_timeout(void *data) {
 
 /* Whether the focused app holds every key, through
  * keyboard-shortcuts-inhibit. Focusing another window gives them back. */
-static bool shortcuts_inhibited(struct invisiwm_server *server) {
+static bool shortcuts_inhibited(struct visiwm_server *server) {
 	struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
 	struct wlr_keyboard_shortcuts_inhibitor_v1 *inhibitor;
 	wl_list_for_each(inhibitor, &server->inhibit_mgr->inhibitors, link) {
@@ -219,7 +219,7 @@ void handle_new_inhibitor(struct wl_listener *listener, void *data) {
 
 /* Ctrl+Alt+F1 to F12: switch to that virtual terminal. Without a session,
  * nested or headless, there is none to switch and the key is like any other. */
-static bool switch_vt(struct invisiwm_keyboard *keyboard, uint32_t keycode) {
+static bool switch_vt(struct visiwm_keyboard *keyboard, uint32_t keycode) {
 	struct wlr_session *session = keyboard->server->session;
 	if (!session) {
 		return false;
@@ -241,7 +241,7 @@ static bool switch_vt(struct invisiwm_keyboard *keyboard, uint32_t keycode) {
 }
 
 /* Enter the chain k, or run key k's actions. */
-static void use_key(struct invisiwm_server *server, int k) {
+static void use_key(struct visiwm_server *server, int k) {
 	const struct settings *s = &server->settings;
 	if (s->keys[k].chain) {
 		set_chain(server, k);
@@ -251,10 +251,10 @@ static void use_key(struct invisiwm_server *server, int k) {
 	run_actions(server, &s->keys[k].actions, focused_view(server), -1);
 }
 
-/* A key was pressed. Returns true if InvisiWM used it. */
-static bool handle_key_press(struct invisiwm_keyboard *keyboard,
+/* A key was pressed. Returns true if VisiWM used it. */
+static bool handle_key_press(struct visiwm_keyboard *keyboard,
 		uint32_t keycode) {
-	struct invisiwm_server *server = keyboard->server;
+	struct visiwm_server *server = keyboard->server;
 	const struct settings *s = &server->settings;
 	/* First, so that no grab, chain or app can lock you in. */
 	if (switch_vt(keyboard, keycode)) {
@@ -341,7 +341,7 @@ static bool handle_key_press(struct invisiwm_keyboard *keyboard,
 }
 
 /* A bound modifier was let go with nothing pressed while it was held. */
-static void handle_tap(struct invisiwm_server *server) {
+static void handle_tap(struct visiwm_server *server) {
 	int k = server->tap_key;
 	server->tap_keycode = 0;
 	if (server->menu) {
@@ -362,9 +362,9 @@ static void handle_tap(struct invisiwm_server *server) {
 static void keyboard_handle_key(
 		struct wl_listener *listener, void *data) {
 	/* This event is raised when a key is pressed or released. */
-	struct invisiwm_keyboard *keyboard =
+	struct visiwm_keyboard *keyboard =
 		wl_container_of(listener, keyboard, key);
-	struct invisiwm_server *server = keyboard->server;
+	struct visiwm_server *server = keyboard->server;
 	struct wlr_keyboard_key_event *event = data;
 	struct wlr_seat *seat = server->seat;
 
@@ -420,7 +420,7 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 	 * the destruction of the wlr_keyboard. It will no longer receive events
 	 * and should be destroyed.
 	 */
-	struct invisiwm_keyboard *keyboard =
+	struct visiwm_keyboard *keyboard =
 		wl_container_of(listener, keyboard, destroy);
 	if (keyboard->server->repeat_keyboard == keyboard) {
 		stop_repeat(keyboard->server);
@@ -434,7 +434,7 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 }
 
 /* Give a keyboard the layout and repeat from the settings. */
-void configure_keyboard(struct invisiwm_server *server,
+void configure_keyboard(struct visiwm_server *server,
 		struct wlr_keyboard *keyboard) {
 	const struct settings *s = &server->settings;
 	/* Left alone if it is the same, as a new keymap goes back to the first
@@ -450,11 +450,11 @@ void configure_keyboard(struct invisiwm_server *server,
 	wlr_keyboard_set_repeat_info(keyboard, s->repeat_rate, s->repeat_delay);
 }
 
-static void server_new_keyboard(struct invisiwm_server *server,
+static void server_new_keyboard(struct visiwm_server *server,
 		struct wlr_input_device *device) {
 	struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
-	struct invisiwm_keyboard *keyboard = calloc(1, sizeof(*keyboard));
+	struct visiwm_keyboard *keyboard = calloc(1, sizeof(*keyboard));
 	keyboard->server = server;
 	keyboard->wlr_keyboard = wlr_keyboard;
 
@@ -474,7 +474,7 @@ static void server_new_keyboard(struct invisiwm_server *server,
 	wl_list_insert(&server->keyboards, &keyboard->link);
 }
 
-static void server_new_pointer(struct invisiwm_server *server,
+static void server_new_pointer(struct visiwm_server *server,
 		struct wlr_input_device *device) {
 	/* We don't do anything special with pointers. All of our pointer handling
 	 * is proxied through wlr_cursor. On another compositor, you might take this
@@ -486,7 +486,7 @@ static void server_new_pointer(struct invisiwm_server *server,
 void server_new_input(struct wl_listener *listener, void *data) {
 	/* This event is raised by the backend when a new input device becomes
 	 * available. */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, new_input);
 	struct wlr_input_device *device = data;
 	switch (device->type) {

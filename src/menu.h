@@ -7,12 +7,12 @@
  * the keys after it, up to the next item, belong to it:
  *
  *   Root {
- *       Title     = "InvisiWM"
+ *       Title     = "VisiWM"
  *       Entry     = "_Terminal"   Actions = "Terminal"
  *       Entry     = "_Files"      Actions = "Execute nautilus"
  *       Separator = "Apps"
  *       Submenu   = "_Graphics"   Menu = "Graphics"
- *       Pipe      = "_Places"     Command = "invisiwm-places"
+ *       Pipe      = "_Places"     Command = "visiwm-places"
  *       Separator = ""
  *       Entry     = "E_xit"       Actions = "Exit"
  *   }
@@ -34,8 +34,8 @@
  * system's) replaces the earlier one whole. Window, Windows, Iconified,
  * Themes, Wallpapers and Settings are built in and can't be defined.
  */
-#ifndef INVISIWM_MENU_H
-#define INVISIWM_MENU_H
+#ifndef VISIWM_MENU_H
+#define VISIWM_MENU_H
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -77,7 +77,7 @@ static void shown_destroy(struct wlr_addon *addon) {
 }
 
 static const struct wlr_addon_interface shown_impl = {
-	.name = "invisiwm_shown_buffer",
+	.name = "visiwm_shown_buffer",
 	.destroy = shown_destroy,
 };
 

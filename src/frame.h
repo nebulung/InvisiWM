@@ -8,8 +8,8 @@
  * them, each drawn with the titlebar picture. An undecorated frame draws
  * nothing and has no border; a frame with tabs is always decorated.
  */
-#ifndef INVISIWM_FRAME_H
-#define INVISIWM_FRAME_H
+#ifndef VISIWM_FRAME_H
+#define VISIWM_FRAME_H
 
 #include <stdbool.h>
 #include <stdint.h>

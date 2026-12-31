@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Where each app's window was when it closed, for RememberWindows. Kept in
- * $XDG_STATE_HOME/invisiwm/windows, or under ~/.local/state: one line per
+ * $XDG_STATE_HOME/visiwm/windows, or under ~/.local/state: one line per
  * app, the last closed first, the fields split by tabs:
  *
  *   WIDTH HEIGHT X Y MONITOR APP_ID
  *
  * The file is read afresh each time, so it can be edited or deleted while
- * InvisiWM runs. No wlroots here, so it can be tested on its own. */
-#ifndef INVISIWM_REMEMBER_H
-#define INVISIWM_REMEMBER_H
+ * VisiWM runs. No wlroots here, so it can be tested on its own. */
+#ifndef VISIWM_REMEMBER_H
+#define VISIWM_REMEMBER_H
 
 #include <stdbool.h>
 #include <stddef.h>

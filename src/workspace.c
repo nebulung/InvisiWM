@@ -10,15 +10,15 @@ static uint32_t now_ms(void) {
 	return (uint32_t)(now.tv_sec * 1000 + now.tv_nsec / 1000000);
 }
 
-bool frame_here(struct invisiwm_server *server, const struct frame *f) {
+bool frame_here(struct visiwm_server *server, const struct frame *f) {
 	return f->sticky || f->workspace == server->workspace;
 }
 
-bool frame_on_screen(struct invisiwm_server *server, const struct frame *f) {
+bool frame_on_screen(struct visiwm_server *server, const struct frame *f) {
 	return !f->iconified && !server->showing_desktop && frame_here(server, f);
 }
 
-void frame_update_shown(struct invisiwm_server *server, struct frame *f) {
+void frame_update_shown(struct visiwm_server *server, struct frame *f) {
 	foreign_sync(server);
 	bool shown = frame_on_screen(server, f) && f->view && f->view->mapped;
 	if (!shown) {
@@ -27,7 +27,7 @@ void frame_update_shown(struct invisiwm_server *server, struct frame *f) {
 	wlr_scene_node_set_enabled(&f->tree->node, shown);
 }
 
-const char *workspace_name(struct invisiwm_server *server, int ws,
+const char *workspace_name(struct visiwm_server *server, int ws,
 		char *buf, size_t size) {
 	const char *name = ws >= 0 && ws < SETTINGS_MAX_WORKSPACES ?
 		server->settings.workspace_names[ws] : NULL;
@@ -39,7 +39,7 @@ const char *workspace_name(struct invisiwm_server *server, int ws,
 }
 
 /* The grid's width: rows are filled first. */
-static int grid_cols(struct invisiwm_server *server) {
+static int grid_cols(struct visiwm_server *server) {
 	int n = server->workspace_count;
 	int rows = server->settings.workspace_rows;
 	rows = rows < 1 ? 1 : rows > n ? n : rows;
@@ -47,7 +47,7 @@ static int grid_cols(struct invisiwm_server *server) {
 }
 
 /* The workspace's name over a grid of every workspace, for PopupTime ms. */
-static void workspace_popup_show(struct invisiwm_server *server) {
+static void workspace_popup_show(struct visiwm_server *server) {
 	int ms = server->settings.workspace_popup_time;
 	if (ms <= 0 || !server->workspace_popup) {
 		return;
@@ -68,14 +68,14 @@ static void workspace_popup_show(struct invisiwm_server *server) {
 }
 
 int workspace_popup_timeout(void *data) {
-	struct invisiwm_server *server = data;
+	struct visiwm_server *server = data;
 	popup_hide(server->workspace_popup);
 	return 0;
 }
 
 /* Step from ws along a row or a column of the grid. Rows are filled
  * first, so the last row may be short. */
-static int grid_step(struct invisiwm_server *server, int ws, int dx,
+static int grid_step(struct visiwm_server *server, int ws, int dx,
 		int dy) {
 	int n = server->workspace_count;
 	int cols = grid_cols(server);
@@ -104,7 +104,7 @@ static int grid_step(struct invisiwm_server *server, int ws, int dx,
 	return row * cols + col;
 }
 
-int workspace_target(struct invisiwm_server *server, int value) {
+int workspace_target(struct visiwm_server *server, int value) {
 	int n = server->workspace_count, ws = server->workspace;
 	switch (value) {
 	case ACTION_WS_NEXT:
@@ -123,7 +123,7 @@ int workspace_target(struct invisiwm_server *server, int value) {
 	return value >= 1 && value <= n ? value - 1 : -1;
 }
 
-void workspace_switch(struct invisiwm_server *server, int ws, bool refocus) {
+void workspace_switch(struct visiwm_server *server, int ws, bool refocus) {
 	foreign_sync(server); /* the bar shows the workspaces */
 	if (ws < 0 || ws >= server->workspace_count || ws == server->workspace) {
 		return;
@@ -169,7 +169,7 @@ void workspace_switch(struct invisiwm_server *server, int ws, bool refocus) {
 }
 
 void view_send_to_workspace(struct view *view, int ws, bool follow) {
-	struct invisiwm_server *server = view->server;
+	struct visiwm_server *server = view->server;
 	if (ws < 0 || ws >= server->workspace_count) {
 		return;
 	}
@@ -199,7 +199,7 @@ void view_send_to_workspace(struct view *view, int ws, bool follow) {
 }
 
 void view_set_sticky(struct view *view, bool sticky) {
-	struct invisiwm_server *server = view->server;
+	struct visiwm_server *server = view->server;
 	struct frame *f = view->frame;
 	if (f->sticky == sticky) {
 		return;
@@ -213,7 +213,7 @@ void view_set_sticky(struct view *view, bool sticky) {
 	frame_update_shown(server, f);
 }
 
-void workspaces_configure(struct invisiwm_server *server) {
+void workspaces_configure(struct visiwm_server *server) {
 	foreign_sync(server); /* the bar shows the workspaces */
 	int n = server->settings.workspaces;
 	server->workspace_count = n;
@@ -239,7 +239,7 @@ void workspaces_configure(struct invisiwm_server *server) {
 	pointer_refresh_later(server);
 }
 
-static void update_all_shown(struct invisiwm_server *server) {
+static void update_all_shown(struct visiwm_server *server) {
 	struct frame *f;
 	wl_list_for_each(f, &server->frames, link) {
 		frame_update_shown(server, f);
@@ -249,7 +249,7 @@ static void update_all_shown(struct invisiwm_server *server) {
 
 /* After the windows moved between workspaces: drop focus from a window
  * that is no longer here, and give it to one that is. */
-static void refocus_here(struct invisiwm_server *server) {
+static void refocus_here(struct visiwm_server *server) {
 	update_all_shown(server);
 	struct view *focused = focused_view(server);
 	if (focused && !frame_on_screen(server, focused->frame)) {
@@ -263,7 +263,7 @@ static void refocus_here(struct invisiwm_server *server) {
 
 /* A new, empty workspace: at the end, or where the one shown is, which
  * moves it and those after it one along. Until the next reload. */
-void workspace_add(struct invisiwm_server *server, bool current) {
+void workspace_add(struct visiwm_server *server, bool current) {
 	foreign_sync(server); /* the bar shows the workspaces */
 	int n = server->workspace_count;
 	if (n >= SETTINGS_MAX_WORKSPACES) {
@@ -288,7 +288,7 @@ void workspace_add(struct invisiwm_server *server, bool current) {
 
 /* Take a workspace away, the last or the one shown. Its windows go to
  * the one before it, or after it for the first. Until the next reload. */
-void workspace_remove(struct invisiwm_server *server, bool current) {
+void workspace_remove(struct visiwm_server *server, bool current) {
 	foreign_sync(server); /* the bar shows the workspaces */
 	int n = server->workspace_count;
 	if (n <= 1) {
@@ -315,7 +315,7 @@ void workspace_remove(struct invisiwm_server *server, bool current) {
 
 /* Hide every window to show the desktop. Focusing a window, a new
  * window, or going to another workspace ends it. */
-void show_desktop(struct invisiwm_server *server, bool on) {
+void show_desktop(struct visiwm_server *server, bool on) {
 	if (server->showing_desktop == on) {
 		return;
 	}
@@ -330,7 +330,7 @@ void show_desktop(struct invisiwm_server *server, bool on) {
 }
 
 /* For focus_view: the window comes back with the rest. */
-void show_desktop_end(struct invisiwm_server *server) {
+void show_desktop_end(struct visiwm_server *server) {
 	if (server->showing_desktop) {
 		server->showing_desktop = false;
 		update_all_shown(server);

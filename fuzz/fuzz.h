@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* Fuzz targets for InvisiWM's parsers (§19): everything a config, theme,
+/* Fuzz targets for VisiWM's parsers (§19): everything a config, theme,
  * menu, pipe menu or picture file can feed in. Each defines
  * LLVMFuzzerTestOneInput. Built with clang and -Dfuzz=libfuzzer they are
  * libFuzzer programs; otherwise driver.c runs them on files, which is how
  * the seed corpus runs as tests. */
-#ifndef INVISIWM_FUZZ_H
-#define INVISIWM_FUZZ_H
+#ifndef VISIWM_FUZZ_H
+#define VISIWM_FUZZ_H
 
 #include <stddef.h>
 #include <stdint.h>

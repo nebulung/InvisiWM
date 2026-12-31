@@ -11,8 +11,8 @@ if [ -z "$PART" ]; then
 	exit $bad
 fi
 T=$(mktemp -d); trap 'kill $NM $DBUS 2>/dev/null; rm -r "$T"' EXIT
-export XDG_CONFIG_HOME=$T/config FAKE_PACTL=$T/sound INVISIWM_POWER_SUPPLY=$T/power
-mkdir -p "$XDG_CONFIG_HOME/invisiwm" "$FAKE_PACTL" "$T/bin" "$T/power/BAT0"
+export XDG_CONFIG_HOME=$T/config FAKE_PACTL=$T/sound VISIWM_POWER_SUPPLY=$T/power
+mkdir -p "$XDG_CONFIG_HOME/visiwm" "$FAKE_PACTL" "$T/bin" "$T/power/BAT0"
 ln -s "$HERE/fake-pactl" "$T/bin/pactl"; export PATH=$T/bin:$PATH
 bat() { echo "$2" >"$T/power/BAT0/$1"; }
 bat type Battery; bat capacity 50; bat status Discharging; bat energy_full 40000000; bat power_now 10000000
@@ -25,20 +25,20 @@ export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$T/bus; export DBUS_SESSION_BUS_ADDRESS
 for i in $(seq 50); do [ -S "$T/bus" ] && break; sleep .1; done
 python3 "$HERE/fake-nm.py" >"$T/nm" 2>&1 & NM=$!
 for i in $(seq 50); do grep -q ready "$T/nm" && break; sleep .1; done
-echo 'Bar { Items = "Spacer Tray" StatusText = "yes" NetworkSettings = "" }' >"$XDG_CONFIG_HOME/invisiwm/bar.conf"
+echo 'Bar { Items = "Spacer Tray" StatusText = "yes" NetworkSettings = "" }' >"$XDG_CONFIG_HOME/visiwm/bar.conf"
 . "$HERE/nest.sh"
 bad=0
 ptr() { python3 "$HERE/xpointer.py" "$@"; sleep .4; }
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: want \"$3\", got \"$2\""; bad=1; fi; }
 until_ok() { for i in $(seq 40); do [ "$(eval "$2")" = "$3" ] && break; sleep .1; done; check "$1" "$(eval "$2")" "$3"; }
 box() { ctl layers | awk -F'\t' -v n="$1" '$1 == n && $4 == "mapped" { print $3 }'; }
-open() { box invisiwm-status | wc -l; }
+open() { box visiwm-status | wc -l; }
 rows() { ctl popups | awk -F'\t' '$1 == "menu" && $3 != "box" && $3 != "title" { print $5 }'; }
 pick() { for i in $(seq 12); do ctl popups | grep -qF "	*	$1" && break; ctl menukey Down >/dev/null; done; ctl menukey Return >/dev/null; }
 shot() { [ -z "$SHOT" ] || grim "$SHOT-$PART-$1.png"; }
 vol() { cat "$FAKE_PACTL/volume"; }
-$B/invisiwm-bar >$R/bar 2>&1 & sleep 1.5
-read -r w h x y <<<"$(box invisiwm-bar | tr 'x+' '  ')"
+$B/visiwm-bar >$R/bar 2>&1 & sleep 1.5
+read -r w h x y <<<"$(box visiwm-bar | tr 'x+' '  ')"
 mid=$((y+h/2)); shot bar
 # From the right: the battery, the volume and the network.
 bx=$((w-30)) vx=$((w-95)) nx=$((w-117))
@@ -48,7 +48,7 @@ ptr click 5; until_ok "and quieter" vol 40
 ptr click 2; until_ok "the middle button mutes" 'cat $FAKE_PACTL/mute' yes
 ptr click 2; until_ok "and unmutes" 'cat $FAKE_PACTL/mute' no
 ptr click 1; until_ok "a click opens the volume panel" open 1
-read -r pw ph px py <<<"$(box invisiwm-status | tr 'x+' '  ')"; shot volume
+read -r pw ph px py <<<"$(box visiwm-status | tr 'x+' '  ')"; shot volume
 check "it stands on the bar" $((py+ph)) "$y"
 sy=$((py+55))
 ptr to $((px+pw/2)),$sy down 1 to $((px+pw+40)),$sy; until_ok "the slider dragged past its end" vol 100

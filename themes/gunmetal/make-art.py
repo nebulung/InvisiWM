@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gunmetal theme art for InvisiWM. Needs Pillow and numpy.
+"""Gunmetal theme art for VisiWM. Needs Pillow and numpy.
 
 Smooth blue-grey panels with thin machined edges, hatched recesses and one
 blue accent. Nothing is photographed: the metal's faint grain is made here.

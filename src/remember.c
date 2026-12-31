@@ -20,9 +20,9 @@ bool remember_path(char *out, size_t size, bool nested) {
 	const char *name = nested ? "windows-nested" : "windows";
 	int n = -1;
 	if (state && state[0] == '/') {
-		n = snprintf(out, size, "%s/invisiwm/%s", state, name);
+		n = snprintf(out, size, "%s/visiwm/%s", state, name);
 	} else if (home && home[0] == '/') {
-		n = snprintf(out, size, "%s/.local/state/invisiwm/%s", home, name);
+		n = snprintf(out, size, "%s/.local/state/visiwm/%s", home, name);
 	}
 	return n > 0 && (size_t)n < size;
 }

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The start menu: what it holds, where each part is, how it is drawn and
  * what keys do in it. No Wayland here, so it can be tested and previewed
- * without a display; invisiwm-bar.c gives it a window. All lengths are in
+ * without a display; visiwm-bar.c gives it a window. All lengths are in
  * logical pixels. */
-#ifndef INVISIWM_START_MENU_H
-#define INVISIWM_START_MENU_H
+#ifndef VISIWM_START_MENU_H
+#define VISIWM_START_MENU_H
 
 #include <cairo.h>
 #include <stdbool.h>

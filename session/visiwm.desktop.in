@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=InvisiWM
+Name=VisiWM
 Comment=A themeable window manager for Wayland
-Exec=@BINDIR@/start-invisiwm
+Exec=@BINDIR@/start-visiwm
 Type=Application
-DesktopNames=InvisiWM;wlroots
+DesktopNames=VisiWM;wlroots

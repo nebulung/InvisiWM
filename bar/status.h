@@ -10,8 +10,8 @@
  *
  * Each runs in GLib's default main context, as the tray does, and is left
  * out of the bar while it can't be read (no battery, no pactl). */
-#ifndef INVISIWM_STATUS_H
-#define INVISIWM_STATUS_H
+#ifndef VISIWM_STATUS_H
+#define VISIWM_STATUS_H
 
 #include <stdbool.h>
 #include <stddef.h>

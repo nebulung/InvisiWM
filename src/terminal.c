@@ -13,7 +13,7 @@
 #include "terminal.h"
 #include "theme.h"
 
-/* Two files, in $XDG_STATE_HOME/invisiwm or ~/.local/state/invisiwm:
+/* Two files, in $XDG_STATE_HOME/visiwm or ~/.local/state/visiwm:
  *
  *   foot-colours.ini     the colours and padding. It is there even when there
  *                        are none: foot complains about a missing include.
@@ -29,9 +29,9 @@ static bool state_folder(char *out, size_t size) {
 	const char *home = getenv("HOME");
 	int n = -1;
 	if (state && state[0] == '/') {
-		n = snprintf(out, size, "%s/invisiwm", state);
+		n = snprintf(out, size, "%s/visiwm", state);
 	} else if (home && home[0] == '/') {
-		n = snprintf(out, size, "%s/.local/state/invisiwm", home);
+		n = snprintf(out, size, "%s/.local/state/visiwm", home);
 	}
 	return n > 0 && (size_t)n < size && !strpbrk(out, ":\n\"'#");
 }
@@ -77,7 +77,7 @@ static void set_up(const char *state) {
 	for (char *d = strtok_r(list, ":", &save); d;
 			d = strtok_r(NULL, ":", &save)) {
 		if (strcmp(d, ours) == 0) {
-			continue; /* started from inside another InvisiWM */
+			continue; /* started from inside another VisiWM */
 		}
 		char *more;
 		if (asprintf(&more, "%s:%s", all, d) < 0) {
@@ -90,7 +90,7 @@ static void set_up(const char *state) {
 			system = strdup(path);
 		}
 	}
-	if (asprintf(&text, "# Written by InvisiWM. Your own goes in "
+	if (asprintf(&text, "# Written by VisiWM. Your own goes in "
 			"~/.config/foot/foot.ini.\n%s%s%sinclude=%s/foot-colours.ini\n",
 			system ? "include=" : "", system ? system : "",
 			system ? "\n" : "", state) < 0) {
@@ -166,7 +166,7 @@ void terminal_apply(const struct theme *theme) {
 	if (!f) {
 		return;
 	}
-	fputs("# Written by InvisiWM from the theme.\n", f);
+	fputs("# Written by VisiWM from the theme.\n", f);
 	if (theme && theme->terminal.pad_x >= 0) {
 		/* What is left over beside whole letters is shared out evenly in a
 		 * maximised or fullscreen window, as foot does on its own. */

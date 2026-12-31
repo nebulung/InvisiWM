@@ -135,7 +135,7 @@ static void test_unclosed_and_odd(void) {
 	CHECK(warnings >= 1);
 	conf_finish(&c);
 
-	CHECK(!conf_parse_file(&c, "/nonexistent/invisiwm.conf", NULL, NULL));
+	CHECK(!conf_parse_file(&c, "/nonexistent/visiwm.conf", NULL, NULL));
 	CHECK(c.len == 0);
 }
 
@@ -167,7 +167,7 @@ static void test_comments(void) {
 
 static void test_variables(void) {
 	struct conf c;
-	setenv("INVISIWM_TEST_ENV", "from-env", 1);
+	setenv("VISIWM_TEST_ENV", "from-env", 1);
 	parse(&c,
 		"$Term = \"foot\"\n"
 		"$Cmd = \"$Term -e top\"\n"
@@ -175,7 +175,7 @@ static void test_variables(void) {
 		"A {\n"
 		"  a = \"$Cmd\"\n"
 		"  b = \"${Term}x\"\n"
-		"  c = \"$_INVISIWM_TEST_ENV\"\n"
+		"  c = \"$_VISIWM_TEST_ENV\"\n"
 		"  d = \"\\$Term costs $ 5\"\n"
 		"  $Local = \"in a section\"\n"
 		"  e = \"$Local\"\n"
@@ -254,7 +254,7 @@ static void write_file(const char *path, const char *text) {
 }
 
 static void test_include_and_layers(void) {
-	char dir[] = "/tmp/invisiwm-test-XXXXXX";
+	char dir[] = "/tmp/visiwm-test-XXXXXX";
 	if (mkdtemp(dir) == NULL) {
 		CHECK(!"mkdtemp");
 		return;
@@ -441,7 +441,7 @@ static void test_long_comments(void) {
 }
 
 static void test_include_hostile(void) {
-	char dir[] = "/tmp/invisiwm-test-XXXXXX";
+	char dir[] = "/tmp/visiwm-test-XXXXXX";
 	if (mkdtemp(dir) == NULL) {
 		CHECK(!"mkdtemp");
 		return;

@@ -7,15 +7,15 @@ bad=0
 ptr() { python3 "$HERE/xpointer.py" "$@"; sleep .3; }
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: want \"$3\", got \"$2\""; bad=1; fi; }
 box() { ctl layers | awk -F'\t' -v n="$1" '$1 == n && $4 == "mapped" { print $3 }'; }
-open() { box invisiwm-calendar | wc -l; }
+open() { box visiwm-calendar | wc -l; }
 pic() { grim -g "$px,$py ${pw}x$ph" - | md5sum; }  # what the calendar looks like
 shot() { [ -z "$SHOT" ] || grim "$SHOT-$1.png"; }
-mkdir -p "$XDG_CONFIG_HOME/invisiwm"
-echo 'Calendar { Time = "" Date = "%B" }' >"$XDG_CONFIG_HOME/invisiwm/bar.conf"  # nothing that ticks
-$B/invisiwm-bar >$R/bar 2>&1 & sleep 1
-read -r w h x y <<<"$(box invisiwm-bar | tr 'x+' '  ')"
+mkdir -p "$XDG_CONFIG_HOME/visiwm"
+echo 'Calendar { Time = "" Date = "%B" }' >"$XDG_CONFIG_HOME/visiwm/bar.conf"  # nothing that ticks
+$B/visiwm-bar >$R/bar 2>&1 & sleep 1
+read -r w h x y <<<"$(box visiwm-bar | tr 'x+' '  ')"
 ptr to $((w-30)),$((y+h/2)) click 1; check "a click on the clock opens it" "$(open)" 1
-read -r pw ph px py <<<"$(box invisiwm-calendar | tr 'x+' '  ')"
+read -r pw ph px py <<<"$(box visiwm-calendar | tr 'x+' '  ')"
 check "it stands on the bar" $((py+ph)) "$y"
 check "and doesn't leave the monitor" $((px+pw <= w && px+pw > w-60)) 1
 ptr to 200,200; first=$(pic); shot open

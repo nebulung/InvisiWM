@@ -7,12 +7,12 @@
  * If another watcher already holds the name, the bar shows that one's icons
  * instead, and takes the name over once it goes.
  *
- * An app's menu (com.canonical.dbusmenu) opens as an InvisiWM menu: the bar
- * asks InvisiWM to show a pipe menu that the bar itself prints, run as
- * "invisiwm-bar --tray-menu", and a chosen line runs "invisiwm-bar
+ * An app's menu (com.canonical.dbusmenu) opens as a VisiWM menu: the bar
+ * asks VisiWM to show a pipe menu that the bar itself prints, run as
+ * "visiwm-bar --tray-menu", and a chosen line runs "visiwm-bar
  * --tray-event", so the menu is drawn by the theme like every other. */
-#ifndef INVISIWM_TRAY_H
-#define INVISIWM_TRAY_H
+#ifndef VISIWM_TRAY_H
+#define VISIWM_TRAY_H
 
 #include <cairo.h>
 #include <glib.h>
@@ -62,7 +62,7 @@ bool tray_safe_path(const char *path);
 char *tray_menu_text(GVariant *layout, const char *self, const char *bus,
 	const char *path);
 
-/* invisiwm-bar --tray-menu BUS PATH [ID] and --tray-event BUS PATH ID. */
+/* visiwm-bar --tray-menu BUS PATH [ID] and --tray-event BUS PATH ID. */
 int tray_menu_main(const char *bus, const char *path, int id);
 int tray_event_main(const char *bus, const char *path, int id);
 /* text as a quoted word of a pipe menu. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * InvisiWM. X11 apps through XWayland: the second kind of view (view.h).
+ * VisiWM. X11 apps through XWayland: the second kind of view (view.h).
  *
  * An X window that the window manager manages gets a frame, rules and
  * focus like any other. One that manages itself (override-redirect: X11
@@ -199,7 +199,7 @@ static void xwl_constrain_size(struct view *view, int *width, int *height) {
 }
 
 /* _NET_WM_WINDOW_TYPE_<name>, looked up once XWayland is ready. wlroots
- * keeps its own atoms private, so InvisiWM asks the X server. */
+ * keeps its own atoms private, so VisiWM asks the X server. */
 static const char *const type_names[] = {
 	"normal", "dialog", "utility", "toolbar", "splash", "menu",
 	"dropdown_menu", "popup_menu", "tooltip", "notification", "combo", "dnd",
@@ -234,7 +234,7 @@ static void load_type_atoms(const char *display) {
 	xcb_disconnect(c);
 }
 
-/* The first type the app lists that InvisiWM knows, as the spec says. */
+/* The first type the app lists that VisiWM knows, as the spec says. */
 static const char *xwl_get_type(struct view *view) {
 	struct wlr_xwayland_surface *xs = xwl(view)->xs;
 	for (size_t i = 0; i < xs->window_type_len; i++) {
@@ -293,7 +293,7 @@ static const struct view_impl xwl_view_impl = {
 /* ---- Override-redirect windows -------------------------------------------- */
 
 static void or_map(struct xwl_view *xv) {
-	struct invisiwm_server *server = xv->view.server;
+	struct visiwm_server *server = xv->view.server;
 	struct wlr_xwayland_surface *xs = xv->xs;
 	xv->or_tree = wlr_scene_subsurface_tree_create(server->unmanaged_tree,
 		xs->surface);
@@ -311,7 +311,7 @@ static void or_map(struct xwl_view *xv) {
 }
 
 static void or_unmap(struct xwl_view *xv) {
-	struct invisiwm_server *server = xv->view.server;
+	struct visiwm_server *server = xv->view.server;
 	if (xv->or_tree) {
 		wlr_scene_node_destroy(&xv->or_tree->node);
 		xv->or_tree = NULL;
@@ -332,7 +332,7 @@ static void handle_set_geometry(struct wl_listener *listener, void *data) {
 /* ---- Managed windows ------------------------------------------------------ */
 
 static void make_view(struct xwl_view *xv) {
-	struct invisiwm_server *server = xv->view.server;
+	struct visiwm_server *server = xv->view.server;
 	struct view *view = &xv->view;
 	view->impl = &xwl_view_impl;
 	view->rule_decor = -1;
@@ -562,7 +562,7 @@ static void handle_destroy(struct wl_listener *listener, void *data) {
 }
 
 static void new_surface(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, xwayland_new_surface);
 	struct wlr_xwayland_surface *xs = data;
 	struct xwl_view *xv = calloc(1, sizeof(*xv));
@@ -592,7 +592,7 @@ static void new_surface(struct wl_listener *listener, void *data) {
 }
 
 static void ready(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, xwayland_ready);
 	wlr_xwayland_set_seat(server->xwayland, server->seat);
 	load_type_atoms(server->xwayland->display_name);
@@ -608,7 +608,7 @@ static void ready(struct wl_listener *listener, void *data) {
 	}
 }
 
-void xwayland_init(struct invisiwm_server *server) {
+void xwayland_init(struct visiwm_server *server) {
 	if (!server->settings.xwayland) {
 		unsetenv("DISPLAY");
 		return;
@@ -630,7 +630,7 @@ void xwayland_init(struct invisiwm_server *server) {
 	wlr_log(WLR_INFO, "XWayland on DISPLAY=%s", server->xwayland->display_name);
 }
 
-void xwayland_finish(struct invisiwm_server *server) {
+void xwayland_finish(struct visiwm_server *server) {
 	if (!server->xwayland) {
 		return;
 	}

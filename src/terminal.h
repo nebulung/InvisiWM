@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The theme's colours and padding for terminals, handed to foot in a file it
  * includes. */
-#ifndef INVISIWM_TERMINAL_H
-#define INVISIWM_TERMINAL_H
+#ifndef VISIWM_TERMINAL_H
+#define VISIWM_TERMINAL_H
 
 struct theme;
 

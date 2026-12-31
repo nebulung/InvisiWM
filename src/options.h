@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The settings the Settings menu changes (bbLean's way: configured from the
  * menu, no file editing). SetOption NAME "VALUE" writes one of these to
- * choices.conf, which is read after invisiwm.conf; SetOption NAME alone
+ * choices.conf, which is read after visiwm.conf; SetOption NAME alone
  * takes the choice back out. Only the names and values here are accepted,
  * so no menu, or program piping one, can write anything else there. */
-#ifndef INVISIWM_OPTIONS_H
-#define INVISIWM_OPTIONS_H
+#ifndef VISIWM_OPTIONS_H
+#define VISIWM_OPTIONS_H
 
 #include <stddef.h>
 #include <string.h>
 
 #define OPTION_MAX_VALUES 10
 
-struct invisi_option_value {
+struct visi_option_value {
 	const char *label;  /* the menu line, _ before its key */
 	const char *value;  /* what is written */
 };
 
-struct invisi_option {
+struct visi_option {
 	const char *name;   /* SetOption's word */
 	const char *label;  /* the Settings menu line */
 	const char *section, *key;
-	struct invisi_option_value values[OPTION_MAX_VALUES];
+	struct visi_option_value values[OPTION_MAX_VALUES];
 };
 
-static const struct invisi_option options[] = {
+static const struct visi_option options[] = {
 	{"Focus", "_Focus", "Mouse.Frame.Enter", "Any", {
 		{"_Click to focus", "None"},
 		{"Focus _follows the mouse", "Focus"},
@@ -60,7 +60,7 @@ static const struct invisi_option options[] = {
 
 #define OPTIONS (sizeof(options) / sizeof(options[0]))
 
-static inline const struct invisi_option *option_find(const char *name) {
+static inline const struct visi_option *option_find(const char *name) {
 	for (size_t i = 0; i < OPTIONS; i++) {
 		if (strcmp(options[i].name, name) == 0) {
 			return &options[i];
@@ -70,8 +70,8 @@ static inline const struct invisi_option *option_find(const char *name) {
 }
 
 /* value as one of o's, or NULL. */
-static inline const struct invisi_option_value *option_value_find(
-		const struct invisi_option *o, const char *value) {
+static inline const struct visi_option_value *option_value_find(
+		const struct visi_option *o, const char *value) {
 	for (int i = 0; i < OPTION_MAX_VALUES && o->values[i].value; i++) {
 		if (strcmp(o->values[i].value, value) == 0) {
 			return &o->values[i];

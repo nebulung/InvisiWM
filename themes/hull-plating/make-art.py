@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hull Plating theme art for InvisiWM. Needs Pillow and numpy.
+"""Hull Plating theme art for VisiWM. Needs Pillow and numpy.
 
 Worn grey steel, riveted together, with dark panels let into it. The steel is
 source/steel.png, the same plate as Nostromo's; the parts come from

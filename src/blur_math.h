@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The pixel work behind blur, with no compositor in it: blurring an image
  * and finding where a drawn picture is glass. */
-#ifndef INVISIWM_BLUR_MATH_H
-#define INVISIWM_BLUR_MATH_H
+#ifndef VISIWM_BLUR_MATH_H
+#define VISIWM_BLUR_MATH_H
 
 #include <stdint.h>
 #include <pixman.h>

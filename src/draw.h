@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* Drawing shared by popups and menus: theme boxes and lines of text. */
-#ifndef INVISIWM_DRAW_H
-#define INVISIWM_DRAW_H
+#ifndef VISIWM_DRAW_H
+#define VISIWM_DRAW_H
 
 #include <cairo.h>
 #include <pango/pangocairo.h>

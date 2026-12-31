@@ -3,7 +3,7 @@
 # Set NOSHIM=1 to run without the stand-in session, as when really nested.
 B=$1 N=$2
 if [ -z "$NOSHIM" ]; then PRELOAD=$B/libvt_shim.so
-	asan=$(ldd $B/invisiwm | awk '/libasan/{print $3}'); PRELOAD="${asan:+$asan }$PRELOAD"; fi
+	asan=$(ldd $B/visiwm | awk '/libasan/{print $3}'); PRELOAD="${asan:+$asan }$PRELOAD"; fi
 CONF=$(dirname "$0")/vt.conf; . "$(dirname "$0")/nest.sh"
 k() { xdotool "$@"; sleep .2; }
 new() { n=$(wc -l <$R/log); m=$(wc -l <$R/one.out); }

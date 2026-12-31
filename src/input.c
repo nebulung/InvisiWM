@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * InvisiWM. The pointer and the seat: moving, resizing, frame buttons, mouse
+ * VisiWM. The pointer and the seat: moving, resizing, frame buttons, mouse
  * bindings, selections and drag and drop.
  *
- * Split from invisiwm.c, which was adapted from tinywl (wlroots 0.17.1).
+ * Split from visiwm.c, which was adapted from tinywl (wlroots 0.17.1).
  * See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -34,11 +34,11 @@
 #define _POSIX_C_SOURCE 200809L
 #include "server.h"
 
-static void process_cursor_motion(struct invisiwm_server *server, uint32_t time);
+static void process_cursor_motion(struct visiwm_server *server, uint32_t time);
 static void grab_unmaximize(struct view *view, uint32_t edges);
 
 void seat_request_cursor(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server = wl_container_of(
+	struct visiwm_server *server = wl_container_of(
 			listener, server, request_cursor);
 	/* This event is raised by the seat when a client provides a cursor image */
 	struct wlr_seat_pointer_request_set_cursor_event *event = data;
@@ -61,7 +61,7 @@ void seat_request_set_selection(struct wl_listener *listener, void *data) {
 	 * usually when the user copies something. wlroots allows compositors to
 	 * ignore such requests if they so choose, but in tinywl we always honor
 	 */
-	struct invisiwm_server *server = wl_container_of(
+	struct visiwm_server *server = wl_container_of(
 			listener, server, request_set_selection);
 	struct wlr_seat_request_set_selection_event *event = data;
 	wlr_seat_set_selection(server->seat, event->source, event->serial);
@@ -70,7 +70,7 @@ void seat_request_set_selection(struct wl_listener *listener, void *data) {
 /* The primary selection: text is selected, for a middle click to paste.
  * wlroots has checked the serial already. */
 void seat_request_set_primary(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server = wl_container_of(
+	struct visiwm_server *server = wl_container_of(
 			listener, server, request_set_primary);
 	struct wlr_seat_request_set_primary_selection_event *event = data;
 	wlr_seat_set_primary_selection(server->seat, event->source,
@@ -78,9 +78,9 @@ void seat_request_set_primary(struct wl_listener *listener, void *data) {
 }
 
 /* An app wants to start a drag and drop: only with the button that is held
- * down on it now, and not while InvisiWM moves a window with it. */
+ * down on it now, and not while VisiWM moves a window with it. */
 void seat_request_start_drag(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server = wl_container_of(
+	struct visiwm_server *server = wl_container_of(
 			listener, server, request_start_drag);
 	struct wlr_seat_request_start_drag_event *event = data;
 	if (!server->seat->drag && !session_locked(server) &&
@@ -96,7 +96,7 @@ void seat_request_start_drag(struct wl_listener *listener, void *data) {
 }
 
 void seat_start_drag(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server = wl_container_of(
+	struct visiwm_server *server = wl_container_of(
 			listener, server, start_drag);
 	struct wlr_drag *drag = data;
 	wl_signal_add(&drag->events.destroy, &server->drag_destroy);
@@ -111,7 +111,7 @@ void seat_start_drag(struct wl_listener *listener, void *data) {
 /* The drag is over. While it lasted the seat ignored focus changes, and no
  * window had the pointer, so bring both up to date. */
 void seat_drag_destroy(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server = wl_container_of(
+	struct visiwm_server *server = wl_container_of(
 			listener, server, drag_destroy);
 	wl_list_remove(&server->drag_destroy.link);
 	struct wlr_seat *seat = server->seat;
@@ -135,7 +135,7 @@ void seat_drag_destroy(struct wl_listener *listener, void *data) {
 /* Give the pointer to whatever is under it after a menu closed. While a
  * button is held this waits: the click that closed the menu is not the
  * window's. */
-static void refresh_pointer(struct invisiwm_server *server) {
+static void refresh_pointer(struct visiwm_server *server) {
 	if (!server->pointer_stale || server->press.active) {
 		return;
 	}
@@ -145,13 +145,13 @@ static void refresh_pointer(struct invisiwm_server *server) {
 	process_cursor_motion(server, now.tv_sec * 1000 + now.tv_nsec / 1000000);
 }
 
-void pointer_refresh(struct invisiwm_server *server) {
+void pointer_refresh(struct visiwm_server *server) {
 	server->pointer_stale = true;
 	refresh_pointer(server);
 }
 
 void pointer_idle(void *data) {
-	struct invisiwm_server *server = data;
+	struct visiwm_server *server = data;
 	server->pointer_idle = NULL;
 	refresh_pointer(server);
 }
@@ -159,14 +159,14 @@ void pointer_idle(void *data) {
 /* An open menu closed. While it was open, no other app's window could have
  * the pointer. The menu may be half destroyed here, so update later. */
 void seat_pointer_grab_end(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server = wl_container_of(
+	struct visiwm_server *server = wl_container_of(
 			listener, server, pointer_grab_end);
 	pointer_refresh_later(server);
 }
 
 /* Give the pointer to whatever is under it once the loop is idle, such as
  * after the windows shown changed. */
-void pointer_refresh_later(struct invisiwm_server *server) {
+void pointer_refresh_later(struct visiwm_server *server) {
 	server->pointer_stale = true;
 	if (!server->pointer_idle) {
 		server->pointer_idle = wl_event_loop_add_idle(
@@ -177,7 +177,7 @@ void pointer_refresh_later(struct invisiwm_server *server) {
 
 /* What is under the pointer at lx, ly: the view whose frame holds it, and
  * the app's own surface if the pointer is over one rather than the frame. */
-struct view *view_at(struct invisiwm_server *server, double lx,
+struct view *view_at(struct visiwm_server *server, double lx,
 		double ly, struct wlr_scene_node **node_out,
 		struct wlr_surface **surface, double *sx, double *sy) {
 	*surface = NULL;
@@ -230,7 +230,7 @@ struct view *view_at(struct invisiwm_server *server, double lx,
 	return frame->view;
 }
 
-void reset_cursor_mode(struct invisiwm_server *server) {
+void reset_cursor_mode(struct visiwm_server *server) {
 	/* Reset the cursor mode to passthrough. */
 	server->cursor_mode = TINYWL_CURSOR_PASSTHROUGH;
 	server->grabbed_view = NULL;
@@ -246,7 +246,7 @@ static struct snap_box to_snap_box(struct place_box b) {
 /* What a grabbed window snaps to: the edges of the screen under the
  * pointer (else its own), and the other windows. Free in->others. */
 static void snap_input(struct view *view, struct snap_input *in) {
-	struct invisiwm_server *server = view->server;
+	struct visiwm_server *server = view->server;
 	struct wlr_output *under = wlr_output_layout_output_at(
 		server->output_layout, server->cursor->x, server->cursor->y);
 	struct wlr_box area, screen;
@@ -272,7 +272,7 @@ static void snap_input(struct view *view, struct snap_input *in) {
 	in->nothers = boxes ? n : 0;
 }
 
-static void process_cursor_move(struct invisiwm_server *server, uint32_t time) {
+static void process_cursor_move(struct visiwm_server *server, uint32_t time) {
 	/* Move the grabbed view's frame to the new position, snapped. */
 	struct view *view = server->grabbed_view;
 	struct snap_box prev = to_snap_box(frame_place_box(view));
@@ -330,7 +330,7 @@ struct wlr_box view_box(struct view *view) {
 	return (struct wlr_box){x + b.left, y + b.top, geo.width, geo.height};
 }
 
-static void process_cursor_resize(struct invisiwm_server *server, uint32_t time) {
+static void process_cursor_resize(struct visiwm_server *server, uint32_t time) {
 	/*
 	 * Resizing the grabbed view can be a little bit complicated, because we
 	 * could be resizing from any corner or edge. This not only resizes the
@@ -422,7 +422,7 @@ static void process_cursor_resize(struct invisiwm_server *server, uint32_t time)
 /* End a move or resize, or drop a dragged tab. A maximised side dragged
  * away stays at its new size; one dragged back to the screen's edges is
  * maximised again. */
-static void end_grab(struct invisiwm_server *server) {
+static void end_grab(struct visiwm_server *server) {
 	if (server->cursor_mode == TINYWL_CURSOR_GROUP) {
 		drop_tab(server); /* before the mode and the tab are forgotten */
 	}
@@ -469,7 +469,7 @@ static void end_grab(struct invisiwm_server *server) {
 }
 
 /* Esc: put the grabbed frame back as it was before the grab. */
-static void cancel_grab(struct invisiwm_server *server) {
+static void cancel_grab(struct visiwm_server *server) {
 	struct view *view = server->grabbed_view;
 	if (view) {
 		struct frame *f = view->frame;
@@ -490,7 +490,7 @@ static void cancel_grab(struct invisiwm_server *server) {
 	reset_cursor_mode(server);
 }
 
-void stop_repeat(struct invisiwm_server *server) {
+void stop_repeat(struct visiwm_server *server) {
 	server->repeat_keycode = 0;
 	server->repeat_keyboard = NULL;
 	if (server->repeat_timer) {
@@ -498,8 +498,8 @@ void stop_repeat(struct invisiwm_server *server) {
 	}
 }
 
-void start_repeat(struct invisiwm_keyboard *keyboard, uint32_t keycode) {
-	struct invisiwm_server *server = keyboard->server;
+void start_repeat(struct visiwm_keyboard *keyboard, uint32_t keycode) {
+	struct visiwm_server *server = keyboard->server;
 	if (server->repeat_keycode != keycode && server->repeat_timer &&
 			keyboard->wlr_keyboard->repeat_info.rate > 0 &&
 			keyboard->wlr_keyboard->repeat_info.delay > 0) {
@@ -511,8 +511,8 @@ void start_repeat(struct invisiwm_keyboard *keyboard, uint32_t keycode) {
 }
 
 int repeat_key(void *data) {
-	struct invisiwm_server *server = data;
-	struct invisiwm_keyboard *keyboard = server->repeat_keyboard;
+	struct visiwm_server *server = data;
+	struct visiwm_keyboard *keyboard = server->repeat_keyboard;
 	if (!keyboard || (!server->grab_keys && !server->dialog)) {
 		return 0;
 	}
@@ -537,7 +537,7 @@ int repeat_key(void *data) {
 
 /* One arrow step of a keyboard move: dx, dy are -1, 0 or 1. Shift jumps
  * to the next edge that way. */
-static void key_move(struct invisiwm_server *server, int dx, int dy,
+static void key_move(struct visiwm_server *server, int dx, int dy,
 		int step, bool jump) {
 	struct view *view = server->grabbed_view;
 	int x, y;
@@ -562,7 +562,7 @@ static void key_move(struct invisiwm_server *server, int dx, int dy,
 /* One arrow step of a keyboard resize. The first arrow each way picks
  * the side that moves; after that, the arrow toward it grows the window
  * and the other shrinks it. Shift jumps to the next edge. */
-static void key_resize(struct invisiwm_server *server, int dx, int dy,
+static void key_resize(struct visiwm_server *server, int dx, int dy,
 		int step, bool jump) {
 	struct view *view = server->grabbed_view;
 	struct frame *f = view->frame;
@@ -628,8 +628,8 @@ static void key_resize(struct invisiwm_server *server, int dx, int dy,
  * one the keyboard drives, the arrows move or resize (Ctrl for 1 px,
  * Shift to the next edge), and no other key gets through. Returns true
  * if the key was used. */
-bool grab_key(struct invisiwm_keyboard *keyboard, uint32_t keycode) {
-	struct invisiwm_server *server = keyboard->server;
+bool grab_key(struct visiwm_keyboard *keyboard, uint32_t keycode) {
+	struct visiwm_server *server = keyboard->server;
 	if ((server->cursor_mode != TINYWL_CURSOR_MOVE &&
 			server->cursor_mode != TINYWL_CURSOR_RESIZE) ||
 			!server->grabbed_view) {
@@ -679,7 +679,7 @@ bool grab_key(struct invisiwm_keyboard *keyboard, uint32_t keycode) {
 }
 
 /* The frame button under the pointer; frame is NULL for none. */
-static struct button_ref button_under_cursor(struct invisiwm_server *server) {
+static struct button_ref button_under_cursor(struct visiwm_server *server) {
 	double sx, sy;
 	struct wlr_surface *surface;
 	struct view *view = view_at(server, server->cursor->x, server->cursor->y,
@@ -706,7 +706,7 @@ static void set_button(struct button_ref ref, bool hover, bool pressed) {
 }
 
 /* Let go of the pressed button, if any. */
-static void release_button(struct invisiwm_server *server) {
+static void release_button(struct visiwm_server *server) {
 	set_button(server->button_pressed, false, false);
 	server->button_pressed = (struct button_ref){0};
 	server->button_hover = (struct button_ref){0};
@@ -714,7 +714,7 @@ static void release_button(struct invisiwm_server *server) {
 
 /* Light the button under the pointer. While one is held down, it shows
  * pressed only while the pointer is still over it. */
-static void update_buttons(struct invisiwm_server *server) {
+static void update_buttons(struct visiwm_server *server) {
 	struct button_ref under = button_under_cursor(server);
 	if (server->button_pressed.frame) {
 		bool over = same_button(under, server->button_pressed);
@@ -729,7 +729,7 @@ static void update_buttons(struct invisiwm_server *server) {
 }
 
 /* Forget a frame that is going away or being hidden. */
-void forget_buttons(struct invisiwm_server *server,
+void forget_buttons(struct visiwm_server *server,
 		struct frame *frame) {
 	if (server->button_hover.frame == frame) {
 		server->button_hover = (struct button_ref){0};
@@ -739,14 +739,14 @@ void forget_buttons(struct invisiwm_server *server,
 	}
 }
 
-uint32_t keyboard_mods(struct invisiwm_server *server) {
+uint32_t keyboard_mods(struct visiwm_server *server) {
 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
 	return keyboard ? wlr_keyboard_get_modifiers(keyboard) &
 		SETTINGS_MOD_MASK : 0;
 }
 
 /* Run the binding for this event, if there is one. */
-static void fire_mouse(struct invisiwm_server *server,
+static void fire_mouse(struct visiwm_server *server,
 		enum mouse_context context, enum mouse_event event, uint32_t mods,
 		uint32_t button, struct view *view) {
 	const struct mouse_binding *b = settings_find_mouse(&server->settings,
@@ -757,14 +757,14 @@ static void fire_mouse(struct invisiwm_server *server,
 }
 
 /* An event of the button held down. */
-static void fire_press(struct invisiwm_server *server, enum mouse_event event) {
+static void fire_press(struct visiwm_server *server, enum mouse_event event) {
 	fire_mouse(server, server->press.context, event, server->press.mods,
 		server->press.button, server->press.view);
 }
 
 /* FocusDelay is up: the window's Enter actions run. */
 int enter_timeout(void *data) {
-	struct invisiwm_server *server = data;
+	struct visiwm_server *server = data;
 	struct view *view = server->enter_pending;
 	server->enter_pending = NULL;
 	if (view && view->mapped) {
@@ -776,7 +776,7 @@ int enter_timeout(void *data) {
 
 /* Enter and Leave, when the pointer moves onto another window or the
  * desktop. */
-static void update_hover(struct invisiwm_server *server, struct view *view) {
+static void update_hover(struct visiwm_server *server, struct view *view) {
 	if (server->hover_known && server->hover_view == view) {
 		return;
 	}
@@ -803,7 +803,7 @@ static void update_hover(struct invisiwm_server *server, struct view *view) {
 }
 
 /* The mouse context under the pointer, and the window there, if any. */
-static enum mouse_context context_at(struct invisiwm_server *server,
+static enum mouse_context context_at(struct visiwm_server *server,
 		struct view **view_out) {
 	double sx, sy;
 	struct wlr_surface *surface;
@@ -856,8 +856,8 @@ static enum mouse_context context_at(struct invisiwm_server *server,
 	return MOUSE_FRAME;
 }
 
-/* Whether InvisiWM keeps this button from the app. Clicks on the frame
- * always stay with InvisiWM. Inside the app they reach it, as in Openbox,
+/* Whether VisiWM keeps this button from the app. Clicks on the frame
+ * always stay with VisiWM. Inside the app they reach it, as in Openbox,
  * unless the button is bound in a context Client falls back to, such as
  * Frame with Mod held. */
 static bool mouse_swallows(const struct settings *s,
@@ -899,7 +899,7 @@ static void match_surface(struct wlr_scene_buffer *buffer, int sx, int sy,
  * is still down, with the pointer's place on it in sx, sy. NULL if there is
  * none, it is gone or hidden, or a grab decides instead: a drag and drop or
  * an open menu, which the pointer must be able to enter. */
-static struct wlr_surface *held_surface(struct invisiwm_server *server,
+static struct wlr_surface *held_surface(struct visiwm_server *server,
 		double *sx, double *sy) {
 	struct wlr_seat *seat = server->seat;
 	struct surface_search search = {
@@ -919,7 +919,7 @@ static struct wlr_surface *held_surface(struct invisiwm_server *server,
 	return search.surface;
 }
 
-static void process_cursor_motion(struct invisiwm_server *server, uint32_t time) {
+static void process_cursor_motion(struct visiwm_server *server, uint32_t time) {
 	if (session_locked(server)) {
 		lock_cursor_motion(server, time);
 		return;
@@ -974,7 +974,7 @@ static void process_cursor_motion(struct invisiwm_server *server, uint32_t time)
 	}
 	update_buttons(server);
 	if (server->press.active && server->press.swallowed) {
-		/* InvisiWM has the button: apps don't see the pointer. */
+		/* VisiWM has the button: apps don't see the pointer. */
 		return;
 	}
 
@@ -1027,7 +1027,7 @@ static void process_cursor_motion(struct invisiwm_server *server, uint32_t time)
 void server_cursor_motion(struct wl_listener *listener, void *data) {
 	/* This event is forwarded by the cursor when a pointer emits a _relative_
 	 * pointer motion event (i.e. a delta) */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, cursor_motion);
 	struct wlr_pointer_motion_event *event = data;
 	/* The cursor doesn't move unless we tell it to. The cursor automatically
@@ -1050,7 +1050,7 @@ void server_cursor_motion_absolute(
 	 * move the mouse over the window. You could enter the window from any edge,
 	 * so we have to warp the mouse there. There is also some hardware which
 	 * emits these events. */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, cursor_motion_absolute);
 	struct wlr_pointer_motion_absolute_event *event = data;
 	double lx, ly;
@@ -1063,7 +1063,7 @@ void server_cursor_motion_absolute(
 	process_cursor_motion(server, event->time_msec);
 }
 
-static void start_press(struct invisiwm_server *server,
+static void start_press(struct visiwm_server *server,
 		struct wlr_pointer_button_event *event) {
 	struct view *view;
 	enum mouse_context context = context_at(server, &view);
@@ -1104,7 +1104,7 @@ static void start_press(struct invisiwm_server *server,
 
 /* Send a button to the app. After its last button comes up outside the
  * surface, the pointer belongs to whatever is under it again. */
-static void forward_button(struct invisiwm_server *server,
+static void forward_button(struct visiwm_server *server,
 		struct wlr_pointer_button_event *event) {
 	double sx, sy;
 	struct wlr_surface *held = held_surface(server, &sx, &sy), *under;
@@ -1122,7 +1122,7 @@ static void forward_button(struct invisiwm_server *server,
 
 /* The held button was let go. A Click is a press and release in the same
  * place without a drag; two within DoubleClickTime make a DoubleClick. */
-static void end_press(struct invisiwm_server *server,
+static void end_press(struct visiwm_server *server,
 		struct wlr_pointer_button_event *event, bool may_click) {
 	fire_press(server, MOUSE_RELEASE);
 	struct view *view;
@@ -1162,7 +1162,7 @@ static void end_press(struct invisiwm_server *server,
 void server_cursor_button(struct wl_listener *listener, void *data) {
 	/* This event is forwarded by the cursor when a pointer emits a button
 	 * event. */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, cursor_button);
 	struct wlr_pointer_button_event *event = data;
 	idle_activity(server);
@@ -1218,7 +1218,7 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 void server_cursor_axis(struct wl_listener *listener, void *data) {
 	/* This event is forwarded by the cursor when a pointer emits an axis event,
 	 * for example when you move the scroll wheel. */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
 	idle_activity(server);
@@ -1282,13 +1282,13 @@ void server_cursor_frame(struct wl_listener *listener, void *data) {
 	 * event. Frame events are sent after regular pointer events to group
 	 * multiple events together. For instance, two axis events may happen at the
 	 * same time, in which case a frame event won't be sent in between. */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, cursor_frame);
 	/* Notify the client with pointer focus of the frame event. */
 	wlr_seat_pointer_notify_frame(server->seat);
 }
 
-void input_cancel(struct invisiwm_server *server) {
+void input_cancel(struct visiwm_server *server) {
 	/* Menus' grabs (popups get popup_done) and drags. */
 	wlr_seat_pointer_end_grab(server->seat);
 	wlr_seat_keyboard_end_grab(server->seat);
@@ -1311,11 +1311,11 @@ void input_cancel(struct invisiwm_server *server) {
 }
 
 void begin_interactive(struct view *view,
-		enum invisiwm_cursor_mode mode, uint32_t edges) {
+		enum visiwm_cursor_mode mode, uint32_t edges) {
 	/* This function sets up an interactive move or resize operation, where the
 	 * compositor stops propegating pointer events to clients and instead
 	 * consumes them itself, to move or resize windows. */
-	struct invisiwm_server *server = view->server;
+	struct visiwm_server *server = view->server;
 	struct wlr_surface *focused_surface =
 		server->seat->pointer_state.focused_surface;
 	if (focused_surface == NULL || view->impl->surface(view) !=
@@ -1346,9 +1346,9 @@ static void grab_unmaximize(struct view *view, uint32_t edges) {
 	}
 }
 
-void start_grab(struct view *view, enum invisiwm_cursor_mode mode,
+void start_grab(struct view *view, enum visiwm_cursor_mode mode,
 		uint32_t edges) {
-	struct invisiwm_server *server = view->server;
+	struct visiwm_server *server = view->server;
 	struct frame *f = view->frame;
 	if (mode == TINYWL_CURSOR_GROUP) {
 		/* The tab itself is dragged; it is dropped in end_grab. */

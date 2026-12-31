@@ -1,14 +1,14 @@
-# InvisiWM handoff
+# VisiWM handoff
 
 Updated 2026-12-29. Read this first; it is for a fresh Claude chat, or anyone,
-with no memory of the earlier work. `InvisiWM.md` is the original brief;
+with no memory of the earlier work. `VisiWM.md` is the original brief;
 `docs/feature-plan.md` and `docs/feature-plan-decisions.md` are the approved
 plan and the user's decisions. Where they disagree with this file, this file
 is newer.
 
 ## Where things stand
 
-Stitch runs InvisiWM on the Mint laptop. The wallpaper, the menu and the
+Stitch runs VisiWM on the Mint laptop. The wallpaper, the menu and the
 systembar all work there, and so do `grim` screenshots. Section G of
 `docs/fix-list.md`, bugs found by a code review on 2026-12-28, is done, and so
 is milestone Y, the systembar's start menu, milestone P, the port to
@@ -21,7 +21,7 @@ Done and green in CI on `46431b2`:
   gamma, output management and power, session lock, idle notify and inhibit
   (`src/lock.c`, fails closed), XWayland, pointer constraints and relative
   pointer (`src/pointer.c`), X11 window types in rules, X11 size steps and
-  aspect ratio, the login entry and `start-invisiwm` (`session/`).
+  aspect ratio, the login entry and `start-visiwm` (`session/`).
 - **Milestone 7**: menus (a Super tap opens the root menu, a second closes
   it), pipe menus, search and command dialogs, texture parts, menu icons.
 - **Wallpaper**: per monitor and workspace, slideshow with crossfade, the
@@ -60,19 +60,19 @@ Done and green in CI on `46431b2`:
   run one on a file, or `-mutate SECONDS DIR`. CI finds bugs these miss. To
   reproduce a CI crash: `gh run download <id> -n fuzz-crashes -D dir`, then
   run the driver on the file.
-- **Systembar, basic (Y), done Dec 28:** `bar/invisiwm-bar.c`, a
+- **Systembar, basic (Y), done Dec 28:** `bar/visiwm-bar.c`, a
   layer-shell client. Windows come from foreign-toplevel; workspaces, the
   theme name and actions come from the ctl socket, whose `watch` request
   pushes `changed` and `reload` lines. The theme's `Bar` blocks are parsed
   by theme.c (`load_bar`), with fallbacks to Popup and Menu.
-- **Start menu (Y), done Dec 29:** a second panel of `invisiwm-bar`.
+- **Start menu (Y), done Dec 29:** a second panel of `visiwm-bar`.
   `bar/start_menu.c` is the model, layout, drawing and keys, with no Wayland
   in it; `src/apps.c` reads `.desktop` files and starts apps without a shell;
   `bar/icons.c` finds icons in icon themes (SVG only with librsvg). The
   `ShowStartMenu` action reaches the bar as a `start MONITOR` line on its
   `watch` connection; a `menu` line closes it. Theme keys: `StartMenu` in
   `docs/theme-guide.md`. The bar tells the compositor where its glass and
-  the start menu's is through `protocols/invisiwm-glass-v1.xml`, private to
+  the start menu's is through `protocols/visiwm-glass-v1.xml`, private to
   them, and `src/blur.c` blurs behind it as for a menu (`wm bar_blur`).
   Nostromo's `bar.png` is fully opaque, so its bar shows no blur until
   Stitch's art lets something through.
@@ -144,7 +144,7 @@ Done and green in CI on `46431b2`:
   - Windows and popups get their first configure from us, and one sent before
     the first commit, or while unmapped, aborts the compositor.
   - A listener left on anything that is destroyed aborts too:
-    `stop_listening` in `src/invisiwm.c`.
+    `stop_listening` in `src/visiwm.c`.
   - wlroots before 0.19.3 corrupts memory with its shared-memory buffers and
     the pixman renderer (no GPU). `src/shm_allocator.c` replaces them.
   - Not ours, and not fixed as of 0.20.2: an app that repositions a popup
@@ -160,14 +160,14 @@ Done and green in CI on `46431b2`:
   print without end, print junk or crash, and exiting while one runs
   (`menu_pipe*` in `tests/wm/test_wm.py`). At most 20 mistakes are logged each
   time a command runs.
-- **Picture helper (H, step 3), done Dec 29:** `tools/invisiwm-decode.c`, run
+- **Picture helper (H, step 3), done Dec 29:** `tools/visiwm-decode.c`, run
   once per picture by `src/decode.c`. The file comes in already open, the
   pixels go back in sealed shared memory. Wallpapers load in the background
-  (30 s at most; `invisiwm-ctl wallpapers` says `(loading)`); theme pictures
+  (30 s at most; `visiwm-ctl wallpapers` says `(loading)`); theme pictures
   share 5 s (10 s at the start), an open menu's icons 1 s. No helper, no
   pictures: nothing falls back to decoding in the compositor. The bar decodes
   its own, as before. Those deadlines are what stop a busy helper: Linux does
-  not reliably act on its CPU limit (seen on 7.0 in a VM). `INVISIWM_DECODE`
+  not reliably act on its CPU limit (seen on 7.0 in a VM). `VISIWM_DECODE`
   puts another program in its place, for tests. A Nostromo reload takes about 0.2 s, up from 0.04 s; scaling an 8K
   wallpaper to the monitor is still done in the compositor, about 0.1 s.
 - **X11 windows that never showed, fixed Dec 29** (`c0ceb42`): wlroots doesn't
@@ -196,7 +196,7 @@ Stitch makes the art by hand. Claude does the engine and the metrics only.
     meson setup build
     ninja -C build
     meson test -C build
-    ./build/invisiwm -s foot
+    ./build/visiwm -s foot
 
 `build-asan` is the sanitizer build (debug, `werror=false`). `README.md` has
 the packages to install. Run nested from its own terminal, not VS Code's;
@@ -209,8 +209,8 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | File | What it holds |
 |---|---|
 | `src/server.h` | The server's state, and the functions the files share |
-| `src/invisiwm.c` | Startup, loading and reloading files |
-| `src/ctl.c`, `src/ctl_request.c` | The `invisiwm-ctl` control socket, and reading its requests |
+| `src/visiwm.c` | Startup, loading and reloading files |
+| `src/ctl.c`, `src/ctl_request.c` | The `visiwm-ctl` control socket, and reading its requests |
 | `src/windows.c` | Focus, stacking, window states, tabs, rules, placement |
 | `src/run.c`, `src/action.c` | Action lists: parsing and running |
 | `src/keyboard.c`, `src/input.c`, `src/pointer.c` | Keys, pointer and seat, pointer constraints |
@@ -223,33 +223,33 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/remember.c` | Where each app's window was when it closed (`RememberWindows`) |
 | `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
-| `src/decode.c`, `tools/invisiwm-decode.c` | Pictures decoded in a helper program |
+| `src/decode.c`, `tools/visiwm-decode.c` | Pictures decoded in a helper program |
 | `src/png.c`, `src/image.c` | Image loading, for the helper and the bar |
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
-| `bar/invisiwm-bar.c`, `bar/start_menu.c`, `bar/bar_panel.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu and settings, icons, and the installed apps |
-| `session/` | Login entry, `start-invisiwm`, portals config |
+| `bar/visiwm-bar.c`, `bar/start_menu.c`, `bar/bar_panel.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu and settings, icons, and the installed apps |
+| `session/` | Login entry, `start-visiwm`, portals config |
 | `fuzz/` | Fuzz targets, the plain driver, corpora |
 
 ## Decided
 
-- **Name:** InvisiWM since 2026-12-30. It was LuxaWM for a day, and TrinityWM
-  until 2026-12-29, which was too close to the Trinity Desktop Environment.
-  The GitHub repo is `nebulung/InvisiWM` since the same day; the checkout
-  folder is still `TrinityWM`.
+- **Name:** VisiWM since 2026-12-31. It was InvisiWM and LuxaWM for a day each,
+  and TrinityWM until 2026-12-29, which was too close to the Trinity Desktop
+  Environment. The GitHub repo is `nebulung/VisiWM` since the same day; the
+  checkout folder is still `TrinityWM`.
 - **Formats:** settings and themes use `Section { Key = "value" }`, one parser.
   Theme format 2 is approved; key names are Claude's to choose.
 - **Errors:** a bad file logs a warning and falls back; on reload it changes
   nothing. No file, and no malicious theme, may crash or own the session.
-- **Everything InvisiWM draws must be skinnable.**
+- **Everything VisiWM draws must be skinnable.**
 - **No theme loaders for other WMs.** Don't re-propose them; if a feature
   seems to need one, flag it to Stitch instead.
 - **Security (§19):** no setuid or root, ever. Lock and idle are
   security-sensitive. Report what the sanitizers find before fixing anything
   non-trivial.
 - **Licence:** GPL-2.0-or-later. PekWM: ideas only, never code. Keep tinywl's
-  MIT notice in `src/invisiwm.c` and files split from it. Emerald theme art
+  MIT notice in `src/visiwm.c` and files split from it. Emerald theme art
   has no licence: never commit it. Never commit
   `themes/trinitywm-nostromo-theme/` or `tests/wm/__pycache__/`; stage named
   files only.

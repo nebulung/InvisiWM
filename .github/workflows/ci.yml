@@ -87,11 +87,11 @@ jobs:
               -timeout=10 -rss_limit_mb=2048 -artifact_prefix=crashes/$name- \
               "corpus-$name"
           }
-          fuzz conf config/invisiwm.conf config/menu.conf config/quirks.conf \
+          fuzz conf config/visiwm.conf config/menu.conf config/quirks.conf \
             fuzz/corpus/conf
           fuzz action fuzz/corpus/action
           fuzz ctl fuzz/corpus/ctl
-          fuzz settings config/invisiwm.conf config/quirks.conf
+          fuzz settings config/visiwm.conf config/quirks.conf
           fuzz menu config/menu.conf fuzz/corpus/menu
           fuzz theme themes/smoke/theme.conf themes/nostromo/theme.conf \
             themes/imperial-amber/theme.conf themes/diehard4/theme.conf \

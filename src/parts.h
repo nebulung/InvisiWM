@@ -5,8 +5,8 @@
  * frame, either stretched or tiled to fill it. A frame's look is a list of
  * parts drawn in order. Nine-slice is one way of making that list; theme
  * format 2 and Emerald themes make it in other ways. */
-#ifndef INVISIWM_PARTS_H
-#define INVISIWM_PARTS_H
+#ifndef VISIWM_PARTS_H
+#define VISIWM_PARTS_H
 
 #include <stddef.h>
 #include <cairo.h>

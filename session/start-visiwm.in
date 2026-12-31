@@ -1,24 +1,24 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# InvisiWM as a login session. The display manager runs this through
-# invisiwm.desktop; from a text console, run it yourself.
+# VisiWM as a login session. The display manager runs this through
+# visiwm.desktop; from a text console, run it yourself.
 #
-#   start-invisiwm [invisiwm options]
+#   start-visiwm [visiwm options]
 #
-# It sets the session's environment and starts InvisiWM, which runs this
+# It sets the session's environment and starts VisiWM, which runs this
 # script again with --ready once WAYLAND_DISPLAY and DISPLAY exist. Then
 # it hands the environment to systemd and D-Bus (so portals, notification
-# daemons and the like find the session), runs ~/.config/invisiwm/start
+# daemons and the like find the session), runs ~/.config/visiwm/start
 # if it is executable, and then the XDG autostart entries.
 #
-# INVISIWM_SESSION_IMPORT=0 skips handing the environment over.
+# VISIWM_SESSION_IMPORT=0 skips handing the environment over.
 
-invisiwm=${INVISIWM_BIN:-@BINDIR@/invisiwm}
+visiwm=${VISIWM_BIN:-@BINDIR@/visiwm}
 vars="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
-XDG_SESSION_DESKTOP INVISIWM_SOCK"
+XDG_SESSION_DESKTOP VISIWM_SOCK"
 
 import_environment() {
-	[ "${INVISIWM_SESSION_IMPORT:-1}" = 0 ] && return
+	[ "${VISIWM_SESSION_IMPORT:-1}" = 0 ] && return
 	if command -v systemctl >/dev/null 2>&1; then
 		# shellcheck disable=SC2086
 		systemctl --user import-environment $vars 2>/dev/null
@@ -32,37 +32,37 @@ import_environment() {
 if [ "$1" = --ready ]; then
 	import_environment
 	# The systembar; Enabled = "no" in its bar.conf keeps it off.
-	if command -v invisiwm-bar >/dev/null 2>&1; then
-		invisiwm-bar &
+	if command -v visiwm-bar >/dev/null 2>&1; then
+		visiwm-bar &
 	fi
-	start=${XDG_CONFIG_HOME:-$HOME/.config}/invisiwm/start
+	start=${XDG_CONFIG_HOME:-$HOME/.config}/visiwm/start
 	if [ -x "$start" ]; then
 		"$start" &
 	fi
-	if [ "${INVISIWM_SESSION_IMPORT:-1}" != 0 ] &&
+	if [ "${VISIWM_SESSION_IMPORT:-1}" != 0 ] &&
 			command -v systemctl >/dev/null 2>&1 &&
 			systemctl --user is-system-running >/dev/null 2>&1; then
 		systemctl --user start xdg-desktop-autostart.target 2>/dev/null
 	elif command -v dex >/dev/null 2>&1; then
-		dex --autostart --environment InvisiWM >/dev/null 2>&1 &
+		dex --autostart --environment VisiWM >/dev/null 2>&1 &
 	fi
 	exit 0
 fi
 
-export XDG_CURRENT_DESKTOP=InvisiWM:wlroots
+export XDG_CURRENT_DESKTOP=VisiWM:wlroots
 export XDG_SESSION_TYPE=wayland
-export XDG_SESSION_DESKTOP=invisiwm
+export XDG_SESSION_DESKTOP=visiwm
 export MOZ_ENABLE_WAYLAND=1
 export QT_QPA_PLATFORM="wayland;xcb"
 export _JAVA_AWT_WM_NONREPARENTING=1
 
 # The startup command is a shell line: quote this script's path for it.
 self=$(printf '%s\n' "$0" | sed "s/'/'\\\\''/g")
-"$invisiwm" -s "/bin/sh '$self' --ready" "$@"
+"$visiwm" -s "/bin/sh '$self' --ready" "$@"
 status=$?
 
 # The session is over: nothing started later should look for it.
-if [ "${INVISIWM_SESSION_IMPORT:-1}" != 0 ] &&
+if [ "${VISIWM_SESSION_IMPORT:-1}" != 0 ] &&
 		command -v systemctl >/dev/null 2>&1; then
 	systemctl --user stop xdg-desktop-autostart.target 2>/dev/null
 	# shellcheck disable=SC2086

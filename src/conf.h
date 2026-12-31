@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* The shared parser for every InvisiWM file: settings, keys, mouse, menus,
+/* The shared parser for every VisiWM file: settings, keys, mouse, menus,
  * rules and themes.
  *
  * Format: Section { Key = "value" }. Sections may nest; a nested section's
@@ -37,8 +37,8 @@
  * A mistake is reported through the warn callback with its line number, and
  * only the rest of that line is skipped. Nothing here stops the caller.
  */
-#ifndef INVISIWM_CONF_H
-#define INVISIWM_CONF_H
+#ifndef VISIWM_CONF_H
+#define VISIWM_CONF_H
 
 #include <stdbool.h>
 #include <stddef.h>

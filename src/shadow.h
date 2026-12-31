@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The theme's soft shadow (its Shadow section), under windows and menus. */
-#ifndef INVISIWM_SHADOW_H
-#define INVISIWM_SHADOW_H
+#ifndef VISIWM_SHADOW_H
+#define VISIWM_SHADOW_H
 
 #include <stdbool.h>
 #include <wlr/types/wlr_scene.h>

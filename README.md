@@ -1,6 +1,6 @@
-# InvisiWM
+# VisiWM
 
-> **Warning: unfinished.** InvisiWM is under active development and is not
+> **Warning: unfinished.** VisiWM is under active development and is not
 > ready for daily use. Expect missing features, rough edges and breaking
 > changes. Don't rely on it as your only window manager yet.
 
@@ -11,7 +11,7 @@ PekWM's soul, Emerald's glass, Openbox's wisdom.
 Built on wlroots, GPL-2.0-or-later. PekWM, Emerald and Openbox source may
 be studied freely. Code is adapted only from files whose licence header
 allows "or later", keeping their notices and marking changes. See
-`InvisiWM.md` (the brief) and `HANDOFF.md` (current state).
+`VisiWM.md` (the brief) and `HANDOFF.md` (current state).
 
 ## What works (milestone one)
 
@@ -20,7 +20,7 @@ allows "or later", keeping their notices and marking changes. See
   respected.
 - Server-side frames through xdg-decoration and KDE's older
   server-decoration protocol. An app that draws its own titlebar gets no
-  frame from InvisiWM, so it never has two.
+  frame from VisiWM, so it never has two.
 - Frames are PNG pictures with real transparency, cut nine-slice style so
   corners never stretch, with separate focused and unfocused looks.
 - Title text in the theme's font, shortened with "..." and updated live.
@@ -47,20 +47,20 @@ allows "or later", keeping their notices and marking changes. See
 - Keyboard layout, variant, options and repeat, in the `Keyboard` section.
   A layout key left out uses its `XKB_DEFAULT_*` variable.
 - Shortcuts, Mod+drag, the terminal and the theme are set in
-  `~/.config/invisiwm/invisiwm.conf` (see `config/invisiwm.conf`).
+  `~/.config/visiwm/visiwm.conf` (see `config/visiwm.conf`).
 - Themes are folders with a `theme.conf` and PNGs. A missing or broken
-  file logs a warning and falls back; it never crashes InvisiWM.
+  file logs a warning and falls back; it never crashes VisiWM.
 
 Milestone two:
 - Config files gain `//` and `/* */` comments, `$variables`, `INCLUDE`,
-  and `Define`/`@name` templates. The system `invisiwm.conf` is read
+  and `Define`/`@name` templates. The system `visiwm.conf` is read
   first, so your own file holds only your changes.
 - Bindings run action lists, such as `"Raise; Execute foot"`.
 - Reload with the Reconfigure action, `kill -HUP`, or
-  `invisiwm-ctl reload`. A file with a mistake changes nothing.
-- `invisiwm-ctl` runs actions, lists windows and reloads:
-  `invisiwm-ctl action "Close"`, `invisiwm-ctl windows`,
-  `invisiwm-ctl popups`.
+  `visiwm-ctl reload`. A file with a mistake changes nothing.
+- `visiwm-ctl` runs actions, lists windows and reloads:
+  `visiwm-ctl action "Close"`, `visiwm-ctl windows`,
+  `visiwm-ctl popups`.
 
 Milestone three:
 - Keys written the Openbox way (`W-S-a`), as `Mod+Shift+A`, or PekWM's
@@ -109,8 +109,8 @@ Milestone S (running as your desktop):
   "no"` turns it off.
 - Idle daemons (swayidle) see activity. Idle inhibitors (video players)
   count only while their window is shown, and never under the lock.
-  `invisiwm-ctl session` shows the lock and inhibit state.
-- While locked, `invisiwm-ctl` refuses `action`, `type` and `menukey`.
+  `visiwm-ctl session` shows the lock and inhibit state.
+- While locked, `visiwm-ctl` refuses `action`, `type` and `menukey`.
 
 Milestone seven:
 - Menus drawn by the theme: the root menu (right-click the desktop, or tap
@@ -120,7 +120,7 @@ Milestone seven:
 - Search and command dialogs (Mod+F and Mod+R), drawn by the theme.
 - Texture parts: gradients, bevels and borders where a theme has no
   picture, so a theme can be all numbers if it wants.
-- Wallpaper drawn by InvisiWM itself, per monitor and per workspace,
+- Wallpaper drawn by VisiWM itself, per monitor and per workspace,
   with a slideshow and crossfade. A theme may suggest one; your own
   setting wins. The Wallpapers and Themes menus pick from the desktop.
 - Blur behind the glass: what shows through a frame, menu, popup, the
@@ -132,22 +132,22 @@ Milestone seven:
 - Pinned menus, as in bbLean: drag a menu by its title, or press Insert, and
   it stays on the desktop, up to date, until you click its × or right-click
   its title. Dragging a submenu tears it off. Pins end with the session.
-- Everything InvisiWM draws is skinnable, menus, dialogs, popups and bar
+- Everything VisiWM draws is skinnable, menus, dialogs, popups and bar
   included. Menus have the same drop shadow as windows.
 
 Milestone Y (the systembar):
-- `invisiwm-bar`, a separate program, runs along each monitor with a start
+- `visiwm-bar`, a separate program, runs along each monitor with a start
   button, the workspaces, a button for each window, the tray, the network,
   volume and battery icons and a clock. The login session starts it. Click a window's button to focus it,
   again to iconify it; middle-click closes it. Scroll over the workspaces to
   switch.
 - Its settings are `config/bar.conf` (copy the lines you change to
-  `~/.config/invisiwm/bar.conf`); its look is the theme's `Bar` blocks.
-  `invisiwm-ctl reload` reloads both.
+  `~/.config/visiwm/bar.conf`); its look is the theme's `Bar` blocks.
+  `visiwm-ctl reload` reloads both.
 - The tray needs no other program: the bar is the StatusNotifierItem
   watcher itself (or shows another one's icons, and takes over when it
   goes). Click an app's icon for what the app does; right-click it for its
-  menu, drawn as an InvisiWM menu, so the theme, keys and pinning all work.
+  menu, drawn as a VisiWM menu, so the theme, keys and pinning all work.
 - Network (NetworkManager, else `/sys`), volume (`pactl`, for PulseAudio or
   PipeWire) and battery are the bar's own icons, from the icon theme or the
   theme's own, the battery with its percent beside it. The wheel over the
@@ -160,14 +160,14 @@ Milestone Y (the systembar):
   `StatusPanel` and `Menu` blocks.
 - Right-click the bar and pick Configure..., or pick Systembar... in the
   Settings menu, to add, remove and arrange what is on it. That is kept in
-  `~/.config/invisiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
+  `~/.config/visiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
 - Everything on the bar and in the start menu has a hover look: the theme's,
   or a light tint where it has none.
 - The start button, or the `ShowStartMenu` action on a key, opens the start
   menu: the installed apps by category. Type to search them; arrows, Tab,
   Enter and Esc work, and a click outside closes it. Right-click an app (or
   press the Menu key) to pin it; pins are kept in
-  `~/.config/invisiwm/pinned-apps`. The buttons along its bottom are set in
+  `~/.config/visiwm/pinned-apps`. The buttons along its bottom are set in
   `bar.conf`; its look is the theme's `StartMenu` blocks.
 - A click on the clock, or the `ShowCalendar` action, opens a calendar. The
   arrows, the wheel, or Page Up and Page Down turn the months; a click on the
@@ -178,7 +178,7 @@ Milestone Y (the systembar):
 
 Milestone H (hardening):
 - Pictures are read in a separate helper program, and pipe menus' commands
-  run apart from InvisiWM, so a bad file or a stuck script can't freeze it.
+  run apart from VisiWM, so a bad file or a stuck script can't freeze it.
 
 ## Dependencies
 
@@ -190,7 +190,7 @@ Linux Mint 27 / Ubuntu 26.04, with wlroots 0.19 from the distribution:
         libglib2.0-dev
 
 Tested with wlroots 0.19.2, Cairo 1.18.4, Pango 1.57.0 and Meson 1.10.1.
-InvisiWM needs wlroots 0.19 exactly: the wlroots API changes between
+VisiWM needs wlroots 0.19 exactly: the wlroots API changes between
 releases. Linux Mint 22 and Ubuntu 24.04 have only wlroots 0.17; the last
 commit that builds with it is `1aa0c74`.
 
@@ -212,7 +212,7 @@ NumPy (`python3-numpy`) too.
     meson setup build
     ninja -C build
     meson test -C build
-    ./build/invisiwm -s "./build/invisiwm-bar & foot"
+    ./build/visiwm -s "./build/visiwm-bar & foot"
 
 Inside an X11 or Wayland session this opens in a window. Click into it
 first. Run it from its own terminal rather than an editor's.
@@ -225,7 +225,7 @@ Nested, Mod is Ctrl+Alt, because Cinnamon takes Alt+drag and Super:
 | Mod+F | search |
 | Mod+R | run a command |
 | Mod+Q | close the focused window |
-| Mod+Shift+E | quit InvisiWM |
+| Mod+Shift+E | quit VisiWM |
 | Mod+1 to Mod+4, Mod+Left/Right | go to a workspace |
 | Mod+Shift+1 to Mod+Shift+4 | send the window to a workspace |
 | Alt+Tab or Mod+N | next window, minimised ones included; add Shift to Alt+Tab, or use Mod+P, to go back |
@@ -239,13 +239,13 @@ Or drag a window by its titlebar, resize it from its edges, and close it
 with its Close button. Closing the nested window also quits.
 
 Options: `-c FILE` reads another settings file, `-s COMMAND` runs a
-command at startup. Set `INVISIWM_DEBUG=1` for wlroots' debug log.
+command at startup. Set `VISIWM_DEBUG=1` for wlroots' debug log.
 
-`build/invisiwm-ctl help` lists what it can do. From outside the nested
-window it finds InvisiWM by itself when only one is running.
+`build/visiwm-ctl help` lists what it can do. From outside the nested
+window it finds VisiWM by itself when only one is running.
 
-`ninja -C build install` installs InvisiWM, the systembar, `invisiwm-ctl`,
-`invisiwm-decode` (which reads pictures for InvisiWM, and must be there for it to
+`ninja -C build install` installs VisiWM, the systembar, `visiwm-ctl`,
+`visiwm-decode` (which reads pictures for VisiWM, and must be there for it to
 show any), the system settings files, the themes and the session files below,
 under the Meson prefix (`/usr/local` by default).
 
@@ -258,20 +258,20 @@ keep another desktop to log back into.
     meson setup build --prefix=/usr --wipe
     ninja -C build && sudo ninja -C build install
 
-Then pick InvisiWM on the login screen. Display managers look for
+Then pick VisiWM on the login screen. Display managers look for
 sessions in `/usr/share/wayland-sessions`, which is why the prefix is
-`/usr`; with `/usr/local`, copy `invisiwm.desktop` there yourself. From a
-text console, run `start-invisiwm`.
+`/usr`; with `/usr/local`, copy `visiwm.desktop` there yourself. From a
+text console, run `start-visiwm`.
 
-`start-invisiwm` sets `XDG_CURRENT_DESKTOP=InvisiWM:wlroots` and the
+`start-visiwm` sets `XDG_CURRENT_DESKTOP=VisiWM:wlroots` and the
 other session variables, hands `WAYLAND_DISPLAY` and `DISPLAY` to systemd
-and D-Bus so portals find the session, runs `~/.config/invisiwm/start` if
+and D-Bus so portals find the session, runs `~/.config/visiwm/start` if
 it is executable (put your idle daemon and the like there), then the XDG
 autostart entries. It starts the systembar too; to use another panel, set
 `Enabled = "no"` in `bar.conf`.
 
 For screenshots and screen sharing install `xdg-desktop-portal-wlr`;
-`invisiwm-portals.conf` routes them to it and everything else to the GTK
+`visiwm-portals.conf` routes them to it and everything else to the GTK
 portal. A typical `start`:
 
     #!/bin/sh
@@ -285,11 +285,11 @@ is in `/run/user/$UID`) to unlock it.
 
 ## Themes
 
-InvisiWM looks for the theme named in the settings (`Theme = "..."`) in
-`~/.config/invisiwm/themes/<name>/`, then in this source tree's `themes/`
+VisiWM looks for the theme named in the settings (`Theme = "..."`) in
+`~/.config/visiwm/themes/<name>/`, then in this source tree's `themes/`
 folder, then in the installed themes. `docs/theme-reference.conf`
 explains every key. Copy that folder, rename it, change its pictures or
-numbers, and run `invisiwm-ctl reload` to see the change. `docs/theme-guide.md`
+numbers, and run `visiwm-ctl reload` to see the change. `docs/theme-guide.md`
 is the guide to making one. The Themes menu switches between them.
 
 Seven themes are included:
@@ -303,8 +303,8 @@ Seven themes are included:
   light.
 - Smoke, a plain sheet of dark glass.
 
-InvisiWM switches GTK apps to a theme's own GTK theme along with it;
-`GtkThemes = "no"` in `invisiwm.conf` turns that off. New foot terminals take
+VisiWM switches GTK apps to a theme's own GTK theme along with it;
+`GtkThemes = "no"` in `visiwm.conf` turns that off. New foot terminals take
 the colours and padding of the themes that set them (`TerminalColours = "no"`
 turns that off).
 
@@ -313,10 +313,10 @@ Their pictures are drawn by the `make-art.py` in each folder.
 ## Credits
 
 The compositor started from tinywl (wlroots 0.17.1), whose MIT notice is
-kept at the top of `src/invisiwm.c` and of the files split from it.
+kept at the top of `src/visiwm.c` and of the files split from it.
 The protocol files in `protocols/` come from wlroots 0.17.1 and keep
 their own notices.
 
-Credits and inspiration: PekWM, Emerald, and Openbox. InvisiWM was
-called LuxaWM, and TrinityWM before that, until December 2026; it was
+Credits and inspiration: PekWM, Emerald, and Openbox. VisiWM was
+called InvisiWM, LuxaWM and, first, TrinityWM until December 2026; it was
 never affiliated with the Trinity Desktop Environment.

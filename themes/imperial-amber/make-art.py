@@ -3,7 +3,7 @@
 itself. Needs Pillow. Everything is 2x art (ImageScale = "2"), and the sizes
 here must match theme.conf.
 
-source/logo.png is the InvisiWM logo."""
+source/logo.png is the VisiWM logo."""
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw

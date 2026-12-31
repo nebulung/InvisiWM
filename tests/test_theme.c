@@ -1028,7 +1028,7 @@ static void test_start_menu(void) {
 	CHECK(b->calendar.time_large && b->calendar.day_hover.tint &&
 		b->menu.heading_font && b->menu.note.text.a < b->menu.item.text.a);
 	CHECK(b->start_menu.font &&
-		strcmp(b->start_menu.header_label, "InvisiWM") == 0);
+		strcmp(b->start_menu.header_label, "VisiWM") == 0);
 	theme_destroy(b);
 }
 
@@ -1039,7 +1039,7 @@ int main(int argc, char *argv[]) {
 	}
 	alarm(60);
 	smoke = argv[1];
-	snprintf(tmp, sizeof(tmp), "%s/invisiwm-theme-XXXXXX",
+	snprintf(tmp, sizeof(tmp), "%s/visiwm-theme-XXXXXX",
 		getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
 	if (!mkdtemp(tmp)) {
 		perror("mkdtemp");

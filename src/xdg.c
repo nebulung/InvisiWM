@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * InvisiWM. xdg-shell windows, their decorations, popups and activation.
+ * VisiWM. xdg-shell windows, their decorations, popups and activation.
  *
- * Split from invisiwm.c, which was adapted from tinywl (wlroots 0.17.1).
+ * Split from visiwm.c, which was adapted from tinywl (wlroots 0.17.1).
  * See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -223,7 +223,7 @@ static const struct view_impl xdg_view_impl = {
  * Decorations. A Wayland app normally draws its own titlebar ("client-side
  * decorations"). Two protocols let it ask the compositor to draw one
  * instead: xdg-decoration, and KDE's older server-decoration, which some
- * GTK3 and Qt apps still use. InvisiWM prefers to draw the frame, but an app
+ * GTK3 and Qt apps still use. VisiWM prefers to draw the frame, but an app
  * that insists on its own titlebar, or never asks, gets no frame: never two
  * titlebars.
  */
@@ -340,7 +340,7 @@ static bool activation_allowed(struct view *view,
 
 void server_request_activate(struct wl_listener *listener,
 		void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, request_activate);
 	struct wlr_xdg_activation_v1_request_activate_event *event = data;
 	struct xdg_view *xv = xdg_view_from_surface(
@@ -511,7 +511,7 @@ static void xdg_toplevel_set_title(struct wl_listener *listener, void *data) {
 
 /* An app's popup, such as a menu, and its listeners. */
 struct xdg_popup {
-	struct invisiwm_server *server;
+	struct visiwm_server *server;
 	struct wlr_xdg_popup *wlr_popup;
 	struct wlr_scene_tree *tree;
 	struct wl_listener commit;
@@ -607,7 +607,7 @@ static void popup_handle_destroy(struct wl_listener *listener, void *data) {
 
 void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	/* This event is raised when a client creates a new popup. */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, new_xdg_popup);
 	struct wlr_xdg_popup *wlr_popup = data;
 
@@ -652,7 +652,7 @@ void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	/* This event is raised when a client creates a new toplevel (application
 	 * window). */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, new_xdg_toplevel);
 	struct wlr_xdg_toplevel *xdg_toplevel = data;
 	struct wlr_xdg_surface *xdg_surface = xdg_toplevel->base;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Invisigoth theme art for InvisiWM. Needs Pillow and numpy.
+"""Invisigoth theme art for VisiWM. Needs Pillow and numpy.
 
 Brushed silver titlebars over smoked black glass, with fine ruler marks like a
 hi-fi faceplate's and one ice-blue light. The shapes come from
@@ -309,7 +309,7 @@ def start(hover):
             pass
     if not font:
         sys.exit("The start button needs Noto Serif or DejaVu Serif")
-    text = mask(im, lambda d, k: d.text((42 * k, 30 * k), "invisiwm",
+    text = mask(im, lambda d, k: d.text((42 * k, 30 * k), "visiwm",
                                         font=font, fill=255, anchor="ls"))
     paint(im, text, tone)
     light(im, w - 17, 25, BLUE, 2.2, 6 if hover else 4)

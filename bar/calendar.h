@@ -2,8 +2,8 @@
 /* The calendar a click on the systembar's clock opens: the time, the date,
  * and a month, a year or twelve years to look through. No Wayland here, as
  * in start_menu.h. All lengths are in logical pixels. */
-#ifndef INVISIWM_CALENDAR_H
-#define INVISIWM_CALENDAR_H
+#ifndef VISIWM_CALENDAR_H
+#define VISIWM_CALENDAR_H
 
 #include <cairo.h>
 #include <stdbool.h>

@@ -100,7 +100,7 @@ struct pipe_job {
 };
 
 struct menu_ui {
-	struct invisiwm_server *server;
+	struct visiwm_server *server;
 	bool pinned;
 	struct wl_list link;        /* server->pinned_menus, if pinned */
 	/* The level whose title the left button holds, or -1; whether it moved
@@ -132,7 +132,7 @@ static bool never_accepts_input(struct wlr_scene_buffer *buffer,
 	return false;
 }
 
-static struct view *view_by_id(struct invisiwm_server *server,
+static struct view *view_by_id(struct visiwm_server *server,
 		unsigned id) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
@@ -180,7 +180,7 @@ static struct row *add_row(struct level *l, enum menu_item_kind kind,
 	return r;
 }
 
-/* A line of InvisiWM's own: text with its _ before the key letter, or
+/* A line of VisiWM's own: text with its _ before the key letter, or
  * taken as it is if plain. */
 static void add_own(struct level *l, enum menu_item_kind kind,
 		const char *text, bool plain, const char *actions,
@@ -286,7 +286,7 @@ static void fill_windows(struct menu_ui *ui, struct level *l,
 }
 
 static void fill_send_to(struct menu_ui *ui, struct level *l) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	for (int i = 0; i < server->workspace_count; i++) {
 		char buf[32], text[300], actions[32];
 		const char *name = workspace_name(server, i, buf, sizeof(buf));
@@ -339,7 +339,7 @@ static char *theme_title(const char *path) {
 	return name;
 }
 
-/* Every theme where InvisiWM looks for one, by name; a folder name found
+/* Every theme where VisiWM looks for one, by name; a folder name found
  * twice is the first, as the theme loader takes it. Choosing one applies
  * it and keeps it. */
 static void fill_themes(struct menu_ui *ui, struct level *l) {
@@ -462,7 +462,7 @@ static void fill_settings(struct menu_ui *ui, struct level *l,
 			0);
 		return;
 	}
-	const struct invisi_option *o = option_find(name + strlen(OPTION_MENU));
+	const struct visi_option *o = option_find(name + strlen(OPTION_MENU));
 	if (!o) {
 		add_own(l, MENU_SEPARATOR, "No such setting", true, NULL, NULL, 0);
 		return;
@@ -562,9 +562,9 @@ static void fill_wallpaper_top(struct menu_ui *ui, struct level *l,
 	const char *config = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
 	if (config && config[0] == '/') {
-		snprintf(user, sizeof(user), "%s/invisiwm/wallpapers", config);
+		snprintf(user, sizeof(user), "%s/visiwm/wallpapers", config);
 	} else {
-		snprintf(user, sizeof(user), "%s/.config/invisiwm/wallpapers",
+		snprintf(user, sizeof(user), "%s/.config/visiwm/wallpapers",
 			home ? home : "");
 	}
 	struct wallpaper_props p = wallpaper_resolve(
@@ -666,7 +666,7 @@ static void fill_wallpaper_folder(struct level *l, const char *monitor,
  * each; and the menus under them. */
 static void fill_wallpapers(struct menu_ui *ui, struct level *l,
 		const char *name) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	char monitor[128] = "", dir[4096] = "";
 	if (strncmp(name, WALLPAPER_MENU, strlen(WALLPAPER_MENU)) == 0) {
 		name += strlen(WALLPAPER_MENU);
@@ -676,7 +676,7 @@ static void fill_wallpapers(struct menu_ui *ui, struct level *l,
 		snprintf(dir, sizeof(dir), "%s", tab ? tab + 1 : "");
 	} else {
 		int count = wl_list_length(&server->outputs);
-		struct invisiwm_output *o;
+		struct visiwm_output *o;
 		if (count > 1) {
 			l->title = strdup("Wallpaper");
 			wl_list_for_each(o, &server->outputs, link) {
@@ -767,7 +767,7 @@ static void fill_systembar(struct menu_ui *ui, struct level *l) {
 /* Fill l with the menu called name. False if there is none. */
 static bool fill_level(struct menu_ui *ui, struct level *l,
 		const char *name) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	if (strcasecmp(name, "Window") == 0) {
 		fill_window(ui, l, view_by_id(server, ui->view_id));
 	} else if (strcasecmp(name, "Windows") == 0) {
@@ -1184,7 +1184,7 @@ static struct menu_ui *pending_top;
 
 static void open_ui(struct menu_ui *ui);
 
-static struct menu_ui *create_ui(struct invisiwm_server *server,
+static struct menu_ui *create_ui(struct visiwm_server *server,
 		unsigned view_id) {
 	struct menu_ui *ui = calloc(1, sizeof(*ui));
 	if (!ui) {
@@ -1197,7 +1197,7 @@ static struct menu_ui *create_ui(struct invisiwm_server *server,
 }
 
 static void destroy_ui(struct menu_ui *ui) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	pipe_cancel(ui, true);
 	if (pending_top == ui) {
 		pending_top = NULL;
@@ -1220,7 +1220,7 @@ static void refill(struct menu_ui *ui, bool force);
 
 /* Close the open menu; a pinned one only closes its submenus, and gives the
  * keyboard and the pointer back. */
-void menu_close(struct invisiwm_server *server) {
+void menu_close(struct visiwm_server *server) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
 		return;
@@ -1474,7 +1474,7 @@ static void open_submenu(struct menu_ui *ui, int index, int row,
 
 /* Do what line row of level index does. */
 /* Whether Ctrl is held: a line chosen with it leaves the menu open. */
-static bool ctrl_held(struct invisiwm_server *server) {
+static bool ctrl_held(struct visiwm_server *server) {
 	struct wlr_keyboard *kb = wlr_seat_get_keyboard(server->seat);
 	return kb && (wlr_keyboard_get_modifiers(kb) & WLR_MODIFIER_CTRL);
 }
@@ -1493,7 +1493,7 @@ static void activate(struct menu_ui *ui, int index, int row, bool keep) {
 		}
 		return;
 	}
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	unsigned id = r->view_id ? r->view_id : ui->view_id;
 	struct view *view = !id && ui->pinned ? focused_view(server) :
 		view_by_id(server, id);
@@ -1525,7 +1525,7 @@ static int submenu_timeout(void *data) {
 	return 0;
 }
 
-bool menu_show(struct invisiwm_server *server, const char *name,
+bool menu_show(struct visiwm_server *server, const char *name,
 		struct view *view) {
 	if (session_locked(server)) {
 		return false;
@@ -1550,7 +1550,7 @@ bool menu_show(struct invisiwm_server *server, const char *name,
 	return true;
 }
 
-bool menu_show_pipe(struct invisiwm_server *server, const char *command) {
+bool menu_show_pipe(struct visiwm_server *server, const char *command) {
 	if (session_locked(server)) {
 		return false;
 	}
@@ -1573,7 +1573,7 @@ bool menu_show_pipe(struct invisiwm_server *server, const char *command) {
 
 /* Show ui, its first level filled, where it was asked for. */
 static void open_ui(struct menu_ui *ui) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	struct level *l = &ui->levels[0];
 	menu_close(server);
 	double cx = ui->open_x, cy = ui->open_y;
@@ -1605,7 +1605,7 @@ static void open_ui(struct menu_ui *ui) {
 }
 
 void menu_view_gone(struct view *view) {
-	struct invisiwm_server *server = view->server;
+	struct visiwm_server *server = view->server;
 	struct menu_ui *ui = server->menu, *tmp;
 	if (ui && ui->view_id == view->id) {
 		menu_close(server);
@@ -1618,7 +1618,7 @@ void menu_view_gone(struct view *view) {
 	}
 }
 
-void menu_finish_all(struct invisiwm_server *server) {
+void menu_finish_all(struct visiwm_server *server) {
 	if (pending_top) {
 		destroy_ui(pending_top);
 	}
@@ -1652,7 +1652,7 @@ static bool on_close(const struct menu_ui *ui, const struct level *l) {
 
 /* The monitor at x, y becomes the menu's. */
 static void set_area(struct menu_ui *ui, double x, double y) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	struct wlr_output *output =
 		wlr_output_layout_output_at(server->output_layout, x, y);
 	struct wlr_box area = output ? output_usable(server, output) :
@@ -1666,7 +1666,7 @@ static void set_area(struct menu_ui *ui, double x, double y) {
  * submenu is torn off, and the menus before it close, or stay if pinned
  * themselves. Returns the pinned menu, which is now the open one. */
 static struct menu_ui *pin(struct menu_ui *ui, int index) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	close_from(ui, index + 1);
 	pipe_cancel(ui, true);
 	if (index > 0) {
@@ -1702,7 +1702,7 @@ static struct menu_ui *pin(struct menu_ui *ui, int index) {
 }
 
 /* A pinned menu with nothing going on gives the keyboard back. */
-static void settle(struct invisiwm_server *server) {
+static void settle(struct visiwm_server *server) {
 	struct menu_ui *ui = server->menu;
 	if (ui && ui->pinned && ui->depth == 1 && !ui->pipe && ui->drag < 0) {
 		menu_close(server);
@@ -1712,7 +1712,7 @@ static void settle(struct invisiwm_server *server) {
 /* Insert pins the menu at level index, or closes the one of that name
  * already pinned. */
 static void pin_key(struct menu_ui *ui, int index) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	const char *name = ui->levels[index].name;
 	struct menu_ui *other;
 	wl_list_for_each(other, &server->pinned_menus, link) {
@@ -1732,7 +1732,7 @@ static void pin_key(struct menu_ui *ui, int index) {
 }
 
 static void press_title(struct menu_ui *ui, int index, uint32_t button) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	struct level *l = &ui->levels[index];
 	if (button == BTN_RIGHT || (button == BTN_LEFT && on_close(ui, l))) {
 		if (index > 0) {
@@ -1799,7 +1799,7 @@ static int find_mnemonic(const struct level *l, gunichar c, int *count) {
 	return found;
 }
 
-bool menu_key(struct invisiwm_server *server, xkb_keysym_t sym,
+bool menu_key(struct visiwm_server *server, xkb_keysym_t sym,
 		bool ctrl) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
@@ -1917,7 +1917,7 @@ static void hover_title(struct menu_ui *ui, int index, bool hover) {
 /* The title held by the left button is dragged: pin its menu, and move it
  * with the pointer. */
 static void drag_title(struct menu_ui *ui) {
-	struct invisiwm_server *server = ui->server;
+	struct visiwm_server *server = ui->server;
 	double dx = server->cursor->x - ui->drag_x;
 	double dy = server->cursor->y - ui->drag_y;
 	double t = server->settings.drag_threshold;
@@ -1941,7 +1941,7 @@ static void drag_title(struct menu_ui *ui) {
 	wlr_scene_node_set_position(&l->tree->node, l->box.x, l->box.y);
 }
 
-void menu_motion(struct invisiwm_server *server) {
+void menu_motion(struct visiwm_server *server) {
 	struct menu_ui *ui = server->menu;
 	if (ui->drag >= 0) {
 		drag_title(ui);
@@ -1974,7 +1974,7 @@ void menu_motion(struct invisiwm_server *server) {
 	}
 }
 
-bool menu_button(struct invisiwm_server *server,
+bool menu_button(struct visiwm_server *server,
 		struct wlr_pointer_button_event *event) {
 	struct menu_ui *ui = server->menu;
 	if (!ui) {
@@ -2026,7 +2026,7 @@ bool menu_button(struct invisiwm_server *server,
 }
 
 /* The pinned menu drawn by node, or NULL. */
-static struct menu_ui *pinned_of(struct invisiwm_server *server,
+static struct menu_ui *pinned_of(struct visiwm_server *server,
 		const struct wlr_scene_node *node) {
 	struct menu_ui *ui;
 	wl_list_for_each(ui, &server->pinned_menus, link) {
@@ -2038,7 +2038,7 @@ static struct menu_ui *pinned_of(struct invisiwm_server *server,
 }
 
 /* The pinned menu under the pointer, unless something covers it. */
-static struct menu_ui *pinned_under(struct invisiwm_server *server) {
+static struct menu_ui *pinned_under(struct visiwm_server *server) {
 	if (wl_list_empty(&server->pinned_menus)) {
 		return NULL;
 	}
@@ -2050,7 +2050,7 @@ static struct menu_ui *pinned_under(struct invisiwm_server *server) {
 	return pinned_of(server, node);
 }
 
-void menu_pinned_motion(struct invisiwm_server *server,
+void menu_pinned_motion(struct visiwm_server *server,
 		struct wlr_scene_node *node) {
 	struct menu_ui *ui, *under = pinned_of(server, node);
 	wl_list_for_each(ui, &server->pinned_menus, link) {
@@ -2066,7 +2066,7 @@ void menu_pinned_motion(struct invisiwm_server *server,
 	}
 }
 
-bool menu_pinned_press(struct invisiwm_server *server,
+bool menu_pinned_press(struct visiwm_server *server,
 		struct wlr_pointer_button_event *event) {
 	struct menu_ui *ui = pinned_under(server);
 	if (!ui || server->menu) {
@@ -2078,11 +2078,11 @@ bool menu_pinned_press(struct invisiwm_server *server,
 	return menu_button(server, event);
 }
 
-bool menu_takes_scroll(struct invisiwm_server *server) {
+bool menu_takes_scroll(struct visiwm_server *server) {
 	return server->menu || pinned_under(server);
 }
 
-void menu_scroll(struct invisiwm_server *server, int steps) {
+void menu_scroll(struct visiwm_server *server, int steps) {
 	struct menu_ui *ui = server->menu ? server->menu : pinned_under(server);
 	int row, index = level_at(ui, server->cursor->x, server->cursor->y, &row);
 	if (index < 0) {
@@ -2164,7 +2164,7 @@ static void refill(struct menu_ui *ui, bool force) {
 }
 
 /* Only the menus made from the windows; the others change with a reload. */
-void menu_pinned_refresh(struct invisiwm_server *server) {
+void menu_pinned_refresh(struct visiwm_server *server) {
 	static const char *const live[] = {"Window", "Windows", "Iconified",
 		"@SendTo"};
 	struct menu_ui *ui, *tmp;
@@ -2180,7 +2180,7 @@ void menu_pinned_refresh(struct invisiwm_server *server) {
 	}
 }
 
-void menu_pinned_reload(struct invisiwm_server *server) {
+void menu_pinned_reload(struct visiwm_server *server) {
 	if (server->menu && server->menu->pinned) {
 		menu_close(server);
 	}
@@ -2190,9 +2190,9 @@ void menu_pinned_reload(struct invisiwm_server *server) {
 	}
 }
 
-/* ---- invisiwm-ctl ------------------------------------------------------ */
+/* ---- visiwm-ctl ------------------------------------------------------ */
 
-void menu_describe(struct invisiwm_server *server, struct ctl_reply *reply) {
+void menu_describe(struct visiwm_server *server, struct ctl_reply *reply) {
 	/* Each pinned menu's number, name and box, then its lines. */
 	int n = 0;
 	struct menu_ui *ui;

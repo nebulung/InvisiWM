@@ -35,13 +35,13 @@ static void test_path(void) {
 	setenv("XDG_STATE_HOME", "/s", 1);
 	setenv("HOME", "/h", 1);
 	CHECK(remember_path(p, sizeof(p), false) &&
-		strcmp(p, "/s/invisiwm/windows") == 0);
+		strcmp(p, "/s/visiwm/windows") == 0);
 	CHECK(remember_path(p, sizeof(p), true) &&
-		strcmp(p, "/s/invisiwm/windows-nested") == 0);
+		strcmp(p, "/s/visiwm/windows-nested") == 0);
 	CHECK(!remember_path(small, sizeof(small), false));
 	unsetenv("XDG_STATE_HOME");
 	CHECK(remember_path(p, sizeof(p), false) &&
-		strcmp(p, "/h/.local/state/invisiwm/windows") == 0);
+		strcmp(p, "/h/.local/state/visiwm/windows") == 0);
 	unsetenv("HOME");
 	CHECK(!remember_path(p, sizeof(p), false));
 }

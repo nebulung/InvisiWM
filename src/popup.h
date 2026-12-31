@@ -4,8 +4,8 @@
  * with the current one picked out, in that order. The key chain, the
  * workspace popup and the NextWindow list all use it. It never takes
  * clicks. */
-#ifndef INVISIWM_POPUP_H
-#define INVISIWM_POPUP_H
+#ifndef VISIWM_POPUP_H
+#define VISIWM_POPUP_H
 
 #include <stdbool.h>
 #include <wlr/util/box.h>
@@ -39,7 +39,7 @@ void popup_show(struct popup *popup, const struct theme *theme,
 void popup_hide(struct popup *popup);
 bool popup_shown(const struct popup *popup);
 
-/* What the popup shows, for invisiwm-ctl and tests, or NULL if hidden.
+/* What the popup shows, for visiwm-ctl and tests, or NULL if hidden.
  * One line per part, fields split by tabs: "title\tTEXT", "row\t*\tTEXT"
  * for the row picked out or "row\t-\tTEXT" for the others, and
  * "cells\tCOUNT\tCURRENT" counted from 1 (0: none). */

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
- * InvisiWM. Monitors: drawing frames, and windows when the layout changes.
+ * VisiWM. Monitors: drawing frames, and windows when the layout changes.
  *
- * Split from invisiwm.c, which was adapted from tinywl (wlroots 0.17.1).
+ * Split from visiwm.c, which was adapted from tinywl (wlroots 0.17.1).
  * See LICENSE.
  *
  * tinywl's notice, which applies to the code taken from it:
@@ -34,14 +34,14 @@
 #include "blur.h"
 #include "server.h"
 
-static void update_frame_scales(struct invisiwm_server *server);
-static void output_place(struct invisiwm_output *output, bool at,
+static void update_frame_scales(struct visiwm_server *server);
+static void output_place(struct visiwm_output *output, bool at,
 	int x, int y);
 
 static void output_frame(struct wl_listener *listener, void *data) {
 	/* This function is called every time an output is ready to display a frame,
 	 * generally at the output's refresh rate (e.g. 60Hz). */
-	struct invisiwm_output *output = wl_container_of(listener, output, frame);
+	struct visiwm_output *output = wl_container_of(listener, output, frame);
 	struct wlr_scene *scene = output->server->scene;
 
 	struct wlr_scene_output *scene_output = wlr_scene_get_scene_output(
@@ -88,7 +88,7 @@ static void output_request_state(struct wl_listener *listener, void *data) {
 	/* This function is called when the backend requests a new state for
 	 * the output. For example, Wayland and X11 backends request a new mode
 	 * when the output window is resized. */
-	struct invisiwm_output *output = wl_container_of(listener, output, request_state);
+	struct visiwm_output *output = wl_container_of(listener, output, request_state);
 	const struct wlr_output_event_request_state *event = data;
 	wlr_output_commit_state(output->wlr_output, event->state);
 }
@@ -104,7 +104,7 @@ static bool on_a_screen(struct wlr_output_layout *layout, struct place_box b) {
 /* After a monitor goes away, moves or changes size, bring back windows left
  * off every screen, or with their titlebar off it, and refit maximised and
  * fullscreen ones. Iconified windows too, so they come back in reach. */
-void views_refit(struct invisiwm_server *server) {
+void views_refit(struct visiwm_server *server) {
 	struct wlr_output_layout *layout = server->output_layout;
 	if (wl_list_empty(&layout->outputs)) {
 		return;
@@ -141,16 +141,16 @@ void views_refit(struct invisiwm_server *server) {
 }
 
 /* Run MonitorHook in the background, with the monitors in
- * INVISIWM_MONITORS: "NAME WxH+X+Y" for each, a line each. */
+ * VISIWM_MONITORS: "NAME WxH+X+Y" for each, a line each. */
 int monitor_hook_run(void *data) {
-	struct invisiwm_server *server = data;
+	struct visiwm_server *server = data;
 	const char *hook = server->settings.monitor_hook;
 	if (!hook) {
 		return 0;
 	}
 	char list[2048] = "";
 	size_t n = 0;
-	struct invisiwm_output *o;
+	struct visiwm_output *o;
 	wl_list_for_each_reverse(o, &server->outputs, link) {
 		if (!wlr_output_layout_get(server->output_layout, o->wlr_output)) {
 			continue; /* Switched off. */
@@ -163,14 +163,14 @@ int monitor_hook_run(void *data) {
 		}
 		n += (size_t)k;
 	}
-	setenv("INVISIWM_MONITORS", list, 1);
+	setenv("VISIWM_MONITORS", list, 1);
 	spawn(hook);
-	unsetenv("INVISIWM_MONITORS");
+	unsetenv("VISIWM_MONITORS");
 	return 0;
 }
 
 void layout_change(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, layout_change);
 	output_manager_update(server);
 	lock_arrange(server);
@@ -184,7 +184,7 @@ void layout_change(struct wl_listener *listener, void *data) {
 }
 
 static void output_destroy(struct wl_listener *listener, void *data) {
-	struct invisiwm_output *output = wl_container_of(listener, output, destroy);
+	struct visiwm_output *output = wl_container_of(listener, output, destroy);
 	output->wlr_output->data = NULL;
 	layers_output_gone(output->server, output->wlr_output);
 	wallpaper_output_gone(output);
@@ -194,7 +194,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 	wl_list_remove(&output->request_state.link);
 	wl_list_remove(&output->destroy.link);
 	wl_list_remove(&output->link);
-	struct invisiwm_server *server = output->server;
+	struct visiwm_server *server = output->server;
 	free(output);
 	update_frame_scales(server);
 	output_manager_update(server);
@@ -204,7 +204,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
 void server_new_output(struct wl_listener *listener, void *data) {
 	/* This event is raised by the backend when a new output (aka a display or
 	 * monitor) becomes available. */
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, new_output);
 	struct wlr_output *wlr_output = data;
 
@@ -232,7 +232,7 @@ void server_new_output(struct wl_listener *listener, void *data) {
 	wlr_output_state_finish(&state);
 
 	/* Allocates and configures our state for this output */
-	struct invisiwm_output *output = calloc(1, sizeof(*output));
+	struct visiwm_output *output = calloc(1, sizeof(*output));
 	output->wlr_output = wlr_output;
 	output->server = server;
 	wlr_output->data = output;
@@ -266,9 +266,9 @@ void server_new_output(struct wl_listener *listener, void *data) {
 
 /* Put a monitor in the layout, at x,y or to the right of the others, and
  * give it a place in the scene if it has none. */
-static void output_place(struct invisiwm_output *output, bool at,
+static void output_place(struct visiwm_output *output, bool at,
 		int x, int y) {
-	struct invisiwm_server *server = output->server;
+	struct visiwm_server *server = output->server;
 	struct wlr_output *wo = output->wlr_output;
 	struct wlr_output_layout_output *lo = at ?
 		wlr_output_layout_add(server->output_layout, wo, x, y) :
@@ -281,7 +281,7 @@ static void output_place(struct invisiwm_output *output, bool at,
 
 /* Tell output-management clients (wlr-randr, kanshi) how the monitors are
  * set up now. */
-void output_manager_update(struct invisiwm_server *server) {
+void output_manager_update(struct visiwm_server *server) {
 	if (!server->output_mgr) {
 		return;
 	}
@@ -290,7 +290,7 @@ void output_manager_update(struct invisiwm_server *server) {
 	if (!config) {
 		return;
 	}
-	struct invisiwm_output *o;
+	struct visiwm_output *o;
 	wl_list_for_each(o, &server->outputs, link) {
 		struct wlr_output_configuration_head_v1 *head =
 			wlr_output_configuration_head_v1_create(config, o->wlr_output);
@@ -312,7 +312,7 @@ void output_manager_update(struct invisiwm_server *server) {
  * Every monitor is tested first, so a bad request changes nothing. Applying
  * then commits each in turn: a monitor that refuses then is reported as a
  * failure, and the ones before it keep their new state. */
-static bool output_config_run(struct invisiwm_server *server,
+static bool output_config_run(struct visiwm_server *server,
 		struct wlr_output_configuration_v1 *config, bool apply) {
 	struct wlr_output_configuration_head_v1 *head;
 	bool ok = true;
@@ -337,7 +337,7 @@ static bool output_config_run(struct invisiwm_server *server,
 			ok = false;
 			continue;
 		}
-		struct invisiwm_output *o = wo->data;
+		struct visiwm_output *o = wo->data;
 		if (!o) {
 			continue;
 		}
@@ -356,7 +356,7 @@ static bool output_config_run(struct invisiwm_server *server,
 }
 
 static void output_mgr_apply(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, output_mgr_apply);
 	struct wlr_output_configuration_v1 *config = data;
 	if (output_config_run(server, config, true)) {
@@ -369,7 +369,7 @@ static void output_mgr_apply(struct wl_listener *listener, void *data) {
 }
 
 static void output_mgr_test(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, output_mgr_test);
 	struct wlr_output_configuration_v1 *config = data;
 	if (output_config_run(server, config, false)) {
@@ -381,10 +381,10 @@ static void output_mgr_test(struct wl_listener *listener, void *data) {
 }
 
 static void set_gamma(struct wl_listener *listener, void *data) {
-	struct invisiwm_server *server =
+	struct visiwm_server *server =
 		wl_container_of(listener, server, set_gamma);
 	const struct wlr_gamma_control_manager_v1_set_gamma_event *event = data;
-	struct invisiwm_output *o = event->output->data;
+	struct visiwm_output *o = event->output->data;
 	if (o) {
 		o->gamma_changed = true;
 		wlr_output_schedule_frame(event->output);
@@ -401,7 +401,7 @@ static void output_power_set_mode(struct wl_listener *listener, void *data) {
 	wlr_output_state_finish(&state);
 }
 
-void outputs_finish(struct invisiwm_server *server) {
+void outputs_finish(struct visiwm_server *server) {
 	wl_list_remove(&server->set_gamma.link);
 	wl_list_remove(&server->output_mgr_apply.link);
 	wl_list_remove(&server->output_mgr_test.link);
@@ -410,7 +410,7 @@ void outputs_finish(struct invisiwm_server *server) {
 
 /* The globals for screenshots, screen sharing, night light, monitor
  * set-up and monitor power. */
-void outputs_init(struct invisiwm_server *server) {
+void outputs_init(struct visiwm_server *server) {
 	struct wl_display *d = server->wl_display;
 	wlr_xdg_output_manager_v1_create(d, server->output_layout);
 	wlr_screencopy_manager_v1_create(d);
@@ -433,9 +433,9 @@ void outputs_init(struct invisiwm_server *server) {
 }
 
 /* The largest scale of any output, so frames stay sharp on all of them. */
-double frame_scale(struct invisiwm_server *server) {
+double frame_scale(struct visiwm_server *server) {
 	double scale = 1;
-	struct invisiwm_output *output;
+	struct visiwm_output *output;
 	wl_list_for_each(output, &server->outputs, link) {
 		if (output->wlr_output->scale > scale) {
 			scale = output->wlr_output->scale;
@@ -444,7 +444,7 @@ double frame_scale(struct invisiwm_server *server) {
 	return scale;
 }
 
-static void update_frame_scales(struct invisiwm_server *server) {
+static void update_frame_scales(struct visiwm_server *server) {
 	double scale = frame_scale(server);
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {

@@ -3,8 +3,8 @@
  * start menu. Any package can install such a file, so its text is treated as
  * hostile: sizes are capped, names must be UTF-8, and a command is split into
  * arguments here and never given to a shell. */
-#ifndef INVISIWM_APPS_H
-#define INVISIWM_APPS_H
+#ifndef VISIWM_APPS_H
+#define VISIWM_APPS_H
 
 #include <stdbool.h>
 #include <stddef.h>
