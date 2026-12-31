@@ -10,18 +10,18 @@ scripted clients, drives it with visiwm-ctl and checks "visiwm-ctl
 windows". Every test also ends with a clean exit: status 0, no socket left
 behind and nothing from a sanitizer in the log.
 """
+import ctypes
+import ctypes.util
 import os
 import re
 import shutil
 import signal
 import socket
-import struct
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.parse
-import zlib
 from collections import namedtuple
 
 SOURCE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -2995,32 +2995,31 @@ def shots(wm):
 
 
 def read_png(path):
-    """Width, height and the rows of an 8-bit RGB PNG."""
+    """An opaque picture's width, height and rows of RGB. Cairo reads it, as
+    VisiWM needs that anyway; in Python alone it takes seconds."""
     with open(path, "rb") as f:
-        data = f.read()
-    check(data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG: " + path)
-    at, packed = 8, b""
-    while at < len(data):
-        size, kind = struct.unpack(">I4s", data[at:at + 8])
-        if kind == b"IHDR":
-            w, h, depth, colour = struct.unpack(">IIBB", data[at + 8:at + 18])
-            check((depth, colour) == (8, 2), "8-bit RGB")
-        elif kind == b"IDAT":
-            packed += data[at + 8:at + 8 + size]
-        at += size + 12
-    raw, rows, above = zlib.decompress(packed), [], bytearray(w * 3)
+        check(f.read(26)[24:] == b"\x08\x02", "8-bit RGB: " + path)
+    lib = ctypes.CDLL(ctypes.util.find_library("cairo") or "libcairo.so.2")
+    for name in ("create_from_png", "get_data"):
+        getattr(lib, "cairo_image_surface_" + name).restype = ctypes.c_void_p
+    surface = ctypes.c_void_p(
+        lib.cairo_image_surface_create_from_png(os.fsencode(path)))
+    try:
+        status = lib.cairo_surface_status(surface)
+        check(status == 0, "%s: cairo status %d" % (path, status))
+        w, h, stride = [getattr(lib, "cairo_image_surface_get_" + what)(surface)
+            for what in ("width", "height", "stride")]
+        data = ctypes.string_at(
+            lib.cairo_image_surface_get_data(surface), stride * h)
+    finally:
+        lib.cairo_surface_destroy(surface)
+    rows = []
     for y in range(h):
-        kind = raw[y * (w * 3 + 1)]
-        row = bytearray(raw[y * (w * 3 + 1) + 1:(y + 1) * (w * 3 + 1)])
-        for i in range(w * 3 if kind else 0):
-            a = row[i - 3] if i >= 3 else 0
-            b, c = above[i], above[i - 3] if i >= 3 else 0
-            p = a + b - c
-            row[i] = (row[i] + (a if kind == 1 else b if kind == 2 else
-                (a + b) // 2 if kind == 3 else min((a, b, c), key=lambda v:
-                    (abs(p - v), (a, b, c).index(v))))) & 255
+        # Blue, green, red and one more, as little-endian machines have it.
+        line = data[y * stride:y * stride + w * 4]
+        row = bytearray(w * 3)
+        row[0::3], row[1::3], row[2::3] = line[2::4], line[1::4], line[0::4]
         rows.append(bytes(row))
-        above = row
     return w, h, rows
 
 
