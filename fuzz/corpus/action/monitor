@@ -1,0 +1,1 @@
+SetMonitor eDP-1 Mode "1920x1080@59.94"; SetMonitor DP-2 Position "LeftOf eDP-1"; SetMonitor eDP-1 Scale

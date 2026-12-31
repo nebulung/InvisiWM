@@ -25,4 +25,8 @@ bool choices_set(const char *path, const char *section, const char *key,
 /* Put back what choices_set found: old, or no file if old is NULL. */
 bool choices_restore(const char *path, const char *old);
 
+/* What choices.conf holds for section's key: a malloc'd string, or NULL
+ * if it holds nothing (the settings are used). */
+char *choice_get(const char *section, const char *key);
+
 #endif

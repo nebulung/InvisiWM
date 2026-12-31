@@ -23,6 +23,7 @@ static const char usage[] =
 	"  workspaces      list the workspaces: number, shown, name\n"
 	"  layers          layer-shell surfaces: namespace, layer, box, state\n"
 	"  popups          what each shown popup holds, a part a line\n"
+	"  monitors        each monitor's place, resolution and scale\n"
 	"  wallpapers      what each monitor shows as its wallpaper\n"
 	"  glass           blur behind glass: on or off, then each glass\n"
 	"                  picture's place, size and backdrop pieces\n"

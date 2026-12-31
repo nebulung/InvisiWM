@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #define _GNU_SOURCE /* FNM_CASEFOLD */
 #include "action.h"
+#include "monitor_conf.h"
 #include "options.h"
 
 #include <ctype.h>
@@ -24,6 +25,7 @@ enum arg_kind {
 	ARG_MONITOR,   /* optional: a monitor's name */
 	ARG_SHOT,      /* what to take, then save or copy; all optional */
 	ARG_OPTION,    /* an option's name, then optionally one of its values */
+	ARG_MONITOR_KEY, /* a monitor, Mode, Scale or Position, then its value */
 };
 
 /* Workspace words: Openbox's, and the compass names it also takes. */
@@ -127,6 +129,7 @@ static const struct {
 	{"SetTheme",    ACTION_SETTHEME,    ARG_NAME,    IN_ALL},
 	{"SetWallpaper", ACTION_SETWALLPAPER, ARG_WALLPAPER, IN_ALL},
 	{"SetOption", ACTION_SETOPTION, ARG_OPTION, IN_ALL},
+	{"SetMonitor", ACTION_SETMONITOR, ARG_MONITOR_KEY, IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names VisiWM used before. */
@@ -454,6 +457,41 @@ static char *option_arg(const char *s, const char *end) {
 	return out;
 }
 
+/* SetMonitor's monitor, key and, if one was given, its value, with tabs
+ * between. */
+static char *monitor_key_arg(const char *s, const char *end) {
+	static const char *const keys[] = {"Mode", "Scale", "Position"};
+	char *monitor = take_monitor(&s, end);
+	char *key = monitor && s != end ? take_word(&s, end, 64) : NULL;
+	int k = 3;
+	while (key && --k >= 0 && strcasecmp(key, keys[k]) != 0) {
+	}
+	bool ok = key && k >= 0;
+	char *value = ok && s != end ? take_word(&s, end, 100) : NULL;
+	if (ok && value) {
+		int x, y;
+		double scale;
+		enum monitor_place place;
+		char *other = NULL;
+		ok = !strpbrk(value, "\"\\\t") &&
+			(k == 0 ? monitor_parse_mode(value, &x, &y, &x) :
+			k == 1 ? monitor_parse_scale(value, &scale) :
+			monitor_parse_place(value, &place, &x, &y, &other));
+		free(other);
+	}
+	char *out = NULL;
+	if (ok && s == end) {
+		size_t n = strlen(monitor) + (value ? strlen(value) : 0) + 20;
+		out = malloc(n);
+		snprintf(out, n, "%s\t%s%s%s", monitor, keys[k], value ? "\t" : "",
+			value ? value : "");
+	}
+	free(monitor);
+	free(key);
+	free(value);
+	return out;
+}
+
 /* One plain action, from p->s to end, both already trimmed. */
 static bool parse_plain(struct parse *p, struct action_list *out,
 		const char *s, const char *end) {
@@ -641,6 +679,18 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			}
 			push(out, (struct action){ .type = actions[i].type,
 				.arg = monitor });
+			return true;
+		}
+		if (actions[i].arg == ARG_MONITOR_KEY) {
+			char *value = monitor_key_arg(arg, end);
+			if (!value) {
+				return fail(p, "%s needs a monitor's name, then Mode, Scale "
+					"or Position and its value, or no value to go back to "
+					"the settings, such as SetMonitor eDP-1 Scale \"1.5\"",
+					actions[i].name);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.arg = value });
 			return true;
 		}
 		if (actions[i].arg == ARG_WALLPAPER) {
@@ -1020,7 +1070,16 @@ static void put_list(struct out *o, const struct action_list *list) {
 		const struct action *a = &list->v[i];
 		put(o, "%s%s", i ? "; " : "", action_name(a->type));
 		const char *tab = a->arg ? strchr(a->arg, '\t') : NULL;
-		if ((a->type == ACTION_SETWALLPAPER || a->type == ACTION_SETOPTION) &&
+		if (a->type == ACTION_SETMONITOR) {
+			const char *value = strchr(tab + 1, '\t');
+			put(o, " %.*s ", (int)(tab - a->arg), a->arg);
+			if (value) {
+				put(o, "%.*s \"%s\"", (int)(value - tab - 1), tab + 1,
+					value + 1);
+			} else {
+				put(o, "%s", tab + 1);
+			}
+		} else if ((a->type == ACTION_SETWALLPAPER || a->type == ACTION_SETOPTION) &&
 				tab) {
 			put(o, " %.*s \"%s\"", (int)(tab - a->arg), a->arg, tab + 1);
 		} else if (a->arg && arg_kind(a->type) == ARG_NAME &&

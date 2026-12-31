@@ -17,6 +17,7 @@
 #include "place.h"
 #include "snap.h"
 #include "rules.h"
+#include "monitor_conf.h"
 #include "wallpaper.h"
 
 /* The same values as wlroots' WLR_MODIFIER_*; visiwm.c checks this. */
@@ -94,6 +95,7 @@ enum settings_raise_after_close {
 struct settings {
 	struct rules rules;
 	struct wallpaper_config wallpaper;
+	struct monitor_config monitors;
 	char *theme;
 	char *terminal;
 	char *terminal_font; /* foot's font line, or NULL for foot's own */

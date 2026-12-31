@@ -40,6 +40,8 @@ Done and green in CI on `46431b2`:
 
 ## Untested on real hardware
 
+- Monitor settings: only headless, whose monitors take any size. The list of
+  resolutions, and a monitor that refuses one, need a real one.
 - Pointer constraints and relative pointer (headless has no pointer).
 - Focus-follows-mouse with a real pointer.
 - Blur: so far seen only nested in Xephyr.
@@ -259,6 +261,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/theme.c`, `src/conf.c`, `src/settings.c` | Theme loader, shared parser, settings |
 | `src/menu.c`, `src/menu_ui.c`, `src/dialog.c`, `src/popup.c` | Menus, dialogs, popups |
 | `src/choices.c` | Picks made from the menus, kept in `choices.conf` |
+| `src/monitor_conf.c` | The `Monitors` section, and where each monitor goes; applied, and tried for 15 s, in `src/output.c` |
 | `src/remember.c` | Where each app's window was when it closed (`RememberWindows`) |
 | `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |

@@ -159,3 +159,23 @@ bool choices_restore(const char *path, const char *old) {
 	fputs(old, f);
 	return fclose(f) == 0;
 }
+
+char *choice_get(const char *section, const char *key) {
+	char path[4096];
+	choices_path(path, sizeof(path));
+	struct conf conf;
+	conf_init(&conf);
+	conf.untrusted = true;
+	char *found = NULL;
+	if (conf_add_file(&conf, path, NULL, NULL)) {
+		for (size_t i = 0; i < conf.len; i++) {
+			if (strcasecmp(conf.entries[i].section, section) == 0 &&
+					strcasecmp(conf.entries[i].key, key) == 0) {
+				free(found);
+				found = strdup(conf.entries[i].value);
+			}
+		}
+	}
+	conf_finish(&conf);
+	return found;
+}

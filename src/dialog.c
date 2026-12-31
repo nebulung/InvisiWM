@@ -347,6 +347,7 @@ static void draw_text(cairo_t *cr, const char *font, const char *text,
 
 static const char *title_of(const struct dialog *d) {
 	return d->browser ? browser_title(d->browser) :
+		d->kind == DIALOG_CONFIRM ? "Can you read this?" :
 		d->kind == DIALOG_SEARCH ? "Find a window" :
 		"Run an action or a command";
 }
@@ -386,7 +387,9 @@ static void measure(struct dialog *d) {
 	cairo_t *cr = cairo_create(scratch);
 	d->title_h = text_height(cr, t->dialog.title_font) +
 		t->dialog.title_padding.top + t->dialog.title_padding.bottom;
-	d->input_h = text_height(cr, t->dialog.font) +
+	/* A question has nothing to type. */
+	d->input_h = d->kind == DIALOG_CONFIRM ? 0 :
+		text_height(cr, t->dialog.font) +
 		t->dialog.input_padding.top + t->dialog.input_padding.bottom;
 	d->row_h = text_height(cr, t->dialog.font) +
 		t->dialog.item_padding.top + t->dialog.item_padding.bottom;
@@ -402,8 +405,8 @@ static void measure(struct dialog *d) {
 		w = d->area.width - 20;
 	}
 	d->box.width = w > 100 ? w : 100;
-	d->box.height = pad->top + d->title_h + t->dialog.spacing + d->input_h +
-		pad->bottom;
+	d->box.height = pad->top + d->title_h + pad->bottom +
+		(d->input_h ? t->dialog.spacing + d->input_h : 0);
 	if (d->nrows) {
 		d->box.height += t->dialog.spacing + (int)rows_shown(d) * d->row_h;
 	}
@@ -430,7 +433,43 @@ static void measure(struct dialog *d) {
 static int rows_top(const struct dialog *d) {
 	const struct theme *t = d->server->theme;
 	return t->dialog.padding.top + d->title_h + t->dialog.spacing +
-		d->input_h + t->dialog.spacing;
+		(d->input_h ? d->input_h + t->dialog.spacing : 0);
+}
+
+/* The line typed, scrolled so the cursor shows. */
+static void draw_input(struct dialog *d, cairo_t *cr, int left, int y,
+		int inner_w) {
+	const struct theme *t = d->server->theme;
+	const struct theme_box *ipad = &t->dialog.input_padding;
+	draw_look(cr, t, &t->dialog.input.look, left, y, inner_w,
+		d->input_h);
+	int room = inner_w - ipad->left - ipad->right;
+	if (d->browser && !d->len) {
+		struct theme_colour faint = t->dialog.input.text;
+		faint.a /= 2;
+		draw_text(cr, t->dialog.font, "Type part of a name, or a path such "
+			"as ~/Pictures", room - 4, &faint, left + ipad->left + 4,
+			y + ipad->top);
+	}
+	PangoLayout *layout = draw_layout(cr, t->dialog.font, d->text, -1);
+	PangoRectangle logical, at;
+	pango_layout_get_pixel_extents(layout, NULL, &logical);
+	pango_layout_index_to_pos(layout, (int)d->cursor, &at);
+	double cursor_x = at.x / (double)PANGO_SCALE;
+	double shift = cursor_x + 2 > room ? cursor_x + 2 - room : 0;
+	double tx = left + ipad->left, ty = y + ipad->top;
+	int line_h = d->input_h - ipad->top - ipad->bottom;
+	cairo_save(cr);
+	cairo_rectangle(cr, tx, ty, room > 0 ? room : 0, line_h);
+	cairo_clip(cr);
+	draw_colour(cr, &t->dialog.input.text);
+	cairo_move_to(cr, tx - shift - logical.x, ty - logical.y);
+	pango_cairo_show_layout(cr, layout);
+	draw_colour(cr, &t->dialog.cursor);
+	cairo_rectangle(cr, tx - shift + cursor_x, ty, 1, line_h);
+	cairo_fill(cr);
+	cairo_restore(cr);
+	g_object_unref(layout);
 }
 
 static void redraw(struct dialog *d) {
@@ -438,7 +477,6 @@ static void redraw(struct dialog *d) {
 	const struct theme_box *pad = padding_of(d);
 	const int spacing = spacing_of(d);
 	const struct theme_box *tpad = &t->dialog.title_padding;
-	const struct theme_box *ipad = &t->dialog.input_padding;
 	const struct theme_box *rpad = &t->dialog.item_padding;
 	measure(d);
 	double scale = frame_scale(d->server);
@@ -456,37 +494,10 @@ static void redraw(struct dialog *d) {
 		pad->left + tpad->left, y + tpad->top);
 	y += d->title_h + spacing;
 
-	/* The line typed, scrolled so the cursor shows. */
-	draw_look(cr, t, &t->dialog.input.look, pad->left, y, inner_w,
-		d->input_h);
-	int room = inner_w - ipad->left - ipad->right;
-	if (d->browser && !d->len) {
-		struct theme_colour faint = t->dialog.input.text;
-		faint.a /= 2;
-		draw_text(cr, t->dialog.font, "Type part of a name, or a path such "
-			"as ~/Pictures", room - 4, &faint, pad->left + ipad->left + 4,
-			y + ipad->top);
+	if (d->input_h) {
+		draw_input(d, cr, pad->left, y, inner_w);
+		y += d->input_h + spacing;
 	}
-	PangoLayout *layout = draw_layout(cr, t->dialog.font, d->text, -1);
-	PangoRectangle logical, at;
-	pango_layout_get_pixel_extents(layout, NULL, &logical);
-	pango_layout_index_to_pos(layout, (int)d->cursor, &at);
-	double cursor_x = at.x / (double)PANGO_SCALE;
-	double shift = cursor_x + 2 > room ? cursor_x + 2 - room : 0;
-	double tx = pad->left + ipad->left, ty = y + ipad->top;
-	int line_h = d->input_h - ipad->top - ipad->bottom;
-	cairo_save(cr);
-	cairo_rectangle(cr, tx, ty, room > 0 ? room : 0, line_h);
-	cairo_clip(cr);
-	draw_colour(cr, &t->dialog.input.text);
-	cairo_move_to(cr, tx - shift - logical.x, ty - logical.y);
-	pango_cairo_show_layout(cr, layout);
-	draw_colour(cr, &t->dialog.cursor);
-	cairo_rectangle(cr, tx - shift + cursor_x, ty, 1, line_h);
-	cairo_fill(cr);
-	cairo_restore(cr);
-	g_object_unref(layout);
-	y += d->input_h + spacing;
 	if (d->browser) {
 		browser_draw(d->browser, cr, (struct wlr_box){pad->left, y, inner_w,
 			d->box.height - y - pad->bottom}, scale);
@@ -541,6 +552,18 @@ static bool has_monitor(struct visiwm_server *server, const char *name) {
 	return false;
 }
 
+static void fill_confirm(struct dialog *d) {
+	const struct monitor_trial *t = d->server->monitor_trial;
+	int selected = d->nrows ? d->selected : 0;
+	char text[80];
+	clear_rows(d);
+	snprintf(text, sizeof(text), "Go back (in %d s)", t->left);
+	add_row(d, text, 0);
+	add_row(d, strcmp(t->key, "Scale") == 0 ? "Keep this scale" :
+		"Keep this resolution", 0);
+	d->selected = selected;
+}
+
 void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
 		const char *monitor) {
 	if (session_locked(server)) {
@@ -570,6 +593,8 @@ void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
 		active_output_box(server);
 	if (kind == DIALOG_SEARCH) {
 		find_windows(d);
+	} else if (kind == DIALOG_CONFIRM) {
+		fill_confirm(d);
 	} else if (kind == DIALOG_WALLPAPER) {
 		d->browser = browser_create(server, name);
 	} else {
@@ -579,6 +604,21 @@ void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
 	d->buffer->point_accepts_input = never_accepts_input;
 	server->dialog = d;
 	redraw(d);
+}
+
+void dialog_confirm_tick(struct visiwm_server *server) {
+	struct dialog *d = server->dialog;
+	if (!server->monitor_trial) {
+		if (d && d->kind == DIALOG_CONFIRM) {
+			dialog_close(server);
+			pointer_refresh_later(server);
+		}
+	} else if (d && d->kind == DIALOG_CONFIRM) {
+		fill_confirm(d);
+		redraw(d);
+	} else if (!d && !server->menu) {
+		dialog_show(server, DIALOG_CONFIRM, NULL);
+	}
 }
 
 void dialog_finish_all(struct visiwm_server *server) {
@@ -936,6 +976,27 @@ bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
 	if (!d) {
 		return false;
 	}
+	if (d->kind == DIALOG_CONFIRM) {
+		switch (sym) {
+		case XKB_KEY_Escape:
+			monitor_trial_end(server, false);
+			break;
+		case XKB_KEY_Return:
+		case XKB_KEY_KP_Enter:
+			monitor_trial_end(server, d->selected == 1);
+			break;
+		case XKB_KEY_Up:
+		case XKB_KEY_KP_Up:
+		case XKB_KEY_Down:
+		case XKB_KEY_KP_Down:
+		case XKB_KEY_Tab:
+		case XKB_KEY_ISO_Left_Tab:
+			d->selected = !d->selected;
+			redraw(d);
+			break;
+		}
+		return true;
+	}
 	bool ctrl = mods & WLR_MODIFIER_CTRL;
 	if (d->browser && sym != XKB_KEY_Escape) {
 		enum browser_did did = browser_key(d->browser, sym, mods);
@@ -1051,6 +1112,16 @@ bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
 
 /* ---- Pointer ---------------------------------------------------------- */
 
+/* The row under x, y, or -1. */
+static int row_at(const struct dialog *d, double x, double y) {
+	double top = d->box.y + rows_top(d);
+	if (!wlr_box_contains_point(&d->box, x, y) || y < top) {
+		return -1;
+	}
+	size_t i = d->first + (size_t)((y - top) / d->row_h);
+	return i < d->first + rows_shown(d) ? (int)i : -1;
+}
+
 bool dialog_button(struct visiwm_server *server,
 		struct wlr_pointer_button_event *event) {
 	struct dialog *d = server->dialog;
@@ -1065,6 +1136,14 @@ bool dialog_button(struct visiwm_server *server,
 	}
 	double x = server->cursor->x, y = server->cursor->y;
 	server->menu_swallow_button = event->button;
+	if (d->kind == DIALOG_CONFIRM) {
+		/* Elsewhere is no answer: a stray click changes nothing. */
+		int row = row_at(d, x, y);
+		if (row >= 0 && event->button == BTN_LEFT) {
+			monitor_trial_end(server, row == 1);
+		}
+		return true;
+	}
 	if (!wlr_box_contains_point(&d->box, x, y)) {
 		dialog_close(server);
 		return true;
@@ -1096,6 +1175,14 @@ bool dialog_button(struct visiwm_server *server,
 
 bool dialog_motion(struct visiwm_server *server) {
 	struct dialog *d = server->dialog;
+	if (d && d->kind == DIALOG_CONFIRM) {
+		int row = row_at(d, server->cursor->x, server->cursor->y);
+		if (row >= 0 && row != d->selected) {
+			d->selected = row;
+			redraw(d);
+		}
+		return true;
+	}
 	if (!d || !d->browser) {
 		return false;
 	}
@@ -1142,8 +1229,10 @@ void dialog_describe(struct visiwm_server *server,
 		return;
 	}
 	ctl_printf(reply, "dialog\ttitle\t%s\n", title_of(d));
-	ctl_printf(reply, "dialog\tinput\t%s\t%ld\n", d->text,
-		g_utf8_pointer_to_offset(d->text, d->text + d->cursor));
+	if (d->kind != DIALOG_CONFIRM) {
+		ctl_printf(reply, "dialog\tinput\t%s\t%ld\n", d->text,
+			g_utf8_pointer_to_offset(d->text, d->text + d->cursor));
+	}
 	if (d->browser) {
 		browser_describe(d->browser, reply, d->box.x, d->box.y);
 	}

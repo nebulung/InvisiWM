@@ -82,6 +82,10 @@ Milestone six:
 - Popups and new panels go on the active monitor: the one with the window
   being moved, else the focused window's, else the pointer's.
 - `MonitorHook` runs a command when monitors come, go or change.
+- Monitor settings in the menu (Settings > Monitors) or the `Monitors`
+  section of `visiwm.conf`: resolution, scale and arrangement. A new
+  resolution or scale goes back by itself unless you keep it, and windows go
+  along with a monitor that moves.
 - Themes can add a soft shadow around the frame, and under the title.
 
 Milestone S (running as your desktop):

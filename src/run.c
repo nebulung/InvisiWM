@@ -78,6 +78,16 @@ static void choose(struct visiwm_server *server, const struct action *a) {
 		c->section = strdup(o->section);
 		c->key = strdup(o->key);
 		c->value = tab ? strdup(tab + 1) : NULL;
+	} else if (a->type == ACTION_SETMONITOR) {
+		const char *key = strchr(a->arg, '\t') + 1;
+		const char *value = strchr(key, '\t');
+		size_t n = (size_t)(key - a->arg) + 10;
+		c->section = malloc(n);
+		snprintf(c->section, n, "Monitors.%.*s", (int)(key - 1 - a->arg),
+			a->arg);
+		c->key = value ? strndup(key, value - key) : strdup(key);
+		c->value = value ? strdup(value + 1) : NULL;
+		c->trial = strcmp(c->key, "Position") != 0;
 	} else {
 		const char *tab = strchr(a->arg, '\t');
 		size_t n = (tab ? (size_t)(tab - a->arg) : strlen(a->arg)) + 11;
@@ -87,8 +97,7 @@ static void choose(struct visiwm_server *server, const struct action *a) {
 		c->key = strdup("Image");
 		c->value = tab ? strdup(tab + 1) : NULL;
 	}
-	pending_choice_free(server->pending_choice);
-	server->pending_choice = c;
+	choice_later(server, c);
 }
 
 static bool test_view(const struct action *a, struct view *view) {
@@ -531,14 +540,9 @@ static bool run_list(struct visiwm_server *server,
 		case ACTION_SETTHEME:
 		case ACTION_SETWALLPAPER:
 		case ACTION_SETOPTION:
+		case ACTION_SETMONITOR:
 			/* Later, as reloading frees this list. */
 			choose(server, a);
-			if (!server->reconfigure_pending) {
-				server->reconfigure_pending = true;
-				wl_event_loop_add_idle(
-					wl_display_get_event_loop(server->wl_display),
-					idle_reconfigure, server);
-			}
 			break;
 		}
 	}

@@ -413,28 +413,6 @@ static void fill_themes(struct menu_ui *ui, struct level *l) {
  * folder; "" is the monitor's first menu. */
 #define WALLPAPER_MENU "@Wallpaper:"
 
-/* What choices.conf holds for section's key: a malloc'd string, or NULL
- * if it holds nothing (the settings are used). */
-static char *choice_get(const char *section, const char *key) {
-	char path[4096];
-	choices_path(path, sizeof(path));
-	struct conf conf;
-	conf_init(&conf);
-	conf.untrusted = true;
-	char *found = NULL;
-	if (conf_add_file(&conf, path, NULL, NULL)) {
-		for (size_t i = 0; i < conf.len; i++) {
-			if (strcasecmp(conf.entries[i].section, section) == 0 &&
-					strcasecmp(conf.entries[i].key, key) == 0) {
-				free(found);
-				found = strdup(conf.entries[i].value);
-			}
-		}
-	}
-	conf_finish(&conf);
-	return found;
-}
-
 /* What choices.conf holds for monitor's Image, as choice_get. */
 static char *wallpaper_choice(const char *monitor) {
 	char section[128];
@@ -459,6 +437,7 @@ static void fill_settings(struct menu_ui *ui, struct level *l,
 			free(choice);
 		}
 		add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+		add_own(l, MENU_SUBMENU, "_Monitors", false, NULL, "Monitors", 0);
 		add_own(l, MENU_ENTRY, "S_ystembar...", false, "ShowBarPanel", NULL,
 			0);
 		return;
@@ -483,6 +462,156 @@ static void fill_settings(struct menu_ui *ui, struct level *l,
 		add_own(l, MENU_ENTRY, o->values[i].label, false, actions, NULL, 0);
 		l->rows[l->nrows - 1].current = choice &&
 			strcmp(choice, o->values[i].value) == 0;
+	}
+	free(choice);
+}
+
+/* Monitors: "@Monitor:" and a monitor's name is its menu; a tab and Mode,
+ * Scale or Position after it, what there is to choose from. */
+#define MONITOR_MENU "@Monitor:"
+
+/* A choice of value for monitor's key; NULL: back to the settings. */
+static void add_monitor_pick(struct level *l, const char *monitor,
+		const char *key, const char *value, const char *label, bool current) {
+	char actions[400];
+	snprintf(actions, sizeof(actions), value ? "SetMonitor %s %s \"%s\"" :
+		"SetMonitor %s %s", monitor, key, value);
+	add_own(l, MENU_ENTRY, label, value != NULL, actions, NULL, 0);
+	l->rows[l->nrows - 1].current = current;
+}
+
+static bool same_mode(const struct wlr_output_mode *a,
+		const struct wlr_output_mode *b) {
+	return a->width == b->width && a->height == b->height &&
+		(a->refresh + 50) / 100 == (b->refresh + 50) / 100;
+}
+
+static void fill_modes(struct level *l, struct wlr_output *o) {
+	struct wlr_output_mode *m, *seen;
+	wl_list_for_each(m, &o->modes, link) {
+		/* Some list the same one twice, or 60 and 59.997 Hz: one will do,
+		 * the one in use if it is among them. */
+		bool twin = m != o->current_mode && o->current_mode &&
+			same_mode(m, o->current_mode);
+		wl_list_for_each(seen, &o->modes, link) {
+			if (seen == m || twin) {
+				break;
+			}
+			twin = m != o->current_mode && same_mode(seen, m);
+		}
+		if (twin || m->width < MONITOR_MIN_SIDE ||
+				m->height < MONITOR_MIN_SIDE / 2) {
+			continue;
+		}
+		char value[64], label[80];
+		snprintf(value, sizeof(value), "%dx%d@%.3f", m->width, m->height,
+			m->refresh / 1000.0);
+		snprintf(label, sizeof(label), "%d × %d, %.4g Hz", m->width,
+			m->height, m->refresh / 1000.0);
+		add_monitor_pick(l, o->name, "Mode", value, label,
+			m == o->current_mode);
+	}
+	if (wl_list_empty(&o->modes)) {
+		add_own(l, MENU_SEPARATOR, "Its window sets its size", true, NULL,
+			NULL, 0);
+	}
+}
+
+static void fill_scales(struct level *l, struct wlr_output *o) {
+	static const char *const scales[] = {"1", "1.25", "1.5", "1.75", "2",
+		"2.5", "3"};
+	for (size_t i = 0; i < sizeof(scales) / sizeof(scales[0]); i++) {
+		double scale = strtod(scales[i], NULL);
+		/* Less room than this and the menus themselves don't fit. */
+		if (i > 0 && (o->width / scale < 800 || o->height / scale < 480)) {
+			break;
+		}
+		char label[20];
+		snprintf(label, sizeof(label), "%.0f%%", scale * 100);
+		add_monitor_pick(l, o->name, "Scale", scales[i], label,
+			fabs(o->scale - scale) < 0.01);
+	}
+}
+
+static void fill_places(struct menu_ui *ui, struct level *l,
+		struct wlr_output *o, const char *choice) {
+	static const char *const words[][2] = {{"LeftOf", "Left of"},
+		{"RightOf", "Right of"}, {"Above", "Above"}, {"Below", "Below"}};
+	struct visiwm_output *other;
+	wl_list_for_each_reverse(other, &ui->server->outputs, link) {
+		const char *name = other->wlr_output->name;
+		for (int i = 0; i < 4 && other->wlr_output != o; i++) {
+			char value[160], label[160];
+			snprintf(value, sizeof(value), "%s %s", words[i][0], name);
+			snprintf(label, sizeof(label), "%s %s", words[i][1], name);
+			add_monitor_pick(l, o->name, "Position", value, label,
+				choice && strcasecmp(choice, value) == 0);
+		}
+	}
+}
+
+/* "Monitors": the only monitor's menu, or a line for each; and those under
+ * them. */
+static void fill_monitors(struct menu_ui *ui, struct level *l,
+		const char *name) {
+	struct visiwm_server *server = ui->server;
+	int count = wl_list_length(&server->outputs);
+	struct visiwm_output *o, *found = NULL;
+	char monitor[128] = "", menu[200];
+	const char *key = "";
+	if (strncmp(name, MONITOR_MENU, strlen(MONITOR_MENU)) == 0) {
+		name += strlen(MONITOR_MENU);
+		key = strchr(name, '\t');
+		snprintf(monitor, sizeof(monitor), "%.*s",
+			key ? (int)(key - name) : (int)strlen(name), name);
+		key = key ? key + 1 : "";
+	} else if (count > 1) {
+		l->title = strdup("Monitors");
+		wl_list_for_each_reverse(o, &server->outputs, link) {
+			snprintf(menu, sizeof(menu), MONITOR_MENU "%s",
+				o->wlr_output->name);
+			add_own(l, MENU_SUBMENU, o->wlr_output->name, true, NULL, menu,
+				0);
+		}
+		return;
+	}
+	wl_list_for_each(o, &server->outputs, link) {
+		if (!monitor[0] || strcmp(o->wlr_output->name, monitor) == 0) {
+			found = o;
+		}
+	}
+	if (!found) {
+		add_own(l, MENU_SEPARATOR, "No such monitor", true, NULL, NULL, 0);
+		return;
+	}
+	struct wlr_output *wo = found->wlr_output;
+	static const char *const keys[][2] = {{"Mode", "_Resolution"},
+		{"Scale", "_Scale"}, {"Position", "_Position"}};
+	if (!key[0]) {
+		char title[200];
+		snprintf(title, sizeof(title), "Monitor: %s", wo->name);
+		l->title = strdup(title);
+		for (int i = 0; i < (count > 1 ? 3 : 2); i++) {
+			snprintf(menu, sizeof(menu), MONITOR_MENU "%s\t%s", wo->name,
+				keys[i][0]);
+			add_own(l, MENU_SUBMENU, keys[i][1], false, NULL, menu, 0);
+		}
+		return;
+	}
+	char section[160];
+	snprintf(section, sizeof(section), "Monitors.%s", wo->name);
+	char *choice = choice_get(section, key);
+	add_monitor_pick(l, wo->name, key, NULL, "From the _settings", !choice);
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	if (strcmp(key, "Mode") == 0) {
+		l->title = strdup("Resolution");
+		fill_modes(l, wo);
+	} else if (strcmp(key, "Scale") == 0) {
+		l->title = strdup("Scale");
+		fill_scales(l, wo);
+	} else {
+		l->title = strdup("Position");
+		fill_places(ui, l, wo, choice);
 	}
 	free(choice);
 }
@@ -779,6 +908,9 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 	} else if (strcasecmp(name, "Settings") == 0 ||
 			strncmp(name, OPTION_MENU, strlen(OPTION_MENU)) == 0) {
 		fill_settings(ui, l, name);
+	} else if (strcasecmp(name, "Monitors") == 0 ||
+			strncmp(name, MONITOR_MENU, strlen(MONITOR_MENU)) == 0) {
+		fill_monitors(ui, l, name);
 	} else if (strcasecmp(name, "Systembar") == 0) {
 		fill_systembar(ui, l);
 	} else if (strcmp(name, "@SendTo") == 0) {

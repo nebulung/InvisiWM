@@ -758,6 +758,8 @@ static void load_entries(struct loader *l, const struct conf *conf) {
 			/* rules_load reads these. */
 		} else if (section_is(c->section, "Wallpaper")) {
 			/* wallpaper_config_load reads these. */
+		} else if (section_is(c->section, "Monitors")) {
+			/* monitor_config_load reads these. */
 		} else {
 			/* Report each unknown section once, at its first setting. */
 			bool seen = false;
@@ -766,7 +768,8 @@ static void load_entries(struct loader *l, const struct conf *conf) {
 			}
 			if (!seen) {
 				warnf(l, c, "unknown section \"%s\"; use General, "
-					"Keyboard, Workspaces, Keys, Mouse, Rules or Wallpaper", c->section);
+					"Keyboard, Workspaces, Keys, Mouse, Rules, Wallpaper or "
+					"Monitors", c->section);
 			}
 		}
 	}
@@ -809,6 +812,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	struct loader l = { s, name, warn, data };
 
 	wallpaper_config_load(&s->wallpaper, conf, warn, data);
+	monitor_config_load(&s->monitors, conf, warn, data);
 	load_string(&l, conf, "Theme", &s->theme);
 	load_string(&l, conf, "Terminal", &s->terminal);
 	const struct conf_entry *hook = general(conf, "MonitorHook");
@@ -989,5 +993,6 @@ void settings_finish(struct settings *s) {
 	xkb_keymap_unref(s->keymap);
 	rules_finish(&s->rules);
 	wallpaper_config_finish(&s->wallpaper);
+	monitor_config_finish(&s->monitors);
 	*s = (struct settings){0};
 }

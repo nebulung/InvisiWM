@@ -912,6 +912,127 @@ def menu_wallpapers(wm):
         "only the wallpaper choice dropped: %s" % text)
 
 
+# ---- Monitors ---------------------------------------------------------------
+def monitors(wm):
+    """Each monitor's place, resolution and scale, by name."""
+    out = {}
+    for line in wm.ctl("monitors").splitlines()[1:]:
+        name, box, mode, scale = line.split(" ")
+        out[name] = (box, mode[5:].split("@")[0], scale[6:])
+    return out
+
+
+def window_box(wm, name):
+    """x, y, width, height."""
+    w = wm.windows()[name]
+    return w.x, w.y, w.w, w.h
+
+
+def dialog_rows(wm):
+    return [tuple(l.split("\t")[2:]) for l in wm.ctl("popups").splitlines()
+        if l.startswith("dialog\trow\t")]
+
+
+@test("Monitors { HEADLESS-1 { Mode = \"1600x900\" } "
+    "HEADLESS-2 { Scale = \"2\" Position = \"LeftOf HEADLESS-1\" } }",
+    outputs=2)
+def monitor_settings(wm):
+    check(monitors(wm) == {
+        "HEADLESS-1": ("1600x900+640+0", "1600x900", "1"),
+        "HEADLESS-2": ("640x360+0+0", "1280x720", "2")},
+        "from visiwm.conf at startup: %s" % monitors(wm))
+    wm.open("one")
+    # Windows go along with their monitor.
+    before = window_box(wm, "one")
+    on_first = before[0] >= 640
+    wm.write_config("Monitors { HEADLESS-1 { Mode = \"1600x900\" } "
+        "HEADLESS-2 { Scale = \"2\" Position = \"Below HEADLESS-1\" } }")
+    wm.ctl("reload")
+    check(monitors(wm)["HEADLESS-1"][0] == "1600x900+0+0" and
+        monitors(wm)["HEADLESS-2"][0] == "640x360+0+900",
+        "one below the other: %s" % monitors(wm))
+    after = window_box(wm, "one")
+    want = (before[0] - 640, before[1]) if on_first else \
+        (before[0], before[1] + 900)
+    check(after[:2] == want, "the window went along: %s to %s"
+        % (before, after))
+    # Nothing said: as they came.
+    wm.write_config("")
+    wm.ctl("reload")
+    check(monitors(wm) == {
+        "HEADLESS-1": ("1280x720+1280+0", "1280x720", "1"),
+        "HEADLESS-2": ("1280x720+0+0", "1280x720", "1")},
+        "back to their own: %s" % monitors(wm))
+    # A mistake changes nothing.
+    wm.write_config('Monitors { HEADLESS-1 { Scale = "9" } }')
+    wm.ctl("reload", fails=True)
+
+
+@test(outputs=2)
+def monitor_menu(wm):
+    choices = wm.dir + "/config/visiwm/choices.conf"
+    wm.action("ShowMenu Monitors")
+    check([r[3] for r in menu_rows(wm)] == ["HEADLESS-2", "HEADLESS-1"],
+        "a line for each, as connected: %s" % menu_rows(wm))
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Right")
+    check([r[3] for r in menu_rows(wm) if r[0] == 2] ==
+        ["Resolution", "Scale", "Position"], "its menu: %s" % menu_rows(wm))
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Right")
+    check([r[3] for r in menu_rows(wm) if r[0] == 3] ==
+        ["From the settings", "", "100%", "125%", "150%"],
+        "the scales that leave room: %s" % menu_rows(wm))
+    wm.ctl("menukey", "End")
+    wm.ctl("menukey", "Return")
+    # It asks, and Go back is what a blind Enter does.
+    rows = wait_for("the question", lambda: dialog_rows(wm))
+    check(monitors(wm)["HEADLESS-1"][2] == "1.5", "tried at once")
+    check([r[0] for r in rows] == ["*", "-"] and "Go back" in rows[0][1] and
+        rows[1][1] == "Keep this scale", "the question: %s" % rows)
+    wm.ctl("menukey", "Return")
+    wait_for("the old scale", lambda: monitors(wm)["HEADLESS-1"][2] == "1")
+    check(not dialog_rows(wm), "the question went")
+    with open(choices) as f:
+        check("Scale" not in f.read(), "nothing kept")
+    # Kept this time.
+    wm.action('SetMonitor HEADLESS-1 Scale "1.25"')
+    wait_for("the question", lambda: dialog_rows(wm))
+    wm.ctl("menukey", "Down")
+    wm.ctl("menukey", "Return")
+    wait_for("the answer", lambda: not dialog_rows(wm))
+    check(monitors(wm)["HEADLESS-1"][2] == "1.25", "kept")
+    with open(choices) as f:
+        check('Monitors { HEADLESS-1 { Scale = "1.25" } }' in f.read(),
+            "in choices.conf")
+    # A position needs no question.
+    wm.action('SetMonitor HEADLESS-1 Position "LeftOf HEADLESS-2"')
+    wait_for("the new place", lambda:
+        monitors(wm)["HEADLESS-1"][0] == "1024x576+0+0")
+    check(not dialog_rows(wm), "no question")
+    wm.action("SetMonitor HEADLESS-1 Position")
+    wait_for("the old place", lambda:
+        monitors(wm)["HEADLESS-1"][0] == "1024x576+1280+0")
+
+
+@test()
+def monitor_trial(wm):
+    """Unanswered, a new resolution goes back by itself."""
+    wm.action('SetMonitor HEADLESS-1 Mode "1024x768"')
+    wait_for("the question", lambda: dialog_rows(wm))
+    # A reload, and a second try, don't make the untried one stay.
+    wm.ctl("reload")
+    wm.action('SetMonitor HEADLESS-1 Mode "800x600"')
+    wait_for("the second", lambda:
+        monitors(wm)["HEADLESS-1"][1] == "800x600")
+    wait_for("the question again", lambda: dialog_rows(wm))
+    end = time.monotonic() + 25
+    while monitors(wm)["HEADLESS-1"][1] != "1280x720":
+        check(time.monotonic() < end, "it never went back")
+        time.sleep(0.5)
+    check(not dialog_rows(wm), "the question went")
+
+
 # A new theme changes the desktop with it; a pick after that holds until the
 # next one.
 @test('General { Theme = "gunmetal" }')
@@ -976,7 +1097,7 @@ def menu_settings(wm):
     wm.ctl("menukey", "Escape")
     wm.action("ShowMenu Settings")
     rows = menu_rows(wm)
-    check(rows[0][3] == "Focus" and len(rows) == 17 and
+    check(rows[0][3] == "Focus" and len(rows) == 18 and rows[-2][3] == "Monitors" and
         rows[-1][3] == "Systembar..." and not current(1),
         "every setting, none chosen: %s" % rows)
     # Click to focus, by keyboard: into Focus, past "From the settings".
@@ -2109,7 +2230,7 @@ def ctl_help(wm):
     lines = wm.ctl("help").splitlines()[1:]
     names = [l.split()[0] for l in lines]
     for name in ("action", "windows", "workspaces", "session", "layers",
-            "popups", "menukey", "type", "wallpapers", "glass", "watch",
+            "popups", "menukey", "type", "monitors", "wallpapers", "glass", "watch",
             "theme", "reload", "help"):
         check(name in names, "help leaves out " + name)
     for name in names:

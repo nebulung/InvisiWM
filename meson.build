@@ -212,7 +212,7 @@ threads = dependency('threads')
 # Folders read in a thread, for the wallpaper browser.
 listing_lib = static_library('listing', 'src/listing.c',
   dependencies: [pangocairo, threads])
-action_lib = static_library('action', 'src/action.c')
+action_lib = static_library('action', ['src/action.c', 'src/monitor_conf.c'])
 ctl_request_lib = static_library('ctl_request', 'src/ctl_request.c')
 menu_lib = static_library('menu', 'src/menu.c', link_with: [conf_lib, action_lib])
 settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src/place.c', 'src/snap.c',
@@ -336,6 +336,8 @@ test('decode', executable('test_decode', 'tests/test_decode.c',
 
 test('blur', executable('test_blur', ['tests/test_blur.c', 'src/blur_math.c'],
   dependencies: pixman))
+test('monitors', executable('test_monitors', 'tests/test_monitors.c',
+  link_with: [action_lib, conf_lib]))
 test('place', executable('test_place', ['tests/test_place.c', 'src/place.c']))
 test('remember', executable('test_remember',
     ['tests/test_remember.c', 'src/remember.c']),

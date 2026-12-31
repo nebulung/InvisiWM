@@ -228,6 +228,25 @@ int main(void) {
 	RT("Raise; foreach;Lower", K,
 		"ERR: foreach needs { and actions after its conditions");
 	RT("If}", K, "ERR: If needs { and actions after its conditions");
+	/* SetMonitor: a monitor, a key and what that key takes. */
+	RT("SetMonitor eDP-1 mode \"1920x1080@59.94\"", K,
+		"SetMonitor eDP-1 Mode \"1920x1080@59.94\"");
+	RT("SetMonitor eDP-1 Scale 1.5; Raise", K,
+		"SetMonitor eDP-1 Scale \"1.5\"; Raise");
+	RT("SetMonitor DP-2 Position \"LeftOf eDP-1\"", K,
+		"SetMonitor DP-2 Position \"LeftOf eDP-1\"");
+	RT("SetMonitor eDP-1 Mode", K, "SetMonitor eDP-1 Mode");
+	const char *mon_err = "ERR: SetMonitor needs a monitor's name, then "
+		"Mode, Scale or Position and its value, or no value to go back to "
+		"the settings, such as SetMonitor eDP-1 Scale \"1.5\"";
+	RT("SetMonitor", K, mon_err);
+	RT("SetMonitor eDP-1", K, mon_err);
+	RT("SetMonitor eDP-1 Colour red", K, mon_err);
+	RT("SetMonitor eDP-1 Scale 9", K, mon_err);
+	RT("SetMonitor eDP-1 Mode big", K, mon_err);
+	RT("SetMonitor eDP-1 Mode 1920x1080 60", K, mon_err);
+	RT("SetMonitor 3 Scale 1", K, mon_err);
+	RT("SetMonitor eDP-1 Position \"Above a\\\"b\"", K, mon_err);
 	/* SetOption: only the names and values options.h knows. */
 	RT("SetOption Focus", K, "SetOption Focus");
 	RT("SetOption Focus \"None\"", K, "SetOption Focus \"None\"");

@@ -430,7 +430,11 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
      titlebar part. Code-drawn borders only where a theme has no images.
    - It matches the theme's GTK theme, as in Imperial Amber: a GTK app loads
      it, and a terminal, which can't, takes colours that match it.
-7. Monitor settings in the menu: resolution, scale and arrangement.
+7. Monitor settings in the menu: resolution, scale and arrangement. Done
+   Dec 31: Settings > Monitors, the `SetMonitor` action and the `Monitors`
+   section of visiwm.conf (`src/monitor_conf.c`). A new resolution or scale
+   goes back after 15 seconds unless kept. Windows go along when their
+   monitor moves.
 8. Media controls in the tray: song title, play/pause and skip, beside the
    volume slider.
 9. Changing the theme changes the desktop with it: the theme's wallpaper, or

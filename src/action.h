@@ -109,6 +109,10 @@ enum action_type {
 	ACTION_SETOPTION,          /* arg: an option's name (options.h), then a
 	                            * tab and one of its values; no tab: back
 	                            * to the settings */
+	ACTION_SETMONITOR,         /* arg: a monitor's name, a tab, Mode, Scale
+	                            * or Position (monitor_conf.h), then a tab
+	                            * and its value; no value: back to the
+	                            * settings */
 };
 
 /* Workspaces named by where they are, rather than by number. */

@@ -84,7 +84,20 @@ struct visiwm_server {
 	struct pending_choice {
 		char *section, *key, *value;
 		bool checked;
+		bool trial; /* a monitor's: ask whether to keep it */
 	} *pending_choice;
+	/* A monitor's new resolution or scale, which may leave its screen
+	 * unreadable: unless kept, it goes back after a while (output.c). */
+	struct monitor_trial {
+		char *section, *key;
+		char *old; /* what choices.conf had, or NULL */
+		int left;  /* seconds */
+		struct wl_event_source *timer;
+	} *monitor_trial;
+	/* The last outputs_configure met a monitor that wouldn't. */
+	bool monitors_refused;
+	/* Monitors are where outputs_arrange put them; and it is at it. */
+	bool monitors_placed, monitors_moving;
 	unsigned int last_view_id;
 	struct ctl *ctl;
 	struct wlr_backend *backend;
@@ -327,6 +340,11 @@ struct visiwm_output {
 	struct wl_listener frame;
 	struct wl_listener request_state;
 	struct wl_listener destroy;
+	/* What the settings asked of it last, 0 where they left it alone; and
+	 * the size it came with, if it has no modes to choose from. */
+	int asked_width, asked_height, asked_refresh;
+	double asked_scale;
+	int native_width, native_height;
 	/* The monitor less the exclusive zones of layer-shell panels. */
 	struct wlr_box usable;
 	/* A gamma ramp is waiting to go out with the next frame. */
@@ -494,6 +512,15 @@ void show_desktop_end(struct visiwm_server *server);
 /* output.c */
 void layout_change(struct wl_listener *listener, void *data);
 void outputs_init(struct visiwm_server *server);
+/* Set the monitors up as the settings say, where that changed. */
+void outputs_configure(struct visiwm_server *server);
+/* A line for visiwm-ctl monitors. */
+void output_describe(struct visiwm_output *output, char *out, size_t len);
+/* Ask whether to keep what choices.conf now has for key in section; it had
+ * old, or NULL. */
+void monitor_trial_start(struct visiwm_server *server, const char *section,
+	const char *key, const char *old);
+void monitor_trial_end(struct visiwm_server *server, bool keep);
 void view_map(struct view *view, bool want_fullscreen, bool want_maximized);
 void xwayland_init(struct visiwm_server *server);
 void xwayland_finish(struct visiwm_server *server);
@@ -605,7 +632,9 @@ void wallpaper_folder(char *out, size_t len);
 void menu_describe(struct visiwm_server *server, struct ctl_reply *reply);
 void menu_finish_all(struct visiwm_server *server);
 /* dialog.c */
-enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND, DIALOG_WALLPAPER };
+/* DIALOG_CONFIRM asks about server->monitor_trial. */
+enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND, DIALOG_WALLPAPER,
+	DIALOG_CONFIRM };
 /* Open a dialog centred near the top of the monitor with the pointer.
  * Closes any menu or other dialog. monitor: whose wallpaper DIALOG_WALLPAPER
  * is for, or NULL for the one with the pointer. */
@@ -619,8 +648,10 @@ bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
  * their releases, go no further. */
 bool dialog_button(struct visiwm_server *server,
 	struct wlr_pointer_button_event *event);
-/* The wallpaper browser follows the pointer and takes the wheel; false: no
- * such dialog is open. */
+/* The seconds left changed, or a menu closed over the question. */
+void dialog_confirm_tick(struct visiwm_server *server);
+/* Some dialogs follow the pointer, and the browser takes the wheel; false:
+ * no such dialog is open. */
 bool dialog_motion(struct visiwm_server *server);
 bool dialog_scroll(struct visiwm_server *server,
 	struct wlr_pointer_axis_event *event);
@@ -632,6 +663,8 @@ void dialog_finish_all(struct visiwm_server *server);
 /* visiwm.c */
 void idle_reconfigure(void *data);
 void pending_choice_free(struct pending_choice *c);
+/* Write and apply c soon; it is freed then. */
+void choice_later(struct visiwm_server *server, struct pending_choice *c);
 /* The folders themes are looked for in, in order: the user's, this source
  * tree's, the installed ones. user is filled in; dirs ends with NULL. */
 void theme_dirs(char user[4096], const char *dirs[4]);

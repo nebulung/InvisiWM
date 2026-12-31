@@ -33,6 +33,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include <glib.h>
 #include "blur.h"
+#include <wlr/types/wlr_fractional_scale_v1.h>
+#include <wlr/types/wlr_viewporter.h>
 #include "choices.h"
 #include "gtk_theme.h"
 #include "terminal.h"
@@ -227,6 +229,7 @@ static int reconfigure(struct visiwm_server *server) {
 	terminal_apply(settings.terminal_colours ? theme : NULL,
 		settings.terminal_font);
 	workspaces_configure(server);
+	outputs_configure(server);
 	wallpaper_reload(server);
 	struct visiwm_keyboard *keyboard;
 	wl_list_for_each(keyboard, &server->keyboards, link) {
@@ -287,6 +290,16 @@ void pending_choice_free(struct pending_choice *c) {
 	}
 }
 
+void choice_later(struct visiwm_server *server, struct pending_choice *c) {
+	pending_choice_free(server->pending_choice);
+	server->pending_choice = c;
+	if (!server->reconfigure_pending) {
+		server->reconfigure_pending = true;
+		wl_event_loop_add_idle(wl_display_get_event_loop(server->wl_display),
+			idle_reconfigure, server);
+	}
+}
+
 void idle_reconfigure(void *data) {
 	struct visiwm_server *server = data;
 	server->reconfigure_pending = false;
@@ -301,6 +314,7 @@ void idle_reconfigure(void *data) {
 	char path[4096], err[4300];
 	choices_path(path, sizeof(path));
 	char *old = NULL;
+	char *before = c->trial ? choice_get(c->section, c->key) : NULL;
 	/* A new theme brings its own desktop: wallpapers picked in the menus
 	 * hold until then. Those written in visiwm.conf still win. */
 	bool new_theme = strcmp(c->section, "General") == 0 &&
@@ -314,7 +328,15 @@ void idle_reconfigure(void *data) {
 		choices_restore(path, old);
 		wlr_log(WLR_ERROR, "Theme \"%s\" not applied; keeping the old one",
 			c->value);
+	} else if (c->trial && server->monitors_refused) {
+		choices_restore(path, old);
+		wlr_log(WLR_ERROR, "%s %s not applied; keeping the old one",
+			c->section, c->key);
+		reconfigure(server);
+	} else if (c->trial) {
+		monitor_trial_start(server, c->section, c->key, before);
 	}
+	free(before);
 	free(old);
 	pending_choice_free(c);
 }
@@ -487,6 +509,14 @@ static void handle_ctl(void *data, const char *request,
 			wallpaper_describe(server, output, line, sizeof(line));
 			ctl_printf(reply, "%s\n", line);
 		}
+	} else if (verb_len == 8 && strncmp(request, "monitors", 8) == 0) {
+		ctl_printf(reply, "ok\n");
+		struct visiwm_output *output;
+		wl_list_for_each_reverse(output, &server->outputs, link) {
+			char line[400];
+			output_describe(output, line, sizeof(line));
+			ctl_printf(reply, "%s\n", line);
+		}
 	} else if (verb_len == 5 && strncmp(request, "glass", 5) == 0) {
 		ctl_printf(reply, "ok\n");
 		blur_describe(server, reply);
@@ -510,7 +540,7 @@ static void handle_ctl(void *data, const char *request,
 			command, sizeof(command)));
 	} else if (verb_len == 4 && strncmp(request, "help", 4) == 0) {
 		ctl_printf(reply, "ok\naction LIST\nwindows\nworkspaces\nsession\n"
-			"layers\npopups\n"
+			"layers\npopups\nmonitors\n"
 			"wallpapers\nglass\ntheme\nterminal\nwatch\n"
 			"menukey KEY\ntype TEXT\nreload\nhelp\n");
 	} else {
@@ -751,6 +781,9 @@ int main(int argc, char *argv[]) {
 	 */
 	wl_list_init(&server.views);
 	wl_list_init(&server.frames);
+	/* So apps are sharp at a scale such as 1.5, not drawn at 2 and shrunk. */
+	wlr_viewporter_create(server.wl_display);
+	wlr_fractional_scale_manager_v1_create(server.wl_display, 1);
 	server.workspace_count = server.settings.workspaces;
 	foreign_init(&server);
 	wl_list_init(&server.layer_surfaces);
