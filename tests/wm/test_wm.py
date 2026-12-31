@@ -4682,6 +4682,23 @@ def textured_frames(wm):
 BAD_LOG = re.compile(r".*(AddressSanitizer|runtime error:|Assertion ).*")
 
 
+def remove_dir(path):
+    """Remove a test's folder. A program VisiWM started may still be writing
+    there as it exits, so try again for a while."""
+    end = time.monotonic() + TIMEOUT
+    while True:
+        try:
+            shutil.rmtree(path)
+            return
+        except FileNotFoundError:
+            if not os.path.exists(path):
+                return
+        except OSError:
+            if time.monotonic() > end:
+                raise
+        time.sleep(0.05)
+
+
 def run_test(build, name):
     run, config, own_decode, outputs = TESTS[name]
     wm = None
@@ -4702,7 +4719,7 @@ def run_test(build, name):
             error = "%s\n  %s" % (error or "VisiWM's log:", bad.group(0))
     if not error:
         print("ok    " + name)
-        shutil.rmtree(wm.dir)
+        remove_dir(wm.dir)
         return True
     print("FAIL  %s: %s" % (name, error))
     if wm:
