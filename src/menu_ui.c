@@ -642,14 +642,18 @@ static void fill_dropdown_values(struct menu_ui *ui, struct level *l,
 	static const char *const sizes[] = {"25%", "30%", "40%", "50%", "60%",
 		"70%", "80%", "90%", "100%"};
 	static const char *const edges[] = {"Top", "Bottom", "Left", "Right"};
-	static const char *const along[2][3] = {{"Left", "Centre", "Right"},
-		{"Top", "Centre", "Bottom"}};
+	static const char *const along[2][3] = {{"Left", "Center", "Right"},
+		{"Top", "Center", "Bottom"}};
 	static const char *const gaps[][2] = {{"0", "None"}, {"4", "4 pixels"},
 		{"8", "8 pixels"}, {"16", "16 pixels"}, {"32", "32 pixels"}};
 	bool side = s->edge == DROPDOWN_LEFT || s->edge == DROPDOWN_RIGHT;
 	char section[DROPDOWN_NAME_MAX + 20];
 	snprintf(section, sizeof(section), "DropDowns.%s", s->name);
 	char *choice = choice_get(section, key);
+	if (choice && strcasecmp(choice, "Centre") == 0) {
+		free(choice); /* as it was written until 2026-12-31 */
+		choice = strdup("Center");
+	}
 	l->title = strdup(strcmp(key, "Edge") == 0 ? "Comes from the" :
 		strcmp(key, "Gap") == 0 ? "Gap from the edge" : key);
 	add_dropdown_pick(l, s->name, key, NULL, "From the _settings", choice);
@@ -820,7 +824,7 @@ static void add_pick(struct level *l, const char *monitor, const char *image,
 static void fill_wallpaper_top(struct menu_ui *ui, struct level *l,
 		const char *monitor, const char *choice) {
 	add_pick(l, monitor, NULL, "From the settings", !choice);
-	add_pick(l, monitor, "", "Colour only", choice && !choice[0]);
+	add_pick(l, monitor, "", "Color only", choice && !choice[0]);
 	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
 	char user[4096], shown[4096] = "", browse[200];
 	wallpaper_folder(user, sizeof(user));
@@ -1080,7 +1084,7 @@ static void icons_finish(struct menu_ui *ui) {
 }
 
 /* The icon at path, px pixels square, its picture scaled to fit and
- * centred; NULL if it can't be read, which is logged once. */
+ * centered; NULL if it can't be read, which is logged once. */
 static cairo_surface_t *icon_get(struct menu_ui *ui, const char *path,
 		int px) {
 	if (px != ui->icon_px) {
@@ -1132,7 +1136,7 @@ static void text_size(cairo_t *cr, const char *font, const char *text,
 }
 
 static void draw_label(cairo_t *cr, const char *font, const char *text,
-		int mnemonic, int max, const struct theme_colour *colour,
+		int mnemonic, int max, const struct theme_color *color,
 		double x, double y) {
 	/* max < 0: no limit; a limit is at least 1 pixel. */
 	PangoLayout *layout = draw_layout(cr, font, text,
@@ -1148,7 +1152,7 @@ static void draw_label(cairo_t *cr, const char *font, const char *text,
 	}
 	PangoRectangle logical;
 	pango_layout_get_pixel_extents(layout, NULL, &logical);
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	cairo_move_to(cr, x - logical.x, y - logical.y);
 	pango_cairo_show_layout(cr, layout);
 	g_object_unref(layout);
@@ -1266,7 +1270,7 @@ static void draw_level(struct menu_ui *ui, struct level *l) {
 	cairo_scale(cr, scale, scale);
 	draw_look(cr, t, &t->menu.look, 0, 0, l->box.width, l->box.height);
 	if (l->title) {
-		const struct theme_colour *text = &t->menu.title.text;
+		const struct theme_color *text = &t->menu.title.text;
 		if (l->title_hover) {
 			draw_item(cr, t, &t->menu.title_hover, pad->left, pad->top,
 				inner_w, l->title_h);

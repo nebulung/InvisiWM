@@ -129,7 +129,7 @@ static void test_keys(void) {
 	}
 	CHECK(strlen(p.input) < STATUS_INPUT);
 	draw(&p);
-	CHECK(status_panel_key(&p, STATUS_KEY_ESCAPE).what == STATUS_CANCELLED);
+	CHECK(status_panel_key(&p, STATUS_KEY_ESCAPE).what == STATUS_CANCELED);
 	status_panel_open(&p);
 	CHECK(p.input[0] == '\0' && p.nrows == 0);
 	/* No more rows than fit. */

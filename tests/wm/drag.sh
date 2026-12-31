@@ -8,13 +8,13 @@ icon() { sleep .2; import -window root $R/$1.png; echo "   icon top left at: $(c
 go() { echo $2 >&$1; sleep .3; }
 client one 3; go 3 map; client two 4; go 4 map; ctl windows | cut -f1-3
 k mousemove 100 100; mark "over one"
-go 3 baddrag; mark "wrong serial, no button (want cancelled)"
-k mousedown 1; go 3 baddrag; mark "wrong serial, button held (want cancelled)"
+go 3 baddrag; mark "wrong serial, no button (want canceled)"
+k mousedown 1; go 3 baddrag; mark "wrong serial, button held (want canceled)"
 go 3 drag; mark "drag begun"; icon a
 k mousemove 200 150; k mousemove 450 150; mark "over two"; icon b
 k mouseup 1; mark "dropped on two (want two: got one)"; icon c
 k mousemove 455 155; k mousedown 1; k mouseup 1; k key a; mark "after: two has pointer and keyboard"
-k mousemove 100 100; k mousedown 1; go 3 drag; k mousemove 460 560; icon d; k mouseup 1; mark "dropped on the desktop (want cancelled)"; icon e
+k mousemove 100 100; k mousedown 1; go 3 drag; k mousemove 460 560; icon d; k mouseup 1; mark "dropped on the desktop (want canceled)"; icon e
 k mousemove 100 100; k mousedown 1; go 3 drag; k key ctrl+alt+n; k mousemove 460 150; k mouseup 1; k key b; mark "focus changed by key during the drag: two gets key 48"
 k mousemove 100 100; k mousedown 1; go 3 drag; ctl action Unfocus; k mouseup 1; k key d; mark "unfocused during the drag (want no key 32)"
 ctl windows | cut -f1-3

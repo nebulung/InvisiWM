@@ -77,7 +77,7 @@ enum place { LEFT, MIDDLE, RIGHT };
 
 /* A line in r, up and down in its middle. Returns its width. */
 static int draw_line(cairo_t *cr, const char *font, const char *text,
-		const struct theme_colour *colour, struct notice_rect r,
+		const struct theme_color *color, struct notice_rect r,
 		enum place place) {
 	if (!text[0] || r.w <= 0) {
 		return 0;
@@ -85,7 +85,7 @@ static int draw_line(cairo_t *cr, const char *font, const char *text,
 	PangoLayout *l = draw_layout(cr, font, text, r.w);
 	int w, h;
 	pango_layout_get_pixel_size(l, &w, &h);
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	cairo_move_to(cr, r.x + (place == LEFT ? 0 : place == RIGHT ? r.w - w :
 		(r.w - w) / 2), r.y + (r.h - h) / 2);
 	pango_cairo_show_layout(cr, l);
@@ -102,7 +102,7 @@ static void draw_block(cairo_t *cr, const struct theme *t, const char *font,
 	draw_item(cr, t, look, r.x, r.y, r.w, r.h);
 	r = inside(r, &look->padding);
 	PangoLayout *l = text_layout(cr, font, text, markup, r.w, lines);
-	draw_colour(cr, &look->text);
+	draw_color(cr, &look->text);
 	cairo_move_to(cr, r.x, r.y);
 	pango_cairo_show_layout(cr, l);
 	g_object_unref(l);
@@ -224,7 +224,7 @@ struct notice_hit notice_card_hit(const struct notice_card *c, double x,
 }
 
 static void draw_picture(cairo_t *cr, cairo_surface_t *s,
-		struct notice_rect r, const struct theme_colour *tint) {
+		struct notice_rect r, const struct theme_color *tint) {
 	int w = cairo_image_surface_get_width(s);
 	int h = cairo_image_surface_get_height(s);
 	if (w <= 0 || h <= 0) {
@@ -236,7 +236,7 @@ static void draw_picture(cairo_t *cr, cairo_surface_t *s,
 		r.y + (int)((r.h - h * k) / 2));
 	cairo_scale(cr, k, k);
 	if (tint) {
-		draw_colour(cr, tint);
+		draw_color(cr, tint);
 		cairo_mask_surface(cr, s, 0, 0);
 	} else {
 		cairo_set_source_surface(cr, s, 0, 0);

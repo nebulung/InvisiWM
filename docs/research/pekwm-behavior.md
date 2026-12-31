@@ -1,13 +1,13 @@
-# PekWM non-theme survey (behaviour)
+# PekWM non-theme survey (behavior)
 
-Source: HEAD 2026-01-03. Read only, nothing built or run. Paths: `src/` unless they start `data/`, `doc/`, `test/`. Licence: headers say "GNU GPL", see LICENSE (v2); none say "or later", so study only, do not copy.
+Source: HEAD 2026-01-03. Read only, nothing built or run. Paths: `src/` unless they start `data/`, `doc/`, `test/`. License: headers say "GNU GPL", see LICENSE (v2); none say "or later", so study only, do not copy.
 Marks: **[T]** take into VisiWM · **[A]** adapt (idea ports, mechanism changes) · **[X]** X11-only, skip.
 "Not verified" = bugs below come from reading code, not from running it.
 
-## 0. Licences
+## 0. Licenses
 - `LICENSE` = GPL v2 text.
 - Source headers: "This program is licensed under the GNU GPL. See the LICENSE file" (e.g. `wm/Client.cc:1-10`, `lib/CfgParser.cc:1-6`). No version number, **no "or later" in any header** (grep of src, test, data, doc: zero hits). Same wording in all `wm/`, `tk/`, `cfg/`, `ctrl/`, `dialog/`, `bg/`, `panel/`, `sys/`, `screenshot/` files and nearly all of `lib/`.
-- No licence header: `lib/Md5.cc`, `lib/Timeouts.hh`, `panel/PanelAction.hh`, `test/test.hh`, `test/system/*.cc`, `test/system/test_util.hh`.
+- No license header: `lib/Md5.cc`, `lib/Timeouts.hh`, `panel/PanelAction.hh`, `test/test.hh`, `test/system/*.cc`, `test/system/test_util.hh`.
 - `wm/Client.cc` also credits aewm++ (Frank Hale).
 - `data/` config files checked (config, keys, mouse, autoproperties…) say public domain: safe to copy defaults.
 - For the lead: GPL v2 s.9 allows any version when a program names none, but the headers point to a v2 LICENSE file. Treat "or later" as **unconfirmed**; get a decision before copying code. Reimplementing ideas is unaffected.
@@ -118,12 +118,12 @@ File `data/autoproperties`; code `wm/AutoProperties.cc`.
 - [T] No "focus model" setting: sloppy vs click = Enter bindings (§3).
 - [T] `Focus` action deliberately doesn't warp pointer. `wm/ActionHandler.cc:122-130`.
 - [T] MRU list kept separately from creation order; Skip-FocusToggle windows not added. `wm/WindowManager.cc:1462-1538`.
-- [T] Alt-tab: optional centred list, cycles while modifier held, release commits; tempraise restores order; iconified restored on commit. `wm/FocusToggleEventHandler.cc:52-262`. Current workspace + sticky only.
+- [T] Alt-tab: optional centered list, cycles while modifier held, release commits; tempraise restores order; iconified restored on commit. `wm/FocusToggleEventHandler.cc:52-262`. Current workspace + sticky only.
 - [T] New window focus: FocusNew, FocusNewChild (transient of focused), autoprop override. `wm/Client.cc:427-448`.
 - [T] FocusStealProtect ms: don't steal if focused window had activity within N ms. `wm/WindowManager.cc:1771-1787`. Feed from last key/button time. `_NET_WM_USER_TIME` not used.
 - [T] On close: MRU (default) or stacking order; raise Always/Never/IfCovered (>50% overlap). `wm/Workspaces.cc:1236-1350`.
 - [T] Per-workspace last focused, restored on switch. `wm/Workspaces.cc:72-95, 685-745`.
-- [T] Directional focus scoring: centre-to-centre distance + half-screen penalty when not overlapping on the cross axis. `wm/Workspaces.cc:1373-1470`. Small, self-contained.
+- [T] Directional focus scoring: center-to-center distance + half-screen penalty when not overlapping on the cross axis. `wm/Workspaces.cc:1373-1470`. Small, self-contained.
 - [A] Enter-event suppression after WM-caused mapping (menus, indicator) so sloppy focus doesn't jump. `wm/WindowManager.cc:1385-1420`. Wayland: only focus on real pointer motion.
 - [T] WarpPointerOn New/FocusChange (optional).
 
@@ -141,10 +141,10 @@ File `data/autoproperties`; code `wm/AutoProperties.cc`.
 - [T] Skips heads with a fullscreen window above Normal; tries current head first then others; fallback top-left. `wm/Workspaces.cc:466-523`.
 - [T] CurrHeadSelector Cursor | FocusedWindow (placement, dialogs, alt-tab list).
 - [T] Initial geometry clamped to head minus reserved space unless rule-set. `wm/Frame.cc:165-171, 939-972`.
-- [X] Honour client's own position (`:123-130`) — XWayland only.
+- [X] Honor client's own position (`:123-130`) — XWayland only.
 
 ## 10. Snapping, resistance, move, resize
-- [T] Separate Attract and Resist distances for windows and for edges (defaults 5/5, 10/10). `data/config_system`, `wm/PDecor.cc:1525-1660`. Cheap, exact algorithm is ~100 lines. Head edges respect struts; honours Skip Snap.
+- [T] Separate Attract and Resist distances for windows and for edges (defaults 5/5, 10/10). `data/config_system`, `wm/PDecor.cc:1525-1660`. Cheap, exact algorithm is ~100 lines. Head edges respect struts; honors Skip Snap.
 - [T] EdgeSize "top bottom left right": invisible screen-edge zones that take mouse bindings; EdgeIndent reserves them. `wm/ManagerWindows.cc:612-750`, `wm/WindowManager.cc:389-474`. [A] implement in pointer handling, not windows.
 - [T] Drag into edge → EnterMoving → WarpToWorkspace, window follows. `wm/MoveEventHandler.cc:187-218`, `wm/ActionHandler.cc:1060-1082`, `wm/Workspaces.cc:403-443`.
 - [T] Status window shows `cols+rows+x+y` (cells for terminals) while moving/resizing. `wm/Frame.cc:577-583, 1653`, `wm/StatusWindow.cc:69-107`.
@@ -153,7 +153,7 @@ File `data/autoproperties`; code `wm/AutoProperties.cc`.
 - [T] Keyboard move/resize mode with cancel restoring geometry. `wm/KeyboardMoveResizeEventHandler.cc:52-258`.
 - [T] Move aborts safely if window dies (observer). `MoveEventHandler.cc:40-48`.
 - Maximize: h/v independent, saved geometry, respects max-size hints, toggle syncs mixed state. `wm/Frame.cc:1089-1200`. [T]
-- [T] MaxFill: grow until neighbouring windows. `:1435-1478`. GrowDirection `:1507-1538`.
+- [T] MaxFill: grow until neighboring windows. `:1435-1478`. GrowDirection `:1507-1538`.
 - [T] FillEdge tiling-lite: N% of an edge; opposite direction restores. `wm/ActionHandler.cc:755-906`. (Some center cases use `head.x + gm.width`; check maths, don't copy.)
 - [T] Shade keeps titlebar only. `wm/PDecor.cc:1311-1338`.
 - [A] FullscreenDetect: client sizing itself to screen → fullscreen. `wm/Frame.cc:1780-1855`. XWayland only.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hull Plating theme art for VisiWM. Needs Pillow and numpy.
 
-Worn grey steel, riveted together, with dark panels let into it. The steel is
+Worn gray steel, riveted together, with dark panels let into it. The steel is
 source/steel.png; the parts come from ../steelparts.py. All art is 2x
 (ImageScale = "2"). Sizes here are logical pixels and must match theme.conf.
 
@@ -38,15 +38,15 @@ TEAL = (58, 142, 160)
 GREEN = (34, 74, 47)
 RED = (152, 46, 40)
 BLUE = (38, 108, 128)
-GREY = (92, 93, 89)
+GRAY = (92, 93, 89)
 
 STEEL = Steel(os.path.join(HERE, "source", "steel.png"), TW, TH, (73, 74, 71),
-              colour=0.36, contrast=0.55)
+              color=0.36, contrast=0.55)
 # The same, repeating sooner, for the small parts.
 SMALL = Steel(os.path.join(HERE, "source", "steel.png"), TW // 2, TH,
-              (73, 74, 71), colour=0.36, contrast=0.55)
+              (73, 74, 71), color=0.36, contrast=0.55)
 ENAMEL = Steel(os.path.join(HERE, "source", "steel.png"), TW // 2, TH, GREEN,
-               colour=0.25, contrast=0.35)
+               color=0.25, contrast=0.35)
 
 
 def save(im, name):
@@ -180,7 +180,7 @@ def heading():
     return im
 
 
-def tile(w, h, r, colour, edge=None, glow=0.0, y0=0, y1=None):
+def tile(w, h, r, color, edge=None, glow=0.0, y0=0, y1=None):
     """A flat panel that stretches: rows picked out, cells, entries."""
     im = Image.new("RGBA", (w * S, h * S))
     y1 = h if y1 is None else y1
@@ -188,12 +188,12 @@ def tile(w, h, r, colour, edge=None, glow=0.0, y0=0, y1=None):
     if edge:
         paint(im, m, edge)
         inner = box(im, 1, y0 + 1, w - 1, y1 - 1, max(r - 1, 0))
-        paint(im, inner, colour)
+        paint(im, inner, color)
         if glow:
             soft = ImageChops.invert(inner.filter(ImageFilter.GaussianBlur(5)))
             paint(im, ImageChops.multiply(soft, inner), edge, glow)
     else:
-        paint(im, m, colour)
+        paint(im, m, color)
     return im
 
 
@@ -271,8 +271,8 @@ def wallpaper():
         (0, 60, 1920, 1140)).filter(ImageFilter.GaussianBlur(.8))).astype(float)
     y, x = np.mgrid[-1:1:1080j, -1:1:1920j]
     fall = np.clip(1.15 - .6 * (x * x + y * y), .25, 1)[..., None]
-    grey = a.mean(2, keepdims=True)
-    a = (grey * .75 + a * .25) * np.array((.17, .2, .225)) * fall
+    gray = a.mean(2, keepdims=True)
+    a = (gray * .75 + a * .25) * np.array((.17, .2, .225)) * fall
     im = Image.fromarray(np.clip(a + 3, 0, 255).astype(np.uint8))
     im.save(os.path.join(HERE, "wallpaper.jpg"), quality=88, optimize=True)
 
@@ -283,12 +283,12 @@ def main():
             save(frame(state, kind), f"{kind}-{state}")
     for state in ("focused", "unfocused"):
         save(title(state), f"title-{state}")
-    for kind, colour in (("min", RED), ("max", GREY), ("restore", GREY),
+    for kind, color in (("min", RED), ("max", GRAY), ("restore", GRAY),
                          ("close", BLUE)):
         for state in ("normal", "hover", "pressed", "unfocused"):
             if (kind, state) == ("restore", "unfocused"):
                 continue              # the format has no key for it
-            save(button(22, kind, colour, state), f"{kind if kind != 'max' else 'maximize'}-{state}")
+            save(button(22, kind, color, state), f"{kind if kind != 'max' else 'maximize'}-{state}")
     save(panel(16 + 128 + 16, 12 + TH + 46, 8, vents=True), "menu")
     save(panel(12 + 128 + 12, 12 + TH + 12, 6), "popup")
     save(heading(), "menu-title")

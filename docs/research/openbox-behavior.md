@@ -1,13 +1,13 @@
-# Openbox non-theme behaviour survey
+# Openbox non-theme behavior survey
 
 Source: Openbox git (HEAD 3a2fbc6, 2026-06-03). Read only; nothing built or run.
 Paths below are relative to it; bare `x.c` = `openbox/x.c`, `actions/x.c` = `openbox/actions/x.c`.
 
 Marks: **[T]** take, **[A]** take but re-implement for Wayland, **[X]** X11-only / skip.
 
-## Licences
+## Licenses
 - **GPL-2.0-or-later header:** all `openbox/*.c/*.h` surveyed (actions.c, client, config, dock, event, focus*, frame, keyboard, keytree, menu*, moveresize, mouse, openbox, ping, place*, popup, prompt, resist, screen, session, stacking, startupnotify, translate, window, group), `actions/if.c`, `obt/*` (except unittest_base.*, bsearch_unittest.c), `obrender/*`, `tests/*.c`, `tools/themeupdate`, `data/autostart/openbox-xdg-autostart`.
-- **NO licence header:** every other `actions/*.c` (incl. `all.h`), `tools/obxprop/obxprop.c`, `tools/gdm-control`, `tools/gnome-panel-control`, `data/rc.xml`, `data/menu.xml`, the autostart/session scripts. Only the repo `COPYING` (GPL v2 text) covers them; no per-file "or later". Reimplement actions/obxprop from behaviour, don't copy.
+- **NO license header:** every other `actions/*.c` (incl. `all.h`), `tools/obxprop/obxprop.c`, `tools/gdm-control`, `tools/gnome-panel-control`, `data/rc.xml`, `data/menu.xml`, the autostart/session scripts. Only the repo `COPYING` (GPL v2 text) covers them; no per-file "or later". Reimplement actions/obxprop from behavior, don't copy.
 - No file found with GPL-2-only wording.
 
 ## rc.xml (data/rc.xml; parsers config.c:1100-1207; schema data/rc.xsd)
@@ -15,7 +15,7 @@ Sections, each registered with its own parser and built-in default:
 - `resistance` (config.c:1000): `strength` 10 (windows), `screen_edge_strength` 20. **[T]**
 - `focus` (config.c:625): focusNew, followMouse, focusLast, underMouse, focusDelay, raiseOnFocus, unfocusOnLeave (xsd only, not in rc.xml), directionalDistanceWeight/AngleWeight (undocumented, default 1). **[T]**
 - `placement` (config.c:655): policy Smart|UnderMouse (also `Random` parsed, place.c ignores it → Smart), center, monitor Primary|Active|Mouse|Any, primaryMonitor (1-based index|Active|Mouse). **[T]**
-- `theme` (config.c:703): name, titleLayout `NDSLIMC`, keepBorder, animateIconify, windowListIconSize (16-96, undocumented), 6 font places. **[T]** behaviour knobs live outside the theme.
+- `theme` (config.c:703): name, titleLayout `NDSLIMC`, keepBorder, animateIconify, windowListIconSize (16-96, undocumented), 6 font places. **[T]** behavior knobs live outside the theme.
 - `desktops` (config.c:806): number, firstdesk, names, popupTime (0=off). Startup defaults only. **[T]**
 - `resize` (config.c:844): drawContents, popupShow Always|Never|Nonpixel, popupPosition Center|Top|Fixed + popupFixedPosition x/y (negative = from far edge, `Center`). **[T]**
 - `margins` (config.c:687): top/bottom/left/right. **[T]**
@@ -130,11 +130,11 @@ Match (all given must match; glob `*` `?`): name (WM_CLASS instance), class, gro
 - Helper windows cycle only if their group is focused or has no other target (focus.c:279-358). **[X]** mostly.
 
 ## Placement
-- Precedence: per-app position → dialog (centred over parents) / splash (centred on monitor) → UnderMouse → least overlap (place.c:471-508). **[T]**
+- Precedence: per-app position → dialog (centered over parents) / splash (centered on monitor) → UnderMouse → least overlap (place.c:471-508). **[T]**
 - Smart = least overlap: candidate grid from all window edges + monitor edges, 4 anchor directions per point, cost = overlap area + 6000 per window hit; dock counted as obstacle (place_overlap.c:54-177,308-338; place.c:384-452). **[T]** small, self-contained, GPL2+; better than cascade.
-- `center`: centre inside the free field found (place_overlap.c:245-298). **[T]**
-- UnderMouse: centred on pointer, clamped to area (place.c:257-286). **[T]**
-- Client-specified position: user-specified always honoured (unless force); program-specified honoured unless rule (place.c:454-469). **[X]** Wayland clients can't position toplevels; XWayland only.
+- `center`: center inside the free field found (place_overlap.c:245-298). **[T]**
+- UnderMouse: centered on pointer, clamped to area (place.c:257-286). **[T]**
+- Client-specified position: user-specified always honored (unless force); program-specified honored unless rule (place.c:454-469). **[X]** Wayland clients can't position toplevels; XWayland only.
 - Monitor choice, scored: per-app > parent's > configured (primary/active/mouse) > primary > has group member on this desktop > on others; background windows skip "configured" and prefer group monitors (place.c:35-255). **[T]** (group → same app_id).
 - Keep ≥10% on screen; dialogs/unpositioned forced fully inside; never push titlebar off top (client.c:1086-1204). **[T]**
 - Oversized windows shrunk to the usable area (client.c:397-430). **[T]** send smaller configure; client may refuse.
@@ -185,7 +185,7 @@ Match (all given must match; glob `*` `?`): name (WM_CLASS instance), class, gro
 - Keyboard: arrows, Enter, Esc, Home/End; first item preselected when opened by key (menu.c:486-500; event.c:1835+). **[T]**
 - Ctrl+select keeps menu open (menuframe.c:1301-1327). **[T]**
 - Press-drag-release selects if held > hideDelay, quick click leaves it open (menu.c:502-515). **[T]**
-- submenu show/hide delays; `middle` centres submenus; overflow → "More..." submenu (menu.c:628; menuframe.c:234-366, 676). **[T]**
+- submenu show/hide delays; `middle` centers submenus; overflow → "More..." submenu (menu.c:628; menuframe.c:234-366, 676). **[T]**
 - Icons via `icon=` (menu.c:303-314). **[T]**
 - Built-in `client-menu` (client_menu.c:366-421): Send to desktop, Layer (top/normal/bottom), Restore, Move, Resize, Iconify, Maximize, Roll up/down, Un/Decorate, Close; unavailable entries disabled. **[T]**
 - `client-list-menu` (submenu per desktop, client_list_menu.c) and `client-list-combined-menu` (one list, desktop headers, client_list_combined_menu.c): "Go there...", iconified shown in parentheses (optionally separated), icons, add/remove desktop. **[T]** taskbar-less window switching.
@@ -200,19 +200,19 @@ Match (all given must match; glob `*` `?`): name (WM_CLASS instance), class, gro
 - Release modifiers = commit; Escape = cancel; Enter when bound without modifiers (cyclewindows.c:184-233). **[T]**
 - Candidates include minimized; skips skip_taskbar unless modal/urgent/dialog (focus.c:304-389; focus_cycle.c:126-132). **[T]**
 - List updates live as windows open/close (focus_cycle.c:63-100). **[T]**
-- Popup: centred on primary, width ≥320 and ≤ 1/3 screen, scrolling list or icon grid; iconified dimmed (focus_cycle_popup.c:394-706). **[T]**
+- Popup: centered on primary, width ≥320 and ≤ 1/3 screen, scrolling list or icon grid; iconified dimmed (focus_cycle_popup.c:394-706). **[T]**
 - Target outline = 4 thin override windows (focus_cycle_indicator.c). **[A]** scene rects.
 - Directional: score = distance·w + offset·w, +1e6 if >45° off; diagonals by rotating axes (focus_cycle.c:176-270). **[T]** tiny, GPL2+.
 
 ## EWMH / ICCCM / urgency
 - Supported atom list screen.c:162-322 incl. FULL_PLACEMENT, FRAME_EXTENTS, REQUEST_FRAME_EXTENTS, MOVERESIZE, RESTACK, STARTUP_ID, SYNC, PING, PID, opacity. **[X]** native; **[A]** only what wlroots XWayland needs.
 - ConfigureRequest, gravity, size hints, shape, colormaps, save-set, WM_Sn replace (event.c:1176; screen.c:89-160). **[X]** (XWayland subset aside).
-- MWM hints remove decor/functions, never the iconify/maximize/close buttons (client.c:1827-1960). **[A]** XWayland; native = xdg-decoration. The **[T]** idea: per-type function/decoration masks so the UI greys what's impossible.
+- MWM hints remove decor/functions, never the iconify/maximize/close buttons (client.c:1827-1960). **[A]** XWayland; native = xdg-decoration. The **[T]** idea: per-type function/decoration masks so the UI grays what's impossible.
 - Undecorate keeps border if keepBorder (client.c:1963-1970). **[T]**
 - Urgency: WM_HINTS urgent or DEMANDS_ATTENTION → titlebar flashes every 600 ms until focused; off-desktop urgent window raised and made MRU-first (client.c:2061-2095, 3783-3807; frame.c:1694-1720). **[A]** trigger = refused/unfocused xdg-activation.
 - Not responding: ping after close request (3 s interval, warn after 2) → title "[Not Responding]", dialog; End Process sends SIGTERM then SIGKILL, remote → disconnect (ping.c:39-41,68-165; client.c:3622-3781). **[A]** xdg_wm_base ping + wl_client_get_credentials.
 - Remote hostname appended to title (client.c:2150-2234). **[X]**
-- Startup notification: busy cursor, desktop of launch honoured (startupnotify.c:39-276; screen.c:1895). **[A]** pass XDG_ACTIVATION_TOKEN on Execute.
+- Startup notification: busy cursor, desktop of launch honored (startupnotify.c:39-276; screen.c:1895). **[A]** pass XDG_ACTIVATION_TOKEN on Execute.
 - Iconify animation toward icon geometry (frame.c:1815+). **[T]** (foreign-toplevel set_rectangle gives geometry).
 - Internal WM dialogs are managed like windows (prompt.c:96, 405). **[A]** compositor-drawn modal.
 

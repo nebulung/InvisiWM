@@ -333,7 +333,7 @@ bool status_view_do(struct status_panel *p, struct status_event e) {
 	case STATUS_SLID:
 		status_volume_set(e.value);
 		break;
-	case STATUS_CANCELLED:
+	case STATUS_CANCELED:
 		stop_asking(p);
 		break;
 	case STATUS_TYPED: {

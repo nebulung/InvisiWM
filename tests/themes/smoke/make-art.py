@@ -22,7 +22,7 @@ BUTTON = 16                     # Close Size
 ROUND = 7                       # how round the frame's corners are
 SMOOTH = 8                      # shapes are drawn 8x too big, then shrunk
 
-# Colours are red, green, blue, and opacity from 0 to 1.
+# Colors are red, green, blue, and opacity from 0 to 1.
 FRAMES = {
     "focused": {"glass": (22, 24, 28, 0.84), "edge": (255, 255, 255, 0.22),
                 "shadow": (0, 0, 0, 0.60)},
@@ -41,7 +41,7 @@ BUTTONS = {
 
 
 def mask(size, shape):
-    """A greyscale picture, white where paint goes. shape draws on a big
+    """A grayscale picture, white where paint goes. shape draws on a big
     version, which is then shrunk to give it smooth edges."""
     big = Image.new("L", (size[0] * SMOOTH, size[1] * SMOOTH))
     shape(ImageDraw.Draw(big), SCALE * SMOOTH)
@@ -53,10 +53,10 @@ def rounded(size, x0, y0, x1, y1, radius):
         (x0 * k, y0 * k, x1 * k - 1, y1 * k - 1), radius * k, fill=255))
 
 
-def paint(image, where, colour):
-    """Lay a colour over the picture, only where the mask is white."""
-    layer = Image.new("RGBA", image.size, colour[:3] + (0,))
-    layer.putalpha(where.point(lambda v: round(v * colour[3])))
+def paint(image, where, color):
+    """Lay a color over the picture, only where the mask is white."""
+    layer = Image.new("RGBA", image.size, color[:3] + (0,))
+    layer.putalpha(where.point(lambda v: round(v * color[3])))
     image.alpha_composite(layer)
 
 

@@ -36,7 +36,7 @@ static void test_load(void) {
 	const struct dropdown_spec *s = dropdown_find(&dc, "Terminal");
 	CHECK(dc.len == 1 && s && !s->command);
 	CHECK(s && strcmp(s->key, "Mod+grave") == 0);
-	CHECK(s && s->edge == DROPDOWN_TOP && s->align == DROPDOWN_CENTRE);
+	CHECK(s && s->edge == DROPDOWN_TOP && s->align == DROPDOWN_CENTER);
 	dropdown_config_finish(&dc);
 
 	dc = load("DropDowns {\n terminal { Key = \"\" Height = \"300\" }\n"
@@ -55,7 +55,7 @@ static void test_load(void) {
 
 	/* Each mistake is one warning, and leaves the rest alone. */
 	dc = load("DropDowns {\n Key = \"Mod+A\"\n \"a b\" { Gap = \"1\" }\n"
-		" x { Colour = \"red\" Gap = \"-1\" Gap = \"1001\" Width = \"5%\""
+		" x { Color = \"red\" Gap = \"-1\" Gap = \"1001\" Width = \"5%\""
 		" Width = \"101%\" Width = \"79\" Width = \"50 %\" Height = \"\""
 		" Edge = \"Middle\" Align = \"\" Command = \"  \""
 		" Monitor = \"\" Gap = \"7\" }\n}\n", 14);

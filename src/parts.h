@@ -49,7 +49,7 @@ static inline struct part parts_texture_part(const struct theme_look *look,
 /* Cut image into nine parts at slice (logical pixels) to fill x, y, w, h.
  * Corners keep their size, shrunk evenly if the area is smaller than they
  * are. fill gives the left, top, right and bottom strips' fill, or NULL for
- * all stretched; the centre always stretches. Writes nine parts to out;
+ * all stretched; the center always stretches. Writes nine parts to out;
  * returns 9. */
 size_t parts_nine_slice(struct part out[9], cairo_surface_t *image,
 	double scale, struct theme_box slice, const enum theme_fill fill[4],

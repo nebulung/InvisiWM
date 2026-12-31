@@ -21,7 +21,7 @@
  * measures. */
 static double draw_title(cairo_t *cr, const struct theme *theme,
 		const char *title, double left, double right,
-		const struct theme_colour *colour, bool draw) {
+		const struct theme_color *color, bool draw) {
 	double room = right - left;
 	if (room <= 0 || !title || !title[0]) {
 		return left;
@@ -47,7 +47,7 @@ static double draw_title(cairo_t *cr, const struct theme *theme,
 		x = left + room - logical.width;
 	}
 	if (draw && theme->title.shadow.a > 0) {
-		const struct theme_colour *c = &theme->title.shadow;
+		const struct theme_color *c = &theme->title.shadow;
 		cairo_set_source_rgba(cr, c->r, c->g, c->b, c->a);
 		cairo_move_to(cr, x - logical.x + theme->title.shadow_x,
 			theme->title.middle - logical.height / 2.0 +
@@ -55,7 +55,7 @@ static double draw_title(cairo_t *cr, const struct theme *theme,
 		pango_cairo_show_layout(cr, layout);
 	}
 	if (draw) {
-		cairo_set_source_rgba(cr, colour->r, colour->g, colour->b, colour->a);
+		cairo_set_source_rgba(cr, color->r, color->g, color->b, color->a);
 		/* Middle is where the middle of the text goes. */
 		cairo_move_to(cr, x - logical.x,
 			theme->title.middle - logical.height / 2.0);
@@ -65,7 +65,7 @@ static double draw_title(cairo_t *cr, const struct theme *theme,
 	return x + logical.width;
 }
 
-/* Not under a fullscreen or fully maximised window, nor a window without
+/* Not under a fullscreen or fully maximized window, nor a window without
  * VisiWM's frame. */
 static void update_shadow(struct frame *frame, int width, int height) {
 	if (!frame->decorated || frame->fullscreen ||
@@ -336,7 +336,7 @@ static void redraw(struct frame *frame) {
 	struct part parts[18];
 	size_t n = 0;
 	const struct theme_picture *pic = &theme->frame;
-	const struct theme_colour *colour = frame->attention ?
+	const struct theme_color *color = frame->attention ?
 		&theme->title.attention : looks_focused(frame) ? &theme->title.focused :
 		&theme->title.unfocused;
 	n += picture_parts(parts + n, pic, frame_state(frame),
@@ -351,7 +351,7 @@ static void redraw(struct frame *frame) {
 	double text_right = width - theme->title.right;
 	if (theme->titlebar.fit_title && ntabs == 1) {
 		double end = draw_title(cr, theme, title, text_left, text_right,
-			colour, false);
+			color, false);
 		int fitted = ceil(end + (tp->focused ? tp->slice.right : 6)) - bar_x;
 		if (fitted < bar_w) {
 			bar_w = fitted;
@@ -366,7 +366,7 @@ static void redraw(struct frame *frame) {
 	}
 	parts_draw(cr, parts, n, theme->image_scale);
 	if (ntabs == 1) {
-		draw_title(cr, theme, title, text_left, text_right, colour, true);
+		draw_title(cr, theme, title, text_left, text_right, color, true);
 	} else if (bar_w > 0) {
 		/* Each tab is a titlebar of its own. The shown one looks as the
 		 * frame does; the others look unfocused. */
@@ -383,7 +383,7 @@ static void redraw(struct frame *frame) {
 				parts_draw(cr, tab, k, theme->image_scale);
 			} else if (i > 0) {
 				/* No picture: a thin line between tabs. */
-				const struct theme_colour *c = &theme->title.unfocused;
+				const struct theme_color *c = &theme->title.unfocused;
 				cairo_set_source_rgba(cr, c->r, c->g, c->b, c->a * 0.5);
 				cairo_rectangle(cr, round(x0), theme->titlebar.top + 3, 1,
 					theme->titlebar.height - 6);
@@ -393,7 +393,7 @@ static void redraw(struct frame *frame) {
 			draw_title(cr, theme, t ? t : "",
 				i == 0 ? text_left : x0 + 6,
 				i == ntabs - 1 ? text_right : x1 - 6,
-				shown ? colour : &theme->title.unfocused, true);
+				shown ? color : &theme->title.unfocused, true);
 			i++;
 		}
 	}

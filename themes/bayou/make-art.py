@@ -2,8 +2,8 @@
 """Bayou theme art for VisiWM. Needs Pillow and numpy; the lettering needs
 Bahnschrift, which comes with Windows.
 
-Olive armour plate round near-black screens: riveted, with braced lower
-corners, faint stencilled lettering, a sign in cream and blue, and lime for
+Olive armor plate round near-black screens: riveted, with braced lower
+corners, faint stenciled lettering, a sign in cream and blue, and lime for
 whatever is chosen. The seams and emblem come from ../steelparts.py.
 All art is 2x (ImageScale = "2"). Sizes here are logical pixels and must match
 theme.conf.
@@ -78,7 +78,7 @@ def grain(im, px=MID, py=TALL, seed=1):
 
 
 def plate(w, h, stops, px=MID, py=TALL, seed=1):
-    """Painted steel. stops: (y, colour) from top to bottom."""
+    """Painted steel. stops: (y, color) from top to bottom."""
     y = (np.arange(round(h * S)) + .5) / S
     a = np.full((round(h * S), round(w * S), 4), 255.0)
     for c in range(3):
@@ -109,9 +109,9 @@ def wear(im, m, px=MID, py=TALL, seed=5, much=1.0, wide=5, off=False):
         paint(im, Image.fromarray(k.astype(np.uint8)), LIGHT)
 
 
-def rim(im, m, colour=LIGHT, alpha=.3):
-    paint(im, ring(m, 2), colour, alpha)
-    paint(im, ImageChops.subtract(m, shift(m, 0, 1)), colour, alpha * .7)
+def rim(im, m, color=LIGHT, alpha=.3):
+    paint(im, ring(m, 2), color, alpha)
+    paint(im, ImageChops.subtract(m, shift(m, 0, 1)), color, alpha * .7)
 
 
 def shape(im, w, h, top, low):
@@ -145,22 +145,22 @@ def scratch(im, x, y, seed, n=7, size=26):
         paint(im, m, LIGHT if r.random() < .6 else DARK, r.uniform(.1, .28))
 
 
-def letters(im, x, y, t, colour=LETTER, anchor="lm", size=6.5):
-    layer = Image.new("RGBA", im.size, tuple(colour) + (0,))
-    ImageDraw.Draw(layer).text((x * S, y * S), t, fill=tuple(colour) + (255,),
+def letters(im, x, y, t, color=LETTER, anchor="lm", size=6.5):
+    layer = Image.new("RGBA", im.size, tuple(color) + (0,))
+    ImageDraw.Draw(layer).text((x * S, y * S), t, fill=tuple(color) + (255,),
                                font=ImageFont.truetype("bahnschrift.ttf", round(size * S)),
                                anchor=anchor)
     im.alpha_composite(layer)
 
 
-def sign(im, x, y, size, colours=(BLUE, CREAM, BLUE)):
-    """The emblem, its three strands in colours of their own."""
+def sign(im, x, y, size, colors=(BLUE, CREAM, BLUE)):
+    """The emblem, its three strands in colors of their own."""
     u = size / 973
     paint(im, shift(emblem(im, x, y, size), 0, 2), (0, 0, 0), .4)
-    for strand, colour in zip(EMBLEM, colours):
+    for strand, color in zip(EMBLEM, colors):
         paint(im, mask(im, lambda d, k: d.polygon(
             [((x + (a - 511.5) * u) * k, (y + (b - 512) * u) * k)
-             for a, b in strand], fill=255)), colour)
+             for a, b in strand], fill=255)), color)
 
 
 def brace(w, h, size, right):
@@ -351,7 +351,7 @@ def nameplate():
     return im
 
 
-def tile(w, h, r, colour, line=None, wide=.5, gap=(0, 0), edge=True):
+def tile(w, h, r, color, line=None, wide=.5, gap=(0, 0), edge=True):
     """A flat box that stretches: chosen rows, cells, entries, buttons. gap:
     clear space at its sides, and above and below. edge: a dark line round it."""
     im = Image.new("RGBA", (w * S, h * S))
@@ -360,8 +360,8 @@ def tile(w, h, r, colour, line=None, wide=.5, gap=(0, 0), edge=True):
         paint(im, box(im, x, y, w - x, h - y, r + .5), DARK, .7)
         x, y = x + 1, y + 1
     m = box(im, x, y, w - x, h - y, r)
-    cover(im, m, plate(w, h, ((0, [v * 1.04 for v in colour]),
-                              (h, [v * .96 for v in colour])), 0))
+    cover(im, m, plate(w, h, ((0, [v * 1.04 for v in color]),
+                              (h, [v * .96 for v in color])), 0))
     if line:
         paint(im, ring(m, round(wide * S)), line)
     elif edge:
@@ -412,16 +412,16 @@ def space(state):
     paint(im, box(im, 0, 0, w, .5), DARK, .9)
     paint(im, box(im, 0, .5, w, 1.5), LIGHT, .36)
     now = state.startswith("current")
-    colour = (56, 62, 46) if now else (35, 39, 30)
+    color = (56, 62, 46) if now else (35, 39, 30)
     if state.endswith("hover"):
-        colour = [v + 14 for v in colour]
+        color = [v + 14 for v in color]
     m = box(im, 3, 10, w - 3, BAR - 9, 3)
     paint(im, ImageChops.subtract(shift(m, 0, 2), m), LIGHT, .25)
     paint(im, box(im, 2.5, 9.5, w - 2.5, BAR - 8.5, 3.5), DARK, .8)
-    paint(im, m, colour)
+    paint(im, m, color)
     if now:
         paint(im, m.filter(ImageFilter.GaussianBlur(3)), LIME, .18)
-        paint(im, m, colour)
+        paint(im, m, color)
         paint(im, ring(m, 3), LIME)
     else:
         paint(im, ImageChops.subtract(m, shift(m, 0, 2)), (0, 0, 0), .35)
@@ -499,13 +499,13 @@ def main():
         save(tray(hover), "bar-tray" + end)
         save(space("normal" + end), "bar-space" + end)
         save(space("current" + end), "bar-space-current" + end)
-    for name, colour, line in (
+    for name, color, line in (
             ("task", TILE, LINE),
             ("task-hover", (84, 92, 71), (126, 134, 106)),
             ("task-focused", LIME, None),
             ("task-focused-hover", (156, 217, 62), None)):
         im = Image.new("RGBA", (30 * S, BAR * S))      # 3 clear at each side
-        im.paste(tile(30, BAR - STEP, 4, colour, line, .5, (3, 11)), (0, STEP * S))
+        im.paste(tile(30, BAR - STEP, 4, color, line, .5, (3, 11)), (0, STEP * S))
         save(im, "bar-" + name)
     wallpaper()
 

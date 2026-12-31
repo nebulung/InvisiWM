@@ -135,10 +135,10 @@ static void got_properties(GObject *source, GAsyncResult *res,
 	GError *error = NULL;
 	GVariant *reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source),
 		res, &error);
-	bool cancelled = g_error_matches(error, G_IO_ERROR,
+	bool canceled = g_error_matches(error, G_IO_ERROR,
 		G_IO_ERROR_CANCELLED);
 	g_clear_error(&error);
-	if (cancelled || !m.on) {
+	if (canceled || !m.on) {
 		/* The panel closed, or closed and opened again. */
 	} else if (!reply) {
 		drop(owner);

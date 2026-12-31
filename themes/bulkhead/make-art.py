@@ -3,7 +3,7 @@
 Bahnschrift, which comes with Windows.
 
 Plates of dark painted steel, riveted at the corners and rubbed bright along
-the edges, with small stencilled lettering, bone-white signs, and flat red for
+the edges, with small stenciled lettering, bone-white signs, and flat red for
 whatever is chosen. The rivets, seams and emblem come from ../steelparts.py.
 All art is 2x (ImageScale = "2"). Sizes here are logical pixels and must match
 theme.conf.
@@ -71,7 +71,7 @@ def grain(im, px=MID, py=TALL, seed=1):
 
 
 def plate(w, h, stops, px=MID, py=TALL, seed=1):
-    """Painted steel. stops: (y, colour) from top to bottom."""
+    """Painted steel. stops: (y, color) from top to bottom."""
     y = (np.arange(round(h * S)) + .5) / S
     a = np.full((round(h * S), round(w * S), 4), 255.0)
     for c in range(3):
@@ -102,9 +102,9 @@ def wear(im, m, px=MID, py=TALL, seed=5, much=1.0, wide=5, off=False):
         paint(im, Image.fromarray(k.astype(np.uint8)), LIGHT)
 
 
-def rim(im, m, colour=LIGHT, alpha=.3):
-    paint(im, ring(m, 2), colour, alpha)
-    paint(im, ImageChops.subtract(m, shift(m, 0, 1)), colour, alpha * .7)
+def rim(im, m, color=LIGHT, alpha=.3):
+    paint(im, ring(m, 2), color, alpha)
+    paint(im, ImageChops.subtract(m, shift(m, 0, 1)), color, alpha * .7)
 
 
 def shape(im, w, h, top, low):
@@ -138,18 +138,18 @@ def scratch(im, x, y, seed, n=7, size=26):
         paint(im, m, LIGHT if r.random() < .6 else DARK, r.uniform(.1, .28))
 
 
-def letters(im, x, y, t, colour=LETTER, anchor="lm", size=8):
-    layer = Image.new("RGBA", im.size, tuple(colour) + (0,))
-    ImageDraw.Draw(layer).text((x * S, y * S), t, fill=tuple(colour) + (255,),
+def letters(im, x, y, t, color=LETTER, anchor="lm", size=8):
+    layer = Image.new("RGBA", im.size, tuple(color) + (0,))
+    ImageDraw.Draw(layer).text((x * S, y * S), t, fill=tuple(color) + (255,),
                                font=ImageFont.truetype("bahnschrift.ttf", size * S),
                                anchor=anchor)
     im.alpha_composite(layer)
 
 
-def sign(im, x, y, size, colour=BONE):
+def sign(im, x, y, size, color=BONE):
     m = emblem(im, x, y, size)
     paint(im, shift(m, 0, 2), (0, 0, 0), .5)
-    paint(im, m, colour)
+    paint(im, m, color)
 
 
 # ---- Frames ---------------------------------------------------------------
@@ -234,9 +234,9 @@ def key(kind, state):
     def disc(r, dy=0):
         return mask(im, lambda d, k: d.ellipse(
             [(c - r) * k, (c - r + dy) * k, (c + r) * k, (c + r + dy) * k], fill=255))
-    grey = (82, 90, 98)
+    gray = (82, 90, 98)
     red = kind == "close" and state != "unfocused"
-    face = np.array(RED if red else grey, float) * {
+    face = np.array(RED if red else gray, float) * {
         "normal": 1, "hover": 1.22, "pressed": .74, "unfocused": .8}[state]
     paint(im, disc(8.8, .6), LIGHT, .22)
     paint(im, disc(8.8), DARK, .9)
@@ -296,7 +296,7 @@ def nameplate():
     return im
 
 
-def tile(w, h, r, colour, line=None, wide=.5, gap=(0, 0), edge=True):
+def tile(w, h, r, color, line=None, wide=.5, gap=(0, 0), edge=True):
     """A flat box that stretches: chosen rows, cells, entries, buttons. gap:
     clear space at its sides, and above and below. edge: a dark line round it."""
     im = Image.new("RGBA", (w * S, h * S))
@@ -305,8 +305,8 @@ def tile(w, h, r, colour, line=None, wide=.5, gap=(0, 0), edge=True):
         paint(im, box(im, x, y, w - x, h - y, r + .5), DARK, .7)
         x, y = x + 1, y + 1
     m = box(im, x, y, w - x, h - y, r)
-    cover(im, m, plate(w, h, ((0, [v * 1.04 for v in colour]),
-                              (h, [v * .96 for v in colour])), 0))
+    cover(im, m, plate(w, h, ((0, [v * 1.04 for v in color]),
+                              (h, [v * .96 for v in color])), 0))
     if line:
         paint(im, ring(m, round(wide * S)), line)
     elif edge:
@@ -397,7 +397,7 @@ def main():
         end = "-hover" if hover else ""
         save(start(hover), "bar-start" + end)
         save(clock(hover), "bar-clock" + end)
-    for name, colour, line, wide, gap in (
+    for name, color, line, wide, gap in (
             ("space", TILE, None, 0, 9),
             ("space-hover", (72, 79, 87), LINE, .5, 9),
             ("space-current", (62, 69, 76), (136, 147, 158), 1.5, 7),
@@ -406,7 +406,7 @@ def main():
             ("task-hover", (72, 79, 87), LINE, .5, 10),
             ("task-focused", RED, None, 0, 10),
             ("task-focused-hover", (232, 78, 60), None, 0, 10)):
-        save(tile(24, BAR, 5, colour, line, wide, (0, gap)), "bar-" + name)
+        save(tile(24, BAR, 5, color, line, wide, (0, gap)), "bar-" + name)
     wallpaper()
 
 

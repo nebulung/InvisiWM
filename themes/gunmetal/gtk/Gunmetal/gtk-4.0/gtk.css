@@ -1,6 +1,6 @@
 /* Gunmetal for GTK 4, to match the VisiWM theme.
- * It starts from GTK's own dark theme and changes the colours, the corners
- * and the titlebar. The colours are the ones in ../../../theme.conf. */
+ * It starts from GTK's own dark theme and changes the colors, the corners
+ * and the titlebar. The colors are the ones in ../../../theme.conf. */
 @import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
 
 @define-color gm_window #21272b;
@@ -104,7 +104,7 @@ window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar {
   border-radius: 4px 4px 0 0;
 }
 
-/* The window buttons: the frame's grey discs, blue or red under the pointer. */
+/* The window buttons: the frame's gray discs, blue or red under the pointer. */
 windowcontrols { border-spacing: 0; }
 
 headerbar windowcontrols > button.minimize,
@@ -162,7 +162,7 @@ notebook > header > tabs > arrow {
   -gtk-icon-shadow: none;
 }
 
-/* GTK turns these grey when the window loses the focus. */
+/* GTK turns these gray when the window loses the focus. */
 button:backdrop {
   background: @gm_raised;
   border-color: @gm_line;
@@ -372,7 +372,7 @@ placessidebar list,
   background-color: #202529;
 }
 
-/* GTK turns these grey when the window loses the focus. */
+/* GTK turns these gray when the window loses the focus. */
 .sidebar:backdrop,
 stacksidebar.sidebar:backdrop,
 stacksidebar.sidebar:backdrop > scrolledwindow > viewport > list,

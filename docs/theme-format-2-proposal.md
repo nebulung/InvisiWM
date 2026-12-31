@@ -13,7 +13,7 @@ is in `docs/research/`.
 3. **Ideas are borrowed, never code we can't use.** Openbox and the Emerald
    engines are GPL-2.0 "or later", so their code can be adapted. PekWM is
    study-only. The `themer/main.c` file and the `include/` headers have no
-   licence header and are also study-only.
+   license header and are also study-only.
 
 ## 1. The renderer underneath: parts
 
@@ -46,12 +46,12 @@ Frame {
 # Optional generated shadow. A shadow painted into the PNG still works.
 Shadow {
     Radius  = "14"
-    Colour  = "#00000099"
+    Color   = "#00000099"
     Offset  = "0 4"
 }
 
 Title {
-    Shadow    = "#000000aa 1 1"     # colour, then x and y offset. "none" = off
+    Shadow    = "#000000aa 1 1"     # color, then x and y offset. "none" = off
     Attention = "#ffd080"
 }
 
@@ -116,7 +116,7 @@ zootreeves) needs its own port. The plan below stands for when it starts.
   choice for each. The title pieces follow the text. The gradient tint and the
   rounded corners are drawn as Emerald draws them; that code is adapted from
   `engines/pixmap.c` and `libengine/emerald.c` (both "or later").
-- **Known Emerald bugs:** we follow the intended behaviour, not the bugs (wrong
+- **Known Emerald bugs:** we follow the intended behavior, not the bugs (wrong
   widths for the title caps and the bottom-left corner). We then compare the
   result against real themes.
 - **Buttons:** the 6-frame strips, with Restore, Unshade and the rest as

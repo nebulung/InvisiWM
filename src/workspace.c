@@ -61,7 +61,7 @@ static void workspace_popup_show(struct visiwm_server *server) {
 		.cols = grid_cols(server),
 		.current = server->workspace,
 	};
-	popup_show_centred(server->workspace_popup, server->theme, &c,
+	popup_show_centered(server->workspace_popup, server->theme, &c,
 		frame_scale(server), active_output_box(server));
 	if (server->workspace_popup_timer) {
 		wl_event_source_timer_update(server->workspace_popup_timer, ms);

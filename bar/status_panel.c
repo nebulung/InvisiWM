@@ -376,7 +376,7 @@ struct status_event status_panel_key(struct status_panel *p,
 	}
 	case STATUS_KEY_ESCAPE:
 		return input < 0 ? event(STATUS_SAME, 0, 0) :
-			event(STATUS_CANCELLED, p->rows[input].id, 0);
+			event(STATUS_CANCELED, p->rows[input].id, 0);
 	}
 	return event(STATUS_SAME, 0, 0);
 }
@@ -408,14 +408,14 @@ struct status_event status_panel_type(struct status_panel *p,
 /* text in r, up and down in its middle: at its left, or its right. Returns
  * its width. */
 static int draw_text(cairo_t *cr, const char *font, const char *text,
-		const struct theme_colour *colour, struct rect r, bool right) {
+		const struct theme_color *color, struct rect r, bool right) {
 	if (!text[0] || r.w <= 0) {
 		return 0;
 	}
 	PangoLayout *l = draw_layout(cr, font, text, r.w);
 	int w, h;
 	pango_layout_get_pixel_size(l, &w, &h);
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	cairo_move_to(cr, right ? r.x + r.w - w : r.x, r.y + (r.h - h) / 2);
 	pango_cairo_show_layout(cr, l);
 	g_object_unref(l);
@@ -425,7 +425,7 @@ static int draw_text(cairo_t *cr, const char *font, const char *text,
 /* The first there is of the icons called names, at the left of r. Returns
  * whether there was one. */
 static bool draw_named(const struct status_panel *p, cairo_t *cr,
-		const char *const *names, const struct theme_colour *colour,
+		const char *const *names, const struct theme_color *color,
 		struct rect r, int scale) {
 	int size = p->theme->status_panel.icon_size;
 	bool tint = false;
@@ -442,7 +442,7 @@ static bool draw_named(const struct status_panel *p, cairo_t *cr,
 		r.y + (int)((r.h - h * k) / 2));
 	cairo_scale(cr, k, k);
 	if (tint) {
-		draw_colour(cr, colour);
+		draw_color(cr, color);
 		cairo_mask_surface(cr, s, 0, 0);
 	} else {
 		cairo_set_source_surface(cr, s, 0, 0);
@@ -455,7 +455,7 @@ static bool draw_named(const struct status_panel *p, cairo_t *cr,
 
 /* A row's icon at the left of r. */
 static bool draw_icon(const struct status_panel *p, cairo_t *cr,
-		const struct status_row *row, const struct theme_colour *colour,
+		const struct status_row *row, const struct theme_color *color,
 		struct rect r, int scale) {
 	const char *names[STATUS_ROW_ICONS + 1] = {0};
 	for (int i = 0, n = 0; i < STATUS_ROW_ICONS; i++) {
@@ -463,7 +463,7 @@ static bool draw_icon(const struct status_panel *p, cairo_t *cr,
 			names[n++] = row->icon[i];
 		}
 	}
-	return draw_named(p, cr, names, colour, r, scale);
+	return draw_named(p, cr, names, color, r, scale);
 }
 
 /* A triangle to x pointing right, w wide (left if w < 0), h high. */
@@ -476,10 +476,10 @@ static void triangle(cairo_t *cr, double x, double y, double w, double h) {
 
 /* A player's button drawn by hand, where there is no icon for it. */
 static void draw_player_shape(cairo_t *cr, int button, bool playing,
-		const struct theme_colour *colour, struct rect r, int size) {
+		const struct theme_color *color, struct rect r, int size) {
 	double u = size / 16.0, x = r.x + 3 * u;
 	double y = r.y + (r.h - 10 * u) / 2, bar = 2 * u;
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	if (button == 0) {
 		cairo_rectangle(cr, x, y, bar, 10 * u);
 		triangle(cr, x + 10 * u, y, -8 * u, 10 * u);
@@ -511,14 +511,14 @@ static void paint_player(const struct status_panel *p, cairo_t *cr, int i,
 			p->hover.part == STATUS_PART_BUTTON && works(row, b);
 		const struct theme_bar_item *look = over ?
 			&t->status_panel.button_hover : &t->status_panel.button;
-		struct theme_colour colour = look->text;
+		struct theme_color color = look->text;
 		struct rect r = player_rect(p, i, b);
 		draw_item(cr, t, look, r.x, r.y, r.w, r.h);
 		r = inside(r, &look->padding);
 		r.x += (r.w - t->status_panel.icon_size) / 2;
 		cairo_push_group(cr);
-		if (!draw_named(p, cr, icons[b], &colour, r, scale)) {
-			draw_player_shape(cr, b, row->playing, &colour, r,
+		if (!draw_named(p, cr, icons[b], &color, r, scale)) {
+			draw_player_shape(cr, b, row->playing, &color, r,
 				t->status_panel.icon_size);
 		}
 		cairo_pop_group_to_source(cr);
@@ -635,13 +635,13 @@ static void paint_input(const struct status_panel *p, cairo_t *cr, int i) {
 		draw_text(cr, t->status_panel.font, dots, &look->text, all, false);
 		cairo_restore(cr);
 	} else {
-		struct theme_colour hint = look->text;
+		struct theme_color hint = look->text;
 		hint.a /= 2;
 		struct rect after = {r.x + 4, r.y, r.w - 4, r.h};
 		draw_text(cr, t->status_panel.font, p->rows[i].label, &hint, after,
 			false);
 	}
-	draw_colour(cr, &t->status_panel.cursor);
+	draw_color(cr, &t->status_panel.cursor);
 	cairo_rectangle(cr, r.x + (w + 1 < r.w ? w + 1 : max(r.w - 1, 0)), r.y, 1,
 		r.h);
 	cairo_fill(cr);
@@ -673,7 +673,7 @@ void status_panel_paint(const struct status_panel *p, cairo_t *cr,
 			r = inside(r, &look->padding);
 			PangoLayout *l = note_layout(cr, t->status_panel.font, row->label,
 				r.w);
-			draw_colour(cr, &look->text);
+			draw_color(cr, &look->text);
 			cairo_move_to(cr, r.x, r.y);
 			pango_cairo_show_layout(cr, l);
 			g_object_unref(l);

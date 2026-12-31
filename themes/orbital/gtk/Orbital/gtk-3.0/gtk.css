@@ -1,6 +1,6 @@
 /* Orbital for GTK 3, to match the VisiWM theme.
- * It starts from GTK's own dark theme and changes the colours, the corners
- * and the titlebar. The colours are the ones in ../../../theme.conf. */
+ * It starts from GTK's own dark theme and changes the colors, the corners
+ * and the titlebar. The colors are the ones in ../../../theme.conf. */
 @import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
 
 @define-color or_window #22282f;

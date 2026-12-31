@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Screenshots with a real pointer and keyboard: picking an area or a window,
-# cancelling, the Print keys, and pasting. Exits 1 if a check fails.
+# canceling, the Print keys, and pasting. Exits 1 if a check fails.
 B=$1 N=$2; HERE=$(dirname "$0")
 export HOME=$(mktemp -d); trap 'rm -r "$HOME"' EXIT; export XDG_CONFIG_HOME=$HOME/config  # not the user's settings
 unset DBUS_SESSION_BUS_ADDRESS

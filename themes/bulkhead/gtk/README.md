@@ -1,8 +1,8 @@
 # Bulkhead for GTK apps
 
-`Bulkhead` is a GTK 3 and GTK 4 theme in the same colours. VisiWM
+`Bulkhead` is a GTK 3 and GTK 4 theme in the same colors. VisiWM
 switches GTK apps to it when Bulkhead is chosen, and gives your own GTK
-theme back afterwards (`GtkThemes = "no"` in visiwm.conf stops that).
+theme back afterward (`GtkThemes = "no"` in visiwm.conf stops that).
 
 To use it in another desktop, installing VisiWM puts it in `share/themes`.
 Without installing, from this folder:
@@ -21,6 +21,6 @@ If `gsettings` has no such setting, put this in
     [Settings]
     gtk-theme-name=Bulkhead
 
-New GNOME apps use libadwaita, which ignores GTK themes. For their colours,
+New GNOME apps use libadwaita, which ignores GTK themes. For their colors,
 copy `Bulkhead/gtk-4.0/libadwaita.css` to `~/.config/gtk-4.0/gtk.css`
 (look first: you may have a file there already).

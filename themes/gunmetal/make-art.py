@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gunmetal theme art for VisiWM. Needs Pillow and numpy.
 
-Smooth blue-grey panels with thin machined edges, hatched recesses and one
+Smooth blue-gray panels with thin machined edges, hatched recesses and one
 blue accent. Nothing is photographed: the metal's faint grain is made here.
 The parts come from ../steelparts.py. All art is 2x (ImageScale = "2"). Sizes
 here are logical pixels and must match theme.conf.
@@ -258,14 +258,14 @@ def heading():
     return im
 
 
-def tile(w, h, r, colour, line=None, wide=1.0, slope=0.0, y0=0, y1=None, x0=0):
+def tile(w, h, r, color, line=None, wide=1.0, slope=0.0, y0=0, y1=None, x0=0):
     """A flat panel that stretches: rows picked out, cells, entries, slots."""
     im = Image.new("RGBA", (w * S, h * S))
     y1 = h if y1 is None else y1
     m = box(im, x0, y0, w - x0, y1, r)
     ys = np.clip((np.arange(h * S) / S - y0) / (y1 - y0), 0, 1)[:, None, None]
     a = np.full((h * S, w * S, 4), 255.0)
-    a[..., :3] = np.array(colour, float) * (1 + slope * (0.5 - ys))
+    a[..., :3] = np.array(color, float) * (1 + slope * (0.5 - ys))
     if line:
         paint(im, m, line)
         m = box(im, x0 + wide, y0 + wide, w - x0 - wide, y1 - wide,
@@ -391,15 +391,15 @@ def main():
         save(start(hover), "bar-start" + end)
         save(clock(hover), "bar-clock" + end)
     at = dict(y0=8, y1=BAR - 8, x0=1)
-    for name, colour, line, wide in (
+    for name, color, line, wide in (
             ("slot-plain", DARK, LINE, 1), ("slot-hover", (42, 50, 56), (104, 117, 125), 1),
             ("slot-lit", (31, 46, 64), BRIGHT, 1.5),
             ("slot-lit-hover", (40, 62, 88), (120, 174, 240), 1.5)):
-        save(tile(36, BAR, 4, colour, line, wide, **at), "bar-" + name)
-    for name, colour, line in (
+        save(tile(36, BAR, 4, color, line, wide, **at), "bar-" + name)
+    for name, color, line in (
             ("plain", (39, 46, 51), (72, 82, 88)), ("hover", (62, 72, 79), (120, 134, 142)),
             ("focused", (66, 76, 83), (138, 152, 160))):
-        save(tile(36, BAR, 5, colour, line, slope=.24, **at), "bar-task-" + name)
+        save(tile(36, BAR, 5, color, line, slope=.24, **at), "bar-task-" + name)
     wallpaper()
 
 

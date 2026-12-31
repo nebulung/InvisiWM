@@ -28,7 +28,7 @@ From Nebulung, 2026-12-25, answering docs/feature-plan.md §18
 `menu.xml` and PekWM `menu` files (plan §12) is cut. Own formats only, no
 foreign parsers; pipe menus cover dynamic menus from scripts.
 
-Licence note from the plan stands: Openbox core GPL-2.0-or-later (adapt
+License note from the plan stands: Openbox core GPL-2.0-or-later (adapt
 with notices), Openbox actions reimplemented (no headers), PekWM
 GPL-2.0-only (ideas, never code), Emerald engine or-later, themer/headers
 study only.

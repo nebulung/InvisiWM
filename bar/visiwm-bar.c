@@ -885,7 +885,7 @@ static void status_instead(enum status_kind kind, char *out, size_t size) {
 
 /* The first there is of the icons called names: from dir, a folder of the
  * theme's own (or NULL), drawn as it is; else from the icon theme, where a
- * symbolic one is a shape to be filled with the text's colour (*tint). */
+ * symbolic one is a shape to be filled with the text's color (*tint). */
 static cairo_surface_t *named_icon(const char *const *names, const char *dir,
 		int px, bool *tint) {
 	*tint = false;
@@ -1225,7 +1225,7 @@ static void layout(struct bar *bar, cairo_t *cr) {
 }
 
 static void draw_part(cairo_t *cr, const struct theme_bar_item *look,
-		const char *font, const char *text, bool centre, double x, double y,
+		const char *font, const char *text, bool center, double x, double y,
 		double w, double h) {
 	draw_item(cr, app.theme, look, x, y, w, h);
 	int room = (int)w - look->padding.left - look->padding.right;
@@ -1235,19 +1235,19 @@ static void draw_part(cairo_t *cr, const struct theme_bar_item *look,
 	PangoLayout *l = draw_layout(cr, font, text, room);
 	int tw, th;
 	pango_layout_get_pixel_size(l, &tw, &th);
-	double tx = x + look->padding.left + (centre ? (room - tw) / 2.0 : 0);
+	double tx = x + look->padding.left + (center ? (room - tw) / 2.0 : 0);
 	double inner = h - look->padding.top - look->padding.bottom;
 	double ty = y + look->padding.top + (inner - th) / 2.0;
-	draw_colour(cr, &look->text);
+	draw_color(cr, &look->text);
 	cairo_move_to(cr, (int)tx, (int)ty);
 	pango_cairo_show_layout(cr, l);
 	g_object_unref(l);
 }
 
-/* s, scaled to size square at x, y; in colour if given, as a symbolic icon
- * is: its shape filled with the part's text colour. */
+/* s, scaled to size square at x, y; in color if given, as a symbolic icon
+ * is: its shape filled with the part's text color. */
 static void draw_icon(cairo_t *cr, cairo_surface_t *s, double x, double y,
-		int size, const struct theme_colour *colour) {
+		int size, const struct theme_color *color) {
 	int w = cairo_image_surface_get_width(s);
 	int h = cairo_image_surface_get_height(s);
 	if (w <= 0 || h <= 0) {
@@ -1258,8 +1258,8 @@ static void draw_icon(cairo_t *cr, cairo_surface_t *s, double x, double y,
 	cairo_translate(cr, (int)(x + (size - w * k) / 2),
 		(int)(y + (size - h * k) / 2));
 	cairo_scale(cr, k, k);
-	if (colour) {
-		draw_colour(cr, colour);
+	if (color) {
+		draw_color(cr, color);
 		cairo_mask_surface(cr, s, 0, 0);
 	} else {
 		cairo_set_source_surface(cr, s, 0, 0);
@@ -1296,7 +1296,7 @@ static void send_glass(struct wl_surface *surface, const void *data, int pw,
 	int n;
 	const pixman_box32_t *b = pixman_region32_rectangles(&px, &n);
 	for (int i = 0; i < n; i++) {
-		/* Into logical pixels, rounding outwards. */
+		/* Into logical pixels, rounding outward. */
 		int x1 = b[i].x1 / scale, y1 = b[i].y1 / scale;
 		int x2 = (b[i].x2 + scale - 1) / scale;
 		int y2 = (b[i].y2 + scale - 1) / scale;
@@ -1438,7 +1438,7 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 		const struct hit *hit = &bar->hits[i];
 		const struct theme_bar_item *look = hit_look(bar, i);
 		const char *text = NULL, *font = t->bar.font;
-		bool centre = true;
+		bool center = true;
 		switch (hit->kind) {
 		case ITEM_START:
 			text = t->bar.start_label;
@@ -1452,7 +1452,7 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 				continue;
 			}
 			text = task_text(hit->task);
-			centre = false;
+			center = false;
 			break;
 		case ITEM_CLOCK:
 			text = clock;
@@ -1534,7 +1534,7 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 		case ITEM_KINDS:
 			break;
 		}
-		draw_part(cr, look, font, text, centre, hit->x0, y,
+		draw_part(cr, look, font, text, center, hit->x0, y,
 			hit->x1 - hit->x0, h);
 	}
 	cairo_destroy(cr);

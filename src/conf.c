@@ -458,7 +458,7 @@ static void use_template(struct parser *p, const char *name, size_t len) {
 	}
 	/* Each section in the template gets a new number each time it is pasted,
 	 * so it is a section of its own, as if it were written there. They count
-	 * towards the limit, which also keeps the numbers from running out. */
+	 * toward the limit, which also keeps the numbers from running out. */
 	if (!spend(p, t->nblocks)) {
 		return;
 	}

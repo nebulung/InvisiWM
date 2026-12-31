@@ -40,21 +40,21 @@ static void put(const char *file, const char *text) {
 	}
 }
 
-/* A square PNG of one colour, 0xrrggbb. */
-static void picture(const char *file, int side, unsigned colour) {
+/* A square PNG of one color, 0xrrggbb. */
+static void picture(const char *file, int side, unsigned color) {
 	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, side,
 		side);
 	cairo_t *cr = cairo_create(s);
-	cairo_set_source_rgb(cr, (colour >> 16) / 255., (colour >> 8 & 255) / 255.,
-		(colour & 255) / 255.);
+	cairo_set_source_rgb(cr, (color >> 16) / 255., (color >> 8 & 255) / 255.,
+		(color & 255) / 255.);
 	cairo_paint(cr);
 	cairo_destroy(cr);
 	CHECK(cairo_surface_write_to_png(s, place(file)) == CAIRO_STATUS_SUCCESS);
 	cairo_surface_destroy(s);
 }
 
-/* The colour in the middle of an icon, or -1 with none. */
-static long colour_of(cairo_surface_t *s, int px) {
+/* The color in the middle of an icon, or -1 with none. */
+static long color_of(cairo_surface_t *s, int px) {
 	if (!s) {
 		return -1;
 	}
@@ -109,17 +109,17 @@ static void test_find(void) {
 	snprintf(full, sizeof(full), "%s", place("home/.icons/mine/48/app.png"));
 
 	struct icons *icons = icons_create("mine");
-	CHECK(colour_of(icons_get(icons, "app", 16), 16) == 0xff0000);
-	CHECK(colour_of(icons_get(icons, "app", 48), 48) == 0x00ff00);
+	CHECK(color_of(icons_get(icons, "app", 16), 16) == 0xff0000);
+	CHECK(color_of(icons_get(icons, "app", 48), 48) == 0x00ff00);
 	/* 24 isn't there: made smaller from 48, not larger from 16; the theme
 	 * itself goes before the one it inherits. */
-	CHECK(colour_of(icons_get(icons, "app", 24), 24) == 0x00ff00);
-	CHECK(colour_of(icons_get(icons, "app.png", 24), 24) == 0x00ff00);
-	CHECK(colour_of(icons_get(icons, "other", 24), 24) == 0x0000ff);
-	CHECK(colour_of(icons_get(icons, "last", 24), 24) == 0xffff00);
-	CHECK(colour_of(icons_get(icons, "loose", 24), 24) == 0x00ffff);
-	CHECK(colour_of(icons_get(icons, "broken", 16), 16) == 0xff00ff);
-	CHECK(colour_of(icons_get(icons, full, 24), 24) == 0x00ff00);
+	CHECK(color_of(icons_get(icons, "app", 24), 24) == 0x00ff00);
+	CHECK(color_of(icons_get(icons, "app.png", 24), 24) == 0x00ff00);
+	CHECK(color_of(icons_get(icons, "other", 24), 24) == 0x0000ff);
+	CHECK(color_of(icons_get(icons, "last", 24), 24) == 0xffff00);
+	CHECK(color_of(icons_get(icons, "loose", 24), 24) == 0x00ffff);
+	CHECK(color_of(icons_get(icons, "broken", 16), 16) == 0xff00ff);
+	CHECK(color_of(icons_get(icons, full, 24), 24) == 0x00ff00);
 	CHECK(!icons_get(icons, "none", 24) && !icons_get(icons, NULL, 24) &&
 		!icons_get(icons, "", 24) && !icons_get(icons, "../16/app", 24) &&
 		!icons_get(icons, "app", 0));
@@ -128,7 +128,7 @@ static void test_find(void) {
 	put("share/icons/base/any/drawn.svg", "<svg xmlns='http://www.w3.org/"
 		"2000/svg' width='10' height='10'><rect width='10' height='10' "
 		"fill='#ff8000'/></svg>");
-	CHECK(colour_of(icons_get(icons, "drawn", 40), 40) == 0xff8000);
+	CHECK(color_of(icons_get(icons, "drawn", 40), 40) == 0xff8000);
 	put("share/icons/base/any/bad.svg", "<svg");
 	CHECK(!icons_get(icons, "bad", 40));
 #endif
@@ -136,7 +136,7 @@ static void test_find(void) {
 	picture("share/icons/hicolor/24/none.png", 24, 0x123456);
 	CHECK(!icons_get(icons, "none", 24));
 	icons_retry(icons);
-	CHECK(colour_of(icons_get(icons, "none", 24), 24) == 0x123456);
+	CHECK(color_of(icons_get(icons, "none", 24), 24) == 0x123456);
 	remove(place("share/icons/hicolor/24/none.png"));
 	icons_destroy(icons);
 
@@ -144,7 +144,7 @@ static void test_find(void) {
 	put("config/gtk-3.0/settings.ini", "[Settings]\n"
 		"gtk-icon-theme-name = base\n");
 	icons = icons_create("");
-	CHECK(colour_of(icons_get(icons, "app", 24), 24) == 0x0000ff);
+	CHECK(color_of(icons_get(icons, "app", 24), 24) == 0x0000ff);
 	icons_destroy(icons);
 	icons_destroy(NULL);
 }

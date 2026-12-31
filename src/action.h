@@ -105,7 +105,7 @@ enum action_type {
 	ACTION_SETTHEME,           /* arg: a theme's folder name; kept in
 	                            * choices.conf, applied at once */
 	ACTION_SETWALLPAPER,       /* arg: a monitor's name, then a tab and a
-	                            * picture or folder ("" for the colour
+	                            * picture or folder ("" for the color
 	                            * alone); no tab: back to the settings */
 	ACTION_SETOPTION,          /* arg: an option's name (options.h), then a
 	                            * tab and one of its values; no tab: back

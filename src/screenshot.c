@@ -492,7 +492,7 @@ static void pick_update(struct visiwm_server *server) {
 		area.height /= 6;
 		struct popup_content c = { .title = text, .selected = -1,
 			.current = -1 };
-		popup_show_centred(s->popup, server->theme, &c, scale, area);
+		popup_show_centered(s->popup, server->theme, &c, scale, area);
 	}
 	wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "crosshair");
 	wlr_seat_pointer_clear_focus(server->seat);

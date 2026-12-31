@@ -104,7 +104,7 @@ static cairo_surface_t *load_jpeg(FILE *f, int max_side, int px, char *err,
 	int w = (int)cinfo.output_width, h = (int)cinfo.output_height;
 	int comps = cinfo.output_components;
 	if ((cmyk && comps != 4) || (!cmyk && comps != 3)) {
-		snprintf(err, err_len, "not a JPEG file it can read (%d colour "
+		snprintf(err, err_len, "not a JPEG file it can read (%d color "
 			"channels)", comps);
 		jpeg_destroy_decompress(&cinfo);
 		return NULL;

@@ -13,7 +13,7 @@
  * nothing. */
 void blur_pixels(uint32_t *px, int w, int h, int stride, int r);
 
-/* Into out (initialised here), the parts of an ARGB32 image that are
+/* Into out (initialized here), the parts of an ARGB32 image that are
  * glass: at least min_alpha (1 to 255) opaque, but not fully. Fainter
  * pixels, such as a painted shadow, are left out. Worked in square blocks
  * of block pixels; a block is glass if any pixel in it is. In image

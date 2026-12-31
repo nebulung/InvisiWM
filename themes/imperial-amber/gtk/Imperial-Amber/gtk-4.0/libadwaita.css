@@ -1,6 +1,6 @@
 /* Imperial Amber for libadwaita apps (Files, Settings and other new GNOME
  * ones). They ignore the GTK theme, but read this file as
- * ~/.config/gtk-4.0/gtk.css. It only sets their colours; the shapes are
+ * ~/.config/gtk-4.0/gtk.css. It only sets their colors; the shapes are
  * theirs. */
 @define-color accent_color #f0b04e;
 @define-color accent_bg_color #e8a13a;

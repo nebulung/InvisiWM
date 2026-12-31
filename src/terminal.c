@@ -15,9 +15,9 @@
 
 /* Two files, in $XDG_STATE_HOME/visiwm or ~/.local/state/visiwm:
  *
- *   foot-colours.ini     the font, colours and padding. It is there even when there
+ *   foot-colours.ini     the font, colors and padding. It is there even when there
  *                        are none: foot complains about a missing include.
- *   config/foot/foot.ini includes the system's foot.ini and the colours.
+ *   config/foot/foot.ini includes the system's foot.ini and the colors.
  *
  * "config" goes first in XDG_CONFIG_DIRS, so foot finds that one unless the
  * user has a foot.ini, which is never touched. */
@@ -108,7 +108,7 @@ out:
 	free(text);
 }
 
-static unsigned hex(struct theme_colour c) {
+static unsigned hex(struct theme_color c) {
 	return (unsigned)(c.r * 255 + 0.5) << 16 |
 		(unsigned)(c.g * 255 + 0.5) << 8 | (unsigned)(c.b * 255 + 0.5);
 }
@@ -116,8 +116,8 @@ static unsigned hex(struct theme_colour c) {
 /* foot takes these two only as a pair; the half that is missing is the
  * terminal's own text or background, or foot's. */
 static void write_pair(FILE *f, const struct theme *t, const char *format,
-		enum theme_terminal_colour under, enum theme_terminal_colour text) {
-	const struct theme_colour *c = t->terminal.colour;
+		enum theme_terminal_color under, enum theme_terminal_color text) {
+	const struct theme_color *c = t->terminal.color;
 	const bool *set = t->terminal.set;
 	if (!set[under] && !set[text]) {
 		return;
@@ -129,8 +129,8 @@ static void write_pair(FILE *f, const struct theme *t, const char *format,
 	fprintf(f, format, x, u);
 }
 
-static void write_colours(FILE *f, const struct theme *t) {
-	const struct theme_colour *c = t->terminal.colour;
+static void write_colors(FILE *f, const struct theme *t) {
+	const struct theme_color *c = t->terminal.color;
 	const bool *set = t->terminal.set;
 	fputs("[colors]\n", f);
 	if (set[THEME_TERMINAL_BACKGROUND]) {
@@ -183,16 +183,16 @@ void terminal_apply(const struct theme *theme, const char *font) {
 	}
 	if (theme && theme->terminal.pad_x >= 0) {
 		/* What is left over beside whole letters is shared out evenly in a
-		 * maximised or fullscreen window, as foot does on its own. */
+		 * maximized or fullscreen window, as foot does on its own. */
 		fprintf(f, "pad=%dx%d center-when-maximized-and-fullscreen\n",
 			theme->terminal.pad_x, theme->terminal.pad_y);
 	}
 	bool any = false;
-	for (int i = 0; theme && i < THEME_TERMINAL_COLOURS; i++) {
+	for (int i = 0; theme && i < THEME_TERMINAL_COLORS; i++) {
 		any = any || theme->terminal.set[i];
 	}
 	if (any) {
-		write_colours(f, theme);
+		write_colors(f, theme);
 	}
 	snprintf(path, sizeof(path), "%s/foot-colours.ini", state);
 	bool ok = fclose(f) == 0 && write_file(path, text);

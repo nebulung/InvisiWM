@@ -32,7 +32,7 @@ static const struct visi_option options[] = {
 	{"FocusNew", "New windows take f_ocus", "General", "FocusNew", {
 		{"_Yes", "yes"}, {"_No", "no"}}},
 	{"Placement", "New windows o_pen", "General", "Placement", {
-		{"In the _centre", "CenteredOnParent Centered"},
+		{"In the _center", "CenteredOnParent Centered"},
 		{"Where they cover _least", "CenteredOnParent Smart"},
 		{"Under the _mouse", "CenteredOnParent UnderMouse"}}},
 	{"PlaceOn", "Open on _monitor", "General", "PlaceOn", {

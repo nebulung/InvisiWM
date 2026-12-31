@@ -56,7 +56,7 @@ def grid(im):
     return (x + .5) / S, (y + .5) / S
 
 
-def grey(im, level, tint=(1, 1, 1.05)):
+def gray(im, level, tint=(1, 1, 1.05)):
     """A picture whose brightness is the array level."""
     a = np.full((im.height, im.width, 4), 255.0)
     a[..., :3] = level[..., None] * np.array(tint)
@@ -83,19 +83,19 @@ def panel(w, h, r, k=1.0, strip=0, x0=0, y0=0, x1=None, y1=None, reach=50,
     # The body, with a breath of light under the top edge at the left.
     near = fade(np.hypot(x, y * 1.6), 78)
     body = 10 + 3.5 * fade(y, 34) * k + 9 * near * k
-    cover(im, whole, grey(im, body, (1, 1, 1.12)))
+    cover(im, whole, gray(im, body, (1, 1, 1.12)))
     if strip:
         inside = box(im, 0, 0, strip, h)
         paint(im, ImageChops.multiply(inside, whole), (0, 0, 0), .22)
         line = box(im, strip - HAIR, 0, strip, h)
         level = (46 + 34 * fade(y, reach)) * k
-        cover(im, ImageChops.multiply(line, whole), grey(im, level))
+        cover(im, ImageChops.multiply(line, whole), gray(im, level))
     inner = box(im, x0 + HAIR, y0 + HAIR, x1 - HAIR, y1 - HAIR,
                 max(r - HAIR, 0))
     rim = ImageChops.subtract(whole, inner)
     level = 50 + 42 * fade(y, reach) + 95 * fade(np.hypot(x, y), 44)
     level -= 6 * fade(h - y if top else h + 200 - y, 28)
-    cover(im, rim, grey(im, level * k, (1, 1, 1.03)))
+    cover(im, rim, gray(im, level * k, (1, 1, 1.03)))
     return im
 
 
@@ -124,7 +124,7 @@ def shaded(state):
     return panel(LEFT + 8 + RIGHT, TOP + FOOT, ROUND, STATE[state], STRIP)
 
 
-def maximised(state):
+def maximized(state):
     w, k = LEFT + 8 + RIGHT, STATE[state]
     im = panel(w, TOP + 8, 0, k, 0, -4, -4, w + 4, TOP + 20)
     hline(im, TOP - HAIR, 0, w, 60 * k)
@@ -143,11 +143,11 @@ def title(state):
     im = new(w, h)
     if state == "unfocused":
         return im
-    colour = PALE if state == "focused" else AMBER
+    color = PALE if state == "focused" else AMBER
     x, y = grid(im)
     glow = fade(h - y, 22) * .15
     a = np.zeros((im.height, im.width, 4))
-    a[..., :3] = colour
+    a[..., :3] = color
     a[..., 3] = 255 * glow * np.clip(np.minimum(x, w - x) / 10, 0, 1)
     im.alpha_composite(to_image(a))
     paint(im, box(im, 0, h - 2, w, h), VIOLET if state == "focused" else AMBER)
@@ -201,16 +201,16 @@ def heading():
     return im
 
 
-def tile(w, h, r, colour, line=None, gap=(0, 0), wide=.8, alpha=1.0, slope=0.0):
+def tile(w, h, r, color, line=None, gap=(0, 0), wide=.8, alpha=1.0, slope=0.0):
     """A box, in clear space gap wide."""
     im = new(w, h)
     gx, gy = gap
     m = box(im, gx, gy, w - gx, h - gy, r)
-    if colour:
+    if color:
         x, y = grid(im)
         t = 1 + slope * (.5 - np.clip((y - gy) / (h - 2 * gy), 0, 1))
         a = np.full((im.height, im.width, 4), 255.0)
-        a[..., :3] = t[..., None] * np.array(colour)
+        a[..., :3] = t[..., None] * np.array(color)
         a[..., 3] = 255 * alpha
         cover(im, m, to_image(a))
     if line:
@@ -220,13 +220,13 @@ def tile(w, h, r, colour, line=None, gap=(0, 0), wide=.8, alpha=1.0, slope=0.0):
     return im
 
 
-LIT = dict(colour=VIOLET, line=(178, 160, 234), slope=.12)
+LIT = dict(color=VIOLET, line=(178, 160, 234), slope=.12)
 
 
 def bar():
     im = new(24, BAR)
     x, y = grid(im)
-    im.paste(grey(im, 9 + 5 * fade(y, 26), (1, 1, 1.12)))
+    im.paste(gray(im, 9 + 5 * fade(y, 26), (1, 1, 1.12)))
     hline(im, 0, 0, 24, 66)
     return im
 
@@ -374,7 +374,7 @@ def main():
     for state in STATE:
         save(frame(state), "frame-" + state)
         save(shaded(state), "shaded-" + state)
-        save(maximised(state), "max-" + state)
+        save(maximized(state), "max-" + state)
         save(drop(state), "drop-" + state)
         save(title(state), "title-" + state)
     for kind in ("min", "maximize", "restore", "close"):
@@ -394,9 +394,9 @@ def main():
         end = "-hover" if hover else ""
         save(start(hover), "bar-start" + end)
         save(task(hover), "bar-task-focused" + end)
-        look = dict(LIT, colour=PALE) if hover else LIT
+        look = dict(LIT, color=PALE) if hover else LIT
         save(tile(**tall, gap=(2, 11), **look), "bar-space-current" + end)
-    save(tile(**tall, gap=(2, 11), colour=VIOLET, alpha=.16), "bar-hover")
+    save(tile(**tall, gap=(2, 11), color=VIOLET, alpha=.16), "bar-hover")
     wallpaper()
 
 

@@ -74,19 +74,19 @@ def disc(im, x, y, r):
         [(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=255))
 
 
-def light(im, x, y, colour, r=2.4, glow=5, seat=False):
+def light(im, x, y, color, r=2.4, glow=5, seat=False):
     """A small lamp and its glow. seat: in a dark ring, to show on silver."""
     if glow:
         paint(im, disc(im, x, y, r + 1.6).filter(
-            ImageFilter.GaussianBlur(glow)), colour, 0.95)
+            ImageFilter.GaussianBlur(glow)), color, 0.95)
     if seat:
         paint(im, disc(im, x, y, r + 1.1), (30, 44, 52), .8)
-    paint(im, disc(im, x, y, r), colour)
+    paint(im, disc(im, x, y, r), color)
     paint(im, disc(im, x - r * .15, y - r * .15, r * .5), (235, 250, 255), .8)
 
 
-def ruler(im, x0, x1, y, colour, alpha, tall=(2, 3.4, 5.4), way=0, fade=0):
-    """Marks every PITCH, longer at every 4th and 8th. way: 0 centred on y,
+def ruler(im, x0, x1, y, color, alpha, tall=(2, 3.4, 5.4), way=0, fade=0):
+    """Marks every PITCH, longer at every 4th and 8th. way: 0 centered on y,
     1 hanging down from it, -1 standing on it. fade: over how much of each end
     they grow faint."""
     x, i = x0 + PITCH / 2, 0
@@ -94,11 +94,11 @@ def ruler(im, x0, x1, y, colour, alpha, tall=(2, 3.4, 5.4), way=0, fade=0):
         n = tall[2] if i % 8 == 4 else tall[1] if i % 4 == 0 else tall[0]
         a, b = {0: (y - n, y + n), 1: (y, y + 2 * n), -1: (y - 2 * n, y)}[way]
         k = min(1, (x - x0 + 2) / fade, (x1 - x + 2) / fade) if fade else 1
-        paint(im, box(im, x - .5, a, x + .5, b), colour, alpha * k)
+        paint(im, box(im, x - .5, a, x + .5, b), color, alpha * k)
         x, i = x + PITCH, i + 1
 
 
-def crest(im, cx, cy, h, colour, split=(0, 0, 0)):
+def crest(im, cx, cy, h, color, split=(0, 0, 0)):
     """The mark: a slim gothic frame round two lancets, h tall."""
     v = h / 2
     half = [(0, -1), (.045, -.84), (.16, -.72), (.3, -.7), (.44, -.8),
@@ -109,18 +109,18 @@ def crest(im, cx, cy, h, colour, split=(0, 0, 0)):
     def frame(d, k):
         d.line([((cx + x * v) * k, (cy + y * v) * k) for x, y in ring],
                fill=255, width=max(1, round(max(.8, h * .04) * k)), joint="curve")
-    paint(im, mask(im, frame), colour)
+    paint(im, mask(im, frame), color)
 
     def lancets(d, k):
         for s in (-1, 1):
             d.polygon([((cx + s * x * v) * k, (cy + y * v) * k) for x, y in (
                 (.035, -.58), (.175, -.4), (.175, .4), (.035, .58))], fill=255)
-    paint(im, mask(im, lancets), colour)
+    paint(im, mask(im, lancets), color)
     for s in (-1, 1):                     # a fine line down each
         x = cx + s * v * .115
         paint(im, box(im, x - .2, cy - v * .34, x + .2, cy + v * .34), split, .45)
     for s in (-1, 1):                     # a bead at each point
-        paint(im, disc(im, cx, cy + s * v * .97, v * .06), colour)
+        paint(im, disc(im, cx, cy + s * v * .97, v * .06), color)
 
 
 def ring(m, n=3):
@@ -267,13 +267,13 @@ def heading():
     return im
 
 
-def tile(w, h, r, colour, alpha=1.0, line=None, edge=.8, slope=0.0, x0=0, y0=0):
+def tile(w, h, r, color, alpha=1.0, line=None, edge=.8, slope=0.0, x0=0, y0=0):
     """A small panel that stretches: rows picked out, cells, entries, slots."""
     im = Image.new("RGBA", (w * S, h * S))
     m = box(im, x0, y0, w - x0, h - y0, r)
     ys = np.clip((np.arange(h * S) / S - y0) / (h - 2 * y0), 0, 1)
     a = np.full((h * S, w * S, 4), 255.0 * alpha)
-    a[..., :3] = np.array(colour, float) * (1 + slope * (.5 - ys))[:, None, None]
+    a[..., :3] = np.array(color, float) * (1 + slope * (.5 - ys))[:, None, None]
     cover(im, m, to_image(a))
     if line:
         paint(im, ring(m), line, edge)

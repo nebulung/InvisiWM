@@ -14,7 +14,7 @@ add_project_arguments('-DWLR_USE_UNSTABLE', '-Wno-unused-parameter',
 cc = meson.get_compiler('c')
 add_project_arguments(cc.get_supported_arguments(
   '-fstack-protector-strong', '-fcf-protection'), language: 'c')
-# glibc's fortify needs optimisation, and gets in the sanitizers' way.
+# glibc's fortify needs optimization, and gets in the sanitizers' way.
 if get_option('optimization') not in ['0'] and get_option('b_sanitize') == 'none'
   add_project_arguments('-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=3',
     language: 'c')

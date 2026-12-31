@@ -59,7 +59,7 @@ enum status_what {
 	                          * button number value */
 	STATUS_SLID,             /* a slider, to value */
 	STATUS_TYPED,            /* Enter in the input: text is in p->input */
-	STATUS_CANCELLED,        /* Esc in it */
+	STATUS_CANCELED,        /* Esc in it */
 };
 
 struct status_event {
@@ -76,7 +76,7 @@ struct status_panel {
 	char input[STATUS_INPUT];
 
 	/* The first there is of the icons called names, px real pixels square,
-	 * or NULL; *tint: a shape to fill with the text's colour. */
+	 * or NULL; *tint: a shape to fill with the text's color. */
 	cairo_surface_t *(*named_icon)(void *data, const char *const *names,
 		int px, bool *tint);
 	void *icon_data;

@@ -166,7 +166,7 @@ Done and green in CI on `46431b2`:
   `ShowCalendar` reaches the bar as `calendar MONITOR`. Start menu: icons for
   search, categories and buttons, a tint for hover, no cut last row. Every
   code-drawn look with a `Picture` key takes `Radius`; tints over nothing are
-  rounded (`draw_item`). A menu's labelled separator is `Menu.Heading`, and
+  rounded (`draw_item`). A menu's labeled separator is `Menu.Heading`, and
   "No iconified windows" and the like `Menu.Note`. Separators are
   empty gaps, no line and no groove, 4 px in all: Stitch's rule (Dec 30). A theme with no
   `StartMenu` gets a roomy, round one (`widen_box`, `rounded`). Tests: `calendar`,
@@ -231,7 +231,7 @@ Stitch makes the art by hand. Claude does the engine and the metrics only.
 
 - The current bevel and gradient art is going away. The target is flat,
   weathered hull metal and green plexiglass.
-- Glass has a border of its own colour, but brighter, and brightest on the
+- Glass has a border of its own color, but brighter, and brightest on the
   side the light comes from (right). No metal frame or inner bevel on glass.
 - The menu's spine: narrower than the mockup, no rivets, and no logos or
   lettering for now.
@@ -271,7 +271,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/monitor_conf.c` | The `Monitors` section, and where each monitor goes; applied, and tried for 15 s, in `src/output.c` |
 | `src/dropdown_conf.c`, `src/dropdown.c` | Drop-down apps: the `DropDowns` section and where the window goes; starting, finding, sliding and hiding it. The frame is turned to its edge in `src/frame.c` (`turn`) |
 | `src/remember.c` | Where each app's window was when it closed (`RememberWindows`) |
-| `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
+| `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colors and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
 | `src/overview.c`, `src/overview_layout.c`, `src/thumb.c` | The overview (`ToggleOverview`) and the preview over a systembar button (asked for through `visiwm_preview_manager_v1` in `protocols/visiwm-glass-v1.xml`); where everything goes; a window drawn small from its own buffers, on screen or not. Pointer test: `tests/wm/overview.sh` |
 | `src/browser.c`, `src/listing.c` | The wallpaper browser, in a dialog of `src/dialog.c`; folders read in a thread |
@@ -304,12 +304,17 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 - **Security (§19):** no setuid or root, ever. Lock and idle are
   security-sensitive. Report what the sanitizers find before fixing anything
   non-trivial.
-- **Licence:** GPL-2.0-or-later. PekWM: ideas only, never code. Keep tinywl's
+- **License:** GPL-2.0-or-later. PekWM: ideas only, never code. Keep tinywl's
   MIT notice in `src/visiwm.c` and files split from it. Emerald theme art
-  has no licence: never commit it. Never commit
+  has no license: never commit it. Never commit
   `themes/trinitywm-nostromo-theme/` or `tests/wm/__pycache__/`; stage named
   files only.
 - **wlroots:** 0.19 exactly (Stitch, 2026-12-29). Check calls against the installed headers.
+- **Spelling:** American, everywhere (2026-12-31). The British keys people may
+  have in their files (`Colour`, `BorderColour`, `Colours`, `TerminalColours`,
+  `Centre`) still load; keep them, and their tests. `foot-colours.ini` and the
+  `colour=` that `visiwm-ctl` prints keep their names: users' files and scripts
+  have them.
 - **Working:** small commits that each build and pass tests; push finished,
   tested work.
 

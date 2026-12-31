@@ -140,10 +140,10 @@ void wallpaper_config_load(struct wallpaper_config *wc,
 			}
 		} else if (strcasecmp(e->key, "Colour") == 0 ||
 				strcasecmp(e->key, "Color") == 0) {
-			if (wallpaper_parse_colour(e->value, &s->colour)) {
-				s->has_colour = true;
+			if (wallpaper_parse_color(e->value, &s->color)) {
+				s->has_color = true;
 			} else {
-				warnf(&l, e, "%s = \"%s\": use a colour like \"#rrggbb\"; "
+				warnf(&l, e, "%s = \"%s\": use a color like \"#rrggbb\"; "
 					"skipped", e->key, e->value);
 			}
 		} else if (strcasecmp(e->key, "Interval") == 0) {
@@ -170,7 +170,7 @@ void wallpaper_config_load(struct wallpaper_config *wc,
 			}
 		} else {
 			warnf(&l, e, "unknown setting \"%s\" in %s; use Image, Mode, "
-				"Focus, Colour, Interval, Fade or Order", e->key,
+				"Focus, Color, Interval, Fade or Order", e->key,
 				e->section);
 		}
 	}
@@ -191,8 +191,8 @@ struct wallpaper_props wallpaper_resolve(const struct wallpaper_config *wc,
 		.image = theme ? theme->wallpaper.image : NULL,
 		.mode = theme ? theme->wallpaper.mode : THEME_WALLPAPER_FILL,
 		.focus = {0.5, 0.5},
-		.colour = theme ? theme->wallpaper.colour :
-			(struct theme_colour){0x2b / 255.0, 0x30 / 255.0, 0x36 / 255.0, 1},
+		.color = theme ? theme->wallpaper.color :
+			(struct theme_color){0x2b / 255.0, 0x30 / 255.0, 0x36 / 255.0, 1},
 		.interval = 300,
 		.fade = 1,
 		.order = WALLPAPER_BY_NAME,
@@ -222,8 +222,8 @@ struct wallpaper_props wallpaper_resolve(const struct wallpaper_config *wc,
 				p.focus[0] = s->focus[0];
 				p.focus[1] = s->focus[1];
 			}
-			if (s->has_colour) {
-				p.colour = s->colour;
+			if (s->has_color) {
+				p.color = s->color;
 			}
 			if (s->interval >= 0) {
 				p.interval = s->interval;
@@ -237,6 +237,6 @@ struct wallpaper_props wallpaper_resolve(const struct wallpaper_config *wc,
 		}
 	}
 	/* Nothing may show through from under the wallpaper. */
-	p.colour.a = 1;
+	p.color.a = 1;
 	return p;
 }

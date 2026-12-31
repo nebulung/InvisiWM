@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws DieHard4's pictures. Run it in any folder; it writes next to itself.
 Needs Pillow. Everything is 2x art (ImageScale = "2"), and the sizes here must
-match theme.conf. Colours and shapes are those of DieHard4 for Cinnamon."""
+match theme.conf. Colors and shapes are those of DieHard4 for Cinnamon."""
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -48,12 +48,12 @@ def save(im, name):
     im.save(HERE / name, optimize=True)
 
 
-def frame(colour, name, stripe=STRIPE):
+def frame(color, name, stripe=STRIPE):
     """The stripe with its 45 degree foot, a clear gap, then the window."""
     left = stripe + GAP
     w, h = left + 22, 40
     im, d = canvas(w, h)
-    d.rounded_rectangle(box(0, 0, stripe, h), px(R)[0], fill=colour,
+    d.rounded_rectangle(box(0, 0, stripe, h), px(R)[0], fill=color,
                         corners=(True, False, False, False))
     # The cut: from the stripe's left edge down to its bottom right corner.
     d.polygon([tuple(px(0, h - stripe)), tuple(px(stripe, h)), tuple(px(0, h))],

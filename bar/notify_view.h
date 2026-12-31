@@ -34,7 +34,7 @@ struct notice_rect {
 };
 
 /* The picture of n, about px real pixels square, or NULL for none; *tint: a
- * shape to fill with the text's colour. */
+ * shape to fill with the text's color. */
 typedef cairo_surface_t *(*notice_picture_fn)(const struct notice *n, int px,
 	bool *tint);
 

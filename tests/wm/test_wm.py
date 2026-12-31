@@ -204,7 +204,7 @@ class WM:
         return c
 
     def filled(self, name):
-        """Wait until a maximised window has redrawn at its new size."""
+        """Wait until a maximized window has redrawn at its new size."""
         def ready():
             w = self.windows()[name]
             # The frame takes some of the screen, but never leaves a wide gap.
@@ -293,13 +293,13 @@ def open_close(wm):
 
 
 @test()
-def minimise_restore(wm):
+def minimize_restore(wm):
     wm.open("one")
     two = wm.open("two")
     before = wm.windows()["two"]
     wm.action("Iconify")
     wm.expect("two", "iconified", "Iconify")
-    wm.expect_focus("one", "two minimised")
+    wm.expect_focus("one", "two minimized")
     wm.action("ForEach iconified { Focus }")
     check(wm.windows()["two"] == before, "two came back different")
     two.send("min")  # the app's own button
@@ -307,7 +307,7 @@ def minimise_restore(wm):
 
 
 @test()
-def maximise(wm):
+def maximize(wm):
     one = wm.open("one")
     before = wm.windows()["one"]
     wm.action("Maximize")
@@ -563,7 +563,7 @@ def wallpaper(wm):
         f.write("not a picture")
     base = 'Workspaces { Count = "3" PopupTime = "0" }\n'
     wm.write_config(base + """Wallpaper {
-    Image = "pics/a.png"  Mode = "Tile"  Colour = "#123456"
+    Image = "pics/a.png"  Mode = "Tile"  Color = "#123456"
     2 { Image = "pics/lost.png" }
     HEADLESS-1 { 3 { Image = "pics/text.png" Mode = "Fit" } }
 }""")
@@ -579,7 +579,7 @@ def wallpaper(wm):
     check(got == ["HEADLESS-1 mode=Fit colour=#123456 image=%s/text.png "
         "(unreadable)" % pics], "workspace 3: %s" % got)
     log = wm.log()
-    check("lost.png\": file not found; showing the colour" in log and
+    check("lost.png\": file not found; showing the color" in log and
         "text.png\": not a PNG or JPEG file" in log, "why they weren't shown")
     # Back and forth: a failure is logged once until the next reload.
     wm.action("GoToDesktop 2")
@@ -596,7 +596,7 @@ def wallpaper(wm):
     shutil.copy(pics + "/a.png", theme + "/wall.png")
     with open(theme + "/theme.conf", "a") as f:
         f.write('Wallpaper { Image = "wall.png" Mode = "Center" '
-            'Colour = "#00ff00" }\n')
+            'Color = "#00ff00" }\n')
     wm.write_config(base + 'General { Theme = "walled" }')
     wm.ctl("reload")
     check(wallpaper_lines(wm) == ["HEADLESS-1 mode=Center colour=#00ff00 "
@@ -777,7 +777,7 @@ def slideshow(wm):
         seen.append(wait_for("a random change", moved))
     check("bad.png" not in seen and ".hidden.png" not in seen,
         "random: %s" % seen)
-    # A folder with nothing readable: the colour.
+    # A folder with nothing readable: the color.
     empty = wm.dir + "/empty"
     os.makedirs(empty)
     wm.write_config(base + 'Wallpaper { Image = "empty" }')
@@ -866,7 +866,7 @@ def menu_wallpapers(wm):
         check(menu_titles(wm) == ["Wallpaper: " + monitor],
             "one monitor: its menu at once: %s" % menu_titles(wm))
         check([r[3] for r in rows[:2]] == ["From the settings",
-            "Colour only"], "the first lines: %s" % rows)
+            "Color only"], "the first lines: %s" % rows)
         check(rows[3][1:] == ("submenu", "-",
             "~/config/visiwm/wallpapers"), "the user's folder: %s" % rows)
         wm.ctl("menukey", "Down")
@@ -894,14 +894,14 @@ def menu_wallpapers(wm):
         % (current(1), current(2)))
     wm.ctl("menukey", "Escape")
     wm.ctl("menukey", "Escape")
-    # A reload keeps it; a folder is a slideshow; "" is the colour alone.
+    # A reload keeps it; a folder is a slideshow; "" is the color alone.
     wm.ctl("reload")
     check(shown_image(wm) == pics + "/a.png", "kept across a reload")
     wm.action('SetWallpaper %s "%s"' % (monitor, pics))
     wait_for("the slideshow", lambda: wallpaper_lines(wm)[0].endswith(
         " slideshow=" + pics))
     wm.action('SetWallpaper %s ""' % monitor)
-    wait_for("the colour alone", lambda: shown_image(wm) == "none")
+    wait_for("the color alone", lambda: shown_image(wm) == "none")
     # Back to the settings: the choice goes, the rest of the file stays.
     wm.action("SetTheme imperial-amber")
     wait_for("the theme", lambda: "Theme: Imperial Amber" in wm.log())
@@ -1128,8 +1128,10 @@ def dropdown(wm):
     for edge, align, ok in (
             ("Bottom", "Right", lambda w: w.y + w.h > 660 and w.x + w.w > 1240),
             ("Left", "Top", lambda w: w.x < 40 and w.y < 60),
-            ("Right", "Centre", lambda w: w.x + w.w > 1240 and
-                abs(w.y + w.h / 2 - 360) < 30)):
+            ("Right", "Center", lambda w: w.x + w.w > 1240 and
+                abs(w.y + w.h / 2 - 360) < 30),
+            ("Bottom", "Centre", lambda w: w.y + w.h > 660 and
+                abs(w.x + w.w / 2 - 640) < 30)):
         dropdown_conf(wm, 'Width = "300" Height = "300" Edge = "%s" '
             'Align = "%s"' % (edge, align), 'DropDownSlide = "no"')
         wm.ctl("reload")
@@ -1330,9 +1332,9 @@ def theme_wallpaper(wm):
     pick()
     wm.ctl("reload")
     check(shown_image(wm) == pic, "a later pick holds")
-    # Diehard 4 has no picture: its colour alone.
+    # Diehard 4 has no picture: its color alone.
     wm.action("SetTheme diehard4")
-    wait_for("the colour alone", lambda: shown_image(wm) == "none")
+    wait_for("the color alone", lambda: shown_image(wm) == "none")
 
 
 @test()
@@ -1408,29 +1410,29 @@ def menu_settings(wm):
 
 
 @test()
-def centred(wm):
-    def off_centre(name, bar):
+def centered(wm):
+    def off_center(name, bar):
         """How far its middle is from that of the room beside the bar. The
         titlebar puts the window itself a little low."""
         w = wm.windows()[name]
         return (abs(w.x + w.w / 2 - SCREEN[0] / 2),
             w.y + w.h / 2 - (SCREEN[1] - bar) / 2)
 
-    def check_centred(name, bar):
-        dx, dy = off_centre(name, bar)
+    def check_centered(name, bar):
+        dx, dy = off_center(name, bar)
         check(dx <= 8 and 0 <= dy <= 30, "%s in the middle: off by %s, %s" %
             (name, dx, dy))
 
     wm.open("one")
-    check(off_centre("one", 0)[0] > 30, "one in a corner to begin with")
+    check(off_center("one", 0)[0] > 30, "one in a corner to begin with")
     wm.action('SetOption Placement "CenteredOnParent Centered"')
     wait_for("the reload", lambda: "Menu choices from" in wm.log())
     wm.open("two")
-    check_centred("two", 0)
+    check_centered("two", 0)
     start_bar(wm)
     h = wait_for("the bar to map", lambda: bar_layer(wm))[1]
     wm.open("three")
-    check_centred("three", h)
+    check_centered("three", h)
 
 
 REMEMBER_RULES = """General { RememberWindows = "yes" }
@@ -1503,13 +1505,13 @@ def remember(wm):
     close(big)
     check(kept("big")[0] <= SCREEN[0] and kept("big")[1] <= SCREEN[1],
         "kept at the size it had: %s" % (kept("big"),))
-    # Closed maximised: the size and place from before are kept.
+    # Closed maximized: the size and place from before are kept.
     wm.ctl("action", "ForEach app_id=a { Maximize }")
-    wait_for("a to be maximised", lambda: wm.windows()["a"].w > 400)
+    wait_for("a to be maximized", lambda: wm.windows()["a"].w > 400)
     close(a)
     check(kept("a") == (400, 260, 200, 150, "HEADLESS-1"),
         "a's own size kept: %s" % (kept("a"),))
-    # Hidden and shown again by its app, minimised between.
+    # Hidden and shown again by its app, minimized between.
     b.send("unmap")
     wait_for("b to hide", lambda: "b" not in wm.windows())
     check(kept("b") == (400, 260, 200, 150, "HEADLESS-2"),
@@ -2073,11 +2075,11 @@ def reload_opening(wm):
 
 @test()
 def next_window(wm):
-    """A2: nothing brought back a window minimised from its own button."""
+    """A2: nothing brought back a window minimized from its own button."""
     wm.open("one")
     two = wm.open("two")
     two.send("min")
-    wm.expect_focus("one", "two minimised")
+    wm.expect_focus("one", "two minimized")
     wm.action("NextWindow")
     wm.expect("two", "", "NextWindow")
     wm.expect_focus("two", "NextWindow")
@@ -2195,7 +2197,7 @@ RULES = '''Rules {
 def expect_own_rules(wm, client):
     client.send("max")
     check("maximized" not in wm.windows()[client.name].states,
-        client.name + " maximised itself, against CfgDeny")
+        client.name + " maximized itself, against CfgDeny")
     wm.action("ForEach title=%s { Close }" % client.name)
     client.send()
     check(client.name in wm.windows(),
@@ -3130,7 +3132,7 @@ def taskbar(wm):
     bar.send("tlact one")
     wm.expect_focus("one", "a taskbar's activate")
     bar.send("tlmin one")
-    wm.expect("one", "iconified", "a taskbar's minimise")
+    wm.expect("one", "iconified", "a taskbar's minimize")
     wait_for("the taskbar to see it", lambda:
         "toplevel one [minimized]" in bar.lines())
     bar.send("tlact one")
@@ -3360,7 +3362,7 @@ def x_box(env, name):
 @test()
 def xwayland(wm):
     """An X11 app gets a frame and focus, knows where it is as it moves,
-    maximises, and closes when asked."""
+    maximizes, and closes when asked."""
     if not all(shutil.which(p) for p in ("Xwayland", "xlogo", "xwininfo")):
         print("      xwayland skipped: needs Xwayland, xlogo and xwininfo")
         return
@@ -3379,7 +3381,7 @@ def xwayland(wm):
         check(wm.windows()["XLogo"].w == 200, "not the size it asked for")
         wm.action("ToggleMaximize")
         wm.filled("XLogo")
-        wait_for("X to know it is maximised", agrees)
+        wait_for("X to know it is maximized", agrees)
         wm.action("ToggleMaximize")
         wait_for("X to know it is back", lambda: agrees() and
             wm.windows()["XLogo"].w == 200)
@@ -3413,7 +3415,7 @@ def xwayland(wm):
         if xc.poll() is None:
             xc.kill()
             xc.wait()
-    # Resize steps, as a terminal's: maximised, it keeps to whole cells,
+    # Resize steps, as a terminal's: maximized, it keeps to whole cells,
     # the spare room split between the sides.
     stepped = subprocess.Popen([wm.build + "/test_xclient", "steps"],
         env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -3424,7 +3426,7 @@ def xwayland(wm):
         def cells():
             w = wm.windows()["XClient"]
             return w if "maximized" in w.states and w.w > 200 else None
-        w = wait_for("it to be maximised", cells)
+        w = wait_for("it to be maximized", cells)
         check((w.w - 4) % 7 == 0 and (w.h - 2) % 13 == 0,
             "whole cells: %dx%d" % (w.w, w.h))
         check(w.x + w.w <= SCREEN[0] and w.y + w.h <= SCREEN[1] and
@@ -3629,9 +3631,9 @@ def frame_margins(wm, name, back):
         reach(w.x + w.w // 2, w.y + w.h, 0, 1))
 
 
-@test('''Wallpaper { Image = "nothing-here.png" Colour = "#ff00ff" }''')
+@test('''Wallpaper { Image = "nothing-here.png" Color = "#ff00ff" }''')
 def xwayland_frame(wm):
-    """An X11 window's frame is redrawn to its new size when it maximises,
+    """An X11 window's frame is redrawn to its new size when it maximizes,
     is restored, and resizes itself."""
     if not all(shutil.which(p) for p in ("Xwayland", "xlogo", "grim",
             "xdotool")):
@@ -3660,8 +3662,8 @@ def xwayland_frame(wm):
                     wm.windows()["XLogo"]))
         wm.action("ForEach app_id=XLogo { ToggleMaximize }")
         wm.filled("XLogo")
-        # Maximised, only the titlebar is left, the whole width.
-        fits("maximised", lambda m: m[2:4] == first[2:4])
+        # Maximized, only the titlebar is left, the whole width.
+        fits("maximized", lambda m: m[2:4] == first[2:4])
         wm.action("ForEach app_id=XLogo { ToggleMaximize }")
         wait_for("it to be restored", lambda: wm.windows()["XLogo"].w == 200)
         fits("restored", lambda m: m == first)
@@ -3792,7 +3794,7 @@ def session_script(wm):
 
 # ---- Theme ------------------------------------------------------------------
 
-SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'
+SHADOW_THEME = ('Shadow { Radius = "12" Color = "#000000a0" Offset = "2 4" }\n'
     'Title { Shadow = "#000000 1 1" }\n'
     'Variant Maximized { Shadow { Radius = "30" } }\n')
 
@@ -3837,7 +3839,7 @@ def menu_boxes(wm):
 
 
 @test('''General { Theme = "shadowy" }
-Wallpaper { Image = "nothing-here.png" Colour = "#ff00ff" }''')
+Wallpaper { Image = "nothing-here.png" Color = "#ff00ff" }''')
 def menu_shadow(wm):
     """Menus, submenus and the start menu have the windows' shadow."""
     if not shutil.which("grim"):
@@ -3849,7 +3851,7 @@ def menu_shadow(wm):
         with open(os.path.join(themes, "theme.conf"), "w") as f:
             f.write('''Frame { Focused { Background = "#334455" } }
 Popup { Background = "#ffffff" }
-Shadow { Radius = "%d" Colour = "#000000" Offset = "0 0" }''' % radius)
+Shadow { Radius = "%d" Color = "#000000" Offset = "0 0" }''' % radius)
         wm.ctl("reload")
     back = b"\xff\x00\xff"
     def dark(box, sides="left bottom"):
@@ -4112,7 +4114,7 @@ def live_blur(wm):
     wm.filled("two")
     _, found = glass(wm)
     check(len(found) == 2 and all(f[3] > 0 for f in found),
-        "after a maximise: %s" % found)
+        "after a maximize: %s" % found)
     wm.action("Iconify")
     _, found = glass(wm)
     check(len(found) == 1, "an iconified window's glass is gone: %s" % found)
@@ -4141,8 +4143,8 @@ def gtk_theme(wm):
         wm.ctl("reload")
     themes = os.path.join(wm.dir, "config", "visiwm", "themes")
     frame = 'Frame { Border = "2 20 2 2" Focused { Background = "#405060" } }'
-    for name, gtk in (("amber", 'Gtk { Theme = "Amber GTK" Colours = "Dark" }'),
-            ("day", 'Gtk { Theme = "Day" Colours = "Light" }'), ("bare", "")):
+    for name, gtk in (("amber", 'Gtk { Theme = "Amber GTK" Colors = "Dark" }'),
+            ("day", 'Gtk { Theme = "Day" Colors = "Light" }'), ("bare", "")):
         os.makedirs(os.path.join(themes, name))
         with open(os.path.join(themes, name, "theme.conf"), "w") as f:
             f.write(frame + "\n" + gtk + "\n")
@@ -4175,11 +4177,11 @@ def gtk_theme(wm):
 
 
 @test('General { Theme = "amber" }')
-def terminal_colours(wm):
-    """New foot windows get the theme's padding and its colours, or its GTK
-    theme's; foot's own come back with TerminalColours off and when VisiWM exits."""
+def terminal_colors(wm):
+    """New foot windows get the theme's padding and its colors, or its GTK
+    theme's; foot's own come back with TerminalColors off and when VisiWM exits."""
     if not shutil.which("foot"):
-        print("      terminal_colours skipped: needs foot")
+        print("      terminal_colors skipped: needs foot")
         return
     themes = os.path.join(wm.dir, "config", "visiwm", "themes")
     frame = 'Frame { Border = "2 20 2 2" Focused { Background = "#405060" } }'
@@ -4219,31 +4221,31 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
 """)
     count = [0]
 
-    def colours():
+    def colors():
         """As a program started by VisiWM, so with its environment."""
         count[0] += 1
-        out = os.path.join(wm.dir, "colours%d" % count[0])
+        out = os.path.join(wm.dir, "colors%d" % count[0])
         wm.action("Exec foot -W 60x15 %s %s %s 2>>%s/foot.log" %
             (sys.executable, ask, out, wm.dir))
-        wait_for("foot's colours", lambda: os.path.exists(out))
+        wait_for("foot's colors", lambda: os.path.exists(out))
         with open(out) as f:
             return f.read()
 
     def padding():
-        """Both sides' together, of the window colours() opened last."""
-        with open(os.path.join(wm.dir, "colours%d.pad" % count[0])) as f:
+        """Both sides' together, of the window colors() opened last."""
+        with open(os.path.join(wm.dir, "colors%d.pad" % count[0])) as f:
             return f.read()
 
     def use(name, more=""):
         wm.write_config('General { Theme = "%s" %s }' % (name, more))
         wm.ctl("reload")
-    own = colours()
+    own = colors()
     check(padding() == "0 0", "foot's own padding: %s" % padding())
     check(len(own.split()) == 3, "foot answers: %s" % own)
     use("amber")
-    check(colours() == "0e1318 e0e5ea c01020", "the theme's")
+    check(colors() == "0e1318 e0e5ea c01020", "the theme's")
     use("glass")
-    now = colours().split()
+    now = colors().split()
     check(now[1:] == ["a0b0c0", own.split()[2]], "only what is set: %s" % now)
     state = os.path.join(wm.dir, "state", "visiwm", "foot-colours.ini")
     with open(state) as f:
@@ -4251,37 +4253,37 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
     check("background=010203\nalpha=0.502\n" in text, text)
     check("font=JetBrains Mono:family=monospace:size=11\n" in text, text)
     use("roomy", 'TerminalFont = "No Such, Font:size=20, serif"')
-    colours()
+    colors()
     with open(state) as f:
         text = f.read()
     check("font=No Such:family=monospace, Font:size=20, serif\n" in text, text)
     use("roomy", 'TerminalFont = ""')
-    colours()
+    colors()
     with open(state) as f:
         text = f.read()
     check("font=" not in text, text)
     use("roomy")
-    check(colours() == own, "only padding")
+    check(colors() == own, "only padding")
     check(padding() == "80 60", "the theme's padding: %s" % padding())
-    use("roomy", 'TerminalColours = "no"')
-    check(colours() == own and padding() == "0 0", "no padding either")
+    use("roomy", 'TerminalColors = "no"')
+    check(colors() == own and padding() == "0 0", "no padding either")
     use("bare")
-    check(colours() == own, "a theme without any")
+    check(colors() == own, "a theme without any")
     check(padding() == "0 0", "nor padding: %s" % padding())
     use("amber")
-    check(colours() == "0e1318 e0e5ea c01020", "back again")
-    use("amber", 'TerminalColours = "no"')
-    check(colours() == own, "turned off")
+    check(colors() == "0e1318 e0e5ea c01020", "back again")
+    use("amber", 'TerminalColors = "no"')
+    check(colors() == own, "turned off")
     # With a foot.ini of the user's, only its include line brings them.
     mine = os.path.join(wm.dir, "config", "foot")
     os.makedirs(mine)
     use("amber")
     with open(os.path.join(mine, "foot.ini"), "w") as f:
         f.write("[colors]\nbackground=334455\n")
-    check(colours() == "334455 " + own.split(" ", 1)[1], "the user's file")
+    check(colors() == "334455 " + own.split(" ", 1)[1], "the user's file")
     with open(os.path.join(mine, "foot.ini"), "w") as f:
         f.write("include=%s\n[colors]\nbackground=334455\n" % state)
-    check(colours() == "334455 e0e5ea c01020", "the user's, with the line")
+    check(colors() == "334455 e0e5ea c01020", "the user's, with the line")
     with open(os.path.join(wm.dir, "foot.log")) as f:
         log = f.read()
     check(" err:" not in log, "foot takes the file whole: %s" % log)

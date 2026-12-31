@@ -4,7 +4,7 @@
 #include "draw.h"
 #include "parts.h"
 
-void draw_colour(cairo_t *cr, const struct theme_colour *c) {
+void draw_color(cairo_t *cr, const struct theme_color *c) {
 	cairo_set_source_rgba(cr, c->r, c->g, c->b, c->a);
 }
 

@@ -202,7 +202,7 @@ static void test_mistakes(void) {
 		"General {\n Modifier = \"Mod\"\n",
 		"General {\n Modifier = \"\"\n",
 		"General {\n Terminal = \"\"\n",
-		"General {\n Colour = \"red\"\n",
+		"General {\n Color = \"red\"\n",
 		"Windows {\n A = \"b\"\n B = \"c\"\n",
 	};
 	for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -411,7 +411,7 @@ static void test_workspaces(void) {
 	CHECK(nwarn == 1 && s.shot_save && s.shot_copy);
 	settings_finish(&s);
 	load(&s, "Workspaces {\nCount = \"0\"\nRows = \"9\"\nWrap = \"often\"\n"
-		"Colour = \"red\" }", false);
+		"Color = \"red\" }", false);
 	CHECK(nwarn == 4);
 	CHECK(s.workspaces == 4 && s.workspace_rows == 4 && s.workspace_wrap);
 	settings_finish(&s);
@@ -506,7 +506,7 @@ static void test_file(const char *path) {
 	conf_finish(&conf);
 }
 
-static bool same_colour(struct theme_colour c, unsigned rgb) {
+static bool same_color(struct theme_color c, unsigned rgb) {
 	return (unsigned)(c.r * 255 + .5) == (rgb >> 16 & 0xff) &&
 		(unsigned)(c.g * 255 + .5) == (rgb >> 8 & 0xff) &&
 		(unsigned)(c.b * 255 + .5) == (rgb & 0xff) && c.a == 1;
@@ -515,10 +515,18 @@ static bool same_colour(struct theme_colour c, unsigned rgb) {
 static void test_wallpaper(void) {
 	struct settings s;
 	setenv("HOME", "/home/t", 1);
+	/* The British names, all there was at first, still work. */
+	load(&s, "General { TerminalColours = \"no\" }\n"
+		"Wallpaper { Colour = \"#102030\" Mode = \"Centre\" }\n", false);
+	CHECK(nwarn == 0 && !s.terminal_colors);
+	struct wallpaper_props old = wallpaper_resolve(&s.wallpaper, NULL, "A", 0);
+	CHECK(same_color(old.color, 0x102030));
+	CHECK(old.mode == THEME_WALLPAPER_CENTER);
+	settings_finish(&s);
 	load(&s, "Wallpaper {\n"
-		"  Image = \"~/all.jpg\" Colour = \"#102030\" Focus = \"25% 75\"\n"
+		"  Image = \"~/all.jpg\" Color = \"#102030\" Focus = \"25% 75\"\n"
 		"  eDP-1 { Image = \"/abs/laptop.png\" Mode = \"Fit\"\n"
-		"          2 { Colour = \"#ffffff80\" } }\n"
+		"          2 { Color = \"#ffffff80\" } }\n"
 		"  2 { Image = \"two.png\" Mode = \"Tile\" }\n"
 		"  3 { Image = \"\" }\n"
 		"}\n", false);
@@ -528,21 +536,21 @@ static void test_wallpaper(void) {
 	CHECK(p.image && strcmp(p.image, "/home/t/all.jpg") == 0);
 	CHECK(p.mode == THEME_WALLPAPER_FILL);
 	CHECK(p.focus[0] == 0.25 && p.focus[1] == 0.75);
-	CHECK(same_colour(p.colour, 0x102030));
+	CHECK(same_color(p.color, 0x102030));
 	/* A workspace for every monitor; relative to the file's folder. */
 	p = wallpaper_resolve(wc, NULL, "HDMI-A-1", 1);
 	CHECK(p.image && strcmp(p.image, "./two.png") == 0);
 	CHECK(p.mode == THEME_WALLPAPER_TILE);
 	/* A monitor beats a workspace; a workspace on it beats both, and the
-	 * colour can't be see-through. */
+	 * color can't be see-through. */
 	p = wallpaper_resolve(wc, NULL, "edp-1", 0);
 	CHECK(p.image && strcmp(p.image, "/abs/laptop.png") == 0);
 	CHECK(p.mode == THEME_WALLPAPER_FIT);
 	p = wallpaper_resolve(wc, NULL, "eDP-1", 1);
 	CHECK(p.image && strcmp(p.image, "/abs/laptop.png") == 0);
 	CHECK(p.mode == THEME_WALLPAPER_FIT);
-	CHECK(same_colour(p.colour, 0xffffff));
-	/* Image = "" is the colour alone. */
+	CHECK(same_color(p.color, 0xffffff));
+	/* Image = "" is the color alone. */
 	p = wallpaper_resolve(wc, NULL, "HDMI-A-1", 2);
 	CHECK(p.image == NULL);
 	settings_finish(&s);
@@ -552,22 +560,22 @@ static void test_wallpaper(void) {
 	theme.wallpaper.image = "/themes/t/wall.png";
 	theme.wallpaper.mode = THEME_WALLPAPER_CENTER;
 	theme.wallpaper.focus[0] = theme.wallpaper.focus[1] = 0.5;
-	theme.wallpaper.colour = (struct theme_colour){0, 1, 0, 1};
+	theme.wallpaper.color = (struct theme_color){0, 1, 0, 1};
 	load(&s, "", false);
 	p = wallpaper_resolve(&s.wallpaper, &theme, "eDP-1", 0);
 	CHECK(p.image && strcmp(p.image, "/themes/t/wall.png") == 0);
 	CHECK(p.mode == THEME_WALLPAPER_CENTER);
-	CHECK(same_colour(p.colour, 0x00ff00));
+	CHECK(same_color(p.color, 0x00ff00));
 	settings_finish(&s);
 	load(&s, "Wallpaper { Mode = \"Stretch\" }", false);
 	p = wallpaper_resolve(&s.wallpaper, &theme, "eDP-1", 0);
 	CHECK(p.image && strcmp(p.image, "/themes/t/wall.png") == 0);
 	CHECK(p.mode == THEME_WALLPAPER_STRETCH);
 	settings_finish(&s);
-	/* No theme, no settings: a colour, never black. */
+	/* No theme, no settings: a color, never black. */
 	load(&s, "", false);
 	p = wallpaper_resolve(&s.wallpaper, NULL, "eDP-1", 0);
-	CHECK(!p.image && (p.colour.r > 0 || p.colour.g > 0 || p.colour.b > 0));
+	CHECK(!p.image && (p.color.r > 0 || p.color.g > 0 || p.color.b > 0));
 	settings_finish(&s);
 
 	/* Slideshow timing: defaults, then set, most specific winning. */
@@ -594,7 +602,7 @@ static void test_wallpaper(void) {
 		"Wallpaper { Mode = \"Zoom\" }",
 		"Wallpaper { Focus = \"120% 0\" }",
 		"Wallpaper { Focus = \"50%\" }",
-		"Wallpaper { Colour = \"red\" }",
+		"Wallpaper { Color = \"red\" }",
 		"Wallpaper { Size = \"big\" }",
 		"Wallpaper { 99 { Image = \"x.png\" } }",
 		"Wallpaper { 2 { 3 { Image = \"x.png\" } } }",

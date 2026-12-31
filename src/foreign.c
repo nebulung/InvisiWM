@@ -2,7 +2,7 @@
 /* wlr-foreign-toplevel-management: the windows, for taskbars and docks.
  * Each shown window has a handle with its title, app id, state and
  * monitor; a taskbar can ask for a window to be focused, iconified,
- * maximised, made fullscreen or closed. Every tab is a window of its own.
+ * maximized, made fullscreen or closed. Every tab is a window of its own.
  * Changes are gathered and sent once the event loop is idle. */
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include "server.h"

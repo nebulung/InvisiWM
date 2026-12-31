@@ -7,7 +7,7 @@
  * next reload, to log it once.
  *
  * Pictures are decoded by a helper program (decode.h), in the background:
- * until one is ready the monitor keeps what it shows, or the colour if that
+ * until one is ready the monitor keeps what it shows, or the color if that
  * is nothing yet.
  *
  * A folder as the Image is a slideshow: one timer per folder and timing,
@@ -130,7 +130,7 @@ static struct wallpaper_image *find_image(struct visiwm_server *server,
 static void add_image(struct visiwm_server *server, const char *path,
 		cairo_surface_t *s, const char *err) {
 	if (!s) {
-		wlr_log(WLR_ERROR, "Wallpaper \"%s\": %s; showing the colour "
+		wlr_log(WLR_ERROR, "Wallpaper \"%s\": %s; showing the color "
 			"instead", path, err);
 	}
 	server->wallpaper_images = realloc(server->wallpaper_images,
@@ -416,7 +416,7 @@ static void paint_image(cairo_t *cr, cairo_surface_t *img, int w, int h,
 		cairo_pattern_set_extend(pat, CAIRO_EXTEND_REPEAT);
 		cairo_matrix_init_identity(&m);
 	} else {
-		/* PAD, so a scaled edge doesn't fade into the colour. */
+		/* PAD, so a scaled edge doesn't fade into the color. */
 		cairo_pattern_set_extend(pat, CAIRO_EXTEND_PAD);
 		cairo_matrix_init_scale(&m, 1 / sx, 1 / sy);
 		cairo_matrix_translate(&m, -x, -y);
@@ -436,7 +436,7 @@ static struct wlr_buffer *draw(struct visiwm_server *server, int w, int h,
 	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
 		w, h);
 	cairo_t *cr = cairo_create(s);
-	cairo_set_source_rgb(cr, p->colour.r, p->colour.g, p->colour.b);
+	cairo_set_source_rgb(cr, p->color.r, p->color.g, p->color.b);
 	cairo_paint(cr);
 	struct wallpaper_image *im = p->image ? find_image(server, p->image) :
 		NULL;
@@ -480,8 +480,8 @@ static struct wlr_buffer *find_or_draw(struct visiwm_server *server,
 		const struct wallpaper_props *p, bool draw_it) {
 	char key[sizeof(wo->drawn[0].key)];
 	snprintf(key, sizeof(key), "%dx%d %d %.4f %.4f %.4f %.4f %.4f %s", w, h,
-		(int)p->mode, p->focus[0], p->focus[1], p->colour.r, p->colour.g,
-		p->colour.b, p->image ? p->image : "");
+		(int)p->mode, p->focus[0], p->focus[1], p->color.r, p->color.g,
+		p->color.b, p->image ? p->image : "");
 	struct wallpaper_drawn *slot = &wo->drawn[0];
 	for (int i = 0; i < WALLPAPER_KEEP; i++) {
 		struct wallpaper_drawn *d = &wo->drawn[i];
@@ -783,8 +783,8 @@ size_t wallpaper_describe(struct visiwm_server *server,
 	}
 	return (size_t)snprintf(out, len, "%s mode=%s colour=#%02x%02x%02x "
 		"image=%s%s%s", output->wlr_output->name,
-		wallpaper_mode_names[p.mode], (int)lround(p.colour.r * 255),
-		(int)lround(p.colour.g * 255), (int)lround(p.colour.b * 255),
+		wallpaper_mode_names[p.mode], (int)lround(p.color.r * 255),
+		(int)lround(p.color.g * 255), (int)lround(p.color.b * 255),
 		p.image ? p.image : "none", p.image && !shown ? " (unreadable)" :
 		p.image && find_load(server, p.image) ? " (loading)" : "",
 		extra);

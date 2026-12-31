@@ -76,7 +76,7 @@ static void test_load(void) {
 	monitor_config_finish(&mc);
 	/* A mistake leaves the rest. */
 	mc = load("Monitors { Scale = \"2\" a { Mode = \"big\" Scale = \"2\" "
-		"Colour = \"red\" Position = \"near\" b { Scale = \"2\" } } }", 5);
+		"Color = \"red\" Position = \"near\" b { Scale = \"2\" } } }", 5);
 	s = monitor_find(&mc, "a");
 	CHECK(mc.len == 1 && s && s->scale == 2 && s->place == MONITOR_AUTO);
 	monitor_config_finish(&mc);

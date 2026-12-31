@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Alt+Tab and Mod+N/P with real keys: minimised windows, Esc, icons, other
+# Alt+Tab and Mod+N/P with real keys: minimized windows, Esc, icons, other
 # workspaces, and windows that come and go meanwhile. Exits 1 if a check fails.
 B=$1 N=$2; HERE=$(dirname "$0")
 export XDG_CONFIG_HOME=$(mktemp -d); trap 'rm -r "$XDG_CONFIG_HOME"' EXIT  # not the user's settings
@@ -12,7 +12,7 @@ for a in one two; do printf '[Desktop Entry]\nType=Application\nName=%s\nExec=tr
 . "$HERE/nest.sh"
 bad=0
 check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: want \"$3\", got \"$2\""; bad=1; fi; }
-# Windows, last used first: * focused, () minimised, @N on another workspace.
+# Windows, last used first: * focused, () minimized, @N on another workspace.
 st() { ctl windows | tail -n +2 | awk -F'\t' '{w = match($4, /workspace=[0-9]+/) ? "@" substr($4, RSTART+10, RLENGTH-10) : ""; printf "%s%s%s%s%s", (NR>1?" ":""), $5, ($2=="focused"?"*":""), ($4 ~ /iconified/ ? "()":""), w}'; }
 # The list: * the one picked, + with an icon.
 list() { ctl popups | awk -F'\t' '$1=="cycle" && $2=="row" {printf "%s%s%s%s", (n++?" ":""), $4, ($3=="*"?"*":""), ($5=="icon"?"+":"")}'; }
@@ -32,16 +32,16 @@ k key Tab; k keyup Alt_L; check "Alt still held, it starts again" "$(st)" "three
 k keydown Alt_L; k key Down; check "an arrow alone does nothing" "$(list)" ""
 k key Tab; k key Down; k key Down; k key Up; check "arrows step" "$(list)" "three one+ two*+"
 k key Return; check "Return takes it" "$(st) / $(list)" "two* three one / "; k keyup Alt_L
-echo min >&4; sleep .3; check "one minimised itself" "$(st)" "three* one two()"
+echo min >&4; sleep .3; check "one minimized itself" "$(st)" "three* one two()"
 k keydown Alt_L; k key Shift_L+Tab; check "backwards" "$(list)" "three one+ (two)*+"
-k key Shift_L+Tab; check "still minimised once passed" "$(st)" "three* one two()"
+k key Shift_L+Tab; check "still minimized once passed" "$(st)" "three* one two()"
 k key Escape; k keyup Alt_L; check "Esc brings none back" "$(st)" "three* one two()"
 k key Control_L+Alt_L+p; check "Ctrl+Alt+P brings it back" "$(st)" "two* three one"
 # Windows that come and go while Alt is held.
 k keydown Alt_L; k key Tab; client four 6; echo map >&6; sleep .5
 check "a new one joins the list, and takes nothing" "$(st) / $(list)" "two* four three one / two+ four three* one+"
 echo unmap >&5; sleep .3; check "the one picked closed: the next" "$(list)" "two+ four one*+"
-echo min >&3; sleep .3; check "picked, it minimised itself" "$(list)" "two+ four (one)*+"
+echo min >&3; sleep .3; check "picked, it minimized itself" "$(list)" "two+ four (one)*+"
 echo unmap >&4; sleep .3; check "the focused one closed" "$(st) / $(list)" "four one() / four (one)*+"
 k key Escape; k keyup Alt_L; check "then Esc focuses another" "$(st)" "four* one()"
 k keydown Alt_L; k key Tab; echo unmap >&3; sleep .2; echo unmap >&6; sleep .3

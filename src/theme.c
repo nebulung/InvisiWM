@@ -69,7 +69,7 @@ static cairo_surface_t *theme_draw_plain_button(enum theme_button_kind kind,
 	int look = state % THEME_BUTTON_TOGGLED;
 	bool unfocused = look >= THEME_BUTTON_UNFOCUSED;
 	int press = look % THEME_BUTTON_UNFOCUSED; /* 0 normal, 1 hover, 2 pressed */
-	double grey = unfocused ? 0.5 : 0.85;
+	double gray = unfocused ? 0.5 : 0.85;
 	double w = width, h = height, m = fmin(w, h) * 0.3;
 	if (press) {
 		double k = press == THEME_BUTTON_PRESSED ? 0.6 : 1.0;
@@ -80,9 +80,9 @@ static cairo_surface_t *theme_draw_plain_button(enum theme_button_kind kind,
 		}
 		cairo_arc(cr, w / 2, h / 2, fmin(w, h) / 2, 0, 2 * 3.14159265358979);
 		cairo_fill(cr);
-		grey = 1;
+		gray = 1;
 	}
-	cairo_set_source_rgb(cr, grey, grey, grey);
+	cairo_set_source_rgb(cr, gray, gray, gray);
 	cairo_set_line_width(cr, 1.6);
 	cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
 	cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
@@ -177,8 +177,8 @@ static void set_builtin_layout(struct theme *t) {
 	t->title.right = 70;
 	t->title.middle = 15;
 	t->title.align = THEME_ALIGN_LEFT;
-	t->title.focused = (struct theme_colour){0.93, 0.93, 0.93, 1};
-	t->title.unfocused = (struct theme_colour){0.60, 0.60, 0.60, 1};
+	t->title.focused = (struct theme_color){0.93, 0.93, 0.93, 1};
+	t->title.unfocused = (struct theme_color){0.60, 0.60, 0.60, 1};
 	t->title.attention = t->title.focused;
 	/* Close, Maximize and Minimize, from the right. */
 	for (int i = 0; i < THEME_BUTTON_KINDS; i++) {
@@ -200,27 +200,27 @@ static void set_builtin_layout(struct theme *t) {
 	t->resize.corner = 16;
 	t->terminal.pad_x = t->terminal.pad_y = -1;
 	t->popup.padding = (struct theme_box){10, 6, 10, 6};
-	t->popup.text = (struct theme_colour){0.93, 0.93, 0.93, 1};
-	t->popup.look.background = (struct theme_colour){0.12, 0.12, 0.12, 0.92};
-	t->popup.look.border_colour = (struct theme_colour){0.5, 0.5, 0.5, 1};
+	t->popup.text = (struct theme_color){0.93, 0.93, 0.93, 1};
+	t->popup.look.background = (struct theme_color){0.12, 0.12, 0.12, 0.92};
+	t->popup.look.border_color = (struct theme_color){0.5, 0.5, 0.5, 1};
 	t->popup.look.border_width = 1;
 	t->popup.spacing = 6;
 	t->popup.item_padding = (struct theme_box){6, 3, 6, 3};
 	t->popup.item.text = t->popup.text;
 	t->popup.selected.look.background =
-		(struct theme_colour){0.29, 0.42, 0.62, 1};
-	t->popup.selected.text = (struct theme_colour){1, 1, 1, 1};
+		(struct theme_color){0.29, 0.42, 0.62, 1};
+	t->popup.selected.text = (struct theme_color){1, 1, 1, 1};
 	t->popup.icon_size = 24;
 	t->popup.cell_width = 24;
 	t->popup.cell_height = 16;
 	t->popup.cell_gap = 4;
-	t->popup.cell.background = (struct theme_colour){0.25, 0.25, 0.25, 1};
-	t->popup.cell.border_colour = (struct theme_colour){0.5, 0.5, 0.5, 1};
+	t->popup.cell.background = (struct theme_color){0.25, 0.25, 0.25, 1};
+	t->popup.cell.border_color = (struct theme_color){0.5, 0.5, 0.5, 1};
 	t->popup.cell.border_width = 1;
 	t->popup.current_cell.background =
-		(struct theme_colour){0.29, 0.42, 0.62, 1};
-	t->popup.current_cell.border_colour =
-		(struct theme_colour){0.85, 0.85, 0.85, 1};
+		(struct theme_color){0.29, 0.42, 0.62, 1};
+	t->popup.current_cell.border_color =
+		(struct theme_color){0.85, 0.85, 0.85, 1};
 	t->popup.current_cell.border_width = 1;
 	set_builtin_menu(t);
 }
@@ -240,8 +240,8 @@ static void set_builtin_menu(struct theme *t) {
 	t->menu.selected.look.background = t->popup.selected.look.background;
 	t->menu.selected.text = t->popup.selected.text;
 	t->menu.title.look = (struct theme_look){0};
-	t->menu.title.look.background = (struct theme_colour){1, 1, 1, 0.08};
-	t->menu.title.text = (struct theme_colour){0.7, 0.7, 0.7, 1};
+	t->menu.title.look.background = (struct theme_color){1, 1, 1, 0.08};
+	t->menu.title.text = (struct theme_color){0.7, 0.7, 0.7, 1};
 	t->menu.title_padding = (struct theme_box){12, 4, 12, 4};
 	t->menu.separator.look = (struct theme_look){0};  /* a gap, no line */
 	t->menu.separator.text = t->menu.title.text;
@@ -262,8 +262,8 @@ static void set_builtin_dialog(struct theme *t) {
 	t->dialog.title.text = t->menu.title.text;
 	t->dialog.title_padding = (struct theme_box){2, 0, 2, 0};
 	t->dialog.input.look = (struct theme_look){0};
-	t->dialog.input.look.background = (struct theme_colour){0, 0, 0, 0.35};
-	t->dialog.input.look.border_colour = (struct theme_colour){0.5, 0.5, 0.5, 1};
+	t->dialog.input.look.background = (struct theme_color){0, 0, 0, 0.35};
+	t->dialog.input.look.border_color = (struct theme_color){0.5, 0.5, 0.5, 1};
 	t->dialog.input.look.border_width = 1;
 	t->dialog.input.text = t->popup.text;
 	t->dialog.input_padding = (struct theme_box){6, 4, 6, 4};
@@ -325,7 +325,7 @@ static void use_builtin_frame(struct theme *t) {
 static void set_builtin_wallpaper(struct theme *t) {
 	t->wallpaper.mode = THEME_WALLPAPER_FILL;
 	t->wallpaper.focus[0] = t->wallpaper.focus[1] = 0.5;
-	t->wallpaper.colour = (struct theme_colour){0x2b / 255.0, 0x30 / 255.0,
+	t->wallpaper.color = (struct theme_color){0x2b / 255.0, 0x30 / 255.0,
 		0x36 / 255.0, 1};
 }
 
@@ -533,7 +533,7 @@ void theme_destroy(struct theme *t) {
 	free(t->calendar.later);
 	free(t->wallpaper.image);
 	free(t->gtk.name);
-	free(t->gtk.colours);
+	free(t->gtk.colors);
 	free(t->gtk.dir);
 	free(t);
 }
@@ -706,8 +706,8 @@ static char *get_font(struct loader *ld, const char *section,
 }
 
 /* "#rrggbb" or "#rrggbbaa", the first len characters of v. */
-static bool parse_colour(const char *v, size_t len,
-		struct theme_colour *colour) {
+static bool parse_color(const char *v, size_t len,
+		struct theme_color *color) {
 	unsigned int c[4] = {0, 0, 0, 255};
 	bool ok = len > 0 && v[0] == '#' && (len == 7 || len == 9);
 	for (size_t i = 1; ok && i < len; i++) {
@@ -718,20 +718,20 @@ static bool parse_colour(const char *v, size_t len,
 		c[i] = strtoul(hex, NULL, 16);
 	}
 	if (ok) {
-		*colour = (struct theme_colour){c[0] / 255.0, c[1] / 255.0,
+		*color = (struct theme_color){c[0] / 255.0, c[1] / 255.0,
 			c[2] / 255.0, c[3] / 255.0};
 	}
 	return ok;
 }
 
-static void get_colour(struct loader *ld, const char *section, const char *key,
-		struct theme_colour *colour) {
+static void get_color(struct loader *ld, const char *section, const char *key,
+		struct theme_color *color) {
 	const struct conf_entry *e = find(ld, section, key);
 	if (!e) {
 		return;
 	}
-	if (!parse_colour(e->value, strlen(e->value), colour)) {
-		warnf(ld, e, "%s %s: expected a colour like \"#rrggbb\" or "
+	if (!parse_color(e->value, strlen(e->value), color)) {
+		warnf(ld, e, "%s %s: expected a color like \"#rrggbb\" or "
 			"\"#rrggbbaa\", got \"%s\"; skipped", section, key, e->value);
 	}
 }
@@ -743,16 +743,16 @@ static void get_title_shadow(struct loader *ld, struct theme *t) {
 		return;
 	}
 	if (strcasecmp(e->value, "none") == 0) {
-		t->title.shadow = (struct theme_colour){0};
+		t->title.shadow = (struct theme_color){0};
 		return;
 	}
 	const char *v = e->value;
 	size_t len = strcspn(v, " \t");
-	struct theme_colour c;
+	struct theme_color c;
 	int xy[4];
-	if (!parse_colour(v, len, &c) || parse_ints(v + len, xy, 4) != 2 ||
+	if (!parse_color(v, len, &c) || parse_ints(v + len, xy, 4) != 2 ||
 			abs(xy[0]) > 100 || abs(xy[1]) > 100) {
-		warnf(ld, e, "Title Shadow: expected a colour and an x and y offset, "
+		warnf(ld, e, "Title Shadow: expected a color and an x and y offset, "
 			"like \"#000000aa 1 1\", or \"none\"; got \"%s\"; skipped", v);
 		return;
 	}
@@ -761,11 +761,11 @@ static void get_title_shadow(struct loader *ld, struct theme *t) {
 	t->title.shadow_y = xy[1];
 }
 
-/* The Shadow section: Radius, Colour and Offset. */
+/* The Shadow section: Radius, Color and Offset. */
 static void get_shadow(struct loader *ld, struct theme *t) {
 	get_ints(ld, "Shadow", "Radius", &t->shadow.radius, 1, 0, 100);
-	get_colour(ld, "Shadow", "Colour", &t->shadow.colour);
-	get_colour(ld, "Shadow", "Color", &t->shadow.colour);
+	get_color(ld, "Shadow", "Colour", &t->shadow.color);
+	get_color(ld, "Shadow", "Color", &t->shadow.color);
 	const struct conf_entry *e = find(ld, "Shadow", "Offset");
 	int xy[4];
 	if (e && (parse_ints(e->value, xy, 4) != 2 || abs(xy[0]) > 100 ||
@@ -781,7 +781,7 @@ static void get_shadow(struct loader *ld, struct theme *t) {
 /* The Blur section: Radius and Frost. */
 static void get_blur(struct loader *ld, struct theme *t) {
 	get_ints(ld, "Blur", "Radius", &t->blur.radius, 1, 0, 64);
-	get_colour(ld, "Blur", "Frost", &t->blur.frost);
+	get_color(ld, "Blur", "Frost", &t->blur.frost);
 	t->blur.glass = 50;
 	get_ints(ld, "Blur", "Glass", &t->blur.glass, 1, 1, 100);
 }
@@ -853,16 +853,16 @@ static int get_word(struct loader *ld, const char *section, const char *key,
 #define THEME_MAX_BEVEL 64
 
 /* A box's code-drawn look from section: Background, BackgroundTo and
- * Gradient; BorderColour and BorderWidth; Bevel, BevelWidth, BevelLight and
+ * Gradient; BorderColor and BorderWidth; Bevel, BevelWidth, BevelLight and
  * BevelDark. Keys not there keep what look has. */
 static void get_texture(struct loader *ld, const char *section,
 		struct theme_look *look) {
-	get_colour(ld, section, "Background", &look->background);
+	get_color(ld, section, "Background", &look->background);
 	if (find(ld, section, "Background") &&
 			!find(ld, section, "BackgroundTo")) {
 		look->background_to = look->background;
 	}
-	get_colour(ld, section, "BackgroundTo", &look->background_to);
+	get_color(ld, section, "BackgroundTo", &look->background_to);
 	static const char *const gradients[] = {"None", "Horizontal",
 		"Vertical", "Diagonal", "CrossDiagonal", "MirrorHorizontal",
 		"MirrorVertical", "Rectangle", "Radial"};
@@ -873,8 +873,8 @@ static void get_texture(struct loader *ld, const char *section,
 	if (g >= 0) {
 		look->gradient = g;
 	}
-	get_colour(ld, section, "BorderColor", &look->border_colour);
-	get_colour(ld, section, "BorderColour", &look->border_colour);
+	get_color(ld, section, "BorderColor", &look->border_color);
+	get_color(ld, section, "BorderColour", &look->border_color);
 	get_ints(ld, section, "BorderWidth", &look->border_width, 1, 0,
 		THEME_MAX_THICK);
 	static const char *const bevels[] = {"None", "Raised", "Sunken"};
@@ -885,21 +885,21 @@ static void get_texture(struct loader *ld, const char *section,
 	}
 	if (look->bevel != THEME_BEVEL_NONE) {
 		/* A look that never had a bevel starts from a plain one. */
-		static const struct theme_colour zero;
+		static const struct theme_color zero;
 		if (look->bevel_width == 0) {
 			look->bevel_width = 1;
 		}
 		if (!memcmp(&look->bevel_light, &zero, sizeof(zero))) {
-			look->bevel_light = (struct theme_colour){1, 1, 1, 0.25};
+			look->bevel_light = (struct theme_color){1, 1, 1, 0.25};
 		}
 		if (!memcmp(&look->bevel_dark, &zero, sizeof(zero))) {
-			look->bevel_dark = (struct theme_colour){0, 0, 0, 0.35};
+			look->bevel_dark = (struct theme_color){0, 0, 0, 0.35};
 		}
 	}
 	get_ints(ld, section, "BevelWidth", &look->bevel_width, 1, 0,
 		THEME_MAX_BEVEL);
-	get_colour(ld, section, "BevelLight", &look->bevel_light);
-	get_colour(ld, section, "BevelDark", &look->bevel_dark);
+	get_color(ld, section, "BevelLight", &look->bevel_light);
+	get_color(ld, section, "BevelDark", &look->bevel_dark);
 }
 
 /* A box's look from section: Picture (with Fill and Slice), or a texture
@@ -1393,7 +1393,7 @@ static void check_entry(struct loader *ld, const struct conf_entry *e,
 		bool textured = false, pictured = false;
 		for (int k = 1; k < KNOWN_KEYS && known_keys[s][k]; k++) {
 			known = known || strcasecmp(e->key, known_keys[s][k]) == 0;
-			/* A terminal's Background is only a colour. */
+			/* A terminal's Background is only a color. */
 			textured = textured || (strcasecmp(section, "Terminal") != 0 &&
 				strcmp(known_keys[s][k], "Background") == 0);
 			pictured = pictured || strcmp(known_keys[s][k], "Picture") == 0;
@@ -1682,11 +1682,11 @@ static void load_frame(struct loader *ld) {
 				"0.25 to 8, got \"%s\"; skipped", e->value);
 		}
 	}
-	/* A code-drawn frame starts from the built-in frame's colours. */
-	t->frame.texture[0].background = (struct theme_colour){0.23, 0.29,
+	/* A code-drawn frame starts from the built-in frame's colors. */
+	t->frame.texture[0].background = (struct theme_color){0.23, 0.29,
 		0.39, 1};
 	t->frame.texture[0].background_to = t->frame.texture[0].background;
-	t->frame.texture[0].border_colour = (struct theme_colour){0.05, 0.05,
+	t->frame.texture[0].border_color = (struct theme_color){0.05, 0.05,
 		0.06, 1};
 	t->frame.texture[0].border_width = 1;
 	if (!get_textures(ld, "Frame", &t->frame)) {
@@ -1780,7 +1780,7 @@ static void load_frame(struct loader *ld) {
 		if (strcasecmp(e->value, "Left") == 0) {
 			t->title.align = THEME_ALIGN_LEFT;
 		} else if (strcasecmp(e->value, "Center") == 0 ||
-				strcasecmp(e->value, "Centre") == 0) {
+				strcasecmp(e->value, "Center") == 0) {
 			t->title.align = THEME_ALIGN_CENTER;
 		} else if (strcasecmp(e->value, "Right") == 0) {
 			t->title.align = THEME_ALIGN_RIGHT;
@@ -1890,17 +1890,17 @@ static void load_menu(struct loader *ld) {
 		}
 	}
 	get_box(ld, "Menu.Item", "Padding", &t->menu.item_padding, THEME_MAX_THICK);
-	get_colour(ld, "Menu.Item", "Text", &t->menu.item.text);
+	get_color(ld, "Menu.Item", "Text", &t->menu.item.text);
 	get_look_if(ld, "Menu.Item", &t->menu.item.look);
-	get_colour(ld, "Menu.Selected", "Text", &t->menu.selected.text);
+	get_color(ld, "Menu.Selected", "Text", &t->menu.selected.text);
 	get_look_if(ld, "Menu.Selected", &t->menu.selected.look);
 	get_box(ld, "Menu.Title", "Padding", &t->menu.title_padding,
 		THEME_MAX_THICK);
-	get_colour(ld, "Menu.Title", "Text", &t->menu.title.text);
+	get_color(ld, "Menu.Title", "Text", &t->menu.title.text);
 	get_look_if(ld, "Menu.Title", &t->menu.title.look);
 	get_box(ld, "Menu.Separator", "Padding", &t->menu.separator_padding,
 		THEME_MAX_THICK);
-	get_colour(ld, "Menu.Separator", "Text", &t->menu.separator.text);
+	get_color(ld, "Menu.Separator", "Text", &t->menu.separator.text);
 	get_ints(ld, "Menu.Separator", "Height", &t->menu.separator_height, 1, 0,
 		THEME_MAX_THICK);
 	get_look_if(ld, "Menu.Separator", &t->menu.separator.look);
@@ -1949,19 +1949,19 @@ static void load_dialog(struct loader *ld) {
 	get_look_if(ld, "Dialog", &t->dialog.look);
 	get_box(ld, "Dialog.Title", "Padding", &t->dialog.title_padding,
 		THEME_MAX_THICK);
-	get_colour(ld, "Dialog.Title", "Text", &t->dialog.title.text);
+	get_color(ld, "Dialog.Title", "Text", &t->dialog.title.text);
 	get_look_if(ld, "Dialog.Title", &t->dialog.title.look);
 	get_box(ld, "Dialog.Input", "Padding", &t->dialog.input_padding,
 		THEME_MAX_THICK);
-	get_colour(ld, "Dialog.Input", "Text", &t->dialog.input.text);
+	get_color(ld, "Dialog.Input", "Text", &t->dialog.input.text);
 	t->dialog.cursor = t->dialog.input.text;
-	get_colour(ld, "Dialog.Input", "Cursor", &t->dialog.cursor);
+	get_color(ld, "Dialog.Input", "Cursor", &t->dialog.cursor);
 	get_look_if(ld, "Dialog.Input", &t->dialog.input.look);
 	get_box(ld, "Dialog.Item", "Padding", &t->dialog.item_padding,
 		THEME_MAX_THICK);
-	get_colour(ld, "Dialog.Item", "Text", &t->dialog.item.text);
+	get_color(ld, "Dialog.Item", "Text", &t->dialog.item.text);
 	get_look_if(ld, "Dialog.Item", &t->dialog.item.look);
-	get_colour(ld, "Dialog.Selected", "Text", &t->dialog.selected.text);
+	get_color(ld, "Dialog.Selected", "Text", &t->dialog.selected.text);
 	get_look_if(ld, "Dialog.Selected", &t->dialog.selected.look);
 }
 
@@ -1981,37 +1981,37 @@ static struct theme *load_theme(struct loader *ld_) {
 	}
 	t->title.font = get_font(&ld, "Title", "Sans Bold 10");
 	get_title_shadow(&ld, t);
-	t->shadow.colour = (struct theme_colour){0, 0, 0, 0.5};
+	t->shadow.color = (struct theme_color){0, 0, 0, 0.5};
 	get_shadow(&ld, t);
 	get_blur(&ld, t);
-	t->lock.colour = (struct theme_colour){0, 0, 0, 1};
-	t->lock.abandoned = (struct theme_colour){0.3, 0, 0, 1};
-	get_colour(&ld, "Lock", "Colour", &t->lock.colour);
-	get_colour(&ld, "Lock", "Color", &t->lock.colour);
-	get_colour(&ld, "Lock", "Abandoned", &t->lock.abandoned);
+	t->lock.color = (struct theme_color){0, 0, 0, 1};
+	t->lock.abandoned = (struct theme_color){0.3, 0, 0, 1};
+	get_color(&ld, "Lock", "Colour", &t->lock.color);
+	get_color(&ld, "Lock", "Color", &t->lock.color);
+	get_color(&ld, "Lock", "Abandoned", &t->lock.abandoned);
 	/* Nothing may show through. */
-	t->lock.colour.a = t->lock.abandoned.a = 1;
+	t->lock.color.a = t->lock.abandoned.a = 1;
 
 	t->popup.font = get_font(&ld, "Popup", "Sans 11");
 
 	load_frame(&ld);
 	/* After the frame, which sets ImageScale and may reset the layout and
-	 * these colours. */
-	get_colour(&ld, "Title", "Focused", &t->title.focused);
-	get_colour(&ld, "Title", "Unfocused", &t->title.unfocused);
+	 * these colors. */
+	get_color(&ld, "Title", "Focused", &t->title.focused);
+	get_color(&ld, "Title", "Unfocused", &t->title.unfocused);
 	t->title.attention = t->title.focused;
-	get_colour(&ld, "Title", "Attention", &t->title.attention);
+	get_color(&ld, "Title", "Attention", &t->title.attention);
 	get_box(&ld, "Popup", "Padding", &t->popup.padding, THEME_MAX_THICK);
-	get_colour(&ld, "Popup", "Text", &t->popup.text);
+	get_color(&ld, "Popup", "Text", &t->popup.text);
 	get_ints(&ld, "Popup", "Spacing", &t->popup.spacing, 1, 0, THEME_MAX_THICK);
 	get_look(&ld, "Popup", &t->popup.look);
 	t->popup.item.text = t->popup.text;
 	get_box(&ld, "Popup.Item", "Padding", &t->popup.item_padding,
 		THEME_MAX_THICK);
-	get_colour(&ld, "Popup.Item", "Text", &t->popup.item.text);
+	get_color(&ld, "Popup.Item", "Text", &t->popup.item.text);
 	get_look(&ld, "Popup.Item", &t->popup.item.look);
 	get_ints(&ld, "Popup.Item", "IconSize", &t->popup.icon_size, 1, 0, 256);
-	get_colour(&ld, "Popup.Selected", "Text", &t->popup.selected.text);
+	get_color(&ld, "Popup.Selected", "Text", &t->popup.selected.text);
 	get_look(&ld, "Popup.Selected", &t->popup.selected.look);
 	int size[2];
 	if (get_ints(&ld, "Popup.Cell", "Size", size, 2, 1, THEME_MAX_THICK)) {
@@ -2059,7 +2059,7 @@ static void get_bar_item(struct loader *ld, const char *section, bool state,
 	if (!state) {
 		get_box(ld, section, "Padding", &out->padding, THEME_MAX_THICK);
 	}
-	get_colour(ld, section, "Text", &out->text);
+	get_color(ld, section, "Text", &out->text);
 }
 
 /* The look under the pointer: section, else base tinted. */
@@ -2115,15 +2115,15 @@ static void load_menu_title(struct loader *ld, struct theme *t) {
 	get_bar_item(ld, "Menu.Note", false, &base, &t->menu.note);
 }
 
-/* After the popup, whose colours it takes unless the theme says otherwise:
+/* After the popup, whose colors it takes unless the theme says otherwise:
  * the chosen row's, or if that's a picture or faint, the text's. ld is NULL
  * for the built-in theme. */
 static void load_outline(struct loader *ld, struct theme *t) {
 	const struct theme_look *row = &t->popup.selected.look;
 	t->outline.border_width = 3;
-	t->outline.border_colour = !row->picture && row->background.a >= 0.5 ?
+	t->outline.border_color = !row->picture && row->background.a >= 0.5 ?
 		row->background : t->popup.text;
-	t->outline.border_colour.a = 1;
+	t->outline.border_color.a = 1;
 	if (ld) {
 		get_look(ld, "Outline", &t->outline);
 	}
@@ -2148,7 +2148,7 @@ static void load_bar(struct loader *ld, struct theme *t) {
 	}
 	if (ld) {
 		get_box(ld, "Bar", "Padding", &t->bar.padding, THEME_MAX_THICK);
-		get_colour(ld, "Bar", "Text", &t->bar.text);
+		get_color(ld, "Bar", "Text", &t->bar.text);
 		get_ints(ld, "Bar", "Height", &t->bar.height, 1, 0, 512);
 		get_ints(ld, "Bar", "Spacing", &t->bar.spacing, 1, 0, THEME_MAX_THICK);
 		get_ints(ld, "Bar", "Reserve", &t->bar.reserve, 1, 0, THEME_MAX_LENGTH);
@@ -2322,7 +2322,7 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	if (ld) {
 		get_box(ld, "StartMenu", "Padding", &t->start_menu.padding,
 			THEME_MAX_THICK);
-		get_colour(ld, "StartMenu", "Text", &t->start_menu.text);
+		get_color(ld, "StartMenu", "Text", &t->start_menu.text);
 		get_ints(ld, "StartMenu", "Width", &t->start_menu.width, 1, 160,
 			4000);
 		get_ints(ld, "StartMenu", "Height", &t->start_menu.height, 1, 120,
@@ -2356,7 +2356,7 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 		get_ints(ld, "StartMenu.Scrollbar", "Width",
 			&t->start_menu.scrollbar_width, 1, 0, 64);
 	}
-	const struct theme_colour text = t->start_menu.text;
+	const struct theme_color text = t->start_menu.text;
 	const struct theme_bar_item none = {.text = text};
 	struct theme_bar_item title = {t->menu.title.look,
 		t->menu.title_padding, t->menu.title.text, false};
@@ -2389,9 +2389,9 @@ static void load_start_menu(struct loader *ld, struct theme *t) {
 	t->start_menu.search_hint_text = t->start_menu.search.text;
 	t->start_menu.search_hint_text.a /= 2;
 	if (ld) {
-		get_colour(ld, "StartMenu.Search", "Cursor",
+		get_color(ld, "StartMenu.Search", "Cursor",
 			&t->start_menu.search_cursor);
-		get_colour(ld, "StartMenu.Search", "HintText",
+		get_color(ld, "StartMenu.Search", "HintText",
 			&t->start_menu.search_hint_text);
 	}
 	get_bar_item(ld, "StartMenu.Categories", false, &none,
@@ -2467,8 +2467,8 @@ static void load_wallpaper(struct loader *ld) {
 		warnf(ld, e, "Wallpaper Focus: expected \"X%% Y%%\", each 0 to "
 			"100, got \"%s\"; skipped", e->value);
 	}
-	get_colour(ld, "Wallpaper", "Colour", &t->wallpaper.colour);
-	get_colour(ld, "Wallpaper", "Color", &t->wallpaper.colour);
+	get_color(ld, "Wallpaper", "Colour", &t->wallpaper.color);
+	get_color(ld, "Wallpaper", "Color", &t->wallpaper.color);
 }
 
 /* The name becomes a file name and a setting's value. */
@@ -2494,17 +2494,17 @@ static void load_gtk(struct loader *ld) {
 	}
 	if ((e = find(ld, "Gtk", "Colours")) || (e = find(ld, "Gtk", "Colors"))) {
 		if (strcasecmp(e->value, "dark") == 0) {
-			t->gtk.colours = strdup("dark");
+			t->gtk.colors = strdup("dark");
 		} else if (strcasecmp(e->value, "light") == 0) {
-			t->gtk.colours = strdup("light");
+			t->gtk.colors = strdup("light");
 		} else {
-			warnf(ld, e, "Gtk Colours: expected Dark or Light, got "
+			warnf(ld, e, "Gtk Colors: expected Dark or Light, got "
 				"\"%s\"; skipped", e->value);
 		}
 	}
 }
 
-/* The most of a GTK theme's CSS that is read for its colours. */
+/* The most of a GTK theme's CSS that is read for its colors. */
 #define GTK_CSS_MAX (1024 * 1024)
 
 /* The theme's own GTK theme's CSS, without comments; NULL if there is none.
@@ -2547,10 +2547,10 @@ static char *read_gtk_css(const char *dir) {
 	return css;
 }
 
-/* The colour CSS gives name with @define-color, straight or by another name.
+/* The color CSS gives name with @define-color, straight or by another name.
  * Only "#rgb" and "#rrggbb" are read: the rest is GTK's to work out. */
-static bool gtk_colour(const char *css, const char *name, size_t name_len,
-		int depth, struct theme_colour *out) {
+static bool gtk_color(const char *css, const char *name, size_t name_len,
+		int depth, struct theme_color *out) {
 	static const char define[] = "@define-color";
 	const char *value = NULL;
 	for (const char *p = css; (p = strstr(p, define)); ) {
@@ -2568,22 +2568,22 @@ static bool gtk_colour(const char *css, const char *name, size_t name_len,
 	size_t len = strcspn(value, " \t\r\n;");
 	if (value[0] == '@') {
 		return depth > 0 &&
-			gtk_colour(css, value + 1, len - 1, depth - 1, out);
+			gtk_color(css, value + 1, len - 1, depth - 1, out);
 	}
 	if (len == 4 && value[0] == '#') {
 		const char full[] = {'#', value[1], value[1], value[2], value[2],
 			value[3], value[3]};
-		return parse_colour(full, sizeof(full), out);
+		return parse_color(full, sizeof(full), out);
 	}
-	return len == 7 && parse_colour(value, len, out);
+	return len == 7 && parse_color(value, len, out);
 }
 
 static void load_terminal(struct loader *ld) {
 	struct theme *t = ld->theme;
-	/* In the order of enum theme_terminal_colour. */
+	/* In the order of enum theme_terminal_color. */
 	static const struct {
 		const char *key, *gtk;
-	} colours[THEME_TERMINAL_COLOURS] = {
+	} colors[THEME_TERMINAL_COLORS] = {
 		{"Background", "theme_base_color"},
 		{"Text", "theme_text_color"},
 		{"Cursor", NULL}, {"CursorText", NULL},
@@ -2603,14 +2603,14 @@ static void load_terminal(struct loader *ld) {
 		t->terminal.pad_y = pad[1];
 	}
 	char *css = t->gtk.dir ? read_gtk_css(t->gtk.dir) : NULL;
-	for (int i = 0; i < THEME_TERMINAL_COLOURS; i++) {
-		struct theme_colour c = {.a = -1};
-		get_colour(ld, "Terminal", colours[i].key, &c);
-		if (c.a < 0 && css && colours[i].gtk) {
-			gtk_colour(css, colours[i].gtk, strlen(colours[i].gtk), 8, &c);
+	for (int i = 0; i < THEME_TERMINAL_COLORS; i++) {
+		struct theme_color c = {.a = -1};
+		get_color(ld, "Terminal", colors[i].key, &c);
+		if (c.a < 0 && css && colors[i].gtk) {
+			gtk_color(css, colors[i].gtk, strlen(colors[i].gtk), 8, &c);
 		}
 		if (c.a >= 0) {
-			t->terminal.colour[i] = c;
+			t->terminal.color[i] = c;
 			t->terminal.set[i] = true;
 		}
 	}
@@ -2873,7 +2873,7 @@ static void load_overview(struct loader *ld, struct theme *t) {
 			find(ld, "Overview", "Picture"))) {
 		get_look(ld, "Overview", &t->overview.look);
 	} else {
-		t->overview.look.background = (struct theme_colour){0, 0, 0, 0.55};
+		t->overview.look.background = (struct theme_color){0, 0, 0, 0.55};
 	}
 	t->overview.padding = (struct theme_box){24, 24, 24, 24};
 	t->overview.spacing = 16;
@@ -2925,7 +2925,7 @@ static void load_overview(struct loader *ld, struct theme *t) {
 	if (ld) {
 		get_box(ld, "Preview", "Padding", &t->preview.padding,
 			THEME_MAX_THICK);
-		get_colour(ld, "Preview", "Text", &t->preview.text);
+		get_color(ld, "Preview", "Text", &t->preview.text);
 		get_ints(ld, "Preview", "Width", &t->preview.width, 1, 0, 1024);
 		get_ints(ld, "Preview", "Height", &t->preview.height, 1, 16, 1024);
 		get_ints(ld, "Preview", "Spacing", &t->preview.spacing, 1, 0,
@@ -2992,8 +2992,8 @@ static void load_browser(struct loader *ld, struct theme *t) {
 	get_bar_item(ld, "Browser.Note", false, &base, &t->browser.note);
 	/* A thin line round it, so it looks like something to press. */
 	base.text = t->menu.item.text;
-	base.look.border_colour = base.text;
-	base.look.border_colour.a *= 0.35;
+	base.look.border_color = base.text;
+	base.look.border_color.a *= 0.35;
 	base.look.border_width = 1;
 	base.look.radius = 6;
 	get_with_hover(ld, "Browser.Button", false, &base, &t->browser.button,
@@ -3057,7 +3057,7 @@ static void load_calendar(struct loader *ld, struct theme *t) {
 	if (ld) {
 		get_box(ld, "Calendar", "Padding", &t->calendar.padding,
 			THEME_MAX_THICK);
-		get_colour(ld, "Calendar", "Text", &t->calendar.text);
+		get_color(ld, "Calendar", "Text", &t->calendar.text);
 		get_ints(ld, "Calendar", "Width", &t->calendar.width, 1, 160, 4000);
 		get_ints(ld, "Calendar", "Spacing", &t->calendar.spacing, 1, 0,
 			THEME_MAX_THICK);
@@ -3068,7 +3068,7 @@ static void load_calendar(struct loader *ld, struct theme *t) {
 		get_ints(ld, "Calendar.Day", "Height", &t->calendar.day_height, 1, 0,
 			256);
 	}
-	const struct theme_colour text = t->calendar.text;
+	const struct theme_color text = t->calendar.text;
 	struct theme_bar_item base = {{0}, {8, 8, 8, 0}, text, false};
 	get_bar_item(ld, "Calendar.Time", false, &base, &t->calendar.time);
 	base.padding = (struct theme_box){8, 4, 8, 4};
@@ -3104,24 +3104,24 @@ static void load_calendar(struct loader *ld, struct theme *t) {
 	/* Left out, a thin line around the day. */
 	base = t->calendar.day;
 	base.look.border_width = 1;
-	base.look.border_colour = base.text;
-	base.look.border_colour.a /= 2;
+	base.look.border_color = base.text;
+	base.look.border_color.a /= 2;
 	base.look.radius = 6;
 	get_with_hover(ld, "Calendar.Day.Selected", true, &base,
 		&t->calendar.selected, &t->calendar.selected_hover);
 }
 
 /* A part of a slider: drawn in code with round ends unless the theme has it. */
-static struct theme_bar_item slider_part(struct theme_colour colour,
+static struct theme_bar_item slider_part(struct theme_color color,
 		int radius) {
-	struct theme_bar_item part = {.text = colour};
-	part.look.background = colour;
+	struct theme_bar_item part = {.text = color};
+	part.look.background = color;
 	part.look.radius = radius;
 	return part;
 }
 
 /* After load_menu, load_dialog and load_bar. ld is NULL for the built-in
- * theme. Left out, it is drawn as the start menu is: the menus' colours,
+ * theme. Left out, it is drawn as the start menu is: the menus' colors,
  * with room around things and round corners. */
 static void load_status_panel(struct loader *ld, struct theme *t) {
 	t->status_panel.font = ld ? get_font(ld, "StatusPanel", t->menu.font) :
@@ -3198,25 +3198,25 @@ static void load_status_panel(struct loader *ld, struct theme *t) {
 		&t->status_panel.input);
 	t->status_panel.cursor = t->status_panel.input.text;
 	if (ld) {
-		get_colour(ld, "StatusPanel.Input", "Cursor",
+		get_color(ld, "StatusPanel.Input", "Cursor",
 			&t->status_panel.cursor);
 	}
-	/* The slider: the chosen line's colour over a faint groove, if that
-	 * colour is one that shows. */
-	const struct theme_colour text = t->menu.item.text;
+	/* The slider: the chosen line's color over a faint groove, if that
+	 * color is one that shows. */
+	const struct theme_color text = t->menu.item.text;
 	int round = t->status_panel.track_height / 2;
-	struct theme_colour colour = text;
-	colour.a *= 0.2;
-	base = slider_part(colour, round);
+	struct theme_color color = text;
+	color.a *= 0.2;
+	base = slider_part(color, round);
 	base.text = text;
 	get_with_hover(ld, "StatusPanel.Track", true, &base,
 		&t->status_panel.track, &t->status_panel.track_hover);
-	colour = t->menu.selected.look.background;
-	if (t->menu.selected.look.picture || colour.a < 0.5) {
-		colour = text;
-		colour.a *= 0.7;
+	color = t->menu.selected.look.background;
+	if (t->menu.selected.look.picture || color.a < 0.5) {
+		color = text;
+		color.a *= 0.7;
 	}
-	base = slider_part(colour, round);
+	base = slider_part(color, round);
 	base.text = text;
 	get_with_hover(ld, "StatusPanel.Fill", true, &base,
 		&t->status_panel.fill, &t->status_panel.fill_hover);
@@ -3225,7 +3225,7 @@ static void load_status_panel(struct loader *ld, struct theme *t) {
 	get_bar_item(ld, "StatusPanel.Fill.Muted", true, &base,
 		&t->status_panel.fill_muted);
 	base = slider_part(text, t->status_panel.knob_height / 2);
-	/* Hover's tint is drawn in the text's colour, which would not show. */
+	/* Hover's tint is drawn in the text's color, which would not show. */
 	base.text = t->menu.selected.look.background;
 	base.text.a = 1;
 	get_with_hover(ld, "StatusPanel.Knob", true, &base,
@@ -3243,7 +3243,7 @@ static void get_card(struct loader *ld, const char *section, bool state,
 		if (!state) {
 			get_box(ld, section, "Padding", &item->padding, THEME_MAX_THICK);
 		}
-		get_colour(ld, section, "Text", &item->text);
+		get_color(ld, section, "Text", &item->text);
 	}
 	char name[64];
 	snprintf(name, sizeof(name), "%s.Hover", section);
@@ -3253,7 +3253,7 @@ static void get_card(struct loader *ld, const char *section, bool state,
 /* After load_start_menu and load_status_panel. ld is NULL for the built-in
  * theme. */
 static void load_notifications(struct loader *ld, struct theme *t) {
-	const struct theme_colour text = t->menu.item.text;
+	const struct theme_color text = t->menu.item.text;
 	t->notification.font = ld ? get_font(ld, "Notification", t->menu.font) :
 		strdup(t->menu.font);
 	t->notification.app_font = ld ? get_font(ld, "Notification.App",
@@ -3291,9 +3291,9 @@ static void load_notifications(struct loader *ld, struct theme *t) {
 		&t->notification.card_hover);
 	base = t->notification.card;
 	if (!base.look.picture) {
-		/* The colour that stands out, as the outline of Alt-Tab has it. */
+		/* The color that stands out, as the outline of Alt-Tab has it. */
 		base.look.border_width = max_int(base.look.border_width, 2);
-		base.look.border_colour = t->outline.border_colour;
+		base.look.border_color = t->outline.border_color;
 	}
 	get_card(ld, "Notification.Critical", true, &base,
 		&t->notification.critical, &t->notification.critical_hover);
@@ -3307,14 +3307,14 @@ static void load_notifications(struct loader *ld, struct theme *t) {
 	base.text.a *= 0.85;
 	get_bar_item(ld, "Notification.Body", false, &base, &t->notification.body);
 	/* A critical one's title, as a Picture can't be given a border: that
-	 * colour, half way to the text's so it can be read on what is behind. */
-	struct theme_colour *title = &t->notification.critical_title;
-	const struct theme_colour *plain = &t->notification.title.text;
-	const struct theme_colour *strong = &t->outline.border_colour;
-	*title = (struct theme_colour){(plain->r + strong->r) / 2,
+	 * color, half way to the text's so it can be read on what is behind. */
+	struct theme_color *title = &t->notification.critical_title;
+	const struct theme_color *plain = &t->notification.title.text;
+	const struct theme_color *strong = &t->outline.border_color;
+	*title = (struct theme_color){(plain->r + strong->r) / 2,
 		(plain->g + strong->g) / 2, (plain->b + strong->b) / 2, 1};
 	if (ld) {
-		get_colour(ld, "Notification.Critical", "Text", title);
+		get_color(ld, "Notification.Critical", "Text", title);
 	}
 	/* A button has a faint box, as it is not one line of many. */
 	base = (struct theme_bar_item){{0}, {8, 5, 8, 5},

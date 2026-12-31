@@ -7,7 +7,7 @@
  *       Image  = "~/Pictures/hull.jpg"
  *       Mode   = "Fill"          # Fill, Fit, Stretch, Tile or Center
  *       Focus  = "50% 30%"       # the point Fill keeps in view
- *       Colour = "#10201a"       # under the picture, and in its place
+ *       Color = "#10201a"       # under the picture, and in its place
  *       eDP-1 { Image = "laptop.png" }     # one monitor
  *       3     { Image = "three.png" }      # workspace 3, every monitor
  *       HDMI-A-1 { 2 { Mode = "Fit" } }    # workspace 2 on one monitor
@@ -20,9 +20,9 @@
  * show up; unreadable ones are skipped.
  *
  * The most specific section wins, key by key. Image = "" means no picture,
- * just the colour. A theme may suggest a wallpaper in its own Wallpaper
+ * just the color. A theme may suggest a wallpaper in its own Wallpaper
  * section; the user's settings win over it. A picture that can't be read
- * leaves the colour, never black and never a crash. Pictures are decoded in
+ * leaves the color, never black and never a crash. Pictures are decoded in
  * the background; the monitor keeps what it shows until one is ready. */
 #ifndef VISIWM_WALLPAPER_H
 #define VISIWM_WALLPAPER_H
@@ -79,8 +79,8 @@ static inline bool wallpaper_parse_focus(const char *v, double out[2]) {
 }
 
 /* "#rrggbb" or "#rrggbbaa". */
-static inline bool wallpaper_parse_colour(const char *v,
-		struct theme_colour *out) {
+static inline bool wallpaper_parse_color(const char *v,
+		struct theme_color *out) {
 	size_t len = strlen(v);
 	if (v[0] != '#' || (len != 7 && len != 9) ||
 			strspn(v + 1, "0123456789abcdefABCDEF") != len - 1) {
@@ -91,7 +91,7 @@ static inline bool wallpaper_parse_colour(const char *v,
 		char hex[3] = {v[1 + 2 * i], v[2 + 2 * i], 0};
 		c[i] = (unsigned)strtoul(hex, NULL, 16);
 	}
-	*out = (struct theme_colour){c[0] / 255.0, c[1] / 255.0, c[2] / 255.0,
+	*out = (struct theme_color){c[0] / 255.0, c[1] / 255.0, c[2] / 255.0,
 		c[3] / 255.0};
 	return true;
 }
@@ -130,8 +130,8 @@ struct wallpaper_spec {
 	int mode;        /* -1: not set */
 	double focus[2];
 	bool has_focus;
-	struct theme_colour colour;
-	bool has_colour;
+	struct theme_color color;
+	bool has_color;
 	double interval;  /* seconds; < 0: not set */
 	double fade;      /* seconds; < 0: not set */
 	int order;        /* enum wallpaper_order; -1: not set */
@@ -144,10 +144,10 @@ struct wallpaper_config {
 
 /* What one monitor shows on one workspace. */
 struct wallpaper_props {
-	const char *image;  /* a full path, or NULL for the colour alone */
+	const char *image;  /* a full path, or NULL for the color alone */
 	enum theme_wallpaper_mode mode;
 	double focus[2];
-	struct theme_colour colour;
+	struct theme_color color;
 	double interval, fade;  /* for a folder: a slideshow */
 	enum wallpaper_order order;
 };

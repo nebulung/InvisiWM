@@ -9,16 +9,16 @@ VisiWM takes the best idea from PekWM, Openbox and Emerald in every
 area, and puts them in one skinnable Wayland window manager. It should also
 load all three WMs' themes.
 
-Sources: [openbox-behaviour.md](research/openbox-behaviour.md),
-[pekwm-behaviour.md](research/pekwm-behaviour.md),
+Sources: [openbox-behavior.md](research/openbox-behavior.md),
+[pekwm-behavior.md](research/pekwm-behavior.md),
 [emerald-themes.md](research/emerald-themes.md),
 [pekwm-openbox-themes.md](research/pekwm-openbox-themes.md),
 [theme-format-2-proposal.md](theme-format-2-proposal.md).
 
-Licence rule:
+License rule:
 - Openbox's core `openbox/*.c` files are GPL-2.0-or-later, so their code may
   be adapted, keeping notices and marking changes. Its `actions/*.c` files
-  have no header, so we reimplement them from their behaviour.
+  have no header, so we reimplement them from their behavior.
 - PekWM is GPL-2 only, so we take its ideas, never its code.
 - Emerald's engine code is "or later". Its themer and headers are study only.
 
@@ -54,7 +54,7 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 - Each action declares where it is legal (window, root, menu…), and the
   parser rejects misuse with a clear message. (PK)
 - `If` / `ForEach` / `Stop`, with queries on state, app_id, title, desktop
-  and monitor. This allows run-or-raise or "minimise all others" without a
+  and monitor. This allows run-or-raise or "minimize all others" without a
   scripting language. (OB)
 - Action set: Openbox's full list (survey §Actions) plus PekWM's extras:
   - FillEdge, MaxFill, GrowDirection
@@ -87,7 +87,7 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 - Per-binding `repeat`. `grab=no` passes the key through to the app. (OB)
 - A key that is both a binding and a chain prefix is rejected at load
   time. (OB)
-- Honour keyboard-shortcuts-inhibit, so VMs and remote desktops can take
+- Honor keyboard-shortcuts-inhibit, so VMs and remote desktops can take
   all keys. (new)
 
 ## 4. Mouse
@@ -102,7 +102,7 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
     edge (PK)
 - Context fallback: an unbound corner falls back to its edge, and an
   unbound button falls back to the Titlebar. Fewer lines to write. (OB)
-- Maximised windows: titlebar corners act as the nearby buttons (Fitts's
+- Maximized windows: titlebar corners act as the nearby buttons (Fitts's
   law), and there are no resize zones. (OB)
 - Focus model is plain mouse config. Sloppy focus = `Enter = Focus`.
   Shipped as two example files. (PK)
@@ -195,8 +195,8 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 - Snapping has separate Attract and Resist distances for windows and for
   edges, with two-tier edges (usable area, then the physical edge).
   (PK + OB)
-- Dragging a maximised edge away unmaximises that axis, and dragging back
-  remaximises it. (OB)
+- Dragging a maximized edge away unmaximizes that axis, and dragging back
+  remaximizes it. (OB)
 - Esc cancels a move or resize to the original geometry, and Enter
   commits. (OB)
 - Keyboard move/resize mode: arrows, Ctrl for 1 px, Shift to jump to the
@@ -206,8 +206,8 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 - Status popup with the size or position, in cells for terminals. (OB + PK)
 - Edge warp: hold a dragged window at the screen edge to switch desktop.
   (OB + PK)
-- Maximise horizontally or vertically. Also:
-  - MaxFill (grow to the neighbouring windows) (PK)
+- Maximize horizontally or vertically. Also:
+  - MaxFill (grow to the neighboring windows) (PK)
   - FillEdge (N% of an edge, a light form of tiling) (PK)
   - MoveToEdge, GrowToEdge, MoveResizeTo with % (OB)
 - Shade (roll up to the titlebar). (OB + PK)
@@ -290,7 +290,7 @@ Openbox, **PK** for PekWM, **EM** for Emerald, **new** for our own idea.
 ## 15. Themes
 
 - Format 2 build order stays as approved, steps 1–5 (step 1 done).
-- A "texture" part type: solid colour, gradient (horizontal, vertical,
+- A "texture" part type: solid color, gradient (horizontal, vertical,
   diagonal, pipe…), bevel and border, so our own themes can avoid PNGs.
 - **Own format only** (Stitch, 2026-12-26). No PekWM, Openbox or Emerald
   theme loaders, parsers or compatibility shims. The lineage lives in the
@@ -318,7 +318,7 @@ These don't fit Wayland, or have a better Wayland replacement:
 - X property tricks (`$@ATOM`, Xresources).
 - Passive grabs and client restack requests.
 - Size increments and aspect ratios. These are XWayland only. Kept when
-  dragging, maximising and by a rule's Geometry (Dec 27); not fullscreen.
+  dragging, maximizing and by a rule's Geometry (Dec 27); not fullscreen.
 
 ## 17. Proposed milestones
 
@@ -328,12 +328,12 @@ Each milestone is a set of small commits that build and run nested.
 |---|---|---|
 | 2 | Config parser upgrade (comments, INCLUDE, variables, templates, layering); action lists + one parser; reload; `visiwm-ctl` | Step 2: Fill, Attention key |
 | 3 | Keys (chains, chroot, popup); mouse contexts × events; context fallback; If/ForEach | — |
-| 4 | Frame/client split, tabs, grouping; shade, maximise, iconify, sticky, above | Step 3: buttons and states |
+| 4 | Frame/client split, tabs, grouping; shade, maximize, iconify, sticky, above | Step 3: buttons and states |
 | 5 | Per-app rules; placement list + Smart; snapping; keyboard move/resize; layers; focus policy; urgency | Step 4: variants |
 | 6 | Workspaces, multi-monitor, layer-shell, foreign-toplevel, Alt-Tab popup | Step 5: shadows |
 | S | Session: login entry, XWayland, lock, idle, screencopy and portals, clipboard, output management (§14). After this it can replace the desktop. | — |
 | 7 | Menus (incl. dynamic), search and command dialogs; a Super tap opens the root menu | Texture parts; theme keys for menus and dialogs |
-| W | Wallpaper, native and per monitor (Stitch, Dec 27). Before B: blur is only as good as what's behind the glass. | Theme `Wallpaper` suggestion and fallback colour |
+| W | Wallpaper, native and per monitor (Stitch, Dec 27). Before B: blur is only as good as what's behind the glass. | Theme `Wallpaper` suggestion and fallback color |
 | B | Blur behind glass, our own pass on stock wlroots (Stitch, Dec 27). | Theme blur keys |
 | Y | Systembar with its own advanced start menu, separate from the root menu; pixmap-skinnable throughout (§15). | Theme keys for the bar and start menu |
 | P | Port from wlroots 0.17 to 0.19 (Stitch, Dec 29), one version only. | — |
@@ -350,8 +350,8 @@ Milestones 2–B are done (Dec 27), and Y and P (Dec 29). Y, H and V were added 
 Asked for by Stitch; all done Dec 31. Each option goes in the menus as well as
 the settings files, and everything drawn is skinnable, hover included.
 
-1. New windows start centred, as an option. Done Dec 31: Settings > New
-   windows open > In the centre (`Placement = "CenteredOnParent Centered"`).
+1. New windows start centered, as an option. Done Dec 31: Settings > New
+   windows open > In the center (`Placement = "CenteredOnParent Centered"`).
 2. Windows remember their size and position, as an option (§14). Kept per
    app, across restarts. A rule's Geometry wins over what's remembered, and
    a window never opens off screen when a monitor is gone.
@@ -417,9 +417,9 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    Looks decide whether this succeeds (Stitch, Dec 30):
    - It follows the theme closely, with its own skinnable frame: border,
      rounded corners, shadow, blur and opacity, plus the theme's terminal
-     colours and padding. Unset keys fall back to the theme's window look.
+     colors and padding. Unset keys fall back to the theme's window look.
    - Settings, in the menus as well as the file: key, app, width, height,
-     screen edge, alignment along it (left, centre, right), gap from the
+     screen edge, alignment along it (left, center, right), gap from the
      edge, and which monitor. It keeps clear of the systembar and is left
      out of its window buttons and Alt-Tab.
    - The key binding and window rule tried on Dec 30 worked for show, hide
@@ -430,7 +430,7 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
      and corners come from the same frame images as the windows, without the
      titlebar part. Code-drawn borders only where a theme has no images.
    - It matches the theme's GTK theme, as in Imperial Amber: a GTK app loads
-     it, and a terminal, which can't, takes colours that match it.
+     it, and a terminal, which can't, takes colors that match it.
 
    Done Dec 31 (`src/dropdown.c`): Settings > Drop-down apps, the `DropDowns`
    section, `ToggleDropDown`; the terminal is on Mod+grave. The frame is the
@@ -445,7 +445,7 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    volume slider. Done Dec 31: under the slider in the volume panel, and in
    its right-click menu, for any player that speaks MPRIS (`bar/media.c`).
 9. Changing the theme changes the desktop with it: the theme's wallpaper, or
-   its colour if it has no picture. Today a wallpaper picked by the user
+   its color if it has no picture. Today a wallpaper picked by the user
    wins over every theme. Instead, a pick made after the change holds until
    the next theme change.
    Done Dec 31. An `Image` written in visiwm.conf still wins; picking the
@@ -485,7 +485,7 @@ W, wallpaper (whole list approved; all done Dec 27):
    background layer, so swaybg and the like still cover it.
 2. Fill modes Fill (crop, with a focal point), Fit, Stretch, Tile, Center.
 3. Per monitor and per workspace, most specific section wins.
-4. Fallback: a missing or broken image gives a solid colour, the user's,
+4. Fallback: a missing or broken image gives a solid color, the user's,
    else the theme's; never black, never a crash. A theme may suggest a
    wallpaper; the user's setting wins. Live through `visiwm-ctl reload`.
 5. Optional slideshow: a folder on a timer, with a crossfade.
@@ -534,7 +534,7 @@ options in its menus."
    theme doesn't load. Later choices go in the same file.
 2. The same pattern for wallpaper, per monitor. Done Dec 27: a Wallpapers
    menu per monitor (a line per monitor when there are several) with
-   "From the settings", "Colour only" and the picture folders
+   "From the settings", "Color only" and the picture folders
    (~/.config/visiwm/wallpapers, the shown picture's folder,
    /usr/share/backgrounds), browsable, each with "Slideshow of this
    folder". SetWallpaper writes `Wallpaper.<monitor> Image` to choices.conf;

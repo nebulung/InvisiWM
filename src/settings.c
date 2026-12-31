@@ -848,7 +848,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		.gtk_themes = true,
 		.shot_save = true,
 		.shot_copy = true,
-		.terminal_colours = true,
+		.terminal_colors = true,
 	};
 	struct loader l = { s, name, warn, data };
 
@@ -909,8 +909,8 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	load_bool(&l, conf, "LiveBlur", &s->live_blur);
 	load_bool(&l, conf, "DropDownSlide", &s->dropdown_slide);
 	load_bool(&l, conf, "GtkThemes", &s->gtk_themes);
-	load_bool(&l, conf, "TerminalColours", &s->terminal_colours);
-	load_bool(&l, conf, "TerminalColors", &s->terminal_colours);
+	load_bool(&l, conf, "TerminalColours", &s->terminal_colors);
+	load_bool(&l, conf, "TerminalColors", &s->terminal_colors);
 	load_number(&l, conf, "FocusDelay", 10000, false, &s->focus_delay);
 	const struct conf_entry *pe = general(conf, "RaiseAfterClose");
 	if (pe) {

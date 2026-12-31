@@ -2,23 +2,23 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Have GTK apps use a VisiWM theme's GTK theme. VisiWM runs this.
 #
-#   visiwm-gtk-theme NAME COLOURS FOLDER
+#   visiwm-gtk-theme NAME COLORS FOLDER
 #
-# NAME is the GTK theme, COLOURS "dark", "light" or "", and FOLDER the GTK
+# NAME is the GTK theme, COLORS "dark", "light" or "", and FOLDER the GTK
 # theme's own folder if the VisiWM theme holds one, or "". An empty NAME or
-# COLOURS gives the user's own setting back.
+# COLORS gives the user's own setting back.
 #
 # These are GNOME's settings, which other desktops read too, so what the user
 # had is kept in ~/.local/state/visiwm until it is given back: when a theme
 # without a GTK theme is chosen, when VisiWM exits, or, after a crash, when
 # it next starts.
 
-name=$1 colours=$2 folder=$3
+name=$1 colors=$2 folder=$3
 schema=org.gnome.desktop.interface
 state=${XDG_STATE_HOME:-${HOME:?}/.local/state}/visiwm
 
 # Nothing to set and nothing to give back.
-[ -z "$name$colours" ] && [ ! -e "$state/gtk-theme" ] &&
+[ -z "$name$colors" ] && [ ! -e "$state/gtk-theme" ] &&
 	[ ! -e "$state/color-scheme" ] && exit 0
 
 mkdir -p "$state" || exit 1
@@ -67,4 +67,4 @@ change() {
 }
 
 change gtk-theme "$name"
-change color-scheme "${colours:+prefer-$colours}"
+change color-scheme "${colors:+prefer-$colors}"

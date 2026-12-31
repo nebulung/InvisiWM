@@ -35,9 +35,9 @@ def send(title, **o):
     if "transient" in o:
         hints["transient"] = GLib.Variant("b", True)
     if "image" in o:
-        colour = bytes.fromhex(o["image"])
+        color = bytes.fromhex(o["image"])
         hints["image-data"] = GLib.Variant("(iiibiiay)",
-            (8, 8, 24, False, 8, 3, colour * 64))
+            (8, 8, 24, False, 8, 3, color * 64))
     actions = [w for a in o.get("actions", "").split(",") if a
         for w in a.split(":")]
     say("id", call("Notify", GLib.Variant("(susssasa{sv}i)",

@@ -52,8 +52,8 @@ static void arrange(struct visiwm_lock *lock) {
 	wl_list_for_each_safe(n, tmp, &lock->covers->children, link) {
 		wlr_scene_node_destroy(n);
 	}
-	const struct theme_colour *c = lock->wlr ?
-		&server->theme->lock.colour : &server->theme->lock.abandoned;
+	const struct theme_color *c = lock->wlr ?
+		&server->theme->lock.color : &server->theme->lock.abandoned;
 	const float rgba[4] = { c->r, c->g, c->b, 1 };
 	struct visiwm_output *o;
 	wl_list_for_each(o, &server->outputs, link) {

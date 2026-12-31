@@ -17,16 +17,16 @@ A successor to three X11 projects, combining:
   grouping/tabbing, pixmap themes.
 - **Emerald** (Compiz decorator), the glass: window frames as PNG images
   with real alpha transparency. Theming freedom is the point.
-- **Openbox**, the wisdom: mature stacking behaviour and, later, support
+- **Openbox**, the wisdom: mature stacking behavior and, later, support
   for Openbox themes (themerc + XBM masks).
 
-**Licence and source policy (decided 2026-12-25, supersedes the earlier
+**License and source policy (decided 2026-12-25, supersedes the earlier
 independent-implementation rule): VisiWM is GPL-2.0-or-later.** PekWM, Openbox and
 Emerald are all GPL-2.0 family, so their source may be opened, studied and
 adapted where it helps make the best window manager possible. Keep original
 copyright notices on adapted code and mark changes, per GPL-2.0. The LICENSE
 file holds the GPL-2.0 text. Credit all three in the README. Existing Openbox and
-Emerald themes have their own licences: load them one day, but don't bundle
+Emerald themes have their own licenses: load them one day, but don't bundle
 them. The unlicensed "Emerald Theme/" artwork folder is never committed.
 
 ## Before writing any code
@@ -92,7 +92,7 @@ window managers; I get a say in these formats before they're code.
    the plan rather than silently doing something else.
 7. **A manifest per theme** (`theme.conf`) controlling frame dimensions,
    titlebar height, button size and placement, title alignment, text
-   colour and font, and resize-zone widths. It also names the image
+   color and font, and resize-zone widths. It also names the image
    files: no hardcoded asset filenames in compositor code. Themes are
    looked up in `$XDG_CONFIG_HOME/visiwm/themes/<name>/` (falling
    back to `~/.config/...`), then in the bundled themes. A missing or
@@ -176,7 +176,7 @@ grouping, Openbox themes.
 - Small commits, each one building and running.
 - Test nested before asking me to try a real session.
 - Ask me about open design questions rather than assuming — especially
-  the licence, the config format and the theme format.
+  the license, the config format and the theme format.
 
 ## Start here
 

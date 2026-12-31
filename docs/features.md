@@ -21,7 +21,7 @@
   and state. Mark and attach, tag a frame to catch new windows, drag tabs
   between frames with the middle button, detach or split.
 - Per-app rules matched on app_id and title, with regexes: size and place,
-  maximise, shade, iconify, layer, decorations, focus, and groups that
+  maximize, shade, iconify, layer, decorations, focus, and groups that
   open as tabs. Every matching rule applies, later ones on top.
 - New windows open where a placement list says, such as
   "CenteredOnParent Smart": Smart finds the spot that covers the least.
@@ -60,8 +60,8 @@ Milestone three:
   Enter, Leave). Unbound corners fall back to edges, buttons to the
   titlebar. Focus follows the mouse with `Frame { Enter { Any = "Focus" } }`.
 - `If` and `ForEach` in action lists, for run-or-raise and the like.
-- Maximise (both ways or one), iconify, shade, fullscreen, and layers
-  for always on top or below. Double-click a titlebar to maximise.
+- Maximize (both ways or one), iconify, shade, fullscreen, and layers
+  for always on top or below. Double-click a titlebar to maximize.
 
 Milestone six:
 - Workspaces shared by every monitor, in a grid, with names. Go to one by
@@ -74,11 +74,11 @@ Milestone six:
   goes back. It can go through every workspace.
 - Add or remove a workspace while running, and show the desktop.
 - Layer-shell, for panels, docks, wallpapers, notifications and lock
-  screens. A panel's exclusive zone is kept free: maximised and new
+  screens. A panel's exclusive zone is kept free: maximized and new
   windows stay out of it, and moved windows snap to it first, then to the
   screen's edge. A focused fullscreen window covers the panels.
 - Taskbars and docks see every window (wlr-foreign-toplevel), and can
-  focus, iconify, maximise, make fullscreen or close one.
+  focus, iconify, maximize, make fullscreen or close one.
 - Popups and new panels go on the active monitor: the one with the window
   being moved, else the focused window's, else the pointer's.
 - `MonitorHook` runs a command when monitors come, go or change.
@@ -107,9 +107,9 @@ Milestone S (running as your desktop):
 - Locking (swaylock): everything is hidden and nothing but the lock
   screen gets input until it unlocks. If the locker dies, the session
   stays locked; start a new one from another terminal with this session's
-  `WAYLAND_DISPLAY`. The cover's colour is themeable (`Lock`).
+  `WAYLAND_DISPLAY`. The cover's color is themeable (`Lock`).
 - X11 apps through XWayland, started when the first one connects: frames,
-  rules (app_id is the X11 class), focus, maximise, fullscreen and size
+  rules (app_id is the X11 class), focus, maximize, fullscreen and size
   limits. X11 menus and tooltips show where they ask. `General XWayland =
   "no"` turns it off.
 - Idle daemons (swayidle) see activity. Idle inhibitors (video players)

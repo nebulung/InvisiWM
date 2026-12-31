@@ -99,14 +99,14 @@ static int line_height(const char *font) {
 
 /* A line of text in the middle of x to x + w. */
 static void draw_line(cairo_t *cr, const char *font, const char *text,
-		const struct theme_colour *c, int x, int y, int w) {
+		const struct theme_color *c, int x, int y, int w) {
 	if (w < 1) {
 		return;
 	}
 	PangoLayout *layout = draw_layout(cr, font, text, w);
 	int tw;
 	pango_layout_get_pixel_size(layout, &tw, NULL);
-	draw_colour(cr, c);
+	draw_color(cr, c);
 	cairo_move_to(cr, x + (tw < w ? (w - tw) / 2 : 0), y);
 	pango_cairo_show_layout(cr, layout);
 	g_object_unref(layout);
@@ -520,7 +520,7 @@ static void select_item(struct overview *o, int i) {
 }
 
 /* The nearest item from the selected one in a direction. */
-static int neighbour(const struct overview *o, int dx, int dy) {
+static int neighbor(const struct overview *o, int dx, int dy) {
 	if (o->selected < 0) {
 		return o->nitems ? 0 : -1;
 	}
@@ -568,19 +568,19 @@ void overview_key(struct visiwm_server *server, xkb_keysym_t sym,
 		break;
 	case XKB_KEY_Left:
 	case XKB_KEY_KP_Left:
-		select_item(o, neighbour(o, -1, 0));
+		select_item(o, neighbor(o, -1, 0));
 		break;
 	case XKB_KEY_Right:
 	case XKB_KEY_KP_Right:
-		select_item(o, neighbour(o, 1, 0));
+		select_item(o, neighbor(o, 1, 0));
 		break;
 	case XKB_KEY_Up:
 	case XKB_KEY_KP_Up:
-		select_item(o, neighbour(o, 0, -1));
+		select_item(o, neighbor(o, 0, -1));
 		break;
 	case XKB_KEY_Down:
 	case XKB_KEY_KP_Down:
-		select_item(o, neighbour(o, 0, 1));
+		select_item(o, neighbor(o, 0, 1));
 		break;
 	case XKB_KEY_Tab:
 	case XKB_KEY_ISO_Left_Tab:

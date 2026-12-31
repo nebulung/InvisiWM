@@ -152,7 +152,7 @@ static void resize(struct dropdown *dd) {
 /* ---- Sliding ---------------------------------------------------------- */
 
 /* Whether sliding out would cross another monitor: then it just appears. */
-static bool has_neighbour(struct dropdown *dd) {
+static bool has_neighbor(struct dropdown *dd) {
 	const struct dropdown_spec *s = spec_of(dd);
 	struct wlr_output *own = output_named(dd->server, dd->output);
 	if (!s || !own) {
@@ -202,7 +202,7 @@ static int slide_step(void *data) {
 
 static void slide(struct dropdown *dd, bool leaving) {
 	dd->leaving = leaving;
-	if (!dd->server->settings.dropdown_slide || has_neighbour(dd) ||
+	if (!dd->server->settings.dropdown_slide || has_neighbor(dd) ||
 			session_locked(dd->server)) {
 		slide_end(dd);
 		return;

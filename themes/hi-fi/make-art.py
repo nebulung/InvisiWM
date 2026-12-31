@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Hi-Fi theme art for VisiWM. Needs Pillow and numpy.
 
-The front of a 1970s amplifier: brushed gunmetal, strips of brushed aluminium
+The front of a 1970s amplifier: brushed gunmetal, strips of brushed aluminum
 held by slotted screws, a dial scale and a pilot lamp. Nothing is
 photographed. The emblem and the paint come from ../steelparts.py. All art is
 2x (ImageScale = "2"). Sizes here are logical pixels and must match
 theme.conf.
 
-  frame-*.png     A dark titlebar, an aluminium strip with a screw at each
-                  end, a dial scale, and an aluminium foot. The lamp at the
+  frame-*.png     A dark titlebar, an aluminum strip with a screw at each
+                  end, a dial scale, and an aluminum foot. The lamp at the
                   scale's left is lit in the focused window; attention makes
                   it amber.
   max-*.png       Square: the titlebar and the strip, without the scale.
   drop-*.png      Sides and foot only, for drop-down apps.
   title-*.png     Laid over the titlebar for each tab: tabs behind are darker.
-  menu.png        A sunk panel in gunmetal, with an aluminium foot.
+  menu.png        A sunk panel in gunmetal, with an aluminum foot.
   popup.png       The same without the foot.
   menu-title.png  The emblem, engraved in a plate. It covers the top of the
                   menu's panel.
@@ -41,7 +41,7 @@ BARLEFT, BARRIGHT = 40, 250
 
 ALU = (182, 183, 182)
 GUN = (53, 54, 56)
-FACEGREY = (38, 39, 41)
+FACEGRAY = (38, 39, 41)
 PANEL = (27, 30, 32)
 DARK = (17, 19, 21)
 LINE = (78, 80, 83)
@@ -93,7 +93,7 @@ def ring(m, n=1):
 
 
 def screw(im, x, y, turn, r=4):
-    """A slotted screw in the aluminium."""
+    """A slotted screw in the aluminum."""
     paint(im, dot(im, x, y + .3, r + .7), (0, 0, 0), .5)
     paint(im, dot(im, x, y, r), (112, 113, 113))
     paint(im, dot(im, x - .3, y - .4, r - .8), (168, 169, 168))
@@ -119,7 +119,7 @@ def lamp(im, x, y, lit):
 
 
 def strip(im, y0, y1, x_at):
-    """Aluminium from side to side, lit from above."""
+    """Aluminum from side to side, lit from above."""
     h = y1 - y0
     p = METAL.plate(im.width / S, h, x0=-x_at, y0=7, slope=.3)
     im.paste(p, (0, round(y0 * S)))
@@ -145,10 +145,10 @@ def scale(im, x0, x1, y, origin):
     paint(im, t, (14, 15, 16), .9)
 
 
-def sunken(im, x0, y0, x1, y1, r, colour):
+def sunken(im, x0, y0, x1, y1, r, color):
     """A dark panel let into the metal, drawn within its own edges."""
     m = box(im, x0, y0, x1, y1, r)
-    paint(im, m, colour)
+    paint(im, m, color)
     paint(im, ring(m, 2), (12, 13, 14))
     paint(im, ImageChops.subtract(m, shift(m, 0, -1)), LIGHT, .3)
     soft = shift(m, 0, 5).filter(ImageFilter.GaussianBlur(3))
@@ -171,7 +171,7 @@ STATES = {"focused": CYAN, "unfocused": None, "attention": AMBER}
 def face(im, w, h):
     """The titlebar's dark face."""
     a = np.full((h * S, w * S, 4), 255.0)
-    a[..., :3] = np.array(FACEGREY, float) * (
+    a[..., :3] = np.array(FACEGRAY, float) * (
         1.14 - .28 * np.linspace(0, 1, h * S))[:, None, None]
     im.paste(to_image(a), (0, 0))
 
@@ -218,7 +218,7 @@ def drop(state):
     return im.crop((0, HEAD * S, im.width, im.height))
 
 
-def maximised(state):
+def maximized(state):
     w, h = LEFT + TW + RIGHT, FACE + STRIP
     im = Image.new("RGBA", (w * S, (h + 4) * S))
     face(im, w, FACE)
@@ -312,13 +312,13 @@ def nameplate():
     return im
 
 
-def tile(w, h, r, colour, line=None, wide=.5, slope=0.0, light=0.0, gap=(0, 0)):
+def tile(w, h, r, color, line=None, wide=.5, slope=0.0, light=0.0, gap=(0, 0)):
     """A flat box that stretches: chosen rows, cells, entries, buttons. gap:
     clear space at its sides, and above and below."""
     im = Image.new("RGBA", (w * S, h * S))
     m = box(im, gap[0], gap[1], w - gap[0], h - gap[1], r)
     a = np.full((h * S, w * S, 4), 255.0)
-    a[..., :3] = np.array(colour, float) * (
+    a[..., :3] = np.array(color, float) * (
         1 + slope * (0.5 - np.linspace(0, 1, h * S)))[:, None, None]
     cover(im, m, to_image(a))
     if line:
@@ -367,7 +367,7 @@ def main():
     for state in STATES:
         save(frame(state), "frame-" + state)
         save(drop(state), "drop-" + state)
-        save(maximised(state), "max-" + state)
+        save(maximized(state), "max-" + state)
     for state in ("focused", "unfocused"):
         save(title(state), "title-" + state)
     for kind in ("min", "max", "restore", "close"):
@@ -388,13 +388,13 @@ def main():
     save(bar(), "bar")
     for hover in (False, True):
         save(start(hover), "bar-start" + ("-hover" if hover else ""))
-    for name, colour, line, wide in (
+    for name, color, line, wide in (
             ("tile", (31, 33, 35), LINE, .5),
             ("tile-hover", (47, 50, 53), (128, 131, 134), .5),
             ("space", (36, 38, 40), (20, 21, 22), .5),
             ("space-current", (27, 42, 48), CYAN, 1),
             ("space-current-hover", (32, 60, 69), (112, 214, 235), 1)):
-        save(tile(24, 24, 5, colour, line, wide, .16), "bar-" + name)
+        save(tile(24, 24, 5, color, line, wide, .16), "bar-" + name)
     save(tile(24, 24, 5, CYAN, slope=.1, light=.4), "bar-task-focused")
     save(tile(24, 24, 5, (80, 203, 228), slope=.1, light=.4),
          "bar-task-focused-hover")

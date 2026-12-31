@@ -1,6 +1,6 @@
 /* Bayou for libadwaita apps (Files, Settings and other new GNOME
  * ones). They ignore the GTK theme, but read this file as
- * ~/.config/gtk-4.0/gtk.css. It only sets their colours; the shapes are
+ * ~/.config/gtk-4.0/gtk.css. It only sets their colors; the shapes are
  * theirs. */
 @define-color accent_color #a6dc50;
 @define-color accent_bg_color #8ac62e;

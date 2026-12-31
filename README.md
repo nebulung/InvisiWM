@@ -130,7 +130,7 @@ numbers, `visiwm-ctl reload` to see it. `docs/theme-guide.md` is the
 guide; `docs/theme-reference.conf` explains every key.
 
 Several are included, each with a matching GTK theme. GTK apps and new foot
-terminals follow the theme (`GtkThemes` / `TerminalColours` turn that
+terminals follow the theme (`GtkThemes` / `TerminalColors` turn that
 off). Theme pictures are drawn by each folder's `make-art.py`.
 
 ## Credits
@@ -139,6 +139,6 @@ Started from tinywl (wlroots 0.17.1); its MIT notice is kept in
 `src/visiwm.c` and files split from it. Protocol files in `protocols/`
 come from wlroots 0.17.1 with their own notices. PekWM, Emerald and
 Openbox source may be studied freely; code is adapted only from files
-whose licence allows "or later", keeping notices and marking changes.
+whose license allows "or later", keeping notices and marking changes.
 
 Inspiration: PekWM, Emerald, Openbox.

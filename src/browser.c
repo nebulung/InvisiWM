@@ -635,10 +635,10 @@ enum browser_did browser_key(struct browser *b, xkb_keysym_t sym,
 
 /* ---- Drawing ---------------------------------------------------------- */
 
-/* A line of text at x, y, at most w wide; centred in w if centre. */
+/* A line of text at x, y, at most w wide; centered in w if center. */
 static void draw_text(cairo_t *cr, const char *font, const char *text,
-		const struct theme_colour *colour, double x, double y, int w,
-		bool centre) {
+		const struct theme_color *color, double x, double y, int w,
+		bool center) {
 	if (w < 1) {
 		return;
 	}
@@ -647,10 +647,10 @@ static void draw_text(cairo_t *cr, const char *font, const char *text,
 	pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_MIDDLE);
 	PangoRectangle logical;
 	pango_layout_get_pixel_extents(layout, NULL, &logical);
-	if (centre) {
+	if (center) {
 		x += (w - logical.width) / 2;
 	}
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	cairo_move_to(cr, x - logical.x, y - logical.y);
 	pango_cairo_show_layout(cr, layout);
 	g_object_unref(layout);
@@ -695,9 +695,9 @@ static void clamp_scroll(struct browser *b) {
 	b->first_row = b->first_row < 0 ? 0 : b->first_row;
 }
 
-/* A folder in x, y, w, h: the theme's, or a plain one in colour. */
+/* A folder in x, y, w, h: the theme's, or a plain one in color. */
 static void draw_folder(cairo_t *cr, const struct theme *t, double x,
-		double y, double w, double h, const struct theme_colour *colour,
+		double y, double w, double h, const struct theme_color *color,
 		bool up) {
 	double fh = h * 0.6, fw = fh * 1.3;
 	if (fw > w * 0.8) {
@@ -708,9 +708,9 @@ static void draw_folder(cairo_t *cr, const struct theme *t, double x,
 	if (t->browser.has_folder) {
 		draw_look(cr, t, &t->browser.folder, fx, fy, fw, fh);
 	} else {
-		struct theme_colour faint = *colour;
+		struct theme_color faint = *color;
 		faint.a *= 0.45;
-		draw_colour(cr, &faint);
+		draw_color(cr, &faint);
 		double r = fh * 0.08;
 		parts_round_box(cr, fx, fy, fw * 0.45, fh * 0.4, r);
 		parts_round_box(cr, fx, fy + fh * 0.14, fw, fh * 0.86, r);
@@ -718,7 +718,7 @@ static void draw_folder(cairo_t *cr, const struct theme *t, double x,
 	}
 	if (up) {
 		double s = fh * 0.2, cx = fx + fw / 2, cy = fy + fh * 0.57;
-		draw_colour(cr, colour);
+		draw_color(cr, color);
 		cairo_set_line_width(cr, fh * 0.08);
 		cairo_move_to(cr, cx - s, cy);
 		cairo_line_to(cr, cx, cy - s);
@@ -743,7 +743,7 @@ static void draw_tile(struct browser *b, cairo_t *cr, int i) {
 	double w = r.width - pad->left - pad->right;
 	double h = b->picture_h;
 	const struct thumb *thumb = e ? &b->thumbs[e - b->list->entries] : NULL;
-	struct theme_colour faint = item->text;
+	struct theme_color faint = item->text;
 	faint.a *= 0.6;
 	if (!e || e->folder) {
 		draw_folder(cr, t, x, y, w, h, &item->text, !e);
@@ -913,9 +913,9 @@ void browser_draw(struct browser *b, cairo_t *cr, struct wlr_box body,
 		const struct theme_bar_item *thumb = over ?
 			&t->browser.thumb_hover : &t->browser.thumb;
 		if (t->browser.thumb_round) {
-			struct theme_colour c = thumb->look.background;
+			struct theme_color c = thumb->look.background;
 			c.a = over ? fmin(c.a * 1.5, 1) : c.a;
-			draw_colour(cr, &c);
+			draw_color(cr, &c);
 			parts_round_box(cr, r.x, r.y, r.width, r.height, r.width / 2.0);
 			cairo_fill(cr);
 		} else {

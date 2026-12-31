@@ -69,9 +69,9 @@ static struct wl_list glasses = {&glasses, &glasses};
 static struct visiwm_server *the_server;
 static unsigned long captures;  /* live blurs drawn, for visiwm-ctl */
 
-/* The frost's one pixel, and the colour it was made for. */
+/* The frost's one pixel, and the color it was made for. */
 static struct wlr_buffer *frost_buffer;
-static struct theme_colour frost_colour;
+static struct theme_color frost_color;
 
 static bool backdrop_accepts_input(struct wlr_scene_buffer *buffer,
 		double *sx, double *sy) {
@@ -250,7 +250,7 @@ void blur_glass_drawn(struct wlr_scene_buffer *node,
 	blur_glass_region_max(&px, cairo_image_surface_get_data(s), w, h,
 		cairo_image_surface_get_stride(s),
 		(server->theme->blur.glass * 255 + 50) / 100, MAX_RECTS);
-	/* Into logical pixels, rounding outwards. */
+	/* Into logical pixels, rounding outward. */
 	int n;
 	const pixman_box32_t *b = pixman_region32_rectangles(&px, &n);
 	for (int i = 0; i < n; i++) {
@@ -275,9 +275,9 @@ void blur_glass_drawn(struct wlr_scene_buffer *node,
 
 /* ---- Laying the pieces out ---------------------------------------------- */
 
-static struct wlr_buffer *get_frost(const struct theme_colour *c) {
-	if (frost_buffer && frost_colour.r == c->r && frost_colour.g == c->g &&
-			frost_colour.b == c->b && frost_colour.a == c->a) {
+static struct wlr_buffer *get_frost(const struct theme_color *c) {
+	if (frost_buffer && frost_color.r == c->r && frost_color.g == c->g &&
+			frost_color.b == c->b && frost_color.a == c->a) {
 		return frost_buffer;
 	}
 	if (frost_buffer) {
@@ -291,7 +291,7 @@ static struct wlr_buffer *get_frost(const struct theme_colour *c) {
 	cairo_destroy(cr);
 	frost_buffer = buffer_from_cairo(s);
 	cairo_surface_destroy(s);
-	frost_colour = *c;
+	frost_color = *c;
 	return frost_buffer;
 }
 

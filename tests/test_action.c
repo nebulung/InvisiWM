@@ -195,7 +195,7 @@ int main(void) {
 		"SetWallpaper HDMI-A-1 \"/a b/c.png\"; Raise");
 	RT("SetWallpaper X11-1 ~/p.jpg", K, "SetWallpaper X11-1 \"~/p.jpg\"");
 	const char *wp_err = "ERR: SetWallpaper needs a monitor's name, then a "
-		"picture or folder, \"\" for just the colour, or nothing to go back "
+		"picture or folder, \"\" for just the color, or nothing to go back "
 		"to the settings, such as SetWallpaper eDP-1 \"~/Pictures/hull.png\"";
 	RT("ShowWallpaperBrowser", K, "ShowWallpaperBrowser");
 	RT("ShowWallpaperBrowser \"eDP-1\"; Raise", K,
@@ -241,7 +241,7 @@ int main(void) {
 		"the settings, such as SetMonitor eDP-1 Scale \"1.5\"";
 	RT("SetMonitor", K, mon_err);
 	RT("SetMonitor eDP-1", K, mon_err);
-	RT("SetMonitor eDP-1 Colour red", K, mon_err);
+	RT("SetMonitor eDP-1 Color red", K, mon_err);
 	RT("SetMonitor eDP-1 Scale 9", K, mon_err);
 	RT("SetMonitor eDP-1 Mode big", K, mon_err);
 	RT("SetMonitor eDP-1 Mode 1920x1080 60", K, mon_err);

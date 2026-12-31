@@ -42,7 +42,7 @@ unsigned tray_generation(void);
 cairo_surface_t *tray_icon(int i, int px, struct icons *icons);
 const char *tray_title(int i);
 /* Whether icon i, as tray_icon last gave it, is a symbolic one, to be drawn
- * in the theme's colour. */
+ * in the theme's color. */
 bool tray_symbolic(int i);
 
 /* button: 1 left, 2 middle, 3 right. */

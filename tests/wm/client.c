@@ -41,7 +41,7 @@ static const struct xdg_popup_listener pl={pconf,pdone,prep};
 // Drag and drop. The text offered is the client's title.
 static struct wl_data_device_manager *ddm; static struct wl_data_device *dd; static struct wl_data_offer *dnd; static uint32_t press_serial; static const char *me="tc";
 static void readback(const char*what,int fd){fflush(stdout);if(fork()==0){char b[200];size_t n=0;ssize_t k;while(n<sizeof(b)-1&&(k=read(fd,b+n,sizeof(b)-1-n))>0)n+=k;b[n]=0;LOG("%s got \"%s\"\n",what,b);_exit(0);}close(fd);}
-static void st(void*d,struct wl_data_source*s,const char*m){} static void ssend(void*d,struct wl_data_source*s,const char*m,int fd){if(write(fd,me,strlen(me))<0)LOG("write failed\n");close(fd);} static void scan(void*d,struct wl_data_source*s){LOG("drag cancelled\n");wl_data_source_destroy(s);} 
+static void st(void*d,struct wl_data_source*s,const char*m){} static void ssend(void*d,struct wl_data_source*s,const char*m,int fd){if(write(fd,me,strlen(me))<0)LOG("write failed\n");close(fd);} static void scan(void*d,struct wl_data_source*s){LOG("drag canceled\n");wl_data_source_destroy(s);} 
 static void sdrop(void*d,struct wl_data_source*s){LOG("drag dropped\n");} static void sfin(void*d,struct wl_data_source*s){LOG("drag finished\n");wl_data_source_destroy(s);} static void sact(void*d,struct wl_data_source*s,uint32_t a){}
 static const struct wl_data_source_listener dsl={st,ssend,scan,sdrop,sfin,sact};
 static void doff(void*d,struct wl_data_device*x,struct wl_data_offer*o){} 

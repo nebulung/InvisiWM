@@ -132,7 +132,7 @@ static void xdg_view_set_activated(struct view *view, bool activated) {
 	}
 }
 
-/* Maximised one way only, the app is told it is tiled on those two
+/* Maximized one way only, the app is told it is tiled on those two
  * sides, if it is new enough to know about tiling. */
 static void xdg_view_set_maximized(struct view *view, bool horizontal,
 		bool vertical) {

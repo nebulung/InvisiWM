@@ -30,16 +30,16 @@ listed here were found and fixed on the way:
   `theme_destroy(old)`.
 - **Done when:** the steps above run clean under AddressSanitizer.
 
-### 2. A minimised window can't be brought back
+### 2. A minimized window can't be brought back
 - **Where:** `xdg_toplevel_request_minimize()`, `view_iconify()`; `NextWindow`
   is still in the `planned` list in `src/action.c`.
-- **Cause:** apps with their own minimise button can hide themselves, but no
+- **Cause:** apps with their own minimize button can hide themselves, but no
   default key focuses a hidden window. Only a hand-written `ForEach` can.
 - **Fix:** build simple `NextWindow` and `PreviousWindow` actions that include
-  minimised windows, without the popup for now. Cycling must not reorder the
+  minimized windows, without the popup for now. Cycling must not reorder the
   focus list until the modifier is released, or it only swaps two windows.
 - **Ask the user** which default keys to use. Nested, Cinnamon may take Alt+Tab.
-- **Done when:** a window minimised from its own button comes back by keyboard.
+- **Done when:** a window minimized from its own button comes back by keyboard.
 
 ### 3. Dragging out of a window loses the pointer
 - **Where:** `process_cursor_motion()`.
@@ -53,14 +53,14 @@ listed here were found and fixed on the way:
 - **Done when:** a selection in `foot` keeps extending outside its window, and
   releasing out there ends it.
 
-### 4. Maximised and fullscreen windows don't refit
+### 4. Maximized and fullscreen windows don't refit
 - **Where:** `rescue_views()`, called from `layout_change()`.
-- **Cause:** it skips maximised and fullscreen windows, and nothing else
+- **Cause:** it skips maximized and fullscreen windows, and nothing else
   resizes them when a monitor changes size or goes away.
 - **Fix:** call `apply_geometry()` for them, and bring their `restore` box back
-  on screen too. Minimised windows are also skipped: fix them here or when
+  on screen too. Minimized windows are also skipped: fix them here or when
   they are shown again.
-- **Done when:** resizing the nested window refits a maximised window.
+- **Done when:** resizing the nested window refits a maximized window.
 
 ### 5. App menus can open off the screen
 - **Where:** the popup branch of `server_new_xdg_surface()`.
@@ -132,21 +132,21 @@ with `visiwm-ctl` and checks `visiwm-ctl windows`.
 
 - Start from `tests/wm/`: a scripted Wayland client and the scripts used to
   reproduce section A. They print results but don't pass or fail yet.
-- Start with: open and close, minimise and restore, maximise, tabs and detach,
+- Start with: open and close, minimize and restore, maximize, tabs and detach,
   reload with windows open, reload with a broken file, a clean exit.
 - Add a regression test for each bug in A that can be reached this way.
 - Run it with AddressSanitizer as well.
 
 ## D. Split `src/visiwm.c` (about 4,800 lines)
 
-**Done 2026-12-25**, in two commits that change no behaviour. First,
+**Done 2026-12-25**, in two commits that change no behavior. First,
 `view_impl` gained `is_dialog`, `get_parent` and `update_decoration`, so
 nothing outside `src/xdg.c` reaches into `struct xdg_view`. Then the code
 moved into `windows.c`, `run.c`, `keyboard.c`, `input.c`, `output.c` and
 `xdg.c`, sharing `server.h`; startup stayed in `visiwm.c`. Each split file
 keeps tinywl's notice.
 
-Do it after C, so the tests catch mistakes. Move code only, with no behaviour
+Do it after C, so the tests catch mistakes. Move code only, with no behavior
 changes in the same commit. Suggested files: input, windows and focus,
 outputs, xdg-shell with decorations, and startup. `frame_set_dialog()`,
 `view_parent()` and a few others reach past `struct view` into
@@ -200,10 +200,10 @@ the user from typing their password.
 - **Done when:** both cases are in `test_wm.py` and pass.
 
 #### 3. X11 frames don't follow a resize
-**Done.** Reproduced on maximise. `configure()` in `src/xwayland.c` now calls
+**Done.** Reproduced on maximize. `configure()` in `src/xwayland.c` now calls
 `frame_update()` whenever the size it sends changes, which covers every path.
 The `xwayland_frame` test measures the drawn frame from a `grim` screenshot,
-on a flat wallpaper, after maximise, restore and an `xdotool` resize.
+on a flat wallpaper, after maximize, restore and an `xdotool` resize.
 - **Where:** `xwl_set_size()` and `handle_request_configure()` in
   `src/xwayland.c`.
 - **Cause:** nothing calls `frame_update()` after the size changes. Wayland
@@ -214,7 +214,7 @@ on a flat wallpaper, after maximise, restore and an `xdotool` resize.
   it looks right there.
 - **Fix:** update the frame whenever the size changes.
 - **Done when:** a test compares the drawn frame's size with the window's after
-  maximise, restore and the app resizing itself.
+  maximize, restore and the app resizing itself.
 
 #### 4. Dropping a dragged tab does nothing
 **Done.** Reproduced. `end_grab()` now drops the tab itself, before it forgets
@@ -290,14 +290,14 @@ Breaks "no file may crash VisiWM".
 #### 8. Theme borders have no upper limit
 **Done.** Every theme size now has a limit, in one place (`get_ints()`), with a
 warning: 256 for borders, padding and the like, 1000 for lengths, 200 for fonts,
-which had the same problem. A maximised, tiled or placed window is asked for at
+which had the same problem. A maximized, tiled or placed window is asked for at
 least 1x1, even if panels leave less room than its borders. The table is in the
 theme guide.
 - **Where:** `get_box()` and `parse_ints()` in `src/theme.c`, which allow 100000.
 - **Cause:** windows can be given negative sizes, and frame pictures can need
   gigabytes. `fuzz_theme` loads themes but never draws them, so it can't see this.
 - **Reproduce:** a theme with `Border = "100000 100000 100000 100000"`; open a
-  window and maximise it.
+  window and maximize it.
 - **Fix:** cap theme sizes with a warning, as `THEME_MAX_BEVEL` does, and never
   ask a window for a size below 1.
 
@@ -319,12 +319,12 @@ the highest layer, the newest if there are several, before any window. The
   keyboard sends `unpanel`. `visiwm-ctl layers` should show `keyboard` on the
   other.
 
-#### 11. A theme with no frame picture loses its title colours
+#### 11. A theme with no frame picture loses its title colors
 **Done.** Reproduced. They are now read after the frame. The built-in theme had
-no colour at all for the title of a window that wants attention, so it couldn't
+no color at all for the title of a window that wants attention, so it couldn't
 be seen; it now looks like a focused one's.
 - **Where:** `use_builtin_frame()` in `src/theme.c` calls `set_builtin_layout()`,
-  which overwrites the Title colours already read.
+  which overwrites the Title colors already read.
 - **Reproduce:** in `tests/test_theme.c`, a theme with only
   `Title { Focused = "#ff0000" }`.
 

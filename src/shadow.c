@@ -12,7 +12,7 @@
 struct shadow_art {
 	int radius;
 	int x, y;                         /* the theme's offset */
-	struct theme_colour colour;
+	struct theme_color color;
 	double scale;
 	unsigned id;
 	struct wlr_buffer *parts[8];
@@ -47,7 +47,7 @@ static double overlap(double a0, double a1, double b0, double b1) {
 }
 
 static struct shadow_art *make_shadow_art(int radius, int ox, int oy,
-		const struct theme_colour *colour, double scale) {
+		const struct theme_color *color, double scale) {
 	int r = (int)ceil(radius * scale);
 	int side = 4 * r;
 	float *a = calloc((size_t)side * side, sizeof(float));
@@ -99,12 +99,12 @@ static struct shadow_art *make_shadow_art(int radius, int ox, int oy,
 			uint32_t *row = (uint32_t *)(data + y * stride);
 			for (int x = 0; x < cut[p][2]; x++) {
 				double k = a[(cut[p][1] + y) * side + cut[p][0] + x] *
-					colour->a;
+					color->a;
 				/* Premultiplied ARGB. */
 				row[x] = (uint32_t)lround(k * 255) << 24 |
-					(uint32_t)lround(colour->r * k * 255) << 16 |
-					(uint32_t)lround(colour->g * k * 255) << 8 |
-					(uint32_t)lround(colour->b * k * 255);
+					(uint32_t)lround(color->r * k * 255) << 16 |
+					(uint32_t)lround(color->g * k * 255) << 8 |
+					(uint32_t)lround(color->b * k * 255);
 			}
 		}
 		cairo_surface_mark_dirty(s);
@@ -116,7 +116,7 @@ static struct shadow_art *make_shadow_art(int radius, int ox, int oy,
 	art->radius = radius;
 	art->x = ox;
 	art->y = oy;
-	art->colour = *colour;
+	art->color = *color;
 	art->scale = scale;
 	static unsigned last_id;
 	art->id = ++last_id;
@@ -126,13 +126,13 @@ static struct shadow_art *make_shadow_art(int radius, int ox, int oy,
 /* The pictures for this look, made the first time it is asked for. A
  * look pushed out of the cache stays alive in the boxes showing it. */
 static struct shadow_art *shadow_art_for(int radius, int ox, int oy,
-		const struct theme_colour *c, double scale) {
+		const struct theme_color *c, double scale) {
 	size_t n = sizeof(shadow_cache) / sizeof(shadow_cache[0]);
 	for (size_t i = 0; i < n && shadow_cache[i]; i++) {
 		struct shadow_art *art = shadow_cache[i];
 		if (art->radius == radius && art->scale == scale &&
 				art->x == ox && art->y == oy &&
-				memcmp(&art->colour, c, sizeof(*c)) == 0) {
+				memcmp(&art->color, c, sizeof(*c)) == 0) {
 			return art;
 		}
 	}
@@ -181,9 +181,9 @@ void shadow_hide(struct shadow *shadow) {
 void shadow_show(struct shadow *shadow, const struct theme *theme,
 		double scale, int width, int height) {
 	int r = theme->shadow.radius;
-	struct shadow_art *art = r > 0 && theme->shadow.colour.a > 0 ?
+	struct shadow_art *art = r > 0 && theme->shadow.color.a > 0 ?
 		shadow_art_for(r, theme->shadow.x, theme->shadow.y,
-			&theme->shadow.colour, scale) : NULL;
+			&theme->shadow.color, scale) : NULL;
 	if (!art) {
 		shadow_hide(shadow);
 		return;

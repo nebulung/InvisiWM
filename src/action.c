@@ -787,7 +787,7 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			char *value = wallpaper_arg(arg, end);
 			if (!value) {
 				return fail(p, "%s needs a monitor's name, then a picture "
-					"or folder, \"\" for just the colour, or nothing to go "
+					"or folder, \"\" for just the color, or nothing to go "
 					"back to the settings, such as SetWallpaper eDP-1 "
 					"\"~/Pictures/hull.png\"", actions[i].name);
 			}

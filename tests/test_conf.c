@@ -265,16 +265,16 @@ static void test_include_and_layers(void) {
 	snprintf(loop, sizeof(loop), "%s/loop.conf", dir);
 	snprintf(user, sizeof(user), "%s/user.conf", dir);
 	write_file(main_path,
-		"$Colour = \"red\"\n"
+		"$Color = \"red\"\n"
 		"A {\n"
 		"  INCLUDE = \"inc.conf\"\n"
 		"  after = \"yes\"\n"
 		"}\n"
 		"INCLUDE = \"loop.conf\"\n"
 		"INCLUDE = \"missing.conf\"\n");
-	write_file(inc, "x = \"$Colour\"\nB { y = \"2\" }\n");
+	write_file(inc, "x = \"$Color\"\nB { y = \"2\" }\n");
 	write_file(loop, "L { z = \"1\" }\nINCLUDE = \"loop.conf\"\n");
-	write_file(user, "A { x = \"blue\" }\nU { c = \"$Colour\" }\n");
+	write_file(user, "A { x = \"blue\" }\nU { c = \"$Color\" }\n");
 
 	struct conf c;
 	conf_init(&c);

@@ -147,7 +147,7 @@ struct settings {
 	bool shot_save, shot_copy;
 	char *shot_folder;
 	bool gtk_themes;          /* GTK apps follow the theme */
-	bool terminal_colours;    /* and so do new terminals */
+	bool terminal_colors;    /* and so do new terminals */
 	bool dropdown_slide;      /* drop-down apps slide in and out */
 	bool live_blur;           /* and blur windows behind it, not just the
 	                           * wallpaper */

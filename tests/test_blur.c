@@ -16,7 +16,7 @@ static int failures;
 } while (0)
 
 static void test_flat_stays_flat(void) {
-	/* An even colour blurs to itself, edges included: nothing dark
+	/* An even color blurs to itself, edges included: nothing dark
 	 * creeps in from outside. */
 	enum { W = 13, H = 7 };
 	uint32_t px[W * H];

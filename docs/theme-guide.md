@@ -88,8 +88,8 @@ Section {
 screen. Four numbers always mean **left top right bottom**. Whole numbers must
 be between -100000 and 100000, and most keys also refuse negative numbers.
 
-**Colours.** Write `"#rrggbb"`, or `"#rrggbbaa"` to set the opacity, where
-`aa` runs from `00` (clear) to `ff` (solid). `Colour` and `Color` are both
+**Colors.** Write `"#rrggbb"`, or `"#rrggbbaa"` to set the opacity, where
+`aa` runs from `00` (clear) to `ff` (solid). `Color` and `Colour` are both
 accepted wherever a key is named that way.
 
 **Positions.** These are measured from the **outer edge of the frame
@@ -117,7 +117,7 @@ Textures below).
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `Focused` | PNG or block | **required** | The frame of the window that has focus: a picture, or a block of texture keys such as `Focused { Background = "#334455" Bevel = "Raised" }`. If neither is there, or the picture is broken, the whole theme falls back to the plain built-in frame, buttons and layout, and keeps only its colours and fonts. |
+| `Focused` | PNG or block | **required** | The frame of the window that has focus: a picture, or a block of texture keys such as `Focused { Background = "#334455" Bevel = "Raised" }`. If neither is there, or the picture is broken, the whole theme falls back to the plain built-in frame, buttons and layout, and keeps only its colors and fonts. |
 | `Unfocused` | PNG or block | `Focused` | The frame of the other windows. A block starts from the `Focused` block, so give only what differs. |
 | `Attention` | PNG or block | `Focused` | The frame of a window that wants attention (urgent). |
 | `ImageScale` | number, 0.25–8 | `1` | How much bigger than their drawn size the pictures are. Use `2` to make double-size art that stays sharp on high-density screens. It applies to every picture in the theme. |
@@ -132,7 +132,7 @@ Use either pictures or blocks for the frame's states, not a mix. If the
 `Focused` block is there, the frame is drawn in code and the pictures are
 skipped, with a warning for any picture given beside a block. A texture
 frame fills the whole frame area, under the app's window; it starts from
-the built-in frame's colours (`#334a63`, a 1 px `#0d0d0f` border).
+the built-in frame's colors (`#334a63`, a 1 px `#0d0d0f` border).
 
 ### Textures — boxes drawn in code
 
@@ -142,15 +142,15 @@ no `Picture`. These keys work in all of them:
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `Background` | colour | per box | The fill, or where a gradient starts. |
-| `BackgroundTo` | colour | `Background` | Where a gradient ends. Giving `Background` alone also resets this, so a plain colour stays plain. |
+| `Background` | color | per box | The fill, or where a gradient starts. |
+| `BackgroundTo` | color | `Background` | Where a gradient ends. Giving `Background` alone also resets this, so a plain color stays plain. |
 | `Gradient` | word | `None` | How `Background` blends into `BackgroundTo`; see the list below. |
-| `BorderColour` (`BorderColor`) | colour | per box | The outline. |
+| `BorderColor` (`BorderColour`) | color | per box | The outline. |
 | `BorderWidth` | number | per box | How thick the outline is; `0` for none. The gradient and bevel sit inside it. |
 | `Bevel` | `None`, `Raised` or `Sunken` | `None` | `Raised` lights the top and left edges and shades the bottom and right; `Sunken` the other way round. |
 | `Radius` | number | `0`; 6 for the tint of a `Hover` the theme leaves out | How round the corners of a code-drawn box are. Only in blocks that also take a `Picture`, whose corners are its own. |
 | `BevelWidth` | number, at most 64 | `1` | How wide the bevel is. |
-| `BevelLight`, `BevelDark` | colour | `#ffffff40`, `#00000059` | The bevel's two colours. They're translucent by default, so they work over any background. |
+| `BevelLight`, `BevelDark` | color | `#ffffff40`, `#00000059` | The bevel's two colors. They're translucent by default, so they work over any background. |
 
 `Gradient` takes:
 
@@ -161,7 +161,7 @@ no `Picture`. These keys work in all of them:
 - `Rectangle`: `Background` at all four edges, `BackgroundTo` in the middle, with square contours.
 - `Radial`: the same, with round contours.
 
-Colours may be translucent (`#rrggbbaa`), so a gradient can fade glass into
+Colors may be translucent (`#rrggbbaa`), so a gradient can fade glass into
 nothing. Textures are drawn at whatever size the box is, so a gradient
 always runs edge to edge, with nothing stretched or cut. Example:
 
@@ -170,7 +170,7 @@ Frame {
     Border = "4 24 4 4"
     Focused { Background = "#3a4650" BackgroundTo = "#1c2228"
               Gradient = "Vertical" Bevel = "Raised" BorderWidth = "1"
-              BorderColour = "#000000" }
+              BorderColor = "#000000" }
     Unfocused { Background = "#2e2e2e" BackgroundTo = "#1e1e1e" }
 }
 Titlebar { Top = "2" Height = "20"
@@ -199,21 +199,21 @@ Any solid part of the frame outside the resize zones also moves the window.
 | `Middle` | number | the middle of the titlebar | The height, from the top of the frame, of the middle of the text. |
 | `Align` | `Left`, `Center` (or `Centre`), `Right` | `Left` | Where the text sits between Left and Right. |
 | `Font` | Pango font text | `Sans Bold 10` | For example `"Noto Sans, Sans Bold 13px"`. List fallback fonts before the size, separated by commas. |
-| `Focused`, `Unfocused` | colour | `#ededed`, `#999999` | The text colour of the focused window and of the others. |
-| `Attention` | colour | `Focused` | The text colour of an urgent window. |
-| `Shadow` | `"#colour X Y"` or `none` | `none` | A copy of the text in this colour, moved X and Y pixels and drawn underneath. X and Y must be between -100 and 100. |
+| `Focused`, `Unfocused` | color | `#ededed`, `#999999` | The text color of the focused window and of the others. |
+| `Attention` | color | `Focused` | The text color of an urgent window. |
+| `Shadow` | `"#color X Y"` or `none` | `none` | A copy of the text in this color, moved X and Y pixels and drawn underneath. X and Y must be between -100 and 100. |
 
 ### Shadow — a soft shadow drawn by VisiWM
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `Radius` | number, 0–100 | `0` (no shadow) | How far the shadow spreads. A value over 100 is lowered to 100. |
-| `Colour` | colour | `#00000080` | The shadow's colour and opacity. |
+| `Color` | color | `#00000080` | The shadow's color and opacity. |
 | `Offset` | 2 numbers, -100–100 | `0 0` | How far the shadow is moved, in X and Y. |
 
 Menus, the systembar's start menu included, have the same shadow as windows.
 The shadow never takes clicks. It isn't drawn under fullscreen windows, under
-fully maximised windows, or under windows without a VisiWM frame. A shadow
+fully maximized windows, or under windows without a VisiWM frame. A shadow
 painted into the frame picture works too. Smoke paints its own and leaves this
 section out.
 
@@ -222,7 +222,7 @@ section out.
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `Radius` | number, 0–64 | `0` (no blur) | How soft the blur behind the glass is, in logical pixels. A value over 64 is lowered to 64. |
-| `Frost` | colour | none | Without live blur only: laid under the glass where a window, panel or anything but the desktop is behind it. Leave it out for clear glass there. |
+| `Frost` | color | none | Without live blur only: laid under the glass where a window, panel or anything but the desktop is behind it. Leave it out for clear glass there. |
 | `Glass` | percent, 1–100 | `50` | How opaque a pixel must be to count as glass. Fainter pixels, such as a shadow painted into the frame, show the desktop sharp. |
 
 Glass is any pixel of a frame, titlebar, menu, popup, dialog, systembar or
@@ -244,10 +244,10 @@ no Blur section, the glass is drawn plain.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `Colour` | colour | `#000000` | Covers every screen while the session is locked. The lock program (swaylock or similar) draws on top of it. |
-| `Abandoned` | colour | `#4c0000` | Used instead if the lock program has died without unlocking. The session **stays locked**. |
+| `Color` | color | `#000000` | Covers every screen while the session is locked. The lock program (swaylock or similar) draws on top of it. |
+| `Abandoned` | color | `#4c0000` | Used instead if the lock program has died without unlocking. The session **stays locked**. |
 
-Both colours are always fully opaque, and any opacity you give is ignored.
+Both colors are always fully opaque, and any opacity you give is ignored.
 This is deliberate, for safety (§19): nothing on your desktop may show
 through a locked screen, whatever a theme says.
 
@@ -256,16 +256,16 @@ through a locked screen, whatever a theme says.
 A theme may suggest a wallpaper. The user's own `Wallpaper` settings in
 visiwm.conf win over it, key by key, so a theme suggests and the user
 decides. A wallpaper picked in the menus holds until the next theme is
-picked: then the new theme's picture shows, or its `Colour` if it has none.
+picked: then the new theme's picture shows, or its `Color` if it has none.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `Image` | file | none | A PNG or JPEG in the theme's folder. Up to 8192×8192, checked before it is read. |
-| `Mode` | word | `Fill` | `Fill` covers the screen and crops; `Fit` shows all of it with `Colour` round it; `Stretch` ignores its shape; `Tile` repeats it; `Center` shows it at its own size. |
+| `Mode` | word | `Fill` | `Fill` covers the screen and crops; `Fit` shows all of it with `Color` round it; `Stretch` ignores its shape; `Tile` repeats it; `Center` shows it at its own size. |
 | `Focus` | `"X% Y%"` | `"50% 50%"` | The point kept in view when `Fill` crops (and where `Fit` and `Center` sit). `"0% 0%"` is the top left. |
-| `Colour` | colour | `#2b3036` | Under the picture, and in its place when there is none or it can't be read. Always opaque. |
+| `Color` | color | `#2b3036` | Under the picture, and in its place when there is none or it can't be read. Always opaque. |
 
-A picture that's missing or broken leaves the colour and a line in the log;
+A picture that's missing or broken leaves the color and a line in the log;
 it never stops the theme loading.
 
 ### Gtk — the GTK theme for apps
@@ -278,35 +278,35 @@ visiwm.conf leaves GTK apps alone.
 | Key | Type | Default | What it does |
 |---|---|---|---|
 | `Theme` | text | none | The GTK theme's name. Put its folder in the theme, as `gtk/<name>/` (holding `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css`), and VisiWM links it into `~/.local/share/themes`; or name one that is installed. A copy already there is used as it is. |
-| `Colours` | word | none | `Dark` or `Light`: what apps that choose their own colours, such as new GNOME apps and web pages, are told to use. |
+| `Colors` | word | none | `Dark` or `Light`: what apps that choose their own colors, such as new GNOME apps and web pages, are told to use. |
 
 VisiWM changes `gtk-theme` and `color-scheme` in GNOME's settings
 (`org.gnome.desktop.interface`), so it needs `gsettings`. Open Wayland apps
 change at once. New GNOME apps (libadwaita) take only the dark or light
 choice. X11 apps don't read these settings.
 
-### Terminal — the colours and padding for terminals
+### Terminal — the colors and padding for terminals
 
 Terminals aren't GTK apps, so a GTK theme doesn't reach them. VisiWM gives
-these colours and the padding to foot instead. A window that is already open
+these colors and the padding to foot instead. A window that is already open
 keeps its look; one opened after the theme is chosen gets the new one (with
-`foot --server`, once the server is restarted). `TerminalColours = "no"` in
+`foot --server`, once the server is restarted). `TerminalColors = "no"` in
 visiwm.conf turns this off, padding included. The font isn't the theme's: it is
 `TerminalFont` in visiwm.conf.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `Background` | colour | the GTK theme's `theme_base_color` | Behind the text. The one colour that may be see-through (`#rrggbbaa`). |
-| `Text` | colour | the GTK theme's `theme_text_color` | Text with no colour of its own. |
-| `Cursor`, `CursorText` | colour | text and background, swapped | The cursor, and the letter under it. |
-| `Selection`, `SelectionText` | colour | the GTK theme's `theme_selected_bg_color` and `theme_selected_fg_color` | Selected text. |
-| `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White` | colour | foot's own | The colours programs such as `ls` choose from. |
-| `BrightBlack` … `BrightWhite` | colour | foot's own | The same eight, brighter. |
-| `Padding` | 2 numbers | foot's own, `0 0` | Room between the text and the window's edges: left and right, then top and bottom. Two numbers, not the usual four, as foot can't tell left from right. At most 256. It has the colour of `Background`. |
+| `Background` | color | the GTK theme's `theme_base_color` | Behind the text. The one color that may be see-through (`#rrggbbaa`). |
+| `Text` | color | the GTK theme's `theme_text_color` | Text with no color of its own. |
+| `Cursor`, `CursorText` | color | text and background, swapped | The cursor, and the letter under it. |
+| `Selection`, `SelectionText` | color | the GTK theme's `theme_selected_bg_color` and `theme_selected_fg_color` | Selected text. |
+| `Black`, `Red`, `Green`, `Yellow`, `Blue`, `Magenta`, `Cyan`, `White` | color | foot's own | The colors programs such as `ls` choose from. |
+| `BrightBlack` … `BrightWhite` | color | foot's own | The same eight, brighter. |
+| `Padding` | 2 numbers | foot's own, `0 0` | Room between the text and the window's edges: left and right, then top and bottom. Two numbers, not the usual four, as foot can't tell left from right. At most 256. It has the color of `Background`. |
 
 The GTK defaults are read from `gtk/<name>/gtk-3.0/gtk.css` in the theme:
-`@define-color` lines that hold `#rgb`, `#rrggbb` or another colour's
-`@name`. Without a GTK theme there, foot's own colours stay. foot's 16 colours
+`@define-color` lines that hold `#rgb`, `#rrggbb` or another color's
+`@name`. Without a GTK theme there, foot's own colors stay. foot's 16 colors
 are made for dark backgrounds, so a light theme should set its own.
 
 **With your own `~/.config/foot/foot.ini`,** foot reads only that. Add this as
@@ -336,13 +336,13 @@ Button names: `Close`, `Maximize`, `Minimize` (`Iconify` also works),
 | `Normal` | PNG | **required** | The resting picture. Without it (and without a `Strip`), a plain button is drawn and a warning is logged. |
 | `Hover`, `Pressed` | PNG | fall back to `Normal` | The pictures for when the pointer is over the button and when it's pressed. |
 | `Unfocused`, `UnfocusedHover`, `UnfocusedPressed` | PNG | the focused picture for the same state | The same three states on an unfocused window. |
-| `Toggled`, `ToggledHover`, `ToggledPressed` | PNG | see below | Used while the button's state is on: maximised, shaded, sticky or above. |
+| `Toggled`, `ToggledHover`, `ToggledPressed` | PNG | see below | Used while the button's state is on: maximized, shaded, sticky or above. |
 | `Strip` | PNG | — | Six equal pictures side by side: Normal, Hover, Pressed, Unfocused, UnfocusedHover, UnfocusedPressed. |
 | `ToggledStrip` | PNG | — | The same six for the toggled look. |
 
 When a button has both a strip and separate files, the separate files win. A
 missing toggled picture first borrows another toggled picture, then the plain
-picture for the same state, so a maximised window doesn't lose its "restore"
+picture for the same state, so a maximized window doesn't lose its "restore"
 look on hover.
 
 ### Resize — where you can grab to resize
@@ -373,30 +373,30 @@ apart. Each of the three is optional.
 
 Every box in a popup is drawn the same way. If it has a `Picture`, it's cut
 nine-slice with `Slice` and `Fill`, as in Frame. If not, it's a texture:
-`Background` inside a frame `BorderWidth` thick in `BorderColour`, with any
+`Background` inside a frame `BorderWidth` thick in `BorderColor`, with any
 of the gradient and bevel keys from Textures above. The tables below list
-only `Background BorderColour BorderWidth`, but each of these blocks takes
+only `Background BorderColor BorderWidth`, but each of these blocks takes
 all the texture keys.
 
 | Block | Keys | Defaults |
 |---|---|---|
-| `Popup` | `Picture Slice Fill Background BorderColour BorderWidth Padding Spacing Font Text` | background `#1f1f1feb`, border `#808080` 1 px, padding `10 6 10 6`, spacing 6, font `Sans 11`, text `#ededed` |
-| `Popup.Item` (a row) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text IconSize` | nothing drawn behind the row, padding `6 3 6 3`, text the same as the popup's, icons 24 px (0: none), the left padding away from the text |
-| `Popup.Selected` (the chosen row) | `Picture Slice Fill Background BorderColour BorderWidth Text` | background `#4a6b9e`, text `#ffffff` |
-| `Popup.Cell` (one workspace) | `Picture Slice Fill Background BorderColour BorderWidth Size Gap` | size `24 16`, gap 4, background `#404040`, border `#808080` 1 px |
-| `Popup.CurrentCell` (the workspace shown) | `Picture Slice Fill Background BorderColour BorderWidth` | background `#4a6b9e`, border `#d9d9d9` 1 px |
+| `Popup` | `Picture Slice Fill Background BorderColor BorderWidth Padding Spacing Font Text` | background `#1f1f1feb`, border `#808080` 1 px, padding `10 6 10 6`, spacing 6, font `Sans 11`, text `#ededed` |
+| `Popup.Item` (a row) | `Picture Slice Fill Background BorderColor BorderWidth Padding Text IconSize` | nothing drawn behind the row, padding `6 3 6 3`, text the same as the popup's, icons 24 px (0: none), the left padding away from the text |
+| `Popup.Selected` (the chosen row) | `Picture Slice Fill Background BorderColor BorderWidth Text` | background `#4a6b9e`, text `#ffffff` |
+| `Popup.Cell` (one workspace) | `Picture Slice Fill Background BorderColor BorderWidth Size Gap` | size `24 16`, gap 4, background `#404040`, border `#808080` 1 px |
+| `Popup.CurrentCell` (the workspace shown) | `Picture Slice Fill Background BorderColor BorderWidth` | background `#4a6b9e`, border `#d9d9d9` 1 px |
 
 ### Outline — round the window Alt-Tab has picked
 
 Drawn over the window's edges, inside them, while Alt is held, and round the
 area or window a screenshot would take. It takes the
-same keys as the boxes above: `Picture Slice Fill Background BorderColour
+same keys as the boxes above: `Picture Slice Fill Background BorderColor
 BorderWidth` and the texture keys, such as `Radius`. Only the edges are drawn:
 as far in as `Slice` for a picture, or else the border, the bevel and the
 corners.
 
-Left out, it's a 3 px border in the colour of the chosen row
-(`Popup.Selected`'s `Background`), or in the popup's `Text` colour if that row
+Left out, it's a 3 px border in the color of the chosen row
+(`Popup.Selected`'s `Background`), or in the popup's `Text` color if that row
 is a picture or see-through. `BorderWidth = "0"` draws none, and so does
 `CycleOutline = "no"` in the settings, but for screenshots.
 
@@ -422,14 +422,14 @@ the current theme in the Themes menu, ends in `Mark`.
 
 | Block | Keys | Defaults |
 |---|---|---|
-| `Menu` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Arrow Mark Overlap Underline IconSize` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, mark `✓`, overlap 1, underline yes, icon size 16 |
-| `Menu.Item` (a line) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the line, padding `12 4 12 4`, the popup's text colour |
-| `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the popup's selected colours |
-| `Menu.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text Close` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3`; `Close`, the mark that closes a pinned menu, `×` |
-| `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the title, tinted with its text colour |
-| `Menu.Heading` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | no box, the item's padding, the menu's font, `Menu.Separator`'s text |
-| `Menu.Note` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | no box, the item's padding and text, half as strong |
-| `Menu.Separator` | `Picture Slice Fill Background BorderColour BorderWidth Padding Height Text` | nothing drawn, only a gap: 2 px high, padding `6 1 6 1`, text as the title's |
+| `Menu` | `Picture Slice Fill Background BorderColor BorderWidth Padding Font Arrow Mark Overlap Underline IconSize` | the popup's look, padding `1 4 1 4`, the popup's font, arrow `▸`, mark `✓`, overlap 1, underline yes, icon size 16 |
+| `Menu.Item` (a line) | `Picture Slice Fill Background BorderColor BorderWidth Padding Text` | nothing drawn behind the line, padding `12 4 12 4`, the popup's text color |
+| `Menu.Selected` (the chosen line) | `Picture Slice Fill Background BorderColor BorderWidth Text` | the popup's selected colors |
+| `Menu.Title` | `Picture Slice Fill Background BorderColor BorderWidth Padding Font Text Close` | background `#ffffff14`, padding `12 4 12 4`, font `Sans Bold 10`, text `#b3b3b3`; `Close`, the mark that closes a pinned menu, `×` |
+| `Menu.Title.Hover` (under the pointer) | `Picture Slice Fill Background BorderColor BorderWidth Text` | the title, tinted with its text color |
+| `Menu.Heading` | `Picture Slice Fill Background BorderColor BorderWidth Padding Font Text` | no box, the item's padding, the menu's font, `Menu.Separator`'s text |
+| `Menu.Note` | `Picture Slice Fill Background BorderColor BorderWidth Padding Text` | no box, the item's padding and text, half as strong |
+| `Menu.Separator` | `Picture Slice Fill Background BorderColor BorderWidth Padding Height Text` | nothing drawn, only a gap: 2 px high, padding `6 1 6 1`, text as the title's |
 
 - `Arrow` and `Mark` are text, up to 32 bytes each, so any character in the menu font works
   (`›`, `→`, `»`).
@@ -437,7 +437,7 @@ the current theme in the Themes menu, ends in `Mark`.
 - `Underline = "no"` hides the line under each line's key letter. The key
   still works.
 - `IconSize` is the side of the square each line's icon is drawn in, in
-  pixels, up to 256. A picture of another shape is fitted inside, centred.
+  pixels, up to 256. A picture of another shape is fitted inside, centered.
   When any line of a menu has an icon, every line makes room for one, with
   the item padding's left side as the gap before the text. A line is at
   least `IconSize` high. `IconSize = "0"` draws no icons.
@@ -469,11 +469,11 @@ dark sunken box.
 
 | Block | Keys | Defaults |
 |---|---|---|
-| `Dialog` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Width Spacing` | the menu's look, padding `10 6 10 6`, or the menu's on the sides where that is more, the menu's font, width 480 (100 to 4000; never wider than the screen), spacing 6 |
-| `Dialog.Title` | `Picture Slice Fill Background BorderColour BorderWidth Padding Font Text` | nothing drawn behind it, padding `2 0 2 0`, font `Sans Bold 10`, the menu title's text colour |
-| `Dialog.Input` | `Picture Slice Fill Background BorderColour BorderWidth Padding Text Cursor` | background `#00000059`, border `#808080` 1 px, padding `6 4 6 4`, the popup's text colour; `Cursor` is the text colour unless given |
-| `Dialog.Item` (a row) | `Picture Slice Fill Background BorderColour BorderWidth Padding Text` | nothing drawn behind the row, the menu item's padding and text colour |
-| `Dialog.Selected` (the chosen row) | `Picture Slice Fill Background BorderColour BorderWidth Text` | the menu's selected colours |
+| `Dialog` | `Picture Slice Fill Background BorderColor BorderWidth Padding Font Width Spacing` | the menu's look, padding `10 6 10 6`, or the menu's on the sides where that is more, the menu's font, width 480 (100 to 4000; never wider than the screen), spacing 6 |
+| `Dialog.Title` | `Picture Slice Fill Background BorderColor BorderWidth Padding Font Text` | nothing drawn behind it, padding `2 0 2 0`, font `Sans Bold 10`, the menu title's text color |
+| `Dialog.Input` | `Picture Slice Fill Background BorderColor BorderWidth Padding Text Cursor` | background `#00000059`, border `#808080` 1 px, padding `6 4 6 4`, the popup's text color; `Cursor` is the text color unless given |
+| `Dialog.Item` (a row) | `Picture Slice Fill Background BorderColor BorderWidth Padding Text` | nothing drawn behind the row, the menu item's padding and text color |
+| `Dialog.Selected` (the chosen row) | `Picture Slice Fill Background BorderColor BorderWidth Text` | the menu's selected colors |
 
 Ten rows show at once; the rest scroll with the arrow keys.
 
@@ -491,7 +491,7 @@ button. Every block takes the usual look keys.
 | `Browser.Place` | `Width` (150; 0: no places), `Padding`, `Text` | `Menu.Item` |
 | `Browser.Item`, a folder or picture | `Width` and `Height` of its picture (160 and 96, or more to fill the box), `Spacing` between tiles (4), `Padding` (6), `Text` | `Menu.Item` |
 | `Selected` in `Place` and `Item`: the folder shown, and the one Return takes | `Text` | `Menu.Selected` |
-| `Browser.Folder`, the picture of a folder | | a plain folder in the `Item`'s `Text` colour |
+| `Browser.Folder`, the picture of a folder | | a plain folder in the `Item`'s `Text` color |
 | `Browser.Note`, the line at the bottom | `Padding`, `Text` | no box, `Menu.Item`'s text, fainter |
 | `Browser.Button` | `Padding`, `Text` | a thin line around it |
 | `Browser.Scrollbar` | `Width` (0: none) | `StartMenu.Scrollbar` |
@@ -538,7 +538,7 @@ Variant block changes:
 |---|---|
 | `Urgent` | The window wants attention. |
 | `Shaded` | The window is rolled up to its titlebar. |
-| `Maximized` | The window is maximised. |
+| `Maximized` | The window is maximized. |
 | `Borderless` | Only when a window rule sets `Variant = "Borderless"`. |
 | `Dialog` | The window is a dialog. |
 | `DropDown` | The window is a drop-down app. See below. |
@@ -579,7 +579,7 @@ holds a start button, the workspaces, a button for each window, the tray
 (apps' own icons), the network, volume and battery icons and a clock, in
 the order its own settings give (`bar.conf`). Each box takes the usual
 look keys: a `Picture` with `Slice` and `Fill`, or a texture (`Background`,
-`BorderColour` and the rest). A block the theme leaves out is drawn as
+`BorderColor` and the rest). A block the theme leaves out is drawn as
 shown in the last column, so a theme with no `Bar` block still gets a bar
 that matches its menus. A workspace's button shows its name, or just its
 number if the user gave it none.
@@ -594,9 +594,9 @@ number if the user gave it none.
 | `Bar.Tray`, each app's icon | `IconSize` (0: 16, or less if the bar is lower), `Padding`, `Text` | no box, the bar's `Text` |
 | `Bar.Status`, the network, volume and battery icons | `Icons`, `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
 | `Bar.Shortcut`, each pinned app's icon | `IconSize` (0: as `Bar.Tray`), `Padding`, `Text` | `Bar.Tray` |
-| `Bar.Separator`, between the tray and the clock | `Width` (0: none), `Padding` | a gap 2 px wide, `Padding` `0 4 0 4`, beside the bar's own `Spacing`; in `Menu.Separator`'s colours if it has any; none if `Bar.Clock` has a box |
+| `Bar.Separator`, between the tray and the clock | `Width` (0: none), `Padding` | a gap 2 px wide, `Padding` `0 4 0 4`, beside the bar's own `Spacing`; in `Menu.Separator`'s colors if it has any; none if `Bar.Clock` has a box |
 | `Bar.Workspace.Current`, `Bar.Task.Focused` | `Text` | `Menu.Selected` |
-| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`, `Bar.Tray.Hover`, `Bar.Status.Hover`, `Bar.Shortcut.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` colour |
+| `Bar.Start.Hover`, `Bar.Workspace.Hover`, `Bar.Workspace.Current.Hover`, `Bar.Task.Hover`, `Bar.Task.Focused.Hover`, `Bar.Clock.Hover`, `Bar.Tray.Hover`, `Bar.Status.Hover`, `Bar.Shortcut.Hover`: under the pointer | `Text` | the block it is in, tinted with its `Text` color |
 | `Bar.Task.Iconified` | `Text` | `Bar.Task`, text half as strong |
 | `Bar.Task.Iconified.Hover` | `Text` | `Bar.Task.Hover` |
 
@@ -606,7 +606,7 @@ part that shouldn't, repeat its look in its `Hover` block.
 The status icons come from the icon theme by their freedesktop names, such
 as `audio-volume-medium-symbolic`, `network-wireless-signal-good-symbolic`
 and `battery-level-50-charging-symbolic`. A symbolic icon is drawn in the
-part's `Text` colour, so it suits a dark bar or a light one. For pictures of
+part's `Text` color, so it suits a dark bar or a light one. For pictures of
 its own, a theme names a folder in it with `Icons` and puts PNGs or SVGs
 there under those same names; they are drawn as they are, and any it leaves
 out still come from the icon theme. The names it looks for, best first:
@@ -678,7 +678,7 @@ their icons.
 | `StartMenu.Button` | `Padding`, `Text`, `IconSize` (16; 0: no icons) | `Menu.Item` |
 | `StartMenu.Category.Selected`, `StartMenu.App.Selected`, `StartMenu.Button.Hover` | `Text` | `Menu.Selected` |
 | `StartMenu.Category.Hover`, `StartMenu.App.Hover` | `Text` | the block it is in, tinted |
-| `StartMenu.Category.Selected.Hover`, `StartMenu.App.Selected.Hover` | `Text` | their `Selected`, tinted with its `Text` colour |
+| `StartMenu.Category.Selected.Hover`, `StartMenu.App.Selected.Hover` | `Text` | their `Selected`, tinted with its `Text` color |
 | `StartMenu.Scrollbar` | `Width` (0: none) | no box |
 | `StartMenu.Scrollbar.Thumb` | | `StartMenu`'s `Text`, half as strong, with round ends |
 | `StartMenu.Scrollbar.Thumb.Hover` | | the thumb, tinted |
@@ -752,10 +752,10 @@ the slider with no knob. Every block takes the usual look keys.
 | `StatusPanel.Item` | `Padding`, `Text` | `Menu.Item` |
 | `StatusPanel.Item.Current`, the output or network in use | `Text` | `Menu.Selected` |
 | `StatusPanel.Button`, the speaker that mutes, and a player's back, play and next | `Padding`, `Text` | no box |
-| `StatusPanel.Track`, the slider's groove | `Height` (6) | `Menu.Item`'s text colour, faint |
-| `StatusPanel.Fill`, as much of it as is on | | `Menu.Selected`'s `Background`; the text colour if that is a `Picture` or hardly shows |
-| `StatusPanel.Fill.Muted` | | the text colour, faint |
-| `StatusPanel.Knob` | `Width`, `Height` (14; `Width` 0: none) | a disc in the text colour |
+| `StatusPanel.Track`, the slider's groove | `Height` (6) | `Menu.Item`'s text color, faint |
+| `StatusPanel.Fill`, as much of it as is on | | `Menu.Selected`'s `Background`; the text color if that is a `Picture` or hardly shows |
+| `StatusPanel.Fill.Muted` | | the text color, faint |
+| `StatusPanel.Knob` | `Width`, `Height` (14; `Width` 0: none) | a disc in the text color |
 | `StatusPanel.Input`, the password | `Padding`, `Text`, `Cursor` | `Dialog.Input` |
 | `Hover` in `Item`, `Item.Current`, `Button`, `Track`, `Fill` and `Knob`: under the pointer, or chosen with the keys | `Text` | the block it is in, tinted |
 
@@ -782,11 +782,11 @@ it. Every block takes the usual look keys.
 | Block | Keys besides the look | Left out: drawn as |
 |---|---|---|
 | `Notification` | `Width` (360), `Padding`, `Spacing` (10, between the icon and the text), `Gap` (10, between two of them), `Margin` (12, from the screen's edges), `IconSize` (40; 0: none), `Font`, `Text` | `Menu`, with a padding of at least 12 and round corners |
-| `Notification.Critical`, one that can't wait | `Text`, its title's colour | `Notification` with a border in `Outline`'s colour, unless it is a `Picture`; the title is half way to that colour |
+| `Notification.Critical`, one that can't wait | `Text`, its title's color | `Notification` with a border in `Outline`'s color, unless it is a `Picture`; the title is half way to that color |
 | `Notification.App`, the app's name | `Padding`, `Font`, `Text` | no box, fainter text |
 | `Notification.Title` | `Padding`, `Font`, `Text` | no box, `Menu.Title`'s font |
 | `Notification.Body` | `Padding`, `Text` | no box, a little fainter |
-| `Notification.Button` | `Padding`, `Text` | a faint box in the text's colour |
+| `Notification.Button` | `Padding`, `Text` | a faint box in the text's color |
 | `Notification.Close` | `Padding`, `Text`, and the mark `Label` (`×`) | no box |
 | `Hover` in `Notification`, `Critical`, `Button` and `Close`: under the pointer | `Text` (in `Button` and `Close`) | the block it is in, tinted |
 
@@ -803,7 +803,7 @@ take their texts, buttons and mark from `Notification`'s blocks.
 | `NotificationPanel` | `Width` (380), `Height` (560, at most), `Padding`, `Spacing` (6, between cards), `Font` | `StatusPanel` |
 | `NotificationPanel.Title` | `Padding`, `Font`, `Text` | `StatusPanel.Title` |
 | `NotificationPanel.Note`, "No notifications" | `Padding`, `Text` | `StatusPanel.Note` |
-| `NotificationPanel.Item`, a card | `Padding`, `Text` | a faint box in the text's colour |
+| `NotificationPanel.Item`, a card | `Padding`, `Text` | a faint box in the text's color |
 | `NotificationPanel.Button`, Clear all | `Padding`, `Text` | `StatusPanel.Item` |
 | `NotificationPanel.Switch`, Do not disturb | `Padding`, `Text` | `StatusPanel.Item` |
 | `NotificationPanel.Switch.On` | `Text` | `StatusPanel.Item.Current` |
@@ -895,26 +895,26 @@ art there is see-through.
    edges with `Resize Sides`, and set a `ClickThrough` value so the shadow
    doesn't take clicks.
 2. **Let VisiWM draw it** with the `Shadow` section. It's drawn in code,
-   takes no clicks, and is hidden when a window is maximised or fullscreen.
+   takes no clicks, and is hidden when a window is maximized or fullscreen.
 
 ---
 
-## 5. Colour, transparency, fonts and blur: a checklist
+## 5. Color, transparency, fonts and blur: a checklist
 
 What a theme can use **today**:
 
 | Feature | Status | How |
 |---|---|---|
-| **Transparency** | Works today | The frame, titlebar, button and popup pictures keep their alpha, and the desktop or windows behind show through. Popup and Lock colours take `#rrggbbaa`, but Lock colours are always forced opaque. |
+| **Transparency** | Works today | The frame, titlebar, button and popup pictures keep their alpha, and the desktop or windows behind show through. Popup and Lock colors take `#rrggbbaa`, but Lock colors are always forced opaque. |
 | **Split material** (opaque gunmetal and glass in one frame) | Works today, painted | Paint both in the same frame PNG: the gunmetal panels fully opaque, the smoked green plexiglass at about 60–85% opacity. Nine-slicing keeps both. Tile the strips if the hull texture repeats. |
 | **Pinstripe along the seam** | Works today, painted | Paint it on the frame PNG where the two materials meet. Set that strip's `Fill` to `Tile`, or keep the stripe along the strip's length so stretching doesn't blur it. |
 | **LED-gradient glass borders** (brightest near the light source) | Works today, painted and fixed | Paint the gradient into the PNG. Corners keep it exactly. A stretched strip stretches the gradient along its length, so a gradient *across* the edge stays crisp. The light can't move or react to anything; it's fixed in the art. |
 | **Different look when focused, unfocused or urgent** | Works today | `Focused`, `Unfocused` and `Attention` pictures, plus the `Urgent` variant. |
-| **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a coloured copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
+| **Title text glow or engraving** | Works today | `Title Shadow = "#00ff8860 0 0"` draws a colored copy underneath. For a soft glow, draw the glow into the titlebar art instead. |
 | **Drop shadow** | Works today | §4. |
 | **Fonts** | Works today | Any font Pango can find, in the Pango text form (`"Family, Fallback Bold 13px"`). The title, popups, menus, dialogs and the bar have text. |
 | **Blur behind the glass** | Works today | The `Blur` section in §3. The glass blurs whatever is behind it, windows included. Where live blur can't run it blurs only the wallpaper, with the theme's `Frost` over windows (Stitch, Dec 27: never wallpaper showing through). |
-| **Texture parts** (solid colours, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
+| **Texture parts** (solid colors, gradients, bevels and borders drawn in code, with no PNG) | Works today | See Textures in §3. A frame, titlebar, popup, menu or dialog can be drawn with no PNG at all. |
 | **Menus** (the root menu, the window menu, the menu behind the `Menu` button) | Works today | The `Menu` blocks, or the popup's look if the theme has none. Icons on menu lines, sized by `IconSize`. |
 | **Search and command dialogs** | Works today | The `Dialog` blocks, or the menu's look if the theme has none. |
 | **Systembar** | Works today | The `Bar` blocks in §3: start button, workspaces, window buttons and clock. The start menu has its own `StartMenu` blocks. |
@@ -990,7 +990,7 @@ Title {
 Buttons {                    #> only Close: no Maximize, Minimize, etc. are shown
     Close {
         Left = "24"          #> measured from the frame's left edge (shadow included)
-        Top  = "20"          #> centred in the titlebar: 14 + (28-16)/2
+        Top  = "20"          #> centered in the titlebar: 14 + (28-16)/2
         Size = "16 16"       #> drawn size; the PNGs are 32x32 (2x)
         Normal    = "close-normal.png"
         Unfocused = "close-unfocused.png"
@@ -1008,7 +1008,7 @@ Resize {
 }
 
 #> Left out, so these take their defaults: Shadow (none drawn: it's painted),
-#> Lock (black / dark red), Popup (built-in grey), Variant (none).
+#> Lock (black / dark red), Popup (built-in gray), Variant (none).
 ```
 
 ---
@@ -1024,9 +1024,9 @@ VisiWM or leave you without frames.
 | Mistake | What happens |
 |---|---|
 | Unknown section, key, button or variant | Warning, and the entry is skipped. A misspelled key shows up this way. |
-| Bad number, colour, font or word | Warning naming the key and the value it expected, then the default is used. |
+| Bad number, color, font or word | Warning naming the key and the value it expected, then the default is used. |
 | Picture missing, not a PNG, or outside the theme folder | Warning, then the fallback picture (see the tables in §3). |
-| No usable `Frame Focused` picture | Warning, then the plain built-in frame, buttons and layout. The theme's colours, fonts, Lock and Popup settings still apply. |
+| No usable `Frame Focused` picture | Warning, then the plain built-in frame, buttons and layout. The theme's colors, fonts, Lock and Popup settings still apply. |
 | Slice bigger than its picture | Warning, then the picture is cut in half. |
 | A size over its limit (see below) | Warning, then the limit is used. |
 | `Font` size over 200 | Warning, then the default font is used. |

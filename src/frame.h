@@ -30,7 +30,7 @@ enum frame_layer {
 	FRAME_LAYERS,
 };
 
-/* Which ways a frame is maximised. */
+/* Which ways a frame is maximized. */
 enum {
 	FRAME_MAX_HORIZONTAL = 1,
 	FRAME_MAX_VERTICAL = 2,
@@ -101,7 +101,7 @@ struct frame {
 	int workspace;    /* the one it is on, from 0; any while sticky */
 	unsigned maximized;               /* FRAME_MAX_* */
 	enum frame_layer layer;           /* below, normal or above */
-	struct wlr_box restore;           /* the window's box before maximise
+	struct wlr_box restore;           /* the window's box before maximize
 	                                   * or fullscreen, layout coordinates */
 	double scale;                     /* pixels per logical pixel to draw at */
 	/* While NextWindow is walking the windows: its place in the stacking,
@@ -141,7 +141,7 @@ struct theme_box frame_border(const struct frame *frame);
  * first; to show it, focus it. */
 void frame_add_view(struct frame *frame, struct view *view,
 	struct view *after);
-/* Take a tab out, showing its neighbour if it was shown. The caller gives
+/* Take a tab out, showing its neighbor if it was shown. The caller gives
  * the view another frame. */
 void frame_remove_view(struct frame *frame, struct view *view);
 /* Put a tab where target is, moving the tabs between along. */

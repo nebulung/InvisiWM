@@ -425,8 +425,8 @@ enum panel_result bar_panel_key(struct bar_panel *p, enum panel_key key) {
 /* ---- Drawing -------------------------------------------------------------- */
 
 static void draw_text(cairo_t *cr, const char *font, const char *text,
-		const struct theme_colour *colour, const struct theme_box *pad,
-		struct rect r, bool centre) {
+		const struct theme_color *color, const struct theme_box *pad,
+		struct rect r, bool center) {
 	int room = r.w - pad->left - pad->right;
 	if (room <= 0) {
 		return;
@@ -434,8 +434,8 @@ static void draw_text(cairo_t *cr, const char *font, const char *text,
 	PangoLayout *l = draw_layout(cr, font, text, room);
 	int w, h;
 	pango_layout_get_pixel_size(l, &w, &h);
-	draw_colour(cr, colour);
-	cairo_move_to(cr, r.x + pad->left + (centre ? (room - w) / 2 : 0),
+	draw_color(cr, color);
+	cairo_move_to(cr, r.x + pad->left + (center ? (room - w) / 2 : 0),
 		r.y + pad->top + (r.h - pad->top - pad->bottom - h) / 2);
 	pango_cairo_show_layout(cr, l);
 	g_object_unref(l);
@@ -443,9 +443,9 @@ static void draw_text(cairo_t *cr, const char *font, const char *text,
 
 static void draw_part(cairo_t *cr, const struct theme *t, const char *font,
 		const char *text, const struct theme_bar_item *item, struct rect r,
-		bool centre) {
+		bool center) {
 	draw_item(cr, t, item, r.x, r.y, r.w, r.h);
-	draw_text(cr, font, text, &item->text, &item->padding, r, centre);
+	draw_text(cr, font, text, &item->text, &item->padding, r, center);
 }
 
 void bar_panel_paint(struct bar_panel *p, cairo_t *cr) {

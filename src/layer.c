@@ -2,7 +2,7 @@
 /* Layer-shell: panels, docks, wallpapers, notifications and lock screens,
  * drawn by other programs in four layers around the windows. A panel's
  * exclusive zone takes its edge of the monitor out of the usable area,
- * which maximised windows and placement keep to. */
+ * which maximized windows and placement keep to. */
 #include <wlr/types/wlr_compositor.h>
 
 #include "server.h"
@@ -103,7 +103,7 @@ void layers_arrange(struct visiwm_server *server) {
 		changed |= arrange_output(server, o);
 	}
 	if (changed) {
-		/* Maximised windows fit the new usable area. */
+		/* Maximized windows fit the new usable area. */
 		views_refit(server);
 	}
 }

@@ -1,6 +1,6 @@
 /* Hull Plating for GTK 3, to match the VisiWM theme.
- * It starts from GTK's own dark theme and changes the colours, the corners
- * and the titlebar. The colours are the ones in ../../../theme.conf. */
+ * It starts from GTK's own dark theme and changes the colors, the corners
+ * and the titlebar. The colors are the ones in ../../../theme.conf. */
 @import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
 
 @define-color hp_window #181b1f;
@@ -120,7 +120,7 @@ headerbar:backdrop {
   border-radius: 4px 4px 0 0;
 }
 
-/* The window buttons: the frame's red, grey and teal discs. */
+/* The window buttons: the frame's red, gray and teal discs. */
 button.titlebutton:not(.appmenu),
 button.titlebutton:not(.appmenu):backdrop,
 .default-decoration.titlebar:not(headerbar) button.titlebutton {

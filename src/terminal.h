@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* The theme's colours and padding for terminals, and the font from the
+/* The theme's colors and padding for terminals, and the font from the
  * settings, handed to foot in a file it includes. */
 #ifndef VISIWM_TERMINAL_H
 #define VISIWM_TERMINAL_H

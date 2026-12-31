@@ -25,7 +25,7 @@ static void ref_piece(cairo_t *cr, cairo_surface_t *image,
 		return;
 	}
 	/* Drawing from a sub-surface with EXTEND_PAD keeps the stretched pixels
-	 * from bleeding in from the neighbouring piece. */
+	 * from bleeding in from the neighboring piece. */
 	cairo_surface_t *piece = cairo_surface_create_for_rectangle(image,
 		sx, sy, sw, sh);
 	cairo_save(cr);
@@ -256,7 +256,7 @@ static void test_texture(void) {
 	/* A border, then a raised bevel inside it, on plain red. */
 	look = (struct theme_look){
 		.background = {1, 0, 0, 1},
-		.border_colour = {0, 1, 0, 1},
+		.border_color = {0, 1, 0, 1},
 		.border_width = 2,
 		.bevel = THEME_BEVEL_RAISED,
 		.bevel_width = 2,

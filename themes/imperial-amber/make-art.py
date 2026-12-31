@@ -232,7 +232,7 @@ def pane(fill, line, underline=False):
 
 def tile(top, bottom, edge, light, dark):
     """A workspace's button: a small tile in the middle of the bar's height,
-    top to bottom in colour, with a 1 px inner bevel. light is the bevel's
+    top to bottom in color, with a 1 px inner bevel. light is the bevel's
     upper edge and dark its lower one; swap them and the tile is sunken."""
     w, h, size, r = 30, 40, 28, 7
     x, y = (w - size) / 2, (h - size) / 2
@@ -246,9 +246,9 @@ def tile(top, bottom, edge, light, dark):
             px(r - inset)[0], fill=255)
         return m
 
-    def paint(colour, mask):
-        layer = Image.new("RGBA", big.size, colour[:3] + (0,))
-        layer.putalpha(mask.point(lambda a: a * colour[3] // 255))
+    def paint(color, mask):
+        layer = Image.new("RGBA", big.size, color[:3] + (0,))
+        layer.putalpha(mask.point(lambda a: a * color[3] // 255))
         big.alpha_composite(layer)
 
     paint(edge, shape(0))

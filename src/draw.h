@@ -7,14 +7,14 @@
 #include <pango/pangocairo.h>
 #include "theme.h"
 
-void draw_colour(cairo_t *cr, const struct theme_colour *c);
+void draw_color(cairo_t *cr, const struct theme_color *c);
 
-/* A box in look at x, y, w, h: its picture nine-sliced, or its colours. */
+/* A box in look at x, y, w, h: its picture nine-sliced, or its colors. */
 void draw_look(cairo_t *cr, const struct theme *theme,
 	const struct theme_look *look, double x, double y, double w, double h);
 
 /* The box of a part of the systembar or its menus; one that is a Hover the
- * theme left out is tinted with its text's colour. */
+ * theme left out is tinted with its text's color. */
 void draw_item(cairo_t *cr, const struct theme *theme,
 	const struct theme_bar_item *item, double x, double y, double w,
 	double h);

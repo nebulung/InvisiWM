@@ -213,7 +213,7 @@ struct visiwm_server {
 	double grab_x, grab_y;
 	struct wlr_box grab_geobox;
 	uint32_t resize_edges;
-	/* The ways a resized window was maximised, on the sides dragged. */
+	/* The ways a resized window was maximized, on the sides dragged. */
 	unsigned grab_max;
 	/* A move or resize driven by the arrow keys, not the pointer. */
 	bool grab_keys;
@@ -673,7 +673,7 @@ void menu_finish_all(struct visiwm_server *server);
 /* DIALOG_CONFIRM asks about server->monitor_trial. */
 enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND, DIALOG_WALLPAPER,
 	DIALOG_CONFIRM, DIALOG_DROPDOWN };
-/* Open a dialog centred near the top of the monitor with the pointer.
+/* Open a dialog centered near the top of the monitor with the pointer.
  * Closes any menu or other dialog. monitor: whose wallpaper DIALOG_WALLPAPER
  * is for, or NULL for the one with the pointer. */
 void dialog_show(struct visiwm_server *server, enum dialog_kind kind,

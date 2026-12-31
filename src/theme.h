@@ -21,12 +21,12 @@ struct theme_box {
 	int left, top, right, bottom;
 };
 
-struct theme_colour {
+struct theme_color {
 	double r, g, b, a;
 };
 
-/* A terminal's colours: its own, then the 16 that programs choose from. */
-enum theme_terminal_colour {
+/* A terminal's colors: its own, then the 16 that programs choose from. */
+enum theme_terminal_color {
 	THEME_TERMINAL_BACKGROUND, /* the only one that may be see-through */
 	THEME_TERMINAL_TEXT,
 	THEME_TERMINAL_CURSOR,
@@ -35,7 +35,7 @@ enum theme_terminal_colour {
 	THEME_TERMINAL_SELECTION_TEXT,
 	THEME_TERMINAL_BLACK, /* then red, green, yellow, blue, magenta, cyan
 	                       * and white, and the same eight, bright */
-	THEME_TERMINAL_COLOURS = THEME_TERMINAL_BLACK + 16,
+	THEME_TERMINAL_COLORS = THEME_TERMINAL_BLACK + 16,
 };
 
 enum theme_align {
@@ -46,7 +46,7 @@ enum theme_align {
 
 /* A button's pictures, in the order of a strip: focused normal, hover,
  * pressed, then the same unfocused; then all six again for the toggled
- * look (maximised, shaded, sticky, above). */
+ * look (maximized, shaded, sticky, above). */
 enum theme_button_state {
 	THEME_BUTTON_NORMAL,
 	THEME_BUTTON_HOVER,
@@ -82,7 +82,7 @@ const char *theme_button_name(enum theme_button_kind kind);
 
 /* How a strip between two corners fills its length. */
 /* How a wallpaper meets its monitor: Fill covers it and crops, keeping the
- * focus point in view; Fit shows all of it with the colour round it;
+ * focus point in view; Fit shows all of it with the color round it;
  * Stretch ignores the shape; Tile repeats it; Center shows it at its own
  * size. */
 enum theme_wallpaper_mode {
@@ -122,18 +122,18 @@ enum theme_bevel {
 
 /* A box: nine-slice from a picture if it has one, else drawn in code (a
  * texture): Background blended into BackgroundTo by Gradient, inside a
- * BorderWidth frame of BorderColour, with a BevelWidth bevel just inside
+ * BorderWidth frame of BorderColor, with a BevelWidth bevel just inside
  * the border. */
 struct theme_look {
 	cairo_surface_t *picture;   /* may be NULL */
 	struct theme_box slice;
 	enum theme_fill fill[4];
-	struct theme_colour background, background_to, border_colour;
+	struct theme_color background, background_to, border_color;
 	int border_width;
 	enum theme_gradient gradient;
 	enum theme_bevel bevel;
 	int bevel_width;
-	struct theme_colour bevel_light, bevel_dark;
+	struct theme_color bevel_light, bevel_dark;
 	/* The corners of a code-drawn box; pictures have their own. Not set: a
 	 * tint over an open box is rounded all the same (draw_item). */
 	int radius;
@@ -152,18 +152,18 @@ struct theme_picture {
 	struct theme_look texture[3];  /* focused, unfocused, attention */
 };
 
-/* A row in a popup's list: its box and its text colour. */
+/* A row in a popup's list: its box and its text color. */
 struct theme_item {
 	struct theme_look look;
-	struct theme_colour text;
+	struct theme_color text;
 };
 
 /* A button or label on the bar: its box, the room around its text, and
- * the text's colour. */
+ * the text's color. */
 struct theme_bar_item {
 	struct theme_look look;
 	struct theme_box padding;
-	struct theme_colour text;
+	struct theme_color text;
 	bool tint;  /* a Hover the theme left out: look, tinted with text */
 };
 
@@ -210,9 +210,9 @@ struct theme {
 		int left, right, middle;
 		enum theme_align align;
 		char *font;
-		struct theme_colour focused, unfocused, attention;
+		struct theme_color focused, unfocused, attention;
 		/* Drawn first, offset, under the text; alpha 0 for none. */
-		struct theme_colour shadow;
+		struct theme_color shadow;
 		int shadow_x, shadow_y;
 	} title;
 
@@ -220,7 +220,7 @@ struct theme {
 	 * no clicks. */
 	struct {
 		int radius;
-		struct theme_colour colour;
+		struct theme_color color;
 		int x, y;                 /* offset */
 	} shadow;
 
@@ -231,15 +231,15 @@ struct theme {
 	 * (a painted shadow) are not glass. */
 	struct {
 		int radius;
-		struct theme_colour frost;
+		struct theme_color frost;
 		int glass;                /* percent opaque from which it is glass */
 	} blur;
 
 	/* What covers the screens while the session is locked, under the lock
-	 * screen's own surfaces: Colour, and Abandoned once the locker has
+	 * screen's own surfaces: Color, and Abandoned once the locker has
 	 * died without unlocking. Always opaque. */
 	struct {
-		struct theme_colour colour, abandoned;
+		struct theme_color color, abandoned;
 	} lock;
 
 	/* Each shown only if the theme has its block. */
@@ -258,7 +258,7 @@ struct theme {
 		struct theme_look look;
 		struct theme_box padding;   /* room around what is inside */
 		char *font;
-		struct theme_colour text;
+		struct theme_color text;
 		int spacing;
 		struct theme_box item_padding;  /* room around each row's text */
 		struct theme_item item, selected;
@@ -290,7 +290,7 @@ struct theme {
 		char *title_font;
 		char *close;                /* what closes a pinned menu */
 		/* A separator: a box Height high, with Padding around it. Only a
-		 * gap unless the theme draws something in it. Text is the colour
+		 * gap unless the theme draws something in it. Text is the color
 		 * of headings that have none of their own. */
 		struct theme_item separator;
 		struct theme_box separator_padding;
@@ -315,7 +315,7 @@ struct theme {
 		char *title_font;
 		struct theme_item input;
 		struct theme_box input_padding;
-		struct theme_colour cursor;
+		struct theme_color cursor;
 		struct theme_box item_padding;
 		struct theme_item item, selected;
 	} dialog;
@@ -330,7 +330,7 @@ struct theme {
 		struct theme_look look;
 		struct theme_box padding;
 		char *font, *clock_font;
-		struct theme_colour text;
+		struct theme_color text;
 		int height;               /* 0: fit the font */
 		int reserve;              /* kept clear of windows; -1: Height */
 		int spacing;
@@ -380,7 +380,7 @@ struct theme {
 		struct theme_bar_item item_selected, item_selected_hover;
 		int picture_width, picture_height, item_spacing;
 		struct theme_look folder;
-		bool has_folder;          /* else a plain one in the text's colour */
+		bool has_folder;          /* else a plain one in the text's color */
 		struct theme_bar_item note, button, button_hover;
 		struct theme_look scrollbar;
 		struct theme_bar_item thumb, thumb_hover;
@@ -410,7 +410,7 @@ struct theme {
 		struct theme_look look;
 		struct theme_box padding;
 		char *font;
-		struct theme_colour text;
+		struct theme_color text;
 		int width, height;        /* the most it takes; width 0: none */
 		int spacing, gap;
 	} preview;
@@ -428,7 +428,7 @@ struct theme {
 		struct theme_look look;
 		struct theme_box padding;
 		char *font;
-		struct theme_colour text;
+		struct theme_color text;
 		int width, height, spacing;
 		int gap;                  /* between it and the bar */
 		char *icons;
@@ -441,7 +441,7 @@ struct theme {
 		int header_height;        /* 0: fit the font */
 		struct theme_bar_item search;
 		char *search_hint;
-		struct theme_colour search_hint_text, search_cursor;
+		struct theme_color search_hint_text, search_cursor;
 		struct theme_bar_item categories, apps, footer;
 		int categories_width;
 		int columns;              /* 1: a list; more: a grid */
@@ -467,7 +467,7 @@ struct theme {
 		struct theme_box padding;
 		char *font, *time_font, *date_font, *title_font;
 		bool time_large;          /* time_font isn't Time's own: double it */
-		struct theme_colour text;
+		struct theme_color text;
 		int width, spacing;
 		struct theme_bar_item time, date, date_hover, title, title_hover;
 		struct theme_bar_item button, button_hover;
@@ -503,7 +503,7 @@ struct theme {
 		struct theme_bar_item current, current_hover; /* the one in use */
 		struct theme_bar_item button, button_hover;
 		struct theme_bar_item input;
-		struct theme_colour cursor;
+		struct theme_color cursor;
 		struct theme_bar_item track, track_hover;     /* text: the tint */
 		struct theme_bar_item fill, fill_hover, fill_muted;
 		struct theme_bar_item knob, knob_hover;
@@ -513,7 +513,7 @@ struct theme {
 	/* A notification that pops up (Notification): a card with a picture, the
 	 * app's name, a title, a text, buttons, and one to dismiss it. The cards
 	 * in the list have the same parts. Left out, it is drawn as the menus
-	 * are, and Critical with a border in the chosen row's colour. */
+	 * are, and Critical with a border in the chosen row's color. */
 	struct {
 		struct theme_bar_item card, card_hover, critical, critical_hover;
 		char *font, *app_font, *title_font;
@@ -521,7 +521,7 @@ struct theme {
 		int gap, margin;          /* between them; and to the edge */
 		int icon_size;            /* 0: none */
 		struct theme_bar_item app, title, body;
-		struct theme_colour critical_title;
+		struct theme_color critical_title;
 		struct theme_bar_item button, button_hover, close, close_hover;
 		char *close_label;
 	} notification;
@@ -561,27 +561,27 @@ struct theme {
 	} bar_panel;
 
 	/* The wallpaper the theme suggests: a picture in its folder (a full
-	 * path, or NULL), how it is fitted, and the colour under it. The
+	 * path, or NULL), how it is fitted, and the color under it. The
 	 * user's Wallpaper settings win over each. */
 	struct {
 		char *image;
 		enum theme_wallpaper_mode mode;
 		double focus[2];
-		struct theme_colour colour;
+		struct theme_color color;
 	} wallpaper;
 
 	/* The GTK theme that goes with it, for apps: its name, "dark" or
 	 * "light", and its folder if the theme holds it; each may be NULL. */
 	struct {
-		char *name, *colours, *dir;
+		char *name, *colors, *dir;
 	} gtk;
 
-	/* The look of terminals. A colour the theme leaves out comes from
-	 * its GTK theme's own colours, if it holds one; one that neither has is not
+	/* The look of terminals. A color the theme leaves out comes from
+	 * its GTK theme's own colors, if it holds one; one that neither has is not
 	 * set, and stays the terminal's. */
 	struct {
-		struct theme_colour colour[THEME_TERMINAL_COLOURS];
-		bool set[THEME_TERMINAL_COLOURS];
+		struct theme_color color[THEME_TERMINAL_COLORS];
+		bool set[THEME_TERMINAL_COLORS];
 		int pad_x, pad_y; /* room around the text; -1: the terminal's own */
 	} terminal;
 };

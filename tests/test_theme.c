@@ -182,7 +182,7 @@ static void test_broken_conf(void) {
 		"Resize { Inside = \"0 0 0 0\" Corner = \"0\" }\n"
 		"Bar { Image = \"bar.png\" }\n");
 	struct theme *t = load(tmp);
-	/* Border, Slice, Wibble, Align, Focused colour, Maximize, Close's
+	/* Border, Slice, Wibble, Align, Focused color, Maximize, Close's
 	 * missing Normal picture, and Bar's Image (it's Picture). */
 	CHECK(warnings == 8);
 	CHECK(strcmp(t->name, "Broken") == 0);
@@ -245,13 +245,13 @@ static void test_shadows(void) {
 	fresh_copy();
 	write_conf(
 		"Frame { Focused = \"frame-focused.png\" }\n"
-		"Shadow { Radius = \"14\" Colour = \"#00000099\" Offset = \"0 -4\" }\n"
+		"Shadow { Radius = \"14\" Color = \"#00000099\" Offset = \"0 -4\" }\n"
 		"Title { Shadow = \"#ff000080 1 2\" }\n"
 		"Variant Maximized { Shadow { Radius = \"0\" } Title { Shadow = \"none\" } }\n");
 	struct theme *t = load(tmp);
 	CHECK(warnings == 0);
 	CHECK(t->shadow.radius == 14 && t->shadow.x == 0 && t->shadow.y == -4);
-	CHECK(t->shadow.colour.a > 0.59 && t->shadow.colour.a < 0.61);
+	CHECK(t->shadow.color.a > 0.59 && t->shadow.color.a < 0.61);
 	CHECK(t->title.shadow.r == 1 && t->title.shadow_x == 1 &&
 		t->title.shadow_y == 2);
 	const struct theme *v = theme_pick(t, 1u << THEME_VARIANT_MAXIMIZED);
@@ -261,7 +261,7 @@ static void test_shadows(void) {
 	/* None by default; bad values warn and are skipped. */
 	write_conf(
 		"Frame { Focused = \"frame-focused.png\" }\n"
-		"Shadow { Radius = \"wide\" Offset = \"1\" Colour = \"black\" }\n"
+		"Shadow { Radius = \"wide\" Offset = \"1\" Color = \"black\" }\n"
 		"Title { Shadow = \"#000000 1\" }\n");
 	t = load(tmp);
 	CHECK(warnings == 4);
@@ -290,7 +290,7 @@ static void test_popup(void) {
 	CHECK(strcmp(t->popup.font, "Serif 12") == 0);
 	CHECK(t->popup.text.r == 1 && t->popup.text.g == 0);
 	CHECK(t->popup.look.background.g == 1 && t->popup.look.background.a < 0.6);
-	CHECK(t->popup.look.border_colour.b == 1 &&
+	CHECK(t->popup.look.border_color.b == 1 &&
 		t->popup.look.border_width == 3);
 	CHECK(t->popup.padding.left == 1 && t->popup.padding.bottom == 4);
 	CHECK(t->popup.look.picture && t->popup.look.slice.left == 10);
@@ -303,9 +303,9 @@ static void test_popup(void) {
 	CHECK(t->popup.cell_gap == 4 && t->popup.cell.background.b == 1);
 	CHECK(t->popup.current_cell.border_width == 2);
 	CHECK(t->popup.icon_size == 32);
-	/* No Outline: the chosen row is a picture, so the text's colour. */
-	CHECK(t->outline.border_width == 3 && t->outline.border_colour.r == 1 &&
-		t->outline.border_colour.g == 0 && t->outline.background.a == 0);
+	/* No Outline: the chosen row is a picture, so the text's color. */
+	CHECK(t->outline.border_width == 3 && t->outline.border_color.r == 1 &&
+		t->outline.border_color.g == 0 && t->outline.background.a == 0);
 	theme_destroy(t);
 
 	fresh_copy();
@@ -313,7 +313,7 @@ static void test_popup(void) {
 		"Outline { BorderWidth = \"5\"  Radius = \"8\" }\n");
 	t = load(tmp);
 	CHECK(t->outline.border_width == 5 && t->outline.radius == 8 &&
-		t->outline.border_colour.b == 1 && t->outline.border_colour.r == 0);
+		t->outline.border_color.b == 1 && t->outline.border_color.r == 0);
 	theme_destroy(t);
 
 	t = theme_builtin();
@@ -613,10 +613,10 @@ static void test_buttons(void) {
 		"  Shade { Normal = \"close-normal.png\" Hover = \"close-hover.png\" }\n"
 		"  Iconify { Normal = \"close-normal.png\" }\n"
 		"  Wibble { Normal = \"close-normal.png\" }\n"
-		"  Above { Normal = \"close-normal.png\" Colour = \"red\" }\n"
+		"  Above { Normal = \"close-normal.png\" Color = \"red\" }\n"
 		"}\n");
 	struct theme *t = load(tmp);
-	CHECK(warnings == 2); /* Wibble, Colour */
+	CHECK(warnings == 2); /* Wibble, Color */
 	const struct theme_button *m = &t->buttons[THEME_BUTTON_MAXIMIZE];
 	CHECK(m->shown && m->from_right && m->x == 30);
 	CHECK(cairo_image_surface_get_width(m->image[THEME_BUTTON_HOVER]) == 10);
@@ -716,14 +716,31 @@ static void test_variants(void) {
 	theme_destroy(t);
 }
 
-/* Without a usable frame picture a theme keeps its title colours. */
+/* The British names, all there was at first: older themes have them. */
+static void test_old_spelling(void) {
+	fresh_copy();
+	write_conf("Shadow { Radius = \"4\" Colour = \"#ff0000\" }\n"
+		"Menu { BorderColour = \"#00ff00\" BorderWidth = \"1\" }\n"
+		"Lock { Colour = \"#0000ff\" }\n"
+		"Wallpaper { Colour = \"#ff0000\" }\n"
+		"Gtk { Theme = \"Amber\" Colours = \"Dark\" }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* no Frame picture */
+	CHECK(t->shadow.color.r == 1 && t->shadow.color.g == 0);
+	CHECK(t->menu.look.border_color.g == 1);
+	CHECK(t->lock.color.b == 1 && t->wallpaper.color.r == 1);
+	CHECK(t->gtk.colors && strcmp(t->gtk.colors, "dark") == 0);
+	theme_destroy(t);
+}
+
+/* Without a usable frame picture a theme keeps its title colors. */
 static void test_gtk(void) {
 	fresh_copy();
-	write_conf("Gtk { Theme = \"Amber 2\" Colours = \"Dark\" }\n");
+	write_conf("Gtk { Theme = \"Amber 2\" Colors = \"Dark\" }\n");
 	struct theme *t = load(tmp);
 	CHECK(warnings == 1); /* no Frame picture */
 	CHECK(t->gtk.name && strcmp(t->gtk.name, "Amber 2") == 0);
-	CHECK(t->gtk.colours && strcmp(t->gtk.colours, "dark") == 0);
+	CHECK(t->gtk.colors && strcmp(t->gtk.colors, "dark") == 0);
 	CHECK(t->gtk.dir == NULL); /* the theme has no such folder */
 	theme_destroy(t);
 	/* Names that would leave the folder, or be read as something else. */
@@ -731,17 +748,17 @@ static void test_gtk(void) {
 	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
 		char conf[100];
 		snprintf(conf, sizeof(conf),
-			"Gtk { Theme = \"%s\" Colours = \"Red\" }\n", bad[i]);
+			"Gtk { Theme = \"%s\" Colors = \"Red\" }\n", bad[i]);
 		write_conf(conf);
 		t = load(tmp);
 		CHECK(warnings == 3);
-		CHECK(!t->gtk.name && !t->gtk.dir && !t->gtk.colours);
+		CHECK(!t->gtk.name && !t->gtk.dir && !t->gtk.colors);
 		theme_destroy(t);
 	}
 }
 
 static bool terminal_is(const struct theme *t, int which, int r, int g, int b) {
-	const struct theme_colour *c = &t->terminal.colour[which];
+	const struct theme_color *c = &t->terminal.color[which];
 	return t->terminal.set[which] && (int)(c->r * 255 + 0.5) == r &&
 		(int)(c->g * 255 + 0.5) == g && (int)(c->b * 255 + 0.5) == b;
 }
@@ -775,7 +792,7 @@ static void remove_css(void) {
 	}
 }
 
-/* A terminal's colours: the theme's, then its GTK theme's, then none. */
+/* A terminal's colors: the theme's, then its GTK theme's, then none. */
 static void test_terminal(void) {
 	fresh_copy();
 	write_css("/* @define-color theme_text_color #ff0000; */\n"
@@ -813,7 +830,7 @@ static void test_terminal(void) {
 	t = load(tmp);
 	CHECK(warnings == 3); /* and Text and BackgroundTo */
 	CHECK(terminal_is(t, THEME_TERMINAL_BACKGROUND, 1, 2, 3));
-	CHECK(fabs(t->terminal.colour[THEME_TERMINAL_BACKGROUND].a - 0.5) < 0.01);
+	CHECK(fabs(t->terminal.color[THEME_TERMINAL_BACKGROUND].a - 0.5) < 0.01);
 	CHECK(terminal_is(t, THEME_TERMINAL_TEXT, 0xaa, 0xbb, 0xcc));
 	CHECK(terminal_is(t, THEME_TERMINAL_BLACK + 1, 0xc0, 0, 0));
 	CHECK(terminal_is(t, THEME_TERMINAL_BLACK + 15, 0xfe, 0xfe, 0xfe));
@@ -828,7 +845,7 @@ static void test_terminal(void) {
 	remove_css();
 }
 
-static void test_title_colours(void) {
+static void test_title_colors(void) {
 	fresh_copy();
 	write_conf("Title { Focused = \"#ff0000\" }\n");
 	struct theme *t = load(tmp);
@@ -1107,7 +1124,7 @@ static void test_start_menu(void) {
 		"    Heading { Text = \"#00ff00\" } }\n"
 		"Calendar { Width = \"400\"  Time { Font = \"Sans 30\" }\n"
 		"    Day { Height = \"33\"  Weekend { Text = \"#0000ff\" } } }\n"
-		"Shadow { Colour = \"#000000\" }\n"
+		"Shadow { Color = \"#000000\" }\n"
 		"Frame { Focused { Radius = \"3\" } }\n");
 	t = load(tmp);
 	CHECK(warnings == 1); /* a frame has no Radius */
@@ -1161,7 +1178,7 @@ static void test_start_menu(void) {
 	/* The notifications: blocks of their own, then the menus' look. */
 	write_conf("Notification { Width = \"300\"  Gap = \"3\"  Text = "
 		"\"#ff0000\"\n"
-		"  Critical { BorderColour = \"#00ff00\"  Text = \"#0000ff\" }\n"
+		"  Critical { BorderColor = \"#00ff00\"  Text = \"#0000ff\" }\n"
 		"  Close { Label = \"x\"  Hover { Background = \"#00ff00\" } } }\n"
 		"NotificationPanel { Height = \"300\"  Background = \"#0000ff\"\n"
 		"  Item { Padding = \"1 2 3 4\" }\n"
@@ -1171,7 +1188,7 @@ static void test_start_menu(void) {
 	CHECK(warnings == 1);
 	CHECK(t->notification.width == 300 && t->notification.gap == 3 &&
 		t->notification.app.text.r == 1 && t->notification.body.text.r == 1);
-	CHECK(t->notification.critical.look.border_colour.g == 1 &&
+	CHECK(t->notification.critical.look.border_color.g == 1 &&
 		t->notification.critical_title.b == 1 &&
 		t->notification.critical_hover.tint);
 	CHECK(strcmp(t->notification.close_label, "x") == 0 &&
@@ -1227,7 +1244,8 @@ int main(int argc, char *argv[]) {
 	test_buttons();
 	test_variants();
 	test_dropdown();
-	test_title_colours();
+	test_title_colors();
+	test_old_spelling();
 	test_gtk();
 	test_terminal();
 	test_template_blocks();

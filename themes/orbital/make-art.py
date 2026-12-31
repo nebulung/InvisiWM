@@ -2,8 +2,8 @@
 """Orbital theme art for VisiWM. Needs Pillow and numpy; the lettering needs
 Bahnschrift, which comes with Windows.
 
-The console of a corporate space station: smooth blue-grey slate with a thin
-light rim, a bright bevelled notch in the middle of the top edge, a sunk strip
+The console of a corporate space station: smooth blue-gray slate with a thin
+light rim, a bright beveled notch in the middle of the top edge, a sunk strip
 of small lettering, and emerald for whatever is chosen. The emblem and the
 paint come from ../steelparts.py. All art is 2x (ImageScale = "2"). Sizes here
 are logical pixels and must match theme.conf.
@@ -54,7 +54,7 @@ def save(im, name):
 
 
 def slate(w, h, stops, ribs=False):
-    """Smooth slate. stops: (y, colour) from top to bottom. ribs: the faint
+    """Smooth slate. stops: (y, color) from top to bottom. ribs: the faint
     upright lines in the titlebar, 4 px apart."""
     y = (np.arange(round(h * S)) + .5) / S
     a = np.full((round(h * S), round(w * S), 4), 255.0)
@@ -82,31 +82,31 @@ def outline(im, w, h):
     return m
 
 
-def rim(im, m, colour=LIGHT):
+def rim(im, m, color=LIGHT):
     """The light line round the outside, strongest along the top."""
-    paint(im, ring(m, 2), colour, .16)
-    paint(im, ImageChops.subtract(m, shift(m, 0, 1)), colour, .34)
+    paint(im, ring(m, 2), color, .16)
+    paint(im, ImageChops.subtract(m, shift(m, 0, 1)), color, .34)
     cut(im, m)
 
 
-def letters(im, x, y, t, colour=LETTER, anchor="lm", size=10):
-    layer = Image.new("RGBA", im.size, tuple(colour) + (0,))
-    ImageDraw.Draw(layer).text((x * S, y * S), t, fill=tuple(colour) + (255,),
+def letters(im, x, y, t, color=LETTER, anchor="lm", size=10):
+    layer = Image.new("RGBA", im.size, tuple(color) + (0,))
+    ImageDraw.Draw(layer).text((x * S, y * S), t, fill=tuple(color) + (255,),
                                font=ImageFont.truetype("bahnschrift.ttf", size * S),
                                anchor=anchor)
     im.alpha_composite(layer)
 
 
-def sunken(im, x0, y0, x1, y1, r, colour):
+def sunken(im, x0, y0, x1, y1, r, color):
     """A panel let into the slate: a dark line round it, light below that."""
     wide = box(im, x0 - 1, y0 - 1, x1 + 1, y1 + 1, r + 1)
     paint(im, ImageChops.subtract(shift(wide, 0, 1), wide), LIGHT, .2)
     paint(im, wide, DARK, .85)
-    paint(im, box(im, x0, y0, x1, y1, r), colour)
+    paint(im, box(im, x0, y0, x1, y1, r), color)
 
 
 def notch(im, x0, x1, tint=LIGHT, bright=1.0, high=5.5, lean=6):
-    """The bevelled bar in the top edge, brightest in its middle."""
+    """The beveled bar in the top edge, brightest in its middle."""
     def shape(grow):
         return mask(im, lambda d, k: d.polygon(
             [(x * k, y * k) for x, y in (
@@ -173,7 +173,7 @@ def drop(state):
     return im.crop((0, (TOP + 4) * S, im.width, im.height))
 
 
-def maximised(state):
+def maximized(state):
     w = LEFT + MID + RIGHT
     im = body(w, TOP + 4)
     strip(im, -4, w + 4, 0, True)
@@ -228,10 +228,10 @@ def panel(w, h, notched):
     return im
 
 
-def etch(im, x, y, size, colour=(176, 185, 194)):
+def etch(im, x, y, size, color=(176, 185, 194)):
     m = emblem(im, x, y, size)
     paint(im, shift(m, 0, 2), (0, 0, 0), .5)
-    paint(im, m, colour)
+    paint(im, m, color)
 
 
 def heading():
@@ -257,13 +257,13 @@ def nameplate():
     return im
 
 
-def tile(w, h, r, colour, line=None, wide=.5, slope=0.0, gap=(0, 0)):
+def tile(w, h, r, color, line=None, wide=.5, slope=0.0, gap=(0, 0)):
     """A flat box that stretches: chosen rows, cells, entries, buttons. gap:
     clear space at its sides, and above and below."""
     im = Image.new("RGBA", (w * S, h * S))
     m = box(im, gap[0], gap[1], w - gap[0], h - gap[1], r)
-    cover(im, m, slate(w, h, ((0, [v * (1 + slope) for v in colour]),
-                              (h, [v * (1 - slope) for v in colour]))))
+    cover(im, m, slate(w, h, ((0, [v * (1 + slope) for v in color]),
+                              (h, [v * (1 - slope) for v in color]))))
     if line:
         paint(im, ring(m, round(wide * S)), line)
     return im
@@ -302,7 +302,7 @@ def main():
         save(frame(state), "frame-" + state)
         save(frame(state, False), "dialog-" + state)
         save(drop(state), "drop-" + state)
-        save(maximised(state), "max-" + state)
+        save(maximized(state), "max-" + state)
         save(title(state), "title-" + state)
     for kind in ("min", "max", "restore", "close"):
         for state in ("normal", "hover", "pressed", "unfocused"):
@@ -322,14 +322,14 @@ def main():
     save(bar(), "bar")
     for hover in (False, True):
         save(start(hover), "bar-start" + ("-hover" if hover else ""))
-    for name, colour, line, wide in (
+    for name, color, line, wide in (
             ("tile", TILE, LINE, .5),
             ("tile-hover", (58, 66, 75), (112, 122, 132), .5),
             ("space-current", (53, 61, 70), (160, 169, 178), 1),
             ("space-current-hover", (66, 75, 85), (205, 212, 219), 1),
             ("task-focused", GREEN, None, 0),
             ("task-focused-hover", (12, 184, 123), None, 0)):
-        save(tile(24, 24, 4, colour, line, wide, .04), "bar-" + name)
+        save(tile(24, 24, 4, color, line, wide, .04), "bar-" + name)
     wallpaper()
 
 

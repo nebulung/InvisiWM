@@ -1,6 +1,6 @@
 /* Invisigoth for GTK 4, to match the VisiWM theme.
- * It starts from GTK's own dark theme and changes the colours, the corners
- * and the titlebar. The colours are the ones in ../../../theme.conf. */
+ * It starts from GTK's own dark theme and changes the colors, the corners
+ * and the titlebar. The colors are the ones in ../../../theme.conf. */
 @import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
 
 @define-color ig_window #201f1e;
@@ -183,7 +183,7 @@ notebook > header > tabs > arrow {
   -gtk-icon-shadow: none;
 }
 
-/* GTK turns these grey when the window loses the focus. */
+/* GTK turns these gray when the window loses the focus. */
 button:backdrop {
   background: @ig_raised;
   border-color: @ig_line;
@@ -393,7 +393,7 @@ placessidebar list,
   background-color: #1e1d1c;
 }
 
-/* GTK turns these grey when the window loses the focus. */
+/* GTK turns these gray when the window loses the focus. */
 .sidebar:backdrop,
 stacksidebar.sidebar:backdrop,
 stacksidebar.sidebar:backdrop > scrolledwindow > viewport > list,

@@ -348,11 +348,11 @@ static int text_height(cairo_t *cr, const char *font) {
 }
 
 static void draw_text(cairo_t *cr, const char *font, const char *text,
-		int max, const struct theme_colour *colour, double x, double y) {
+		int max, const struct theme_color *color, double x, double y) {
 	PangoLayout *layout = draw_layout(cr, font, text, max > 0 ? max : 1);
 	PangoRectangle logical;
 	pango_layout_get_pixel_extents(layout, NULL, &logical);
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	cairo_move_to(cr, x - logical.x, y - logical.y);
 	pango_cairo_show_layout(cr, layout);
 	g_object_unref(layout);
@@ -462,7 +462,7 @@ static void draw_input(struct dialog *d, cairo_t *cr, int left, int y,
 		d->input_h);
 	int room = inner_w - ipad->left - ipad->right;
 	if (d->browser && !d->len) {
-		struct theme_colour faint = t->dialog.input.text;
+		struct theme_color faint = t->dialog.input.text;
 		faint.a /= 2;
 		draw_text(cr, t->dialog.font, "Type part of a name, or a path such "
 			"as ~/Pictures", room - 4, &faint, left + ipad->left + 4,
@@ -479,10 +479,10 @@ static void draw_input(struct dialog *d, cairo_t *cr, int left, int y,
 	cairo_save(cr);
 	cairo_rectangle(cr, tx, ty, room > 0 ? room : 0, line_h);
 	cairo_clip(cr);
-	draw_colour(cr, &t->dialog.input.text);
+	draw_color(cr, &t->dialog.input.text);
 	cairo_move_to(cr, tx - shift - logical.x, ty - logical.y);
 	pango_cairo_show_layout(cr, layout);
-	draw_colour(cr, &t->dialog.cursor);
+	draw_color(cr, &t->dialog.cursor);
 	cairo_rectangle(cr, tx - shift + cursor_x, ty, 1, line_h);
 	cairo_fill(cr);
 	cairo_restore(cr);

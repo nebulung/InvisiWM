@@ -92,7 +92,7 @@ void seat_request_start_drag(struct wl_listener *listener, void *data) {
 			event->serial);
 		return;
 	}
-	/* This also tells the app that the drag is cancelled. */
+	/* This also tells the app that the drag is canceled. */
 	wlr_data_source_destroy(event->drag->source);
 }
 
@@ -425,9 +425,9 @@ static void process_cursor_resize(struct visiwm_server *server, uint32_t time) {
 	view->impl->set_size(view, new_right - new_left, new_bottom - new_top);
 }
 
-/* End a move or resize, or drop a dragged tab. A maximised side dragged
+/* End a move or resize, or drop a dragged tab. A maximized side dragged
  * away stays at its new size; one dragged back to the screen's edges is
- * maximised again. */
+ * maximized again. */
 static void end_grab(struct visiwm_server *server) {
 	if (server->cursor_mode == TINYWL_CURSOR_GROUP) {
 		drop_tab(server); /* before the mode and the tab are forgotten */
@@ -1354,8 +1354,8 @@ void begin_interactive(struct view *view,
 	start_grab(view, mode, edges);
 }
 
-/* Dragging a maximised side unmaximises that way only; end_grab
- * maximises it again if it is dragged back. */
+/* Dragging a maximized side unmaximizes that way only; end_grab
+ * maximizes it again if it is dragged back. */
 static void grab_unmaximize(struct view *view, uint32_t edges) {
 	struct frame *f = view->frame;
 	unsigned dragged =
@@ -1396,7 +1396,7 @@ void start_grab(struct view *view, enum visiwm_cursor_mode mode,
 	server->grab_orig.maximized = f->maximized;
 	server->grab_orig.restore = f->restore;
 	if (mode == TINYWL_CURSOR_MOVE && f->maximized) {
-		/* Moving a maximised window restores it under the pointer: at the
+		/* Moving a maximized window restores it under the pointer: at the
 		 * same place across it, and with its top where it was. */
 		struct wlr_box cur = view_box(view);
 		struct wlr_box *r = &f->restore;

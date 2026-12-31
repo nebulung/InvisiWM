@@ -236,7 +236,7 @@ static const char *category_name(const struct start_menu *m, int index) {
 
 #define BUTTON_MIN_PADDING 6  /* beside a button's label, if room is short */
 
-/* The icon for a category: the plain shapes first, then the coloured ones
+/* The icon for a category: the plain shapes first, then the colored ones
  * that older icon themes have. */
 static const char *const *category_icon(const struct start_menu *m,
 		int index) {
@@ -724,15 +724,15 @@ struct start_hit start_menu_chosen(const struct start_menu *m) {
 
 /* Text in r, in the middle of its height. */
 static int draw_text(cairo_t *cr, const char *font, const char *text,
-		const struct theme_colour *colour, struct start_rect r, bool centre) {
+		const struct theme_color *color, struct start_rect r, bool center) {
 	if (!text[0] || r.w <= 0) {
 		return 0;
 	}
 	PangoLayout *l = draw_layout(cr, font, text, r.w);
 	int w, h;
 	pango_layout_get_pixel_size(l, &w, &h);
-	draw_colour(cr, colour);
-	cairo_move_to(cr, r.x + (centre ? (r.w - w) / 2 : 0),
+	draw_color(cr, color);
+	cairo_move_to(cr, r.x + (center ? (r.w - w) / 2 : 0),
 		r.y + (r.h - h) / 2);
 	pango_cairo_show_layout(cr, l);
 	g_object_unref(l);
@@ -761,9 +761,9 @@ static bool hovered(const struct start_menu *m, enum start_kind kind, int i) {
 	return m->hover.kind == kind && m->hover.index == i;
 }
 
-/* s in a square of size at x, y, filled with colour if tint. */
+/* s in a square of size at x, y, filled with color if tint. */
 static void draw_icon(cairo_t *cr, cairo_surface_t *s, int x, int y, int size,
-		bool tint, const struct theme_colour *colour) {
+		bool tint, const struct theme_color *color) {
 	int w = cairo_image_surface_get_width(s);
 	int h = cairo_image_surface_get_height(s);
 	if (w <= 0 || h <= 0) {
@@ -774,7 +774,7 @@ static void draw_icon(cairo_t *cr, cairo_surface_t *s, int x, int y, int size,
 	cairo_translate(cr, x + (size - w * k) / 2, y + (size - h * k) / 2);
 	cairo_scale(cr, k, k);
 	if (tint) {
-		draw_colour(cr, colour);
+		draw_color(cr, color);
 		cairo_mask_surface(cr, s, 0, 0);
 	} else {
 		cairo_set_source_surface(cr, s, 0, 0);
@@ -786,9 +786,9 @@ static void draw_icon(cairo_t *cr, cairo_surface_t *s, int x, int y, int size,
 /* An icon at the left of r, in the middle of its height, and r then the room
  * left beside it. */
 static void icon_beside(cairo_t *cr, cairo_surface_t *s, int size, bool tint,
-		const struct theme_colour *colour, struct start_rect *r) {
+		const struct theme_color *color, struct start_rect *r) {
 	if (s) {
-		draw_icon(cr, s, r->x, r->y + (r->h - size) / 2, size, tint, colour);
+		draw_icon(cr, s, r->x, r->y + (r->h - size) / 2, size, tint, color);
 	}
 	r->x += size + ICON_GAP;
 	r->w -= size + ICON_GAP;
@@ -900,7 +900,7 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 		int w, h;
 		pango_layout_get_pixel_size(l, &w, &h);
 		int x = in.w - 2 - w < 0 ? in.w - 2 - w : 0;
-		draw_colour(cr, &t->start_menu.search.text);
+		draw_color(cr, &t->start_menu.search.text);
 		cairo_move_to(cr, in.x + x, in.y + (in.h - h) / 2);
 		pango_cairo_show_layout(cr, l);
 		g_object_unref(l);
@@ -912,7 +912,7 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 		draw_text(cr, font, t->start_menu.search_hint,
 			&t->start_menu.search_hint_text, hint, false);
 	}
-	draw_colour(cr, &t->start_menu.search_cursor);
+	draw_color(cr, &t->start_menu.search_cursor);
 	cairo_rectangle(cr, in.x + end, in.y, 1, in.h);
 	cairo_fill(cr);
 	cairo_restore(cr);
@@ -962,14 +962,14 @@ void start_menu_paint(struct start_menu *m, cairo_t *cr, int scale) {
 		struct start_rect r = thumb(m);
 		bool over = m->hover.kind == START_SCROLLBAR;
 		if (t->start_menu.thumb_round) {
-			struct theme_colour c = t->start_menu.thumb.look.background;
+			struct theme_color c = t->start_menu.thumb.look.background;
 			c.a = over ? c.a * 1.5 : c.a;
 			double half = r.w / 2.0;
 			cairo_new_sub_path(cr);
 			cairo_arc(cr, r.x + half, r.y + half, half, G_PI, 0);
 			cairo_arc(cr, r.x + half, r.y + r.h - half, half, 0, G_PI);
 			cairo_close_path(cr);
-			draw_colour(cr, &c);
+			draw_color(cr, &c);
 			cairo_fill(cr);
 		} else {
 			draw_state(cr, m, over ? &t->start_menu.thumb_hover :

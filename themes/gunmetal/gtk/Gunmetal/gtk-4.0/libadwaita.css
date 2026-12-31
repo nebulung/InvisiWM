@@ -1,6 +1,6 @@
 /* Gunmetal for libadwaita apps (Files, Settings and other new GNOME
  * ones). They ignore the GTK theme, but read this file as
- * ~/.config/gtk-4.0/gtk.css. It only sets their colours; the shapes are
+ * ~/.config/gtk-4.0/gtk.css. It only sets their colors; the shapes are
  * theirs. */
 @define-color accent_color #74aae6;
 @define-color accent_bg_color #3162a0;

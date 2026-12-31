@@ -274,8 +274,8 @@ void monitor_arrange(const struct monitor_config *mc, struct monitor_box *b,
 		b[i].y = b[i].placed ? s->y : 0;
 	}
 	for (;;) {
-		/* Those whose neighbour is in place; then one more on its own, and
-		 * its neighbours again. */
+		/* Those whose neighbor is in place; then one more on its own, and
+		 * its neighbors again. */
 		bool again = false;
 		struct monitor_box *alone = NULL, *stuck = NULL;
 		size_t order = 0;

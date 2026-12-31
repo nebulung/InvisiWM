@@ -29,11 +29,11 @@ struct popup_content {
 struct popup *popup_create(struct wlr_scene_tree *parent);
 void popup_destroy(struct popup *popup);
 
-/* Show content centred in area (layout coordinates), drawn at scale pixels
+/* Show content centered in area (layout coordinates), drawn at scale pixels
  * per logical pixel. Text too long for two thirds of area's width is cut
  * short with an ellipsis, and a list too tall for area shows the rows round
  * the one picked out, and how many more there are. */
-void popup_show_centred(struct popup *popup, const struct theme *theme,
+void popup_show_centered(struct popup *popup, const struct theme *theme,
 	const struct popup_content *content, double scale,
 	struct wlr_box area);
 

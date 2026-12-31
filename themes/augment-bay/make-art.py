@@ -207,7 +207,7 @@ def drop(state):
     return im.crop((0, HEAD * S, im.width, im.height))
 
 
-def maximised(state):
+def maximized(state):
     w, lit = LEFT + TW + RIGHT, STATES[state]
     im = CLOTH.plate(w, MAXTOP + 4, x0=-LEFT, slope=0)
     paint(im, box(im, 0, 0, w, 1), lit or LIGHT, 1 if lit else .3)
@@ -275,12 +275,12 @@ def heading():
     return im
 
 
-def tile(w, h, r, colour, line=None, wide=.5, slope=0.0, light=0.0):
+def tile(w, h, r, color, line=None, wide=.5, slope=0.0, light=0.0):
     """A flat box that stretches: chosen rows, cells, entries, buttons."""
     im = Image.new("RGBA", (w * S, h * S))
     m = box(im, 0, 0, w, h, r)
     a = np.full((h * S, w * S, 4), 255.0)
-    a[..., :3] = np.array(colour, float) * (
+    a[..., :3] = np.array(color, float) * (
         1 + slope * (0.5 - np.linspace(0, 1, h * S)))[:, None, None]
     cover(im, m, to_image(a))
     if line:
@@ -337,7 +337,7 @@ def main():
         save(frame(state), "frame-" + state)
         save(frame(state, True), "dialog-" + state)
         save(drop(state), "drop-" + state)
-        save(maximised(state), "max-" + state)
+        save(maximized(state), "max-" + state)
     for state in ("focused", "unfocused"):
         save(title(state), "title-" + state)
     for kind in ("min", "max", "restore", "close"):
@@ -356,13 +356,13 @@ def main():
     save(bar(), "bar")
     for hover in (False, True):
         save(start(hover), "bar-start" + ("-hover" if hover else ""))
-    for name, colour, line, wide in (
+    for name, color, line, wide in (
             ("tile", (28, 34, 40), LINE, .5),
             ("tile-hover", (44, 53, 61), (112, 128, 140), .5),
             ("space", (38, 46, 54), (50, 59, 67), .5),
             ("space-current", (24, 46, 54), CYAN, 1),
             ("space-current-hover", (30, 66, 76), (120, 222, 240), 1)):
-        save(tile(24, 24, 5, colour, line, wide, .16), "bar-" + name)
+        save(tile(24, 24, 5, color, line, wide, .16), "bar-" + name)
     save(tile(24, 24, 5, CYAN, slope=.12, light=.5), "bar-task-focused")
     save(tile(24, 24, 5, (92, 212, 232), slope=.12, light=.5),
          "bar-task-focused-hover")

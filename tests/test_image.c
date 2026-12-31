@@ -97,7 +97,7 @@ static void test_bad(void) {
 }
 
 #ifdef HAVE_JPEG
-/* A w x h JPEG of one colour, in memory. */
+/* A w x h JPEG of one color, in memory. */
 static unsigned char *make_jpeg(int w, int h, unsigned long *len) {
 	struct jpeg_compress_struct c;
 	struct jpeg_error_mgr err;

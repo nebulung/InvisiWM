@@ -20,7 +20,7 @@ front of the command.
 - Close Firefox and other big apps in Cinnamon before you start.
 - Keep this page open on your phone or on paper. You can't see it while
   VisiWM is on the screen.
-- Write down what you see as you go. Afterwards, tell me the round number, the
+- Write down what you see as you go. Afterward, tell me the round number, the
   step and what happened.
 
 ## Keys you'll need
@@ -150,7 +150,7 @@ swap places, which makes it easy to tell which layout is active.
 ## Also note, in any round
 
 - [ ] The screen fills the whole monitor, at the right size and not blurry.
-- [ ] Frames, title bars and colours look the same as when VisiWM runs
+- [ ] Frames, title bars and colors look the same as when VisiWM runs
       nested in Cinnamon.
 
 ## When you're done

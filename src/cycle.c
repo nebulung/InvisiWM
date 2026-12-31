@@ -150,7 +150,7 @@ static void show_list(struct visiwm_server *server, struct view **list,
 	struct popup_content c = { .rows = (const char *const *)rows,
 		.icons = icon > 0 ? icons : NULL, .nrows = n,
 		.selected = index_of(list, n, server->cycle.picked), .current = -1 };
-	popup_show_centred(server->cycle_popup, theme, &c, scale,
+	popup_show_centered(server->cycle_popup, theme, &c, scale,
 		active_output_box(server));
 	for (int i = 0; i < n; i++) {
 		free(rows[i]);

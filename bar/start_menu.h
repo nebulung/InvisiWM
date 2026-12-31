@@ -75,7 +75,7 @@ struct start_menu {
 	cairo_surface_t *(*icon)(void *data, const struct app *app, int px);
 	/* The first there is of the icons called names (NULL at the end), or
 	 * NULL; borrowed. *tint: it is a shape, to be filled with the text's
-	 * colour. */
+	 * color. */
 	cairo_surface_t *(*named_icon)(void *data, const char *const *names,
 		int px, bool *tint);
 	void *icon_data;

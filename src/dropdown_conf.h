@@ -30,7 +30,7 @@ enum dropdown_edge { DROPDOWN_TOP, DROPDOWN_BOTTOM, DROPDOWN_LEFT,
 	DROPDOWN_RIGHT };
 /* Along the edge: at its left or top end, in the middle, or at its right or
  * bottom end. */
-enum dropdown_align { DROPDOWN_START, DROPDOWN_CENTRE, DROPDOWN_END };
+enum dropdown_align { DROPDOWN_START, DROPDOWN_CENTER, DROPDOWN_END };
 
 struct dropdown_length {
 	int value;       /* 0: not set */

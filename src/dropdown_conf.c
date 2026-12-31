@@ -55,7 +55,7 @@ static bool parse_edge(const char *v, enum dropdown_edge *out) {
 static bool parse_align(const char *v, enum dropdown_align *out) {
 	static const struct { const char *name; enum dropdown_align align; }
 	names[] = {{"Left", DROPDOWN_START}, {"Top", DROPDOWN_START},
-		{"Centre", DROPDOWN_CENTRE}, {"Center", DROPDOWN_CENTRE},
+		{"Centre", DROPDOWN_CENTER}, {"Center", DROPDOWN_CENTER},
 		{"Right", DROPDOWN_END}, {"Bottom", DROPDOWN_END}};
 	for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
 		if (strcasecmp(v, names[i].name) == 0) {
@@ -85,7 +85,7 @@ static const struct { const char *name, *takes; } keys[KEYS] = {
 	[KEY_WIDTH] = {"Width", "10% to 100%, or pixels from 80"},
 	[KEY_HEIGHT] = {"Height", "10% to 100%, or pixels from 80"},
 	[KEY_EDGE] = {"Edge", "Top, Bottom, Left or Right"},
-	[KEY_ALIGN] = {"Align", "Left, Centre or Right (Top or Bottom on a side)"},
+	[KEY_ALIGN] = {"Align", "Left, Center or Right (Top or Bottom on a side)"},
 	[KEY_GAP] = {"Gap", "pixels, 0 to 1000"},
 };
 
@@ -195,7 +195,7 @@ static struct dropdown_spec *spec_for(struct dropdown_config *dc,
 	dc->specs = grown;
 	s = &grown[dc->len++];
 	*s = (struct dropdown_spec){ .name = strdup(name),
-		.align = DROPDOWN_CENTRE };
+		.align = DROPDOWN_CENTER };
 	return s;
 }
 

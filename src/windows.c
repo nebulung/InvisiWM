@@ -442,7 +442,7 @@ static void set_view_box(struct view *view, struct wlr_box g) {
 	view->impl->set_size(view, g.width, g.height);
 }
 
-/* Remember the window's box before it is first maximised or made
+/* Remember the window's box before it is first maximized or made
  * fullscreen, to go back to. */
 static void save_geometry(struct view *view) {
 	if (!view->frame->maximized && !view->frame->fullscreen) {
@@ -453,7 +453,7 @@ static void save_geometry(struct view *view) {
 	}
 }
 
-/* A size VisiWM picks (maximise, a rule's Geometry) rounded down to the
+/* A size VisiWM picks (maximize, a rule's Geometry) rounded down to the
  * app's resize steps and aspect ratio, as a drag is: a terminal gets whole
  * character cells. Not for fullscreen, which covers the monitor. */
 static void fit_steps(struct view *view, int *width, int *height) {
@@ -476,7 +476,7 @@ static int inside(int size, int border1, int border2) {
 }
 
 /* Place the window as its state says: fullscreen over its output,
- * maximised ways across it, and its saved box the other ways. */
+ * maximized ways across it, and its saved box the other ways. */
 void apply_geometry(struct view *view) {
 	foreign_sync(view->server);
 	struct frame *f = view->frame;
@@ -498,7 +498,7 @@ void apply_geometry(struct view *view) {
 			g.height = inside(area.height, b.top, b.bottom);
 		}
 		/* Kept to the app's steps, the spare room goes evenly to both
-		 * sides of each way it is maximised. */
+		 * sides of each way it is maximized. */
 		int w = g.width, h = g.height;
 		fit_steps(view, &w, &h);
 		if (f->maximized & FRAME_MAX_HORIZONTAL) {
@@ -882,7 +882,7 @@ static const char *remember_name(struct view *view) {
 }
 
 /* Keep a closing window's size and place for the app's next one: the ones
- * it goes back to, if it is maximised or fullscreen. */
+ * it goes back to, if it is maximized or fullscreen. */
 static void remember_view(struct view *view) {
 	struct visiwm_server *server = view->server;
 	const char *app = remember_name(view);

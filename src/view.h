@@ -35,7 +35,7 @@ struct view_impl {
 	const char *(*get_app_id)(struct view *view);
 	void (*set_size)(struct view *view, int width, int height);
 	void (*set_activated)(struct view *view, bool activated);
-	/* Tell the app it is maximised one or both ways, or fullscreen, so it
+	/* Tell the app it is maximized one or both ways, or fullscreen, so it
 	 * can draw itself to suit. */
 	void (*set_maximized)(struct view *view, bool horizontal, bool vertical);
 	void (*set_fullscreen)(struct view *view, bool fullscreen);

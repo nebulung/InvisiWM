@@ -409,14 +409,14 @@ void calendar_key(struct calendar *c, enum calendar_key key) {
 /* ---- Drawing -------------------------------------------------------------- */
 
 static void draw_text(cairo_t *cr, const char *font, const char *text,
-		const struct theme_colour *colour, struct cal_rect r, bool large) {
+		const struct theme_color *color, struct cal_rect r, bool large) {
 	if (!text[0] || r.w <= 0) {
 		return;
 	}
 	PangoLayout *l = layout_text(cr, font, text, r.w, large);
 	int w, h;
 	pango_layout_get_pixel_size(l, &w, &h);
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	cairo_move_to(cr, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2);
 	pango_cairo_show_layout(cr, l);
 	g_object_unref(l);

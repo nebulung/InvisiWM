@@ -29,8 +29,8 @@ def _wrap(a, n, axis):
 class Steel:
     """Steel plate that tiles both ways, every w x h logical pixels."""
 
-    def __init__(self, path, w, h, tone, colour=0.45, contrast=0.8):
-        """tone is the average colour; colour is how much of the picture's
+    def __init__(self, path, w, h, tone, color=0.45, contrast=0.8):
+        """tone is the average color; color is how much of the picture's
         own (its rust) is kept, contrast how much of its light and dark."""
         im = Image.open(path).convert("RGB")
         lap = 64
@@ -43,10 +43,10 @@ class Steel:
             ImageFilter.GaussianBlur(70))).astype(float)
         a *= (a.mean() / np.maximum(soft, 1))[..., None]
         a = _wrap(_wrap(a[:h * S + lap, :w * S + lap], h * S, 0), w * S, 1)
-        grey = a.mean(2, keepdims=True)
-        light = (grey / grey.mean()) ** contrast
-        tint = 1 + ((a + 4) / (grey + 4) /
-                    ((a + 4) / (grey + 4)).mean((0, 1)) - 1) * colour
+        gray = a.mean(2, keepdims=True)
+        light = (gray / gray.mean()) ** contrast
+        tint = 1 + ((a + 4) / (gray + 4) /
+                    ((a + 4) / (gray + 4)).mean((0, 1)) - 1) * color
         self.a = np.clip(np.array(tone) * light / light.mean() * tint, 0, 215)
 
     def plate(self, w, h, x0=0, y0=0, light=1.0, slope=0.22):
@@ -96,8 +96,8 @@ def shift(m, x, y):
     return out
 
 
-def paint(im, m, colour, alpha=1.0):
-    layer = Image.new("RGBA", im.size, tuple(colour) + (0,))
+def paint(im, m, color, alpha=1.0):
+    layer = Image.new("RGBA", im.size, tuple(color) + (0,))
     layer.putalpha(m.point(lambda v: round(v * alpha)))
     im.alpha_composite(layer)
 
@@ -130,14 +130,14 @@ def raised(im, m, light=0.34, dark=0.6, n=2):
     paint(im, ImageChops.subtract(m, shift(m, -n, 0)), (0, 0, 0), dark * .6)
 
 
-def sunk(im, m, colour, lip=0.3, depth=5):
+def sunk(im, m, color, lip=0.3, depth=5):
     """A panel let into the plate: flat, with a shadow under its upper edge
     and light on the plate's lip below it."""
     rim = ImageChops.subtract(shift(m, 0, 2), m)
     paint(im, rim, (232, 232, 220), lip)
     wide = m.filter(ImageFilter.MaxFilter(3))
     paint(im, ImageChops.subtract(wide, m), (0, 0, 0), 0.65)
-    paint(im, m, colour)
+    paint(im, m, color)
     inner = shift(m, 0, depth).filter(ImageFilter.GaussianBlur(depth / 2))
     paint(im, ImageChops.multiply(ImageChops.invert(inner), m), (0, 0, 0), 0.55)
 
@@ -217,7 +217,7 @@ def _glyph(d, k, c, kind, w):
         line((c + a, c - a), (c - a, c + a))
 
 
-def button(size, kind, colour, state):
+def button(size, kind, color, state):
     """A domed push button in a steel ring, as a new picture. state: normal,
     hover, pressed or unfocused."""
     im = Image.new("RGBA", (size * S, size * S))
@@ -226,12 +226,12 @@ def button(size, kind, colour, state):
         return mask(im, lambda d, k: d.ellipse(
             [(c - r) * k, (c - r + y) * k, (c + r) * k, (c + r + y) * k], fill=255))
     R = c - 1
-    face = np.array(colour, float) * {
+    face = np.array(color, float) * {
         "normal": 1, "hover": 1.32, "pressed": .72, "unfocused": .5}[state]
-    if state == "unfocused":              # half the colour gone, too
+    if state == "unfocused":              # half the color gone, too
         face = face * .5 + face.mean() * .5
     if state == "hover":
-        paint(im, disc(R).filter(ImageFilter.GaussianBlur(3)), colour, 0.75)
+        paint(im, disc(R).filter(ImageFilter.GaussianBlur(3)), color, 0.75)
     paint(im, disc(R, .5), (0, 0, 0), 0.55)
     paint(im, disc(R), (30, 31, 31))                       # the ring
     paint(im, ImageChops.subtract(disc(R), disc(R, -.7)), (190, 190, 180), 0.5)
@@ -255,15 +255,15 @@ def button(size, kind, colour, state):
 
 # ---- The knot -------------------------------------------------------------
 
-def knot(im, cx, cy, size, colour=(172, 173, 166)):
-    """The triquetra on its ring, size wide, centred on cx, cy: three half
+def knot(im, cx, cy, size, color=(172, 173, 166)):
+    """The triquetra on its ring, size wide, centered on cx, cy: three half
     circles, each over one of the others and under the next."""
     u = size / (2 * math.sqrt(3)) / 1.06
     cy = cy + u * .5
     r, w = math.sqrt(3) * u, u * .34
 
     def arc(k, a0=0, a1=180, wide=w):
-        # Half circle k: its centre is 1u from the middle, at 90 + 120k.
+        # Half circle k: its center is 1u from the middle, at 90 + 120k.
         t = math.radians(90 + 120 * k)
         x, y = cx + u * math.cos(t), cy + u * math.sin(t)
         turn = 90 + 120 * k + 90
@@ -281,9 +281,9 @@ def knot(im, cx, cy, size, colour=(172, 173, 166)):
 
     def strand(get):
         paint(im, get(w * 1.75), (14, 15, 15), 0.9)
-        paint(im, get(w), [round(v * .72) for v in colour])
-        paint(im, shift(get(w * .5), 0, -1), colour)
-        paint(im, shift(get(w * .2), 0, -1), [min(255, v + 45) for v in colour], .8)
+        paint(im, get(w), [round(v * .72) for v in color])
+        paint(im, shift(get(w * .5), 0, -1), color)
+        paint(im, shift(get(w * .2), 0, -1), [min(255, v + 45) for v in color], .8)
 
     strand(ring)
     for k in range(3):
@@ -303,7 +303,7 @@ EMBLEM = (                # three interlaced strands, in a 1024 square
 
 
 def emblem(im, cx, cy, size):
-    """The mask of the interlaced triangle, size wide, centred on cx, cy."""
+    """The mask of the interlaced triangle, size wide, centered on cx, cy."""
     u = size / 973
 
     def draw(d, k):

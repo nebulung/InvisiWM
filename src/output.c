@@ -108,7 +108,7 @@ static bool on_a_screen(struct wlr_output_layout *layout, struct place_box b) {
 }
 
 /* After a monitor goes away, moves or changes size, bring back windows left
- * off every screen, or with their titlebar off it, and refit maximised and
+ * off every screen, or with their titlebar off it, and refit maximized and
  * fullscreen ones. Iconified windows too, so they come back in reach. */
 void views_refit(struct visiwm_server *server) {
 	struct wlr_output_layout *layout = server->output_layout;

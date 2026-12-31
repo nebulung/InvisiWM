@@ -6,7 +6,7 @@
 
 static void draw_stretched(cairo_t *cr, const struct part *p) {
 	/* Drawing from a sub-surface with EXTEND_PAD keeps the stretched pixels
-	 * from bleeding in from the neighbouring piece. */
+	 * from bleeding in from the neighboring piece. */
 	cairo_surface_t *piece = cairo_surface_create_for_rectangle(p->image,
 		p->sx, p->sy, p->sw, p->sh);
 	cairo_save(cr);
@@ -40,17 +40,17 @@ static void draw_tiled(cairo_t *cr, const struct part *p, double scale) {
 	cairo_surface_destroy(piece);
 }
 
-static void set_colour(cairo_t *cr, const struct theme_colour *c) {
+static void set_color(cairo_t *cr, const struct theme_color *c) {
 	cairo_set_source_rgba(cr, c->r, c->g, c->b, c->a);
 }
 
 static void add_stop(cairo_pattern_t *pat, double at,
-		const struct theme_colour *c) {
+		const struct theme_color *c) {
 	cairo_pattern_add_color_stop_rgba(pat, at, c->r, c->g, c->b, c->a);
 }
 
 /* A Rectangle gradient: four triangles from the edges to the middle, each
- * blended straight from its edge. The colours match along the diagonals,
+ * blended straight from its edge. The colors match along the diagonals,
  * so the triangles are drawn without antialiasing and meet with no seam. */
 static void rectangle_gradient(cairo_t *cr, const struct theme_look *look,
 		double x, double y, double w, double h) {
@@ -80,7 +80,7 @@ static void rectangle_gradient(cairo_t *cr, const struct theme_look *look,
  * plain Background. */
 static cairo_pattern_t *gradient(const struct theme_look *look, double x,
 		double y, double w, double h) {
-	const struct theme_colour *from = &look->background,
+	const struct theme_color *from = &look->background,
 		*to = &look->background_to;
 	double mx = x + w / 2, my = y + h / 2;
 	cairo_pattern_t *pat;
@@ -96,7 +96,7 @@ static cairo_pattern_t *gradient(const struct theme_look *look, double x,
 	case THEME_GRADIENT_DIAGONAL:
 	case THEME_GRADIENT_CROSS_DIAGONAL: {
 		/* Along the diagonal's normal, so the far corner is reached
-		 * exactly and the lines of one colour run corner to corner. */
+		 * exactly and the lines of one color run corner to corner. */
 		double d = w * w + h * h;
 		double ex = w * h * h / d, ey = h * w * w / d;
 		if (look->gradient == THEME_GRADIENT_DIAGONAL) {
@@ -135,7 +135,7 @@ static cairo_pattern_t *gradient(const struct theme_look *look, double x,
 	return pat;
 }
 
-/* A bevel b wide inside x, y, w, h: the top and left edges in one colour,
+/* A bevel b wide inside x, y, w, h: the top and left edges in one color,
  * the bottom and right in the other, meeting at the corners on a slant. */
 static void bevel(cairo_t *cr, const struct theme_look *look, double x,
 		double y, double w, double h) {
@@ -147,7 +147,7 @@ static void bevel(cairo_t *cr, const struct theme_look *look, double x,
 		b = h / 2;
 	}
 	bool raised = look->bevel == THEME_BEVEL_RAISED;
-	set_colour(cr, raised ? &look->bevel_light : &look->bevel_dark);
+	set_color(cr, raised ? &look->bevel_light : &look->bevel_dark);
 	cairo_move_to(cr, x, y + h);
 	cairo_line_to(cr, x, y);
 	cairo_line_to(cr, x + w, y);
@@ -156,7 +156,7 @@ static void bevel(cairo_t *cr, const struct theme_look *look, double x,
 	cairo_line_to(cr, x + b, y + h - b);
 	cairo_close_path(cr);
 	cairo_fill(cr);
-	set_colour(cr, raised ? &look->bevel_dark : &look->bevel_light);
+	set_color(cr, raised ? &look->bevel_dark : &look->bevel_light);
 	cairo_move_to(cr, x + w, y);
 	cairo_line_to(cr, x + w, y + h);
 	cairo_line_to(cr, x, y + h);
@@ -197,7 +197,7 @@ void parts_texture(cairo_t *cr, const struct theme_look *look, double x,
 		double r = look->radius, in = r > bw ? r - bw : 0;
 		bool ring = bw > 0 && 2 * bw < w && 2 * bw < h;
 		if (ring) {
-			set_colour(cr, &look->border_colour);
+			set_color(cr, &look->border_color);
 			cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
 			parts_round_box(cr, x, y, w, h, r);
 			parts_round_box(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw, in);
@@ -218,14 +218,14 @@ void parts_texture(cairo_t *cr, const struct theme_look *look, double x,
 		return;
 	}
 	if (2 * bw >= w || 2 * bw >= h) {
-		set_colour(cr, &look->border_colour);
+		set_color(cr, &look->border_color);
 		cairo_rectangle(cr, x, y, w, h);
 		cairo_fill(cr);
 		cairo_restore(cr);
 		return;
 	}
 	if (bw > 0) {
-		set_colour(cr, &look->border_colour);
+		set_color(cr, &look->border_color);
 		cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
 		cairo_rectangle(cr, x, y, w, h);
 		cairo_rectangle(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw);
@@ -243,7 +243,7 @@ void parts_texture(cairo_t *cr, const struct theme_look *look, double x,
 		cairo_set_source(cr, pat);
 		cairo_pattern_destroy(pat);
 	} else {
-		set_colour(cr, &look->background);
+		set_color(cr, &look->background);
 	}
 	if (look->gradient != THEME_GRADIENT_RECTANGLE) {
 		cairo_rectangle(cr, x, y, w, h);
@@ -303,7 +303,7 @@ size_t parts_nine_slice(struct part out[9], cairo_surface_t *image,
 	double dws[3] = {l, w - l - r, r};
 	double dys[3] = {y, y + t, y + h - b};
 	double dhs[3] = {t, h - t - b, b};
-	/* Which fill[] entry each strip uses; -1 for corners and centre. */
+	/* Which fill[] entry each strip uses; -1 for corners and center. */
 	static const int strip[3][3] = {{-1, 1, -1}, {0, -1, 2}, {-1, 3, -1}};
 	size_t n = 0;
 	for (int row = 0; row < 3; row++) {

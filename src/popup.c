@@ -48,18 +48,18 @@ static void text_size(cairo_t *cr, const struct theme *theme,
 	*h = logical.height;
 }
 
-/* Draw text with its logical box's top left at x, y; centred in width if
- * centre. */
+/* Draw text with its logical box's top left at x, y; centered in width if
+ * center. */
 static void draw_text(cairo_t *cr, const struct theme *theme,
-		const char *text, int max, const struct theme_colour *colour,
-		double x, double y, int width, bool centre) {
+		const char *text, int max, const struct theme_color *color,
+		double x, double y, int width, bool center) {
 	PangoLayout *layout = draw_layout(cr, theme->popup.font, text, max);
 	PangoRectangle logical;
 	pango_layout_get_pixel_extents(layout, NULL, &logical);
-	if (centre && logical.width < width) {
+	if (center && logical.width < width) {
 		x += (width - logical.width) / 2;
 	}
-	draw_colour(cr, colour);
+	draw_color(cr, color);
 	cairo_move_to(cr, x - logical.x, y - logical.y);
 	pango_cairo_show_layout(cr, layout);
 	g_object_unref(layout);
@@ -274,7 +274,7 @@ static void describe(struct popup *popup, const struct popup_content *c) {
 }
 
 static void show(struct popup *popup, const struct theme *theme,
-		const struct popup_content *c, double scale, int max, int max_h, bool centred,
+		const struct popup_content *c, double scale, int max, int max_h, bool centered,
 		struct wlr_box area, int x, int y) {
 	describe(popup, c);
 	/* Measure first, on a scratch surface. */
@@ -299,7 +299,7 @@ static void show(struct popup *popup, const struct theme *theme,
 	wlr_scene_buffer_set_dest_size(popup->buffer, m.width, m.height);
 	wlr_buffer_drop(buffer);
 	blur_glass_drawn(popup->buffer, NULL);
-	if (centred) {
+	if (centered) {
 		x = area.x + (area.width - m.width) / 2;
 		y = area.y + (area.height - m.height) / 2;
 	}
@@ -307,7 +307,7 @@ static void show(struct popup *popup, const struct theme *theme,
 	wlr_scene_node_set_enabled(&popup->buffer->node, true);
 }
 
-void popup_show_centred(struct popup *popup, const struct theme *theme,
+void popup_show_centered(struct popup *popup, const struct theme *theme,
 		const struct popup_content *content, double scale,
 		struct wlr_box area) {
 	const struct theme_box *pad = &theme->popup.padding;

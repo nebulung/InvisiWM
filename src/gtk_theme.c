@@ -42,7 +42,7 @@ static const char *program(char *buf, size_t size) {
 
 /* Run the script. In the background it is adopted by init, so it is never
  * left as a zombie; otherwise returns its pid, for the caller to wait for. */
-static pid_t run(const char *name, const char *colours, const char *dir,
+static pid_t run(const char *name, const char *colors, const char *dir,
 		bool background) {
 	char buf[4200];
 	const char *path = program(buf, sizeof(buf));
@@ -57,7 +57,7 @@ static pid_t run(const char *name, const char *colours, const char *dir,
 		sigemptyset(&set);
 		sigprocmask(SIG_SETMASK, &set, NULL);
 		if (!background || fork() == 0) {
-			execl(path, path, name, colours, dir, (void *)NULL);
+			execl(path, path, name, colors, dir, (void *)NULL);
 			_exit(127);
 		}
 		_exit(0);
@@ -71,11 +71,11 @@ static pid_t run(const char *name, const char *colours, const char *dir,
 void gtk_theme_apply(const struct theme *theme) {
 	static char *last;
 	const char *name = theme && theme->gtk.name ? theme->gtk.name : "";
-	const char *colours = theme && theme->gtk.colours ?
-		theme->gtk.colours : "";
+	const char *colors = theme && theme->gtk.colors ?
+		theme->gtk.colors : "";
 	const char *dir = theme && theme->gtk.dir ? theme->gtk.dir : "";
 	char *now;
-	if (asprintf(&now, "%s\n%s\n%s", name, colours, dir) < 0) {
+	if (asprintf(&now, "%s\n%s\n%s", name, colors, dir) < 0) {
 		return;
 	}
 	if (last && strcmp(last, now) == 0) {
@@ -87,7 +87,7 @@ void gtk_theme_apply(const struct theme *theme) {
 	if (name[0]) {
 		wlr_log(WLR_INFO, "GTK theme: %s", name);
 	}
-	run(name, colours, dir, true);
+	run(name, colors, dir, true);
 }
 
 void gtk_theme_restore(void) {
