@@ -26,7 +26,7 @@ Done and green in CI on `46431b2`:
   it), pipe menus, search and command dialogs, texture parts, menu icons.
 - **Wallpaper**: per monitor and workspace, slideshow with crossfade, the
   Wallpapers and Themes menus, and a browser with thumbnails
-  (`ShowWallpaperBrowser`). Nostromo is the default theme.
+  (`ShowWallpaperBrowser`). Gunmetal is the default theme.
 - **Blur, both steps** (`src/blur.c`): step 1 blurs the wallpaper behind
   glass and frosts over windows; step 2 is a live GLES2 blur of whatever is
   behind.

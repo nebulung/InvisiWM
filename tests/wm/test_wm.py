@@ -26,6 +26,9 @@ from collections import namedtuple
 
 SOURCE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# A small theme for the tests, which isn't installed.
+SMOKE = SOURCE + "/tests/themes/smoke"
+
 TIMEOUT = 10  # seconds; only a failing test ever waits this long
 SCREEN = (1280, 720)  # what the headless backend creates
 Window = namedtuple("Window", "id focused w h x y states app title")
@@ -88,6 +91,8 @@ class WM:
         self.config = os.path.join(self.dir, "test.conf")
         self.clients = []
         self.write_config(config)
+        if 'Theme = "smoke"' in config:
+            shutil.copytree(SMOKE, self.dir + "/config/visiwm/themes/smoke")
         # Nothing of the user's: no display, settings, themes or layout.
         env = {k: v for k, v in os.environ.items()
             if not k.startswith(("WLR_", "XKB_", "VISIWM_")) and
@@ -496,7 +501,7 @@ More {
 def menu_icons(wm):
     conf = wm.dir + "/config/visiwm"
     os.makedirs(conf + "/icons", exist_ok=True)
-    shutil.copy(SOURCE + "/themes/smoke/close-normal.png", conf + "/icons/x.png")
+    shutil.copy(SMOKE + "/close-normal.png", conf + "/icons/x.png")
     os.mkfifo(conf + "/fifo.png")
     with open(conf + "/text.png", "w") as f:
         f.write("not a picture")
@@ -551,7 +556,7 @@ def wallpaper(wm):
         "image=none" in lines[0], "with nothing set: %s" % lines)
     pics = wm.dir + "/pics"
     os.makedirs(pics)
-    shutil.copy(SOURCE + "/themes/smoke/close-normal.png", pics + "/a.png")
+    shutil.copy(SMOKE + "/close-normal.png", pics + "/a.png")
     with open(pics + "/text.png", "w") as f:
         f.write("not a picture")
     base = 'Workspaces { Count = "3" PopupTime = "0" }\n'
@@ -585,7 +590,7 @@ def wallpaper(wm):
         "image=%s/text.png" % pics], "after the fix: %s" % wallpaper_lines(wm))
     # A theme suggests; the user's setting wins.
     theme = wm.dir + "/config/visiwm/themes/walled"
-    shutil.copytree(SOURCE + "/themes/smoke", theme)
+    shutil.copytree(SMOKE, theme)
     shutil.copy(pics + "/a.png", theme + "/wall.png")
     with open(theme + "/theme.conf", "a") as f:
         f.write('Wallpaper { Image = "wall.png" Mode = "Center" '
@@ -612,7 +617,7 @@ def wallpaper_helper(wm):
     pics = wm.dir + "/pics"
     os.makedirs(pics)
     for name in "abc":
-        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+        shutil.copy(SMOKE + "/close-normal.png",
             "%s/%s.png" % (pics, name))
     base = 'Workspaces { Count = "2" PopupTime = "0" }\n' \
         'General { Theme = "smoke" }\n'
@@ -676,10 +681,10 @@ def menu_icons_helper(wm):
     """A helper that hangs keeps a menu for a second at most, all its icons
     together, and it opens without them."""
     conf = wm.dir + "/config/visiwm"
-    os.makedirs(conf)
+    os.makedirs(conf, exist_ok=True)
     lines = ""
     for i in range(10):
-        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+        shutil.copy(SMOKE + "/close-normal.png",
             "%s/%d.png" % (conf, i))
         lines += 'Entry = "E%d" Actions = "Close" Icon = "%d.png"\n' % (i, i)
     write_menus(wm, "Root {\n%s}\n" % lines)
@@ -726,7 +731,7 @@ def slideshow(wm):
     show = wm.dir + "/show"
     os.makedirs(show)
     for name in ("b.png", "c.png", "a.png"):
-        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+        shutil.copy(SMOKE + "/close-normal.png",
             show + "/" + name)
     with open(show + "/bad.png", "w") as f:   # sorts between a and b
         f.write("not a picture")
@@ -782,7 +787,7 @@ def slideshow(wm):
 @test()
 def menu_themes(wm):
     theme = wm.dir + "/config/visiwm/themes/walled"
-    shutil.copytree(SOURCE + "/themes/smoke", theme)
+    shutil.copytree(SMOKE, theme)
     with open(theme + "/theme.conf") as f:
         text = f.read().replace('Name   = "Smoke"', 'Name   = "Walled"')
     with open(theme + "/theme.conf", "w") as f:
@@ -804,13 +809,13 @@ def menu_themes(wm):
 
     names, current = themes()
     # A name two themes share has each folder after it.
-    check("Walled" in names and "Smoke" in names and
+    check("Walled" in names and "Augment Bay" in names and
         any(n.startswith("Nostromo") for n in names),
         "every theme, by its name: %s" % names)
     check(not any("hidden" in n or "no-conf" in n for n in names),
         "only folders with a theme.conf: %s" % names)
-    check(len(current) == 1 and current[0] in ("Nostromo",
-        "Nostromo (nostromo)"), "the current one marked: %s" % current)
+    check(len(current) == 1 and current[0] in ("Gunmetal",
+        "Gunmetal (gunmetal)"), "the current one marked: %s" % current)
     # Chosen from the menu: Enter on its line.
     wm.action("ShowMenu Themes")
     for _ in range(names.index("Walled")):  # the first is picked
@@ -822,7 +827,7 @@ def menu_themes(wm):
         check('General { Theme = "walled" }' in f.read(), "kept")
     check(themes()[1] == ["Walled"], "now marked: %s" % (themes()[1],))
     # A reload keeps it, even with another theme in visiwm.conf.
-    wm.write_config('General { Theme = "smoke" }')
+    wm.write_config('General { Theme = "nostromo" }')
     wm.ctl("reload")
     check(themes()[1] == ["Walled"], "the menu's choice wins a reload")
     # One that doesn't load changes nothing, and isn't kept.
@@ -840,7 +845,7 @@ def menu_wallpapers(wm):
     pics = wm.dir + "/config/visiwm/wallpapers"
     os.makedirs(pics + "/sub")
     for name in ("b.png", "a.png", "sub/c.png", 'odd"name.png'):
-        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+        shutil.copy(SMOKE + "/close-normal.png",
             pics + "/" + name)
     with open(pics + "/notes.txt", "w") as f:
         f.write("not a picture")
@@ -896,14 +901,14 @@ def menu_wallpapers(wm):
     wm.action('SetWallpaper %s ""' % monitor)
     wait_for("the colour alone", lambda: shown_image(wm) == "none")
     # Back to the settings: the choice goes, the rest of the file stays.
-    wm.action("SetTheme smoke")
-    wait_for("the theme", lambda: "Theme: Smoke" in wm.log())
+    wm.action("SetTheme nostromo")
+    wait_for("the theme", lambda: "Theme: Nostromo" in wm.log())
     wm.action("SetWallpaper " + monitor)
     wait_for("visiwm.conf again",
         lambda: shown_image(wm) == pics + "/b.png")
     with open(choices) as f:
         text = f.read()
-    check("Wallpaper" not in text and 'Theme = "smoke"' in text,
+    check("Wallpaper" not in text and 'Theme = "nostromo"' in text,
         "only the wallpaper choice dropped: %s" % text)
 
 
@@ -1354,7 +1359,7 @@ def wallpaper_browser(wm):
     os.makedirs(pics + "/sub")
     odd = "it's $HOME \"odd\"; {x} \\.png"
     for name in ("b.png", "a.png", ".hidden.png", "sub/" + odd):
-        shutil.copy(SOURCE + "/themes/smoke/close-normal.png",
+        shutil.copy(SMOKE + "/close-normal.png",
             pics + "/" + name)
     with open(pics + "/bad.png", "w") as f:
         f.write("not a picture")
@@ -3300,9 +3305,7 @@ SHADOW_THEME = ('Shadow { Radius = "12" Colour = "#000000a0" Offset = "2 4" }\n'
 def shadows(wm):
     """The frame drawn in code, with a shadow: every state it draws in."""
     themes = os.path.join(wm.dir, "config", "visiwm", "themes", "shadowy")
-    smoke = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
-        "..", "themes", "smoke")
-    shutil.copytree(smoke, themes)
+    shutil.copytree(SMOKE, themes)
     with open(os.path.join(themes, "theme.conf"), "a") as f:
         f.write(SHADOW_THEME)
     wm.ctl("reload")

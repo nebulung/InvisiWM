@@ -70,7 +70,7 @@ static void test_defaults(void) {
 	struct settings s;
 	load(&s, "", false);
 	CHECK(nwarn == 0);
-	CHECK(strcmp(s.theme, "smoke") == 0);
+	CHECK(strcmp(s.theme, "gunmetal") == 0);
 	CHECK(strcmp(s.terminal, "foot") == 0);
 	CHECK(s.mod == SUPER);
 	CHECK(key(&s, SUPER, XKB_KEY_Return) == ACTION_TERMINAL);

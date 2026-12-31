@@ -3,6 +3,7 @@
 # scrolled over, closed. Exits 1 if a check fails.
 B=$1 N=$2; HERE=$(dirname "$0")
 export XDG_CONFIG_HOME=$(mktemp -d); trap 'rm -r "$XDG_CONFIG_HOME"' EXIT  # not the user's settings
+CONF=$XDG_CONFIG_HOME/test.conf; echo 'General { Theme = "nostromo" }' >"$CONF"  # the sizes below are its
 . "$HERE/nest.sh"
 # Lines are 27 high in Nostromo, under 12 of padding and the title: the first
 # line's middle is 52 down.

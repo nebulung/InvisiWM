@@ -3,6 +3,7 @@
 # fails.
 B=$1 N=$2; HERE=$(dirname "$0")
 export XDG_CONFIG_HOME=$(mktemp -d); trap 'rm -r "$XDG_CONFIG_HOME"' EXIT  # not the user's settings
+CONF=$XDG_CONFIG_HOME/test.conf; echo 'General { Theme = "nostromo" }' >"$CONF"  # the sizes below are its
 . "$HERE/nest.sh"
 bad=0
 ptr() { python3 "$HERE/xpointer.py" "$@"; sleep .3; }

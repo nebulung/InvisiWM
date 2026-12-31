@@ -93,7 +93,7 @@ jobs:
           fuzz ctl fuzz/corpus/ctl
           fuzz settings config/visiwm.conf config/quirks.conf
           fuzz menu config/menu.conf fuzz/corpus/menu
-          fuzz theme themes/smoke/theme.conf themes/nostromo/theme.conf \
+          fuzz theme tests/themes/smoke/theme.conf themes/nostromo/theme.conf \
             themes/imperial-amber/theme.conf themes/diehard4/theme.conf \
             themes/hull-plating/theme.conf themes/gunmetal/theme.conf \
             themes/invisigoth/theme.conf themes/augment-bay/theme.conf \

@@ -34,14 +34,15 @@ add_project_arguments(
   '-DVISIWM_SOURCE_THEMES="@0@"'.format(meson.project_source_root() / 'themes'),
   '-DVISIWM_INSTALLED_THEMES="@0@"'.format(theme_dir),
   language: 'c')
-install_subdir('themes/smoke', install_dir: theme_dir)
 # The art's sources and the script that makes it stay in the tree.
 install_subdir('themes/nostromo', install_dir: theme_dir,
   exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/hull-plating', install_dir: theme_dir,
   exclude_directories: ['source'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/gunmetal', install_dir: theme_dir,
-  exclude_files: ['make-art.py', 'preview.png'])
+  exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
+install_subdir('themes/gunmetal/gtk/Gunmetal',
+  install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/invisigoth', install_dir: theme_dir,
   exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/augment-bay', install_dir: theme_dir,
@@ -214,17 +215,17 @@ visiwm_ctl = executable('visiwm-ctl', 'tools/visiwm-ctl.c', install: true)
 
 test('conf', executable('test_conf', 'tests/test_conf.c', link_with: conf_lib),
   args: [meson.project_source_root() / 'config/visiwm.conf',
-         meson.project_source_root() / 'themes/smoke/theme.conf'],
+         meson.project_source_root() / 'tests/themes/smoke/theme.conf'],
 )
 
 test('theme', executable('test_theme', 'tests/test_theme.c',
     dependencies: [cairo], link_with: [theme_lib, conf_lib]),
-  args: [meson.project_source_root() / 'themes/smoke'],
+  args: [meson.project_source_root() / 'tests/themes/smoke'],
 )
 
 test('parts', executable('test_parts', 'tests/test_parts.c',
     dependencies: [cairo], link_with: [parts_lib, theme_lib, conf_lib]),
-  args: [meson.project_source_root() / 'themes/smoke'],
+  args: [meson.project_source_root() / 'tests/themes/smoke'],
 )
 
 test('action', executable('test_action', 'tests/test_action.c',
@@ -416,7 +417,7 @@ fuzz_targets = {
     [src / 'config/visiwm.conf', src / 'config/quirks.conf']],
   'menu': [[menu_lib, action_lib, conf_lib], [], [src / 'config/menu.conf',
     src / 'fuzz/corpus/menu']],
-  'theme': [[theme_lib, conf_lib], [cairo], [src / 'themes/smoke/theme.conf',
+  'theme': [[theme_lib, conf_lib], [cairo], [src / 'tests/themes/smoke/theme.conf',
     src / 'themes/nostromo/theme.conf',
     src / 'themes/imperial-amber/theme.conf',
     src / 'themes/diehard4/theme.conf',

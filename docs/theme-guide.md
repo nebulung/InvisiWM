@@ -20,7 +20,7 @@ name is the theme's name.
 
 Your settings pick the theme by folder name. That's `Theme = "..."` in the
 first section of `~/.config/visiwm/visiwm.conf`, and the default is
-`"smoke"`. VisiWM looks in these places in order, and the first folder that
+`"gunmetal"`. VisiWM looks in these places in order, and the first folder that
 holds a `theme.conf` wins:
 
 1. `~/.config/visiwm/themes/<name>/` (or `$XDG_CONFIG_HOME/visiwm/themes/`).
@@ -35,7 +35,7 @@ folder matches, VisiWM logs a warning and uses the plain built-in theme.
 
 ```sh
 mkdir -p ~/.config/visiwm/themes
-cp -r ~/Projects/TrinityWM/themes/smoke ~/.config/visiwm/themes/nostromo
+cp -r ~/Projects/TrinityWM/tests/themes/smoke ~/.config/visiwm/themes/nostromo
 ```
 
 Then set `Theme = "nostromo"` in `~/.config/visiwm/visiwm.conf`. You
@@ -882,14 +882,15 @@ buttons as 2× PNGs, giving each its six states and its toggled states. Put
 `Popup.Picture` on a smaller cut of the same materials, so the Alt-Tab list
 and the workspace popup match the frames.
 
-`themes/smoke/make-art.py` is a working example of drawing all the art from a
+`tests/themes/smoke/make-art.py` is a working example of drawing all the art from a
 script with Pillow, so every size stays in step with `theme.conf`.
 
 ---
 
 ## 6. Worked example: Smoke, annotated
 
-This is `themes/smoke/theme.conf` as it is today, with notes added (lines
+Smoke is a small theme that the tests use; it isn't installed. This is
+`tests/themes/smoke/theme.conf` as it is today, with notes added (lines
 starting `#>`). The real file has none of these notes.
 
 ```

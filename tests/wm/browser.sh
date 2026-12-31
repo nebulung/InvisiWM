@@ -23,6 +23,7 @@ for i in range(1, 61):
     pic("many/%d.png" % i, 160, 90, i / 60)
 open(p + "/broken.png", "w").write("no picture"); open(p + "/notes.txt", "w").write("x")
 PY
+mkdir "$XDG_CONFIG_HOME/visiwm/themes"; cp -r "$HERE/../themes/smoke" "$XDG_CONFIG_HOME/visiwm/themes/"
 printf 'General { Theme = "%s" }\nWallpaper { Image = "%s" }\n' "${THEME:-smoke}" "$P/dawn.png" >"$XDG_CONFIG_HOME/visiwm/visiwm.conf"
 . "$HERE/nest.sh"
 bad=0

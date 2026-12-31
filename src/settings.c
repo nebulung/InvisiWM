@@ -775,7 +775,7 @@ static void load_entries(struct loader *l, const struct conf *conf) {
 void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		const char *name, conf_warn_fn warn, void *data) {
 	*s = (struct settings){
-		.theme = xstrdup("smoke"),
+		.theme = xstrdup("gunmetal"),
 		.terminal = xstrdup("foot"),
 		.chain_quit_mods = SETTINGS_MOD_CTRL,
 		.chain_quit_sym = XKB_KEY_g,
