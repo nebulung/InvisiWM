@@ -183,6 +183,12 @@ notebook > header > tabs > arrow {
   -gtk-icon-shadow: none;
 }
 
+/* GTK turns these grey when the window loses the focus. */
+button:backdrop {
+  background: @ig_raised;
+  border-color: @ig_line;
+}
+
 button:hover {
   color: #fff8e6;
   background: @ig_raised_hi;
@@ -202,10 +208,22 @@ button:disabled {
   border-color: @ig_line_dim;
 }
 
+button:backdrop:checked {
+  background: #2b3d48;
+  border-color: @ig_light;
+}
+
+button:backdrop:disabled {
+  background: #242321;
+  border-color: @ig_line_dim;
+}
+
 button.flat,
 modelbutton.flat,
 menubutton.flat > button,
-splitbutton.flat > button {
+splitbutton.flat > button,
+menubutton.flat > button:backdrop:disabled,
+splitbutton.flat > button:backdrop:disabled {
   background: none;
   border-color: transparent;
 }
@@ -372,6 +390,16 @@ list {
 stacksidebar.sidebar > scrolledwindow > viewport > list,
 placessidebar list,
 .navigation-sidebar {
+  background-color: #1e1d1c;
+}
+
+/* GTK turns these grey when the window loses the focus. */
+.sidebar:backdrop,
+stacksidebar.sidebar:backdrop,
+stacksidebar.sidebar:backdrop > scrolledwindow > viewport > list,
+placessidebar:backdrop,
+placessidebar:backdrop list,
+.navigation-sidebar:backdrop {
   background-color: #1e1d1c;
 }
 
