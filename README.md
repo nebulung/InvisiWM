@@ -320,7 +320,7 @@ explains every key. Copy that folder, rename it, change its pictures or
 numbers, and run `visiwm-ctl reload` to see the change. `docs/theme-guide.md`
 is the guide to making one. The Themes menu switches between them.
 
-Ten themes are included, each with a matching GTK theme:
+Eleven themes are included, each with a matching GTK theme:
 - Gunmetal, the default: smooth blue-grey panels with hatched edges and a blue
   accent.
 - Nostromo, gunmetal and green glass.
@@ -336,6 +336,8 @@ Ten themes are included, each with a matching GTK theme:
   top edge and an emerald accent.
 - Bulkhead, dark riveted steel plates with rubbed edges, and a flat red tab
   behind the focused window's title.
+- Bayou, dark olive plates with braced corners, and a lime tab behind the
+  focused window's title.
 
 VisiWM switches GTK apps to a theme's own GTK theme along with it;
 `GtkThemes = "no"` in `visiwm.conf` turns that off. New foot terminals take

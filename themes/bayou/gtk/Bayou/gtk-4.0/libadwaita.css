@@ -1,0 +1,35 @@
+/* Bayou for libadwaita apps (Files, Settings and other new GNOME
+ * ones). They ignore the GTK theme, but read this file as
+ * ~/.config/gtk-4.0/gtk.css. It only sets their colours; the shapes are
+ * theirs. */
+@define-color accent_color #a6dc50;
+@define-color accent_bg_color #8ac62e;
+@define-color accent_fg_color #161d0d;
+@define-color destructive_color #f0806a;
+@define-color destructive_bg_color #b2402f;
+@define-color destructive_fg_color #ffffff;
+@define-color success_color #a9dd55;
+@define-color warning_color #e6c46c;
+@define-color error_color #f0806a;
+@define-color window_bg_color #23271f;
+@define-color window_fg_color #dddbc6;
+@define-color view_bg_color #121711;
+@define-color view_fg_color #dddbc6;
+@define-color headerbar_bg_color #4c5442;
+@define-color headerbar_fg_color #ece7d4;
+@define-color headerbar_border_color #545d49;
+@define-color headerbar_backdrop_color #303529;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.36);
+@define-color sidebar_bg_color #1c1e18;
+@define-color sidebar_fg_color #dddbc6;
+@define-color sidebar_backdrop_color #1c1e18;
+@define-color secondary_sidebar_bg_color #1e211a;
+@define-color secondary_sidebar_fg_color #dddbc6;
+@define-color card_bg_color #2f3428;
+@define-color card_fg_color #dddbc6;
+@define-color dialog_bg_color #23271f;
+@define-color dialog_fg_color #dddbc6;
+@define-color popover_bg_color #252920;
+@define-color popover_fg_color #dddbc6;
+@define-color thumbnail_bg_color #2f3428;
+@define-color thumbnail_fg_color #dddbc6;
