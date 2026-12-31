@@ -1114,9 +1114,15 @@ static void place_level(struct menu_ui *ui, int index, int x, int y) {
 			x = p->box.x - l->box.width + overlap; /* the other side */
 		}
 		y = p->box.y + r->y - ui->server->theme->menu.padding.top;
-	} else if (!ui->pinned && x + l->box.width > right &&
-			x - l->box.width >= a->x) {
-		x -= l->box.width;
+	} else if (!ui->pinned) {
+		/* No room on one side of the pointer: the other. Never under it, or
+		 * a double click would choose a line. */
+		if (x + l->box.width > right && x - l->box.width >= a->x) {
+			x -= l->box.width;
+		}
+		if (y + l->box.height > bottom && y - l->box.height >= a->y) {
+			y -= l->box.height;
+		}
 	}
 	if (x + l->box.width > right) {
 		x = right - l->box.width;

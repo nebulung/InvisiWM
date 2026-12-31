@@ -394,10 +394,12 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    list; Configure... picks the corner. Actions `ShowNotifications`,
    `ToggleDoNotDisturb`, `ClearNotifications`; themes: `Notification` and
    `NotificationPanel`.
-2. Volume and brightness pop-ups: a themed bar shown briefly when those keys
-   are pressed.
+2. Volume and brightness pop-ups: moved to "Later ideas" below (Stitch,
+   Dec 31).
 3. A power menu in the start menu: lock, log out, suspend, restart, shut
-   down. The `SessionLogout` action is planned but not built.
+   down. Done Dec 31: the start menu's Power button, or the `SessionLogout`
+   action, opens the `Power` menu of `menu.conf`. It takes two clicks, so a
+   stray one can't restart the computer. Themes draw it as any menu.
 4. A screenshot tool: an area, a window or the whole screen, saved or
    copied. Today it takes an outside program (grim).
 5. An overview: one key shows every window as a live thumbnail, across
@@ -441,6 +443,10 @@ the theme, with an off switch in the menus as well as the settings file.
 1. Animations: short fades or slides when windows open, close or minimize,
    with the style and speed set by the theme.
 2. Theme sounds: for opening, closing and minimizing windows.
+3. Maybe: volume and brightness pop-ups, a themed bar shown briefly when
+   those keys are pressed (was milestone E item 2; moved Dec 31). The
+   systembar's volume icon already follows the keys, so this is only for the
+   exact level at a glance, or when the bar is covered.
 
 ### Milestones W and B (Stitch, Dec 27)
 

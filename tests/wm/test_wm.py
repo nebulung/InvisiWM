@@ -387,6 +387,26 @@ def menu_root(wm):
         "an unknown menu")
 
 
+@test()
+def menu_power(wm):
+    wm.action("SessionLogout")
+    check(menu_titles(wm) == ["Power"], "the Power menu's title")
+    rows = menu_rows(wm)
+    check([r[3] for r in rows if r[1] == "entry"] ==
+        ["Lock", "Log out", "Suspend", "Restart", "Shut down"],
+        "Power's lines: %s" % rows)
+    check(rows[0][2] == "*", "the harmless line is the one picked")
+    keys(wm, "Escape")
+    check(menu_rows(wm) == [], "Esc closes it")
+    # Yours takes its place, and its lines run.
+    write_menus(wm, 'Power { Entry = "L_og out" Actions = "Exit" }\n')
+    wm.ctl("reload")
+    wm.action("SessionLogout")
+    check([r[3] for r in menu_rows(wm)] == ["Log out"], "your own Power")
+    wm.ctl("menukey", "o")
+    wm.finish(stop=False)
+
+
 @test('Workspaces { Count = "3" PopupTime = "0" }')
 def menu_numbers_ctrl(wm):
     """Digits pick the line they count to; Ctrl leaves the menu open."""

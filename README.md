@@ -172,6 +172,9 @@ Milestone Y (the systembar):
   Settings menu, to add, remove and arrange what is on it, and to show the
   windows' buttons as text, icons or both, and pick where notifications pop up. That is kept in
   `~/.config/visiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
+- The start menu's Power button (or `SessionLogout` on a key) opens a menu to
+  lock, log out, suspend, restart or shut down. It is the `Power` menu of
+  `menu.conf`. Locking needs `swaylock`.
 - Everything on the bar and in the start menu has a hover look: the theme's,
   or a light tint where it has none.
 - The start button, or the `ShowStartMenu` action on a key, opens the start

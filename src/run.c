@@ -466,6 +466,10 @@ static bool run_list(struct visiwm_server *server,
 			ctl_broadcast(server->ctl, "menu\n");
 			menu_show(server, a->arg, view);
 			break;
+		case ACTION_SESSIONLOGOUT:
+			ctl_broadcast(server->ctl, "menu\n");
+			menu_show(server, "Power", NULL);
+			break;
 		case ACTION_SHOWSTARTMENU: {
 			/* The bar's; without one, the root menu. */
 			char line[256];

@@ -85,6 +85,7 @@ enum action_type {
 	ACTION_REMOVEDESKTOP,      /* value: 1 the one shown, 0 the last */
 	ACTION_TOGGLESHOWDESKTOP,
 	ACTION_SHOWMENU,           /* arg: the menu's name */
+	ACTION_SESSIONLOGOUT,      /* the Power menu: lock, log out, shut down... */
 	ACTION_SHOWSTARTMENU,      /* the systembar's; again closes it */
 	ACTION_SHOWBARPANEL,       /* the systembar's settings; again closes */
 	ACTION_SHOWCALENDAR,       /* the systembar's; again closes it */

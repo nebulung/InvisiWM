@@ -105,6 +105,7 @@ static const struct {
 	{"RemoveDesktop", ACTION_REMOVEDESKTOP, ARG_WHERE, IN_ALL},
 	{"ToggleShowDesktop", ACTION_TOGGLESHOWDESKTOP, ARG_NONE, IN_ALL},
 	{"ShowMenu",    ACTION_SHOWMENU,    ARG_NAME,    IN_ALL},
+	{"SessionLogout", ACTION_SESSIONLOGOUT, ARG_NONE, IN_ALL},
 	{"ShowStartMenu", ACTION_SHOWSTARTMENU, ARG_NONE, IN_ALL},
 	{"ShowBarPanel", ACTION_SHOWBARPANEL, ARG_NONE, IN_ALL},
 	{"ShowCalendar", ACTION_SHOWCALENDAR, ARG_NONE, IN_ALL},
@@ -145,7 +146,6 @@ static const char *const planned[] = {
 	"Kill", "Decorate",
 	"Undecorate", "ToggleDecorations", "MoveResizeTo", "MoveToCenter", "MoveRelative", "ResizeRelative",
 	"MoveToEdge", "GrowToEdge", "GrowToFill", "ShrinkToEdge",
-	"SessionLogout",
 	/* PekWM */
 	"FillEdge", "MaxFill", "GrowDirection", "SetGeometry", "FindClient",
 	"SetOpacity", "WmSet", "Setenv",

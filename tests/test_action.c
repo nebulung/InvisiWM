@@ -184,6 +184,7 @@ int main(void) {
 	RT("Close now", K, "ERR: Close takes nothing after it");
 	RT("Kill", K, "ERR: Kill isn't built yet");
 	RT("ShowMenu Root", K, "ShowMenu Root");
+	RT("SessionLogout", M, "SessionLogout");
 	RT("SetWallpaper eDP-1", K, "SetWallpaper eDP-1");
 	RT("SetWallpaper eDP-1 \"\"", K, "SetWallpaper eDP-1 \"\"");
 	RT("SetWallpaper 'HDMI-A-1' '/a b/c.png'; Raise", K,

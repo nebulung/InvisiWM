@@ -138,6 +138,12 @@ Done and green in CI on `46431b2`:
   `notifications MONITOR`, `quiet` and `clear` on its `watch` connection.
   Tests: `notify`, `wm notifications`, `tests/wm/notify.sh`. Not done: sounds,
   progress bars, keeping them across a restart of the bar.
+- **Power menu, done Dec 31** (milestone E item 3). `SessionLogout` shows the
+  `Power` menu of `config/menu.conf`; the start menu's Power button runs it. A
+  menu with no room below the pointer now opens above it, not under it, so a
+  double click can't choose a line. Tests: `wm menu_power`,
+  `tests/wm/power.sh`, which uses a harmless `Power` of its own: never click
+  through the real one in a nested run. Item 2 (volume pop-ups) moved to later.
 - **Calendar and a prettier start menu, done Dec 30** (Stitch asked).
   `bar/calendar.c` is the calendar's model, layout and drawing, with no
   Wayland in it; it shares the start menu's window code (`app.start.popup`).
@@ -289,4 +295,4 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 ## Message to start the next chat with
 
 > Run git pull and read HANDOFF.md. Milestone D is done. Next is
-> milestone E in docs/feature-plan.md, from item 2.
+> milestone E in docs/feature-plan.md, from item 4.
