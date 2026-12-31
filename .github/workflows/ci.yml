@@ -98,6 +98,7 @@ jobs:
             themes/hull-plating/theme.conf themes/gunmetal/theme.conf \
             themes/invisigoth/theme.conf themes/augment-bay/theme.conf \
             themes/hi-fi/theme.conf \
+            themes/orbital/theme.conf \
             fuzz/corpus/theme
           fuzz image fuzz/corpus/image
           fuzz apps fuzz/corpus/apps

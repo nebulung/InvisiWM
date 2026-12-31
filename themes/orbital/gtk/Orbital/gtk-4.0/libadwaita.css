@@ -1,0 +1,35 @@
+/* Orbital for libadwaita apps (Files, Settings and other new GNOME
+ * ones). They ignore the GTK theme, but read this file as
+ * ~/.config/gtk-4.0/gtk.css. It only sets their colours; the shapes are
+ * theirs. */
+@define-color accent_color #3fd39c;
+@define-color accent_bg_color #05a46c;
+@define-color accent_fg_color #ffffff;
+@define-color destructive_color #f07f7f;
+@define-color destructive_bg_color #b23a3f;
+@define-color destructive_fg_color #ffffff;
+@define-color success_color #a9d04a;
+@define-color warning_color #e8c272;
+@define-color error_color #f07f7f;
+@define-color window_bg_color #22282f;
+@define-color window_fg_color #d5dade;
+@define-color view_bg_color #10131a;
+@define-color view_fg_color #d5dade;
+@define-color headerbar_bg_color #434c56;
+@define-color headerbar_fg_color #eceff2;
+@define-color headerbar_border_color #4a545f;
+@define-color headerbar_backdrop_color #2f363e;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.36);
+@define-color sidebar_bg_color #1a1f25;
+@define-color sidebar_fg_color #d5dade;
+@define-color sidebar_backdrop_color #1a1f25;
+@define-color secondary_sidebar_bg_color #1d2228;
+@define-color secondary_sidebar_fg_color #d5dade;
+@define-color card_bg_color #2d353e;
+@define-color card_fg_color #d5dade;
+@define-color dialog_bg_color #22282f;
+@define-color dialog_fg_color #d5dade;
+@define-color popover_bg_color #252a30;
+@define-color popover_fg_color #d5dade;
+@define-color thumbnail_bg_color #2d353e;
+@define-color thumbnail_fg_color #d5dade;

@@ -1,0 +1,653 @@
+/* Orbital for GTK 4, to match the VisiWM theme.
+ * It starts from GTK's own dark theme and changes the colours, the corners
+ * and the titlebar. The colours are the ones in ../../../theme.conf. */
+@import url("resource:///org/gtk/libgtk/theme/Default/Default-dark.css");
+
+@define-color or_window #22282f;
+@define-color or_view #10131a;
+@define-color or_menu #252a30;
+@define-color or_raised #2d353e;
+@define-color or_raised_hi #39424c;
+@define-color or_line #4a545f;
+@define-color or_line_dim #343c45;
+@define-color or_text #d5dade;
+@define-color or_dim #939ca6;
+@define-color or_bone #eceff2;
+@define-color or_green #05a46c;
+@define-color or_green_hi #0cb87b;
+@define-color or_ink #ffffff;
+@define-color or_steel #5f6a76;
+@define-color or_red #cf484c;
+
+/* The names apps look up. */
+@define-color theme_fg_color @or_text;
+@define-color theme_text_color @or_text;
+@define-color theme_bg_color @or_window;
+@define-color theme_base_color @or_view;
+@define-color theme_selected_bg_color @or_green;
+@define-color theme_selected_fg_color @or_ink;
+@define-color insensitive_bg_color @or_window;
+@define-color insensitive_fg_color #68717b;
+@define-color insensitive_base_color @or_view;
+@define-color theme_unfocused_fg_color @or_dim;
+@define-color theme_unfocused_text_color @or_text;
+@define-color theme_unfocused_bg_color @or_window;
+@define-color theme_unfocused_base_color @or_view;
+@define-color theme_unfocused_selected_bg_color @or_green;
+@define-color theme_unfocused_selected_fg_color @or_ink;
+@define-color unfocused_insensitive_color #545d67;
+@define-color borders @or_line_dim;
+@define-color unfocused_borders @or_line_dim;
+@define-color warning_color #e8c272;
+@define-color error_color #f07f7f;
+@define-color success_color #a9d04a;
+@define-color content_view_bg @or_view;
+@define-color text_view_bg @or_view;
+
+/* --- windows */
+
+* {
+  -gtk-secondary-caret-color: @or_green;
+}
+
+.background {
+  color: @or_text;
+  background-color: @or_window;
+}
+
+.view,
+textview > text,
+iconview,
+listview,
+gridview,
+columnview.view,
+treeview.view {
+  color: @or_text;
+  background-color: @or_view;
+}
+
+window.csd {
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 0 2px #4a535d;
+}
+
+window.csd:backdrop {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 2px #2c333a;
+}
+
+window.maximized,
+window.fullscreen,
+window.tiled {
+  border-radius: 0;
+}
+
+.titlebar:not(headerbar),
+headerbar {
+  min-height: 40px;
+  padding-bottom: 5px;
+  color: #eceff2;
+  background: linear-gradient(to top, #232a32, #232a32 2px, #232a32 4px, #0c1116 4px, #0c1116 5px, transparent 5px),
+    linear-gradient(to bottom, #48515b, #3e4751);
+  border-color: #343c45;
+  box-shadow: none;
+}
+
+.titlebar:backdrop:not(headerbar),
+headerbar:backdrop {
+  color: @or_dim;
+  background: linear-gradient(to top, #1d2329, #1d2329 2px, #1d2329 4px, #0c1116 4px, #0c1116 5px, transparent 5px),
+    linear-gradient(to bottom, #323a43, #2c333b);
+  border-color: #2a3138;
+  box-shadow: none;
+}
+
+window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar {
+  border-radius: 6px 6px 0 0;
+}
+
+/* The window buttons: the glyph alone, on green or red under the pointer. */
+windowcontrols { border-spacing: 0; }
+
+headerbar windowcontrols > button.minimize,
+headerbar windowcontrols > button.maximize,
+headerbar windowcontrols > button.close {
+  min-width: 22px;
+  margin: 0 2px;
+  padding: 0;
+  color: @or_bone;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+windowcontrols > button > image {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  -gtk-icon-size: 16px;
+  -gtk-icon-shadow: none;
+}
+
+headerbar windowcontrols > button:backdrop { color: #77818b; }
+
+windowcontrols > button:hover > image {
+  color: @or_ink;
+  background: @or_green;
+  border-color: #5fd0a4;
+}
+
+windowcontrols > button:active > image { background: #047a50; }
+
+windowcontrols > button.close:hover > image {
+  color: #ffffff;
+  background: @or_red;
+  border-color: #e08a8d;
+}
+
+windowcontrols > button.close:active > image { background: #96343a; }
+
+/* --- buttons */
+
+button,
+notebook > header > tabs > arrow {
+  color: @or_text;
+  background: @or_raised;
+  border-color: @or_line;
+  border-radius: 5px;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+}
+
+button:hover {
+  color: #ffffff;
+  background: @or_raised_hi;
+  border-color: #6f7b87;
+}
+
+button:active,
+button:checked {
+  color: @or_bone;
+  background: #0b3d2d;
+  border-color: @or_green;
+}
+
+button:disabled {
+  color: #68717b;
+  background: #22282f;
+  border-color: @or_line_dim;
+}
+
+button.flat,
+modelbutton.flat,
+menubutton.flat > button,
+splitbutton.flat > button {
+  background: none;
+  border-color: transparent;
+}
+
+button.flat:hover,
+modelbutton.flat:hover,
+menubutton.flat > button:hover {
+  background: alpha(@or_steel, 0.35);
+}
+
+button.flat:active,
+button.flat:checked,
+menubutton.flat > button:checked {
+  color: @or_bone;
+  background: alpha(@or_green, 0.18);
+}
+
+button.suggested-action {
+  color: @or_ink;
+  background: linear-gradient(to bottom, @or_green_hi, #049562);
+  border-color: #047a50;
+}
+
+button.suggested-action:hover {
+  color: @or_ink;
+  background: #12c486;
+  border-color: #047a50;
+}
+
+button.suggested-action:active,
+button.suggested-action:checked {
+  color: @or_ink;
+  background: #048a5a;
+}
+
+button.suggested-action:disabled {
+  color: #7c8690;
+  background: #0b3d2d;
+  border-color: #1d5c47;
+}
+
+button.destructive-action {
+  color: #ffffff;
+  background: #b23a3f;
+  border-color: #7d2a30;
+}
+
+button.destructive-action:hover {
+  background: @or_red;
+}
+
+/* Joined buttons and entries are round only at the ends. */
+.linked:not(.vertical) > button:not(:first-child):not(:last-child),
+.linked:not(.vertical) > entry:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked:not(.vertical) > button:first-child:not(:last-child) { border-radius: 5px 0 0 5px; }
+.linked:not(.vertical) > button:last-child:not(:first-child) { border-radius: 0 5px 5px 0; }
+.linked.vertical > button:not(:first-child):not(:last-child) { border-radius: 0; }
+.linked.vertical > button:first-child:not(:last-child) { border-radius: 5px 5px 0 0; }
+.linked.vertical > button:last-child:not(:first-child) { border-radius: 0 0 5px 5px; }
+
+link, button.link { color: @or_green; }
+link:hover, button.link:hover { color: #8ff0c8; }
+link:visited, button.link:visited { color: #6fae95; }
+
+/* --- entries */
+
+entry,
+spinbutton:not(.vertical) {
+  color: #eceff2;
+  caret-color: @or_green;
+  background: #0d1016;
+  border-color: @or_line;
+  border-radius: 5px;
+  box-shadow: none;
+}
+
+entry:focus-within,
+spinbutton:focus-within:not(.vertical) {
+  border-color: @or_green;
+  box-shadow: inset 0 0 0 1px alpha(@or_green, 0.45);
+  outline-color: transparent;
+}
+
+entry:disabled,
+spinbutton:disabled:not(.vertical) {
+  color: #68717b;
+  background: @or_window;
+  border-color: @or_line_dim;
+}
+
+spinbutton:not(.vertical) > button.image-button.up,
+spinbutton:not(.vertical) > button.image-button.down {
+  color: @or_dim;
+  background: none;
+  border-color: @or_line_dim;
+  border-radius: 0;
+}
+
+spinbutton:not(.vertical) > button.image-button.up:hover,
+spinbutton:not(.vertical) > button.image-button.down:hover {
+  color: @or_green;
+  background: alpha(@or_steel, 0.25);
+}
+
+/* --- what is chosen */
+
+.view:selected,
+treeview.view:selected,
+treeview.view:selected:focus,
+columnview.view:selected,
+iconview:selected,
+iconview:selected:focus,
+flowbox > flowboxchild:selected,
+gridview > child:selected,
+listview > row:selected,
+columnview > listview > row:selected,
+list > row:selected,
+row.activatable:selected,
+label > selection,
+label > selection:focus-within,
+entry > text > selection,
+entry > text > selection:focus-within,
+spinbutton:not(.vertical) > text > selection,
+textview > text > selection,
+textview > text > selection:focus-within,
+calendar > grid > label.day-number:selected,
+calendar > grid > label.day-number:checked {
+  color: @or_ink;
+  background-color: @or_green;
+}
+
+row.activatable:selected:hover {
+  background-color: @or_green_hi;
+}
+
+row:selected label,
+row:selected image {
+  color: @or_ink;
+}
+
+row.activatable:hover:not(:selected),
+listview > row.activatable:hover:not(:selected) {
+  background-color: alpha(@or_steel, 0.22);
+}
+
+rubberband,
+gridview > rubberband,
+columnview.view > rubberband,
+treeview.view > rubberband,
+flowbox > rubberband {
+  background-color: alpha(@or_green, 0.2);
+  border: 1px solid @or_green;
+}
+
+/* --- lists and sidebars */
+
+list {
+  color: @or_text;
+  background-color: @or_view;
+  border-color: @or_line_dim;
+}
+
+.sidebar,
+stacksidebar.sidebar > scrolledwindow > viewport > list,
+placessidebar list,
+.navigation-sidebar {
+  background-color: #1a1f25;
+}
+
+.sidebar row:selected,
+stacksidebar row:selected,
+placessidebar row:selected,
+.navigation-sidebar > row:selected {
+  color: @or_bone;
+  background-color: alpha(@or_green, 0.2);
+  box-shadow: inset 3px 0 @or_green;
+}
+
+.sidebar row:selected label,
+.sidebar row:selected image,
+placessidebar row:selected label,
+placessidebar row:selected image,
+.navigation-sidebar > row:selected label,
+.navigation-sidebar > row:selected image {
+  color: @or_bone;
+}
+
+treeview.view > header > button,
+columnview.view > header > button {
+  color: @or_dim;
+  background: @or_menu;
+  border-color: @or_line_dim;
+  border-radius: 0;
+}
+
+treeview.view > header > button:hover,
+columnview.view > header > button:hover {
+  color: @or_bone;
+}
+
+treeview.view.progressbar, columnview.view.progressbar {
+  color: @or_ink;
+  background: @or_green;
+}
+
+treeview.view.trough,
+columnview.view.trough { background-color: @or_raised; }
+
+treeview.view.trough:selected,
+columnview.view.trough:selected,
+treeview.view.trough:selected:focus,
+columnview.view.trough:selected:focus,
+treeview.view.progressbar:selected,
+columnview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus,
+columnview.view.progressbar:selected:focus {
+  color: @or_ink;
+  background-color: #047a50;
+}
+
+treeview.view.progressbar:selected,
+columnview.view.progressbar:selected,
+treeview.view.progressbar:selected:focus,
+columnview.view.progressbar:selected:focus { background: #8ff0c8; }
+
+/* --- menus */
+
+popover.background > contents,
+popover.menu.background > contents {
+  color: #d5dade;
+  background-color: @or_menu;
+  border: 1px solid @or_line;
+  border-radius: 6px;
+}
+
+popover.background > arrow,
+popover.menu > arrow {
+  background-color: @or_menu;
+  border: 1px solid @or_line;
+}
+
+popover.menu.background > contents { padding: 6px; }
+
+popover.menu modelbutton {
+  min-height: 24px;
+  padding: 3px 10px;
+  color: #d5dade;
+  border-radius: 5px;
+}
+
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+  color: @or_ink;
+  background: linear-gradient(to bottom, @or_green_hi, #049562);
+}
+
+popover.menu modelbutton:disabled { color: #68717b; }
+
+popover listview,
+popover list { background-color: transparent; }
+
+popover listview > row,
+popover list > row { border-radius: 5px; }
+
+popover.background > contents separator { background-color: transparent; }
+
+menubar {
+  background-color: @or_window;
+  box-shadow: inset 0 -1px @or_line_dim;
+}
+
+menubar > item:hover,
+menubar > item:selected {
+  color: @or_bone;
+  box-shadow: inset 0 -2px @or_green;
+}
+
+/* --- tabs */
+
+notebook,
+notebook > stack {
+  background-color: @or_view;
+  border-color: @or_line_dim;
+}
+
+notebook > header {
+  background-color: @or_menu;
+  border-color: @or_line_dim;
+}
+
+notebook > header tab {
+  color: @or_dim;
+}
+
+notebook > header tab:hover {
+  color: @or_text;
+  background-color: alpha(@or_steel, 0.2);
+}
+
+notebook > header tab:checked {
+  color: @or_bone;
+  background-color: alpha(@or_steel, 0.3);
+}
+
+notebook > header.top > tabs > tab:hover:not(:checked) { box-shadow: none; }
+notebook > header.top > tabs > tab:checked { box-shadow: inset 0 -2px @or_green; }
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 2px @or_green; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset -2px 0 @or_green; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 2px 0 @or_green; }
+
+/* --- switches, ticks, sliders and bars */
+
+switch {
+  color: transparent;
+  background: #0d1016;
+  border: 1px solid @or_line;
+  border-radius: 14px;
+  text-shadow: none;
+}
+
+switch:checked {
+  color: transparent;
+  background: @or_green;
+  border-color: #047a50;
+}
+
+switch > slider,
+switch:checked > slider {
+  background: @or_bone;
+  border: 1px solid #0d1016;
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+check,
+radio {
+  color: @or_ink;
+  background: #0d1016;
+  border-color: #636d78;
+  box-shadow: none;
+}
+
+check { border-radius: 4px; }
+
+check:hover,
+radio:hover {
+  background: @or_raised;
+  border-color: @or_green;
+}
+
+check:checked,
+check:checked:hover,
+check:checked:active,
+radio:checked,
+radio:checked:hover,
+radio:checked:active,
+check:indeterminate,
+check:indeterminate:hover,
+check:indeterminate:active,
+radio:indeterminate,
+radio:indeterminate:hover,
+radio:indeterminate:active {
+  color: @or_ink;
+  background: @or_green;
+  border-color: #047a50;
+  -gtk-icon-shadow: none;
+}
+
+check:disabled,
+radio:disabled {
+  color: #68717b;
+  background: @or_window;
+  border-color: @or_line_dim;
+}
+
+scale > trough,
+progressbar > trough,
+levelbar > trough {
+  background: #0d1016;
+  border-color: @or_line;
+}
+
+scale > trough > highlight,
+progressbar > trough > progress,
+levelbar > trough > block.filled,
+levelbar > trough > block.high,
+levelbar > trough > block:not(.empty) {
+  background: @or_green;
+  border-color: @or_green;
+}
+
+scale > trough > slider {
+  background: @or_bone;
+  border-color: #0d1016;
+  box-shadow: none;
+}
+
+scale > trough > slider:hover, scale > trough > slider:active {
+  background: #8ff0c8;
+}
+
+scrollbar {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+scrollbar > range > trough > slider { background-color: #465059; }
+scrollbar > range > trough > slider:hover { background-color: #6a747f; }
+scrollbar > range > trough > slider:hover:active { background-color: @or_green; }
+
+levelbar > trough > block.empty {
+  background: #0d1016;
+  border-color: @or_line;
+}
+
+/* --- the rest */
+
+frame > border,
+.frame,
+separator,
+paned > separator,
+actionbar > revealer > box,
+statusbar {
+  border-color: @or_line_dim;
+}
+
+separator,
+paned > separator {
+  background-color: @or_line_dim;
+  background-image: none;
+}
+
+actionbar > revealer > box,
+searchbar > revealer > box,
+.toolbar {
+  background-color: @or_window;
+  border-color: @or_line_dim;
+}
+
+expander:checked { color: @or_green; }
+
+calendar {
+  color: @or_text;
+  background-color: @or_view;
+  border-color: @or_line_dim;
+}
+
+calendar > header { border-color: @or_line_dim; }
+calendar > grid > label.today { color: @or_green; box-shadow: inset 0 -2px @or_green; }
+calendar > grid > label.today:selected { color: @or_ink; }
+
+tooltip.background {
+  color: @or_bone;
+  background-color: @or_menu;
+  border: 1px solid @or_line;
+  border-radius: 6px;
+}
+
+/* The ring round what the keyboard is on. */
+*:focus-visible { outline-color: alpha(@or_green, 0.7); }
+switch:focus:focus-visible,
+button:focus:focus-visible,
+checkbutton:focus:focus-visible,
+row:focus:focus-visible,
+scale:focus:focus-visible > trough,
+notebook:focus:focus-visible > header > tabs > tab:checked { outline-color: alpha(@or_green, 0.7); }
