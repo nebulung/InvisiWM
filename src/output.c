@@ -118,7 +118,7 @@ void views_refit(struct visiwm_server *server) {
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
 		struct frame *f = view->frame;
-		if (!view->mapped || f->view != view) {
+		if (!view->mapped || f->view != view || view->dropdown) {
 			continue;
 		}
 		struct wlr_box a = output_area(view);
@@ -144,6 +144,7 @@ void views_refit(struct visiwm_server *server) {
 		}
 		apply_geometry(view);
 	}
+	dropdowns_arrange(server);
 }
 
 /* Run MonitorHook in the background, with the monitors in

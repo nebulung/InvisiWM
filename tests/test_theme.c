@@ -643,6 +643,40 @@ static void test_buttons(void) {
 	unlink(path);
 }
 
+/* A drop-down app's look: DropDown laid over Borderless laid over the theme,
+ * and the window's opacity. */
+static void test_dropdown(void) {
+	fresh_copy();
+	write_conf(
+		"Frame { Focused = \"frame-focused.png\" Border = \"4 30 4 4\""
+		" Opacity = \"90\" }\n"
+		"Title { Focused = \"#ffffff\" }\n"
+		"Buttons { Close { Normal = \"close-normal.png\" } }\n"
+		"Variant Borderless { Frame { Border = \"6 0 6 8\" }"
+		" Buttons { } }\n"
+		"Variant DropDown { Frame { Opacity = \"80 60\" } Shadow { } }\n"
+		"Variant Urgent { Frame { Opacity = \"5\" } }\n");
+	struct theme *t = load(tmp);
+	CHECK(warnings == 1); /* 5 is too little */
+	const struct theme *b = t->variants[THEME_VARIANT_BORDERLESS];
+	const struct theme *d = t->variants[THEME_VARIANT_DROPDOWN];
+	CHECK(t->opacity[0] == 90 && t->opacity[1] == 90);
+	CHECK(b && b->opacity[1] == 90);
+	CHECK(d && d->opacity[0] == 80 && d->opacity[1] == 60);
+	CHECK(d && d->border.top == 0 && d->border.left == 6);
+	CHECK(d && !d->buttons[THEME_BUTTON_CLOSE].shown);
+	CHECK(d && d->title.focused.g > 0.9);
+	theme_destroy(t);
+	/* Without Borderless it is laid over the theme. */
+	write_conf("Frame { Focused = \"frame-focused.png\""
+		" Border = \"4 30 4 4\" }\n"
+		"Variant DropDown { Frame { Border = \"1 0 1 1\" } }\n");
+	t = load(tmp);
+	d = t->variants[THEME_VARIANT_DROPDOWN];
+	CHECK(warnings == 0 && d && d->border.left == 1 && d->opacity[0] == 100);
+	theme_destroy(t);
+}
+
 static void test_variants(void) {
 	fresh_copy();
 	write_conf(
@@ -1154,6 +1188,7 @@ int main(int argc, char *argv[]) {
 	test_search();
 	test_buttons();
 	test_variants();
+	test_dropdown();
 	test_title_colours();
 	test_gtk();
 	test_terminal();

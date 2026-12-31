@@ -64,6 +64,8 @@ static const struct visi_option options[] = {
 		{"_On", "yes"}, {"O_ff", "no"}}},
 	{"LiveBlur", "_Live blur", "General", "LiveBlur", {
 		{"_On: windows too", "yes"}, {"O_ff: the wallpaper only", "no"}}},
+	{"DropDownSlide", "Drop-down apps sli_de", "General", "DropDownSlide", {
+		{"_Yes", "yes"}, {"_No", "no"}}},
 };
 
 #define OPTIONS (sizeof(options) / sizeof(options[0]))

@@ -17,7 +17,7 @@
 /* Whether NextWindow can reach view: a frame counts once, as its shown
  * tab, and only on the workspace shown unless CycleWorkspaces is on. */
 static bool reaches(struct visiwm_server *server, struct view *view) {
-	return view->mapped && view == view->frame->view &&
+	return view->mapped && view == view->frame->view && !view->dropdown &&
 		(server->settings.cycle_workspaces ||
 		frame_here(server, view->frame));
 }

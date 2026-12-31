@@ -38,6 +38,10 @@
 /* Run a shell command, detached: the child forks again and exits, so the
  * command is adopted by init and never left as a zombie. */
 void spawn(const char *command) {
+	spawn_with(command, NULL, NULL);
+}
+
+void spawn_with(const char *command, const char *name, const char *value) {
 	pid_t pid = fork();
 	if (pid < 0) {
 		wlr_log_errno(WLR_ERROR, "fork failed");
@@ -49,6 +53,9 @@ void spawn(const char *command) {
 		sigemptyset(&set);
 		sigprocmask(SIG_SETMASK, &set, NULL);
 		if (fork() == 0) {
+			if (name) {
+				setenv(name, value, 1);
+			}
 			execl("/bin/sh", "/bin/sh", "-c", command, (void *)NULL);
 			_exit(127);
 		}
@@ -78,6 +85,16 @@ static void choose(struct visiwm_server *server, const struct action *a) {
 		c->section = strdup(o->section);
 		c->key = strdup(o->key);
 		c->value = tab ? strdup(tab + 1) : NULL;
+	} else if (a->type == ACTION_SETDROPDOWN) {
+		const char *key = strchr(a->arg, '\t') + 1;
+		const char *value = strchr(key, '\t');
+		char section[DROPDOWN_NAME_MAX + 20];
+		snprintf(section, sizeof(section), "DropDowns.%.*s",
+			(int)(key - 1 - a->arg), a->arg);
+		c->section = strdup(section);
+		c->key = value ? strndup(key, value - key) : strdup(key);
+		c->value = value ? strdup(value + 1) : NULL;
+		c->forget = strcmp(c->key, "Remove") == 0;
 	} else if (a->type == ACTION_SETMONITOR) {
 		const char *key = strchr(a->arg, '\t') + 1;
 		const char *value = strchr(key, '\t');
@@ -133,8 +150,11 @@ static bool run_foreach(struct visiwm_server *server,
 	unsigned int *ids = calloc(n ? n : 1, sizeof(*ids));
 	struct view *view;
 	wl_list_for_each(view, &server->views, link) {
-		ids[i++] = view->id;
+		if (!view->dropdown) {
+			ids[i++] = view->id;
+		}
 	}
+	n = i;
 	bool stop = false;
 	for (i = 0; i < n && !stop; i++) {
 		wl_list_for_each(view, &server->views, link) {
@@ -194,6 +214,9 @@ static bool run_list(struct visiwm_server *server,
 		unsigned kind = rule_action_kind(a->type);
 		if (view && kind && !(view->rule_allowed & kind)) {
 			continue; /* its rules forbid this */
+		}
+		if (view && view->dropdown && dropdown_refuses(a->type)) {
+			continue;
 		}
 		if (a->type != ACTION_NEXTWINDOW && a->type != ACTION_PREVIOUSWINDOW &&
 				a->type != ACTION_IF && a->type != ACTION_STOP) {
@@ -537,10 +560,18 @@ static bool run_list(struct visiwm_server *server,
 			ctl_broadcast(server->ctl, "menu\n");
 			dialog_show(server, DIALOG_WALLPAPER, a->arg);
 			break;
+		case ACTION_TOGGLEDROPDOWN:
+			dropdown_toggle(server, a->arg);
+			break;
+		case ACTION_SHOWDROPDOWNDIALOG:
+			ctl_broadcast(server->ctl, "menu\n");
+			dialog_show(server, DIALOG_DROPDOWN, a->arg);
+			break;
 		case ACTION_SETTHEME:
 		case ACTION_SETWALLPAPER:
 		case ACTION_SETOPTION:
 		case ACTION_SETMONITOR:
+		case ACTION_SETDROPDOWN:
 			/* Later, as reloading frees this list. */
 			choose(server, a);
 			break;

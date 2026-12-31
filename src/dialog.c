@@ -59,6 +59,13 @@ struct dialog {
 	struct wlr_box area, box;
 	int title_h, input_h, row_h;
 	struct browser *browser;        /* DIALOG_WALLPAPER's */
+	/* DIALOG_DROPDOWN's: the app's name ("" until a new one has its
+	 * command), whether it is new, whether a key is awaited rather than a
+	 * command, the new one's command, and a key pressed once that does
+	 * something else already. */
+	char drop[DROPDOWN_NAME_MAX];
+	bool drop_new, drop_key;
+	char *drop_command, *drop_taken;
 	struct wlr_scene_buffer *buffer;
 };
 
@@ -66,6 +73,9 @@ static bool never_accepts_input(struct wlr_scene_buffer *buffer,
 		double *sx, double *sy) {
 	return false;
 }
+
+static void redraw(struct dialog *d);
+static void drop_start(struct dialog *d, const char *what);
 
 static struct view *view_by_id(struct visiwm_server *server,
 		unsigned id) {
@@ -146,6 +156,9 @@ static void find_windows(struct dialog *d) {
 	char *needle = g_utf8_casefold(d->text, d->len);
 	struct view *view;
 	wl_list_for_each(view, &d->server->views, link) {
+		if (view->dropdown) {
+			continue;
+		}
 		const char *title = view->impl->get_title(view);
 		const char *app_id = view->impl->get_app_id(view);
 		if (needle[0] && !holds(title, needle) && !holds(app_id, needle)) {
@@ -346,6 +359,10 @@ static void draw_text(cairo_t *cr, const char *font, const char *text,
 }
 
 static const char *title_of(const struct dialog *d) {
+	if (d->kind == DIALOG_DROPDOWN) {
+		return d->drop_key ? "Press the keys to use" : d->drop_new ?
+			"Drop-down app: what should it run?" : "What should it run?";
+	}
 	return d->browser ? browser_title(d->browser) :
 		d->kind == DIALOG_CONFIRM ? "Can you read this?" :
 		d->kind == DIALOG_SEARCH ? "Find a window" :
@@ -388,7 +405,7 @@ static void measure(struct dialog *d) {
 	d->title_h = text_height(cr, t->dialog.title_font) +
 		t->dialog.title_padding.top + t->dialog.title_padding.bottom;
 	/* A question has nothing to type. */
-	d->input_h = d->kind == DIALOG_CONFIRM ? 0 :
+	d->input_h = d->kind == DIALOG_CONFIRM || d->drop_key ? 0 :
 		text_height(cr, t->dialog.font) +
 		t->dialog.input_padding.top + t->dialog.input_padding.bottom;
 	d->row_h = text_height(cr, t->dialog.font) +
@@ -533,6 +550,8 @@ void dialog_close(struct visiwm_server *server) {
 	free(d->rows);
 	free(d->ids);
 	free(d->draft);
+	free(d->drop_command);
+	free(d->drop_taken);
 	if (d->browser) {
 		browser_destroy(d->browser);
 		pointer_refresh_later(server);
@@ -582,6 +601,9 @@ void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
 			return;
 		}
 	}
+	if (kind == DIALOG_DROPDOWN) {
+		snprintf(name, sizeof(name), "%s", monitor ? monitor : "");
+	}
 	menu_close(server);
 	dialog_close(server);
 	struct dialog *d = calloc(1, sizeof(*d));
@@ -603,6 +625,9 @@ void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
 	d->buffer = wlr_scene_buffer_create(server->overlay_tree, NULL);
 	d->buffer->point_accepts_input = never_accepts_input;
 	server->dialog = d;
+	if (kind == DIALOG_DROPDOWN) {
+		drop_start(d, name);
+	}
 	redraw(d);
 }
 
@@ -652,8 +677,171 @@ static void go_to_window(struct dialog *d) {
 	action_list_finish(&actions);
 }
 
+/* ---- Drop-down apps ---------------------------------------------------- */
+
+static void drop_save(struct dialog *d, const char *key, const char *value,
+		const char *also_key, const char *also_value) {
+	struct pending_choice *c = calloc(1, sizeof(*c));
+	char section[DROPDOWN_NAME_MAX + 20];
+	snprintf(section, sizeof(section), "DropDowns.%s", d->drop);
+	c->section = strdup(section);
+	c->key = strdup(key);
+	c->value = value ? strdup(value) : NULL;
+	c->also_key = also_key ? strdup(also_key) : NULL;
+	c->also_value = also_value ? strdup(also_value) : NULL;
+	struct visiwm_server *server = d->server;
+	dialog_close(server);
+	choice_later(server, c);
+}
+
+/* What the key stage says: the key it has now, or why the last won't do. */
+static void drop_ask_key(struct dialog *d, const char *why) {
+	d->drop_key = true;
+	clear_rows(d);
+	if (why) {
+		add_row(d, why, 0);
+	} else {
+		const struct dropdown_spec *s =
+			dropdown_find(&d->server->settings.dropdowns, d->drop);
+		char text[200];
+		snprintf(text, sizeof(text), "Now: %.100s", s && s->key && s->key[0] ?
+			s->key : "none");
+		add_row(d, d->drop_new ? "Such as Super and a letter" : text, 0);
+	}
+	add_row(d, d->drop_new ? "Enter: no key for now" : "Backspace: no key",
+		0);
+	d->selected = -1;
+	d->message = true;
+	redraw(d);
+}
+
+/* A name for a new one, from its command: "/usr/bin/foot -e top" is foot,
+ * then foot2. */
+static void drop_name(struct dialog *d, const char *command) {
+	size_t end = strcspn(command, " \t;&|<>"), at = end;
+	while (at > 0 && command[at - 1] != '/') {
+		at--;
+	}
+	char base[DROPDOWN_NAME_MAX - 4] = "";
+	size_t n = 0;
+	for (size_t i = at; i < end && n + 1 < sizeof(base); i++) {
+		char c = command[i];
+		if (isalnum((unsigned char)c) || c == '-' || c == '_') {
+			base[n++] = c;
+		}
+	}
+	base[n] = '\0';
+	if (!n) {
+		strcpy(base, "app");
+	}
+	snprintf(d->drop, sizeof(d->drop), "%s", base);
+	for (int i = 2; i < 1000 && dropdown_find(
+			&d->server->settings.dropdowns, d->drop); i++) {
+		snprintf(d->drop, sizeof(d->drop), "%s%d", base, i);
+	}
+}
+
+static void drop_command_typed(struct dialog *d, const char *text) {
+	if (!d->drop_new) {
+		/* Nothing: what the settings say again. */
+		drop_save(d, "Command", text[0] ? text : NULL, NULL, NULL);
+	} else if (!text[0]) {
+		dialog_close(d->server);
+	} else {
+		drop_name(d, text);
+		d->drop_command = strdup(text);
+		drop_ask_key(d, NULL);
+	}
+}
+
+/* The key stage: any key with a modifier, or one that types nothing. */
+static void drop_key_pressed(struct dialog *d, xkb_keysym_t sym,
+		uint32_t mods) {
+	struct visiwm_server *server = d->server;
+	mods &= SETTINGS_MOD_MASK;
+	sym = xkb_keysym_to_lower(sym);
+	bool enter = sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter;
+	if (!mods && sym == XKB_KEY_Escape) {
+		dialog_close(server);
+		return;
+	}
+	if (!mods && d->drop_new && enter) {
+		drop_save(d, "Command", d->drop_command, NULL, NULL);
+		return;
+	}
+	if (!mods && !d->drop_new && sym == XKB_KEY_BackSpace) {
+		drop_save(d, "Key", "", NULL, NULL);
+		return;
+	}
+	bool alone = (sym >= XKB_KEY_F1 && sym <= XKB_KEY_F35) ||
+		sym >= 0x10000000 || sym == XKB_KEY_Pause || sym == XKB_KEY_Print ||
+		sym == XKB_KEY_Scroll_Lock || sym == XKB_KEY_Menu;
+	char key[128], name[64], held[64];
+	if (!(mods & ~(uint32_t)SETTINGS_MOD_SHIFT) && !alone) {
+		drop_ask_key(d, "Hold Super, Alt or Ctrl with it");
+		return;
+	}
+	if (xkb_keysym_get_name(sym, name, sizeof(name)) <= 0 ||
+			xkb_keysym_from_name(name, XKB_KEYSYM_CASE_INSENSITIVE) ==
+			XKB_KEY_NoSymbol) {
+		drop_ask_key(d, "That key has no name; try another");
+		return;
+	}
+	settings_mods_str(mods, held, sizeof(held));
+	snprintf(key, sizeof(key), "%s%s%s", held, held[0] ? "+" : "", name);
+	int k = settings_find_key(&server->settings, -1, mods, sym);
+	if (k >= 0 && (!d->drop_taken || strcmp(d->drop_taken, key) != 0)) {
+		char does[120], own[DROPDOWN_NAME_MAX + 20], why[400];
+		action_list_str(&server->settings.keys[k].actions, does,
+			sizeof(does));
+		snprintf(own, sizeof(own), "ToggleDropDown %s", d->drop);
+		if (strcasecmp(does, own) != 0) {
+			free(d->drop_taken);
+			d->drop_taken = strdup(key);
+			snprintf(why, sizeof(why), "%s is taken: %s. Again to use it",
+				key, server->settings.keys[k].chain ? "a chain" : does);
+			drop_ask_key(d, why);
+			return;
+		}
+	}
+	if (d->drop_new) {
+		drop_save(d, "Command", d->drop_command, "Key", key);
+	} else {
+		drop_save(d, "Key", key, NULL, NULL);
+	}
+}
+
+bool dialog_wants_combo(struct visiwm_server *server) {
+	return server->dialog && server->dialog->drop_key;
+}
+
+/* what: the app's name, a tab, and Command or Key; or NULL for a new one. */
+static void drop_start(struct dialog *d, const char *what) {
+	const char *tab = strchr(what, '\t');
+	d->drop_new = !tab;
+	if (!tab) {
+		return;
+	}
+	snprintf(d->drop, sizeof(d->drop), "%.*s", (int)(tab - what), what);
+	if (strcmp(tab + 1, "Key") == 0) {
+		drop_ask_key(d, NULL);
+		return;
+	}
+	const struct dropdown_spec *s =
+		dropdown_find(&d->server->settings.dropdowns, d->drop);
+	const char *command = s && s->command ? s->command :
+		strcasecmp(d->drop, DROPDOWN_TERMINAL) == 0 ?
+		d->server->settings.terminal : "";
+	if (strlen(command) <= DIALOG_MAX_TEXT && g_utf8_validate(command, -1,
+			NULL)) {
+		strcpy(d->text, command);
+		d->len = d->cursor = strlen(command);
+	}
+}
+
 static void run_command(struct dialog *d) {
 	struct visiwm_server *server = d->server;
+	bool drop = d->kind == DIALOG_DROPDOWN;
 	char text[DIALOG_MAX_TEXT + 1];
 	const char *s = d->text;
 	while (*s == ' ') {
@@ -663,6 +851,10 @@ static void run_command(struct dialog *d) {
 	size_t len = strlen(text);
 	while (len > 0 && text[len - 1] == ' ') {
 		text[--len] = '\0';
+	}
+	if (drop) {
+		drop_command_typed(d, text);
+		return;
 	}
 	if (len == 0) {
 		dialog_close(server);
@@ -997,6 +1189,10 @@ bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
 		}
 		return true;
 	}
+	if (d->drop_key) {
+		drop_key_pressed(d, sym, mods);
+		return true;
+	}
 	bool ctrl = mods & WLR_MODIFIER_CTRL;
 	if (d->browser && sym != XKB_KEY_Escape) {
 		enum browser_did did = browser_key(d->browser, sym, mods);
@@ -1229,7 +1425,7 @@ void dialog_describe(struct visiwm_server *server,
 		return;
 	}
 	ctl_printf(reply, "dialog\ttitle\t%s\n", title_of(d));
-	if (d->kind != DIALOG_CONFIRM) {
+	if (d->kind != DIALOG_CONFIRM && !d->drop_key) {
 		ctl_printf(reply, "dialog\tinput\t%s\t%ld\n", d->text,
 			g_utf8_pointer_to_offset(d->text, d->text + d->cursor));
 	}

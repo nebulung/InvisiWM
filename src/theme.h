@@ -183,6 +183,7 @@ enum theme_variant {
 	THEME_VARIANT_MAXIMIZED,
 	THEME_VARIANT_BORDERLESS,
 	THEME_VARIANT_DIALOG,
+	THEME_VARIANT_DROPDOWN, /* laid over Borderless too, if there is one */
 	THEME_VARIANTS
 };
 
@@ -197,6 +198,7 @@ struct theme {
 	struct theme_box border;      /* where the window sits inside the frame */
 	int min_width, min_height;
 	int click_through;            /* percent */
+	int opacity[2];               /* the window's, focused and not, percent */
 
 	struct {
 		int left, right, top, height;

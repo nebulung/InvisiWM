@@ -82,7 +82,23 @@ struct theme_box frame_border(const struct frame *frame) {
 	if (!frame->decorated || frame->fullscreen) {
 		return (struct theme_box){0, 0, 0, 0};
 	}
-	return frame->theme->border;
+	struct theme_box b = frame->theme->border;
+	switch (frame->turn) {
+	case FRAME_ATTACH_BOTTOM:
+		return (struct theme_box){ .left = b.left, .top = b.bottom,
+			.right = b.right, .bottom = b.top };
+	case FRAME_ATTACH_LEFT:
+		return (struct theme_box){ .left = b.top, .top = b.left,
+			.right = b.bottom, .bottom = b.right };
+	case FRAME_ATTACH_RIGHT:
+		return (struct theme_box){ .left = b.bottom, .top = b.left,
+			.right = b.top, .bottom = b.right };
+	case FRAME_ATTACH_FLOAT:
+		b.top = b.bottom;
+		return b;
+	default:
+		return b;
+	}
 }
 
 static void frame_set_decorated(struct frame *frame, bool decorated);
@@ -224,6 +240,39 @@ static int frame_state(const struct frame *frame) {
 	return frame->attention ? 2 : looks_focused(frame) ? 0 : 1;
 }
 
+/* A drop-down's frame away from the top edge: the picture alone, turned so
+ * that its top faces the edge it hangs from. */
+static void draw_turned(cairo_t *cr, const struct frame *frame, int width,
+		int height) {
+	const struct theme *t = frame->theme;
+	bool side = frame->turn == FRAME_ATTACH_LEFT ||
+		frame->turn == FRAME_ATTACH_RIGHT;
+	struct part parts[9];
+	size_t n = picture_parts(parts, &t->frame, frame_state(frame),
+		t->image_scale, 0, 0, side ? height : width, side ? width : height);
+	cairo_matrix_t m;
+	if (frame->turn == FRAME_ATTACH_LEFT) {
+		cairo_matrix_init(&m, 0, 1, 1, 0, 0, 0);
+	} else if (frame->turn == FRAME_ATTACH_RIGHT) {
+		cairo_matrix_init(&m, 0, 1, -1, 0, width, 0);
+	} else {
+		cairo_matrix_init(&m, 1, 0, 0, -1, 0, height);
+	}
+	if (frame->turn == FRAME_ATTACH_FLOAT) {
+		/* The bottom half, and its mirror image above it. */
+		int half = height / 2;
+		cairo_save(cr);
+		cairo_rectangle(cr, 0, half, width, height - half);
+		cairo_clip(cr);
+		parts_draw(cr, parts, n, t->image_scale);
+		cairo_restore(cr);
+		cairo_rectangle(cr, 0, 0, width, half);
+		cairo_clip(cr);
+	}
+	cairo_transform(cr, &m);
+	parts_draw(cr, parts, n, t->image_scale);
+}
+
 static void redraw(struct frame *frame) {
 	if (!frame->view) {
 		return;
@@ -277,6 +326,11 @@ static void redraw(struct frame *frame) {
 	cairo_t *cr = cairo_create(surface);
 	cairo_scale(cr, s, s);
 
+	if (frame->turn > FRAME_ATTACH_TOP) {
+		draw_turned(cr, frame, width, height);
+		frame->titlebar_width = 0;
+		goto drawn;
+	}
 	/* The look is a list of parts: the frame picture's nine, then the
 	 * titlebar picture's nine laid over it. */
 	struct part parts[18];
@@ -343,6 +397,7 @@ static void redraw(struct frame *frame) {
 			i++;
 		}
 	}
+drawn:
 	cairo_destroy(cr);
 
 	struct wlr_buffer *buffer = buffer_from_cairo(surface);
@@ -447,14 +502,15 @@ static struct frame_hit hit_local(const struct frame *frame, double x, double y)
 			return hit;
 		}
 	}
-	hit.edges = resize_edges_at(frame, x, y);
+	/* A drop-down stays where its settings put it. */
+	hit.edges = frame->attach ? 0 : resize_edges_at(frame, x, y);
 	if (hit.edges) {
 		hit.part = FRAME_PART_RESIZE;
 		return hit;
 	}
 	struct wlr_box bar = {t->titlebar.left, t->titlebar.top,
 		frame->titlebar_width, t->titlebar.height};
-	if (wlr_box_contains_point(&bar, x, y)) {
+	if (!frame->turn && wlr_box_contains_point(&bar, x, y)) {
 		hit.part = FRAME_PART_TITLEBAR;
 		hit.tab = tab_at(frame, x);
 		return hit;
@@ -481,6 +537,9 @@ static bool image_accepts_input(struct wlr_scene_buffer *buffer,
 /* Each button's scene node and one buffer per state, sharing the theme's
  * pictures. */
 static void create_buttons(struct frame *frame) {
+	if (frame->turn) {
+		return;
+	}
 	for (int k = 0; k < THEME_BUTTON_KINDS; k++) {
 		const struct theme_button *tb = &frame->theme->buttons[k];
 		struct frame_button *fb = &frame->buttons[k];
@@ -592,14 +651,16 @@ void frame_update_decorated(struct frame *frame) {
 	}
 }
 
-static void use_theme(struct frame *frame, const struct theme *theme) {
-	if (theme == frame->theme) {
+static void use_theme(struct frame *frame, const struct theme *theme,
+		enum frame_attach turn) {
+	if (theme == frame->theme && turn == frame->turn) {
 		return;
 	}
 	/* Keep the window itself where it is, as the border may change. */
 	struct theme_box old = frame_border(frame);
 	destroy_buttons(frame);
 	frame->theme = theme;
+	frame->turn = turn;
 	create_buttons(frame);
 	struct theme_box b = frame_border(frame);
 	wlr_scene_node_set_position(&frame->tree->node,
@@ -618,7 +679,22 @@ static unsigned variant_kinds(const struct frame *frame) {
 }
 
 void frame_update_variant(struct frame *frame) {
-	use_theme(frame, theme_pick(frame->base, variant_kinds(frame)));
+	if (!frame->attach) {
+		use_theme(frame, theme_pick(frame->base, variant_kinds(frame)),
+			FRAME_ATTACH_NONE);
+		return;
+	}
+	const struct theme *t = frame->base->variants[THEME_VARIANT_DROPDOWN];
+	t = t ? t : frame->base->variants[THEME_VARIANT_BORDERLESS];
+	use_theme(frame, t ? t : frame->base,
+		t ? frame->attach : FRAME_ATTACH_NONE);
+}
+
+void frame_set_attach(struct frame *frame, enum frame_attach attach) {
+	if (attach != frame->attach) {
+		frame->attach = attach;
+		frame_update_variant(frame);
+	}
 }
 
 void frame_set_theme(struct frame *frame, const struct theme *theme) {
@@ -650,6 +726,7 @@ static void set_buffer_opacity(struct wlr_scene_buffer *buffer, int sx,
 static void apply_opacity(struct frame *frame) {
 	float opacity = looks_focused(frame) ? frame->opacity_focused :
 		frame->opacity_unfocused;
+	opacity *= frame->theme->opacity[!looks_focused(frame)] / 100.0f;
 	wlr_scene_node_for_each_buffer(&frame->tree->node, set_buffer_opacity,
 		&opacity);
 }

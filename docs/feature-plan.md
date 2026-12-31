@@ -430,6 +430,11 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
      titlebar part. Code-drawn borders only where a theme has no images.
    - It matches the theme's GTK theme, as in Imperial Amber: a GTK app loads
      it, and a terminal, which can't, takes colours that match it.
+
+   Done Dec 31 (`src/dropdown.c`): Settings > Drop-down apps, the `DropDowns`
+   section, `ToggleDropDown`; the terminal is on Mod+grave. The frame is the
+   theme's `Borderless` one, turned to the edge, or its own `Variant DropDown`.
+   `DropDownSlide = "no"` switches the slide off.
 7. Monitor settings in the menu: resolution, scale and arrangement. Done
    Dec 31: Settings > Monitors, the `SetMonitor` action and the `Monitors`
    section of visiwm.conf (`src/monitor_conf.c`). A new resolution or scale

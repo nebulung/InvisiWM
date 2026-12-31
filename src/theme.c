@@ -167,6 +167,7 @@ static void set_builtin_layout(struct theme *t) {
 	t->min_width = 100;
 	t->min_height = 40;
 	t->click_through = 0;
+	t->opacity[0] = t->opacity[1] = 100;
 	t->titlebar.left = 4;
 	t->titlebar.right = 4;
 	t->titlebar.top = 4;
@@ -529,7 +530,7 @@ void theme_destroy(struct theme *t) {
 }
 
 static const char *const variant_names[THEME_VARIANTS] = {
-	"Urgent", "Shaded", "Maximized", "Borderless", "Dialog",
+	"Urgent", "Shaded", "Maximized", "Borderless", "Dialog", "DropDown",
 };
 
 const char *theme_variant_name(enum theme_variant variant) {
@@ -913,7 +914,7 @@ static void get_look(struct loader *ld, const char *section,
 static const char *const known_keys[][KNOWN_KEYS] = {
 	{"Theme", "Name", "Format"},
 	{"Frame", "Focused", "Unfocused", "ImageScale", "Border", "Slice",
-		"MinimumSize", "ClickThrough", "Fill", "Attention"},
+		"MinimumSize", "ClickThrough", "Fill", "Attention", "Opacity"},
 	{"Titlebar", "Left", "Right", "Top", "Height", "Width", "Focused",
 		"Unfocused", "Slice", "Fill", "Attention"},
 	{"Title", "Left", "Right", "Middle", "Align", "Font", "Focused",
@@ -1393,7 +1394,7 @@ static void warn_unknown(struct loader *ld) {
 		size_t len = dot ? (size_t)(dot - name) : strlen(name);
 		if (variant_kind(name, len) < 0) {
 			warnf(ld, e, "unknown variant \"%.*s\"; use Urgent, Shaded, "
-				"Maximized, Borderless or Dialog; skipped", (int)len, name);
+				"Maximized, Borderless, Dialog or DropDown; skipped", (int)len, name);
 		} else if (!dot) {
 			warnf(ld, e, "\"%s\" needs a section, such as Frame, around "
 				"it; skipped", e->key);
@@ -1689,6 +1690,15 @@ static void load_frame(struct loader *ld) {
 		t->min_height = v[1];
 	}
 	get_ints(ld, "Frame", "ClickThrough", &t->click_through, 1, 0, 100);
+	/* "90", or "95 80": with focus and without. */
+	const struct conf_entry *o = find(ld, "Frame", "Opacity");
+	if (o && parse_ints(o->value, v, 2) == 1) {
+		if (get_ints(ld, "Frame", "Opacity", v, 1, 10, 100)) {
+			t->opacity[0] = t->opacity[1] = v[0];
+		}
+	} else if (o) {
+		get_ints(ld, "Frame", "Opacity", t->opacity, 2, 10, 100);
+	}
 
 	/* Titlebar: by default the whole top border. */
 	t->titlebar.left = t->border.left;
@@ -2667,6 +2677,30 @@ static void variant_conf(const struct conf *c, const char *prefix,
 	}
 }
 
+/* The theme as if its Borderless variant were the main one, with the
+ * entries of the variant prefix names kept as they are, to lay over it. */
+static void borderless_conf(const struct conf *c, const char *prefix,
+		struct conf *out) {
+	size_t nmain;
+	variant_conf(c, "Variant.Borderless", out, &nmain);
+	for (size_t i = 0; i < c->len; i++) {
+		if (in_section(c->entries[i].section, prefix)) {
+			copy_entry(out, &c->entries[i], c->entries[i].section);
+		}
+	}
+	/* Its empty blocks too: those take a part away. */
+	for (size_t i = 0; i < c->nsections; i++) {
+		char **grown = in_section(c->sections[i], prefix) ?
+			realloc(out->sections, (out->nsections + 1) * sizeof(*grown)) :
+			NULL;
+		if (grown) {
+			out->sections = grown;
+			grown[out->nsections] = strdup(c->sections[i]);
+			out->nsections += grown[out->nsections] != NULL;
+		}
+	}
+}
+
 struct theme *theme_load_dir(const char *dir, conf_warn_fn warn, void *data) {
 	char path[4096];
 	snprintf(path, sizeof(path), "%s/theme.conf", dir);
@@ -2685,9 +2719,15 @@ struct theme *theme_load_dir(const char *dir, conf_warn_fn warn, void *data) {
 		if (!conf_has_section(&conf, prefix)) {
 			continue;
 		}
-		struct conf vc;
+		struct conf vc, over;
 		size_t nmain;
-		variant_conf(&conf, prefix, &vc, &nmain);
+		if (v == THEME_VARIANT_DROPDOWN && t->variants[THEME_VARIANT_BORDERLESS]) {
+			borderless_conf(&conf, prefix, &over);
+			variant_conf(&over, prefix, &vc, &nmain);
+			conf_finish(&over);
+		} else {
+			variant_conf(&conf, prefix, &vc, &nmain);
+		}
 		struct loader vl = ld;
 		vl.conf = &vc;
 		vl.quiet_below = nmain; /* 0: warn about everything */

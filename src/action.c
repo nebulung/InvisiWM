@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #define _GNU_SOURCE /* FNM_CASEFOLD */
 #include "action.h"
+#include "dropdown_conf.h"
 #include "monitor_conf.h"
 #include "options.h"
 
@@ -26,6 +27,9 @@ enum arg_kind {
 	ARG_SHOT,      /* what to take, then save or copy; all optional */
 	ARG_OPTION,    /* an option's name, then optionally one of its values */
 	ARG_MONITOR_KEY, /* a monitor, Mode, Scale or Position, then its value */
+	ARG_DROPDOWN,    /* required: a drop-down app's name */
+	ARG_DROPDOWN_KEY, /* its name, one of its keys, then its value */
+	ARG_DROPDOWN_ASK, /* optional: its name, then Command or Key */
 };
 
 /* Workspace words: Openbox's, and the compass names it also takes. */
@@ -130,6 +134,10 @@ static const struct {
 	{"SetWallpaper", ACTION_SETWALLPAPER, ARG_WALLPAPER, IN_ALL},
 	{"SetOption", ACTION_SETOPTION, ARG_OPTION, IN_ALL},
 	{"SetMonitor", ACTION_SETMONITOR, ARG_MONITOR_KEY, IN_ALL},
+	{"ToggleDropDown", ACTION_TOGGLEDROPDOWN, ARG_DROPDOWN, IN_ALL},
+	{"SetDropDown", ACTION_SETDROPDOWN, ARG_DROPDOWN_KEY, IN_ALL},
+	{"ShowDropDownDialog", ACTION_SHOWDROPDOWNDIALOG, ARG_DROPDOWN_ASK,
+		IN_ALL},
 };
 
 /* Other spellings: PekWM's, and the names VisiWM used before. */
@@ -492,6 +500,55 @@ static char *monitor_key_arg(const char *s, const char *end) {
 	return out;
 }
 
+static char *take_dropdown(const char **s, const char *end) {
+	char *name = take_word(s, end, DROPDOWN_NAME_MAX);
+	if (name && !dropdown_name_ok(name)) {
+		free(name);
+		return NULL;
+	}
+	return name;
+}
+
+/* SetDropDown's name, key and value, or ShowDropDownDialog's name and what
+ * to ask for, with tabs between. What it runs is only ever typed in: no
+ * menu, or program piping one, can leave a command on a key. */
+static char *dropdown_key_arg(const char *s, const char *end, bool ask) {
+	char *name = take_dropdown(&s, end);
+	char *key = name && s != end ? take_word(&s, end, 20) : NULL;
+	char *value = key && s != end ? take_word(&s, end, 100) : NULL;
+	const char *k = key;
+	bool ok = key && s == end;
+	if (ok && ask) {
+		k = strcasecmp(key, "Command") == 0 ? "Command" :
+			strcasecmp(key, "Key") == 0 ? "Key" : NULL;
+		ok = k && !value;
+	} else if (ok && strcasecmp(key, "Remove") == 0) {
+		k = "Remove";
+		ok = !value;
+	} else if (ok) {
+		static const char *const samples[][2] = {{"Key", ""},
+			{"Monitor", "Mouse"}, {"Width", "50%"}, {"Height", "50%"},
+			{"Edge", "Top"}, {"Align", "Left"}, {"Gap", "0"}};
+		ok = false;
+		for (size_t i = 0; i < sizeof(samples) / sizeof(samples[0]); i++) {
+			if (strcasecmp(key, samples[i][0]) == 0) {
+				ok = dropdown_value_ok(&k, value ? value : samples[i][1]);
+			}
+		}
+	}
+	char *out = NULL;
+	if (ok) {
+		size_t n = strlen(name) + strlen(k) + (value ? strlen(value) : 0) + 3;
+		out = malloc(n);
+		snprintf(out, n, "%s	%s%s%s", name, k, value ? "	" : "",
+			value ? value : "");
+	}
+	free(name);
+	free(key);
+	free(value);
+	return out;
+}
+
 /* One plain action, from p->s to end, both already trimmed. */
 static bool parse_plain(struct parse *p, struct action_list *out,
 		const char *s, const char *end) {
@@ -691,6 +748,38 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 			}
 			push(out, (struct action){ .type = actions[i].type,
 				.arg = value });
+			return true;
+		}
+		if (actions[i].arg == ARG_DROPDOWN) {
+			const char *s = arg;
+			char *name = take_dropdown(&s, end);
+			if (!name || s != end) {
+				free(name);
+				return fail(p, "%s needs a drop-down app's name, such as "
+					"terminal", actions[i].name);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.arg = name });
+			return true;
+		}
+		if (actions[i].arg == ARG_DROPDOWN_KEY ||
+				(actions[i].arg == ARG_DROPDOWN_ASK && arg != end)) {
+			bool ask = actions[i].arg == ARG_DROPDOWN_ASK;
+			char *value = dropdown_key_arg(arg, end, ask);
+			if (!value) {
+				return fail(p, ask ? "%s takes a drop-down app's name, then "
+					"Command or Key; or nothing, to add one" :
+					"%s needs a drop-down app's name, then Key, Monitor, "
+					"Width, Height, Edge, Align or Gap and its value, such as "
+					"SetDropDown terminal Height \"50%%\"",
+					actions[i].name);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.arg = value });
+			return true;
+		}
+		if (actions[i].arg == ARG_DROPDOWN_ASK) {
+			push(out, (struct action){ .type = actions[i].type });
 			return true;
 		}
 		if (actions[i].arg == ARG_WALLPAPER) {
@@ -1070,7 +1159,9 @@ static void put_list(struct out *o, const struct action_list *list) {
 		const struct action *a = &list->v[i];
 		put(o, "%s%s", i ? "; " : "", action_name(a->type));
 		const char *tab = a->arg ? strchr(a->arg, '\t') : NULL;
-		if (a->type == ACTION_SETMONITOR) {
+		if (tab && (a->type == ACTION_SETMONITOR ||
+				a->type == ACTION_SETDROPDOWN ||
+				a->type == ACTION_SHOWDROPDOWNDIALOG)) {
 			const char *value = strchr(tab + 1, '\t');
 			put(o, " %.*s ", (int)(tab - a->arg), a->arg);
 			if (value) {

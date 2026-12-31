@@ -85,6 +85,8 @@ struct visiwm_server {
 		char *section, *key, *value;
 		bool checked;
 		bool trial; /* a monitor's: ask whether to keep it */
+		bool forget; /* drop every choice in the section */
+		char *also_key, *also_value; /* a second one to set, or NULL */
 	} *pending_choice;
 	/* A monitor's new resolution or scale, which may leave its screen
 	 * unreadable: unless kept, it goes back after a while (output.c). */
@@ -151,6 +153,8 @@ struct visiwm_server {
 	struct wl_listener new_xdg_popup;
 	struct wl_list views; /* mapped views, front (focused) first */
 	struct wl_list frames; /* every frame, also those of hidden windows */
+	struct wl_list dropdowns; /* the drop-down apps started (dropdown.c) */
+	unsigned dropdown_marks;
 
 	struct wlr_layer_shell_v1 *layer_shell;
 	struct wl_listener new_layer_surface;
@@ -415,6 +419,9 @@ void move_to_frame(struct view *view, struct frame *to,
 struct view *group_member(struct view *view, const char *group);
 struct place_box frame_place_box(struct view *view);
 struct place_box *other_frames(struct view *view, size_t *count);
+/* The monitor a rule's Monitor names: its name, or a number from 1. */
+struct wlr_output *find_monitor(struct visiwm_server *server,
+		const char *spec);
 struct wlr_box output_box(struct visiwm_server *server,
 		struct wlr_output *output);
 struct wlr_box active_output_box(struct visiwm_server *server);
@@ -429,8 +436,32 @@ void drop_tab(struct visiwm_server *server);
 
 /* run.c */
 void spawn(const char *command);
+/* The same, with name set to value in its environment. */
+void spawn_with(const char *command, const char *name, const char *value);
 void run_actions(struct visiwm_server *server,
 		const struct action_list *list, struct view *view, int context);
+
+/* dropdown.c: drop-down apps, which a key brings to an edge of the screen
+ * and hides again. */
+void dropdown_toggle(struct visiwm_server *server, const char *name);
+/* Whether view is the window a drop-down app started for its key; it then
+ * has its frame and size from here on. */
+bool dropdown_claim(struct view *view);
+/* Show a claimed window for the first time. */
+void dropdown_map(struct view *view, const struct rule_props *rp);
+/* Its window was just brought back, or just hidden. */
+void dropdown_coming(struct view *view);
+void dropdown_going(struct view *view);
+/* It drew itself, maybe at a new size. */
+void dropdown_committed(struct view *view);
+/* It closed. */
+void dropdown_gone(struct view *view);
+/* Whether an action makes no sense for one, as its place is set. */
+bool dropdown_refuses(enum action_type type);
+/* Fit them to their monitors again; and to new settings. */
+void dropdowns_arrange(struct visiwm_server *server);
+void dropdowns_configure(struct visiwm_server *server);
+void dropdowns_finish(struct visiwm_server *server);
 
 /* keyboard.c */
 bool is_modifier_key(struct visiwm_keyboard *keyboard,
@@ -634,13 +665,16 @@ void menu_finish_all(struct visiwm_server *server);
 /* dialog.c */
 /* DIALOG_CONFIRM asks about server->monitor_trial. */
 enum dialog_kind { DIALOG_SEARCH, DIALOG_COMMAND, DIALOG_WALLPAPER,
-	DIALOG_CONFIRM };
+	DIALOG_CONFIRM, DIALOG_DROPDOWN };
 /* Open a dialog centred near the top of the monitor with the pointer.
  * Closes any menu or other dialog. monitor: whose wallpaper DIALOG_WALLPAPER
  * is for, or NULL for the one with the pointer. */
 void dialog_show(struct visiwm_server *server, enum dialog_kind kind,
 	const char *monitor);
 void dialog_close(struct visiwm_server *server);
+/* Whether it waits for a key to bind: it is then given the key itself, not
+ * what it types. */
+bool dialog_wants_combo(struct visiwm_server *server);
 /* An open dialog takes every key but modifiers. mods: WLR_MODIFIER_*. */
 bool dialog_key(struct visiwm_server *server, xkb_keysym_t sym,
 	uint32_t mods);

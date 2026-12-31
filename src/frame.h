@@ -36,6 +36,19 @@ enum {
 	FRAME_MAX_VERTICAL = 2,
 };
 
+/* The edge of the screen a drop-down app's frame hangs from. Its look is
+ * the theme's DropDown or Borderless variant, made to hang from the top, so
+ * it is turned to face the edge; away from every edge it is closed all
+ * round. A theme with neither variant draws its usual frame. */
+enum frame_attach {
+	FRAME_ATTACH_NONE,   /* no drop-down */
+	FRAME_ATTACH_TOP,
+	FRAME_ATTACH_BOTTOM,
+	FRAME_ATTACH_LEFT,
+	FRAME_ATTACH_RIGHT,
+	FRAME_ATTACH_FLOAT,
+};
+
 /* What a point on the frame does when clicked. */
 enum frame_part {
 	FRAME_PART_NONE,     /* nothing: the click passes through */
@@ -74,6 +87,8 @@ struct frame {
 	bool attention;                   /* the window wants attention */
 	bool dialog;                      /* the shown tab is a dialog */
 	unsigned rule_variants;           /* the shown tab's rule Variant */
+	enum frame_attach attach;         /* a drop-down app's edge */
+	enum frame_attach turn;           /* attach, if the theme has the look */
 	float opacity_focused, opacity_unfocused; /* the shown tab's rule
 	                                   * Opacity, 0 to 1 */
 
@@ -114,6 +129,9 @@ void frame_set_theme(struct frame *frame, const struct theme *theme);
  * Maximized, Dialog), if it has one. Shading and attention do this
  * themselves; call it after changing maximized or dialog. */
 void frame_update_variant(struct frame *frame);
+
+/* Make it a drop-down app's frame, or with FRAME_ATTACH_NONE not. */
+void frame_set_attach(struct frame *frame, enum frame_attach attach);
 
 /* The border around the view: the theme's, or zero when undecorated or
  * fullscreen. */

@@ -970,6 +970,173 @@ def monitor_settings(wm):
     wm.ctl("reload", fails=True)
 
 
+def dropdown_conf(wm, more="", general=""):
+    """A drop-down app called drop, run as VisiWM would run any other. What is
+    written to its fifo are test_client's commands."""
+    fifo = wm.dir + "/fifo"
+    if not os.path.exists(fifo):
+        os.mkfifo(fifo)
+        wm.fifo = os.open(fifo, os.O_RDWR)
+        os.write(wm.fifo, b"map\n")
+    wm.write_config('General { %s }\nDropDowns { drop { Command = "'
+        'exec %s/test_client drop <> %s >> %s/drop.out 2>&1" %s } }\n' % (general,
+        wm.build, fifo, wm.dir, more))
+
+
+@test()
+def dropdown(wm):
+    wm.open("one")
+    dropdown_conf(wm, 'Width = "600" Height = "50%"', 'DropDownSlide = "no"')
+    wm.ctl("reload")
+    check("drop" not in wm.windows(), "nothing runs before its key is pressed")
+    wm.action("ToggleDropDown drop")
+    wait_for("the app", lambda: "drop" in wm.windows())
+    w = wait_for("its size", lambda: (lambda w: w if w.w > 500 else None)(
+        wm.windows()["drop"]))
+    # Whatever the frame, it hangs from the top, in the middle.
+    check(abs((w.x + w.w / 2) - 640) <= 30 and w.y < 60 and w.w <= 600 and
+        280 < w.h <= 360, "hangs from the top: %s" % (w,))
+    check(w.states == {"above", "omnipresent", "dropdown"},
+        "its states: %s" % w.states)
+    wm.expect_focus("drop", "shown")
+    # Hidden by the same key; the window before has focus again.
+    wm.action("ToggleDropDown drop")
+    check("iconified" in wm.windows()["drop"].states, "hidden")
+    wm.expect_focus("one", "hidden")
+    # Not one of the windows.
+    wm.action("NextWindow")
+    wm.expect_focus("one", "after NextWindow")
+    wm.action("ShowMenu Windows")
+    check([r[3] for r in menu_rows(wm)] == ["one"],
+        "the Windows menu: %s" % menu_rows(wm))
+    wm.ctl("menukey", "Escape")
+    # The same window comes back, on any workspace.
+    wm.action("GoToDesktop 2")
+    wm.action("ToggleDropDown drop")
+    back = wm.windows()["drop"]
+    check(back.id == w.id and back.focused and back[2:6] == w[2:6],
+        "back: %s" % (back,))
+    # Its place is the settings'.
+    for action in ("ToggleMaximize", "ToggleShade", "SendToDesktop 3",
+            "ToggleFullscreen", "ToggleOmnipresent", "Lower", "ToggleTagged",
+            "SendToBottomLayer"):
+        wm.action(action)
+    os.write(wm.fifo, b"max\nfull\nmin\n")
+    time.sleep(0.2)
+    check(wm.windows()["drop"] == back, "unmoved: %s" % (wm.windows()["drop"],))
+    # New settings move it at once: the bottom right, then each side.
+    for edge, align, ok in (
+            ("Bottom", "Right", lambda w: w.y + w.h > 660 and w.x + w.w > 1240),
+            ("Left", "Top", lambda w: w.x < 40 and w.y < 60),
+            ("Right", "Centre", lambda w: w.x + w.w > 1240 and
+                abs(w.y + w.h / 2 - 360) < 30)):
+        dropdown_conf(wm, 'Width = "300" Height = "300" Edge = "%s" '
+            'Align = "%s"' % (edge, align), 'DropDownSlide = "no"')
+        wm.ctl("reload")
+        wait_for("it at the " + edge, lambda: ok(wm.windows()["drop"]) and
+            wm.windows()["drop"].w <= 300)
+    # Closed, the key starts it afresh.
+    os.write(wm.fifo, b"quit\n")
+    wait_for("it to close", lambda: "drop" not in wm.windows())
+    os.write(wm.fifo, b"map\n")
+    wm.action("ToggleDropDown drop")
+    wait_for("it again", lambda: "drop" in wm.windows() and
+        wm.windows()["drop"].focused)
+    # Out of the settings, it is a window like the others.
+    wm.write_config("")
+    wm.ctl("reload")
+    wm.expect("drop", "", "no longer a drop-down")
+    wm.action("ShowMenu Windows")
+    check("drop" in [r[3] for r in menu_rows(wm)], "listed again")
+    wm.ctl("menukey", "Escape")
+    os.write(wm.fifo, b"quit\n")
+    wait_for("it to close", lambda: "drop" not in wm.windows())
+
+
+@test(outputs=2)
+def dropdown_slide(wm):
+    # On HEADLESS-1, to the right of the other one.
+    dropdown_conf(wm, 'Height = "300" Monitor = "HEADLESS-1" Gap = "10"')
+    wm.ctl("reload")
+    wm.action("ToggleDropDown drop")
+    wait_for("the app", lambda: "drop" in wm.windows() and
+        wm.windows()["drop"].h > 250)
+    def rest():
+        a = wm.windows()["drop"]
+        time.sleep(0.25)
+        return a if wm.windows()["drop"] == a else None
+    there = wait_for("it to stop", rest)
+    check(there.x > 1280 and 10 <= there.y < 60, "slid down: %s" % (there,))
+    # Pressed quickly, it turns round on the way, and ends up shown.
+    for _ in range(4):
+        wm.action("ToggleDropDown drop")
+    check(wait_for("it to stop", rest) == there, "back in its place")
+    wm.action("ToggleDropDown drop")
+    check("iconified" in wm.windows()["drop"].states, "hidden at once for apps")
+    wait_for("it to go", lambda: wm.windows()["drop"].y < -200)
+    # Closed while on its way.
+    wm.action("ToggleDropDown drop")
+    os.write(wm.fifo, b"quit\n")
+    wait_for("it to close", lambda: "drop" not in wm.windows())
+    # Another monitor on that side: no slide over it.
+    os.write(wm.fifo, b"map\n")
+    dropdown_conf(wm, 'Monitor = "HEADLESS-1" Edge = "Left"')
+    wm.ctl("reload")
+    wm.action("ToggleDropDown drop")
+    wait_for("the app", lambda: "drop" in wm.windows())
+    check(wm.windows()["drop"].x >= 1280, "never on the other monitor")
+
+
+@test('Keys { Mod+M = "Close" }')
+def dropdown_menu(wm):
+    choices = wm.dir + "/config/visiwm/choices.conf"
+    def kept():
+        return open(choices).read() if os.path.exists(choices) else ""
+    wm.action("ShowMenu DropDowns")
+    check([r[3] for r in menu_rows(wm)] == ["terminal", "", "Add an app...",
+        "Slide in and out"], "the drop-down apps: %s" % menu_rows(wm))
+    wm.ctl("menukey", "Right")
+    rows = [r[3] for r in menu_rows(wm) if r[0] == 2]
+    check("Runs: foot" in rows and "Key: Mod+grave" in rows and
+        rows[-1] == "Back to the settings", "the terminal's: %s" % rows)
+    wm.ctl("menukey", "Escape")
+    # A size, an edge.
+    wm.action('SetDropDown terminal Height "70%"; SetDropDown terminal Height')
+    wm.action('SetDropDown terminal Edge "Bottom"')
+    wait_for("the choice", lambda: "Bottom" in kept())
+    wm.ctl("action", 'SetDropDown terminal Edge "Middle"', fails=True)
+    wm.ctl("action", 'SetDropDown terminal Command "rm"', fails=True)
+    # A new one: its command, then its key; one taken is asked about.
+    wm.action("ShowDropDownDialog")
+    wm.ctl("type", "xmusic --big")
+    wm.ctl("menukey", "Return")
+    check(dialog(wm)[0] == "Press the keys to use", "asks for a key: %s"
+        % (dialog(wm),))
+    wm.ctl("menukey", "m")
+    check("Hold Super" in dialog_rows(wm)[0][1], "a plain key won't do: %s"
+        % dialog_rows(wm))
+    mod = re.search(r"Mod is (\w+)", wm.log()).group(1)
+    held = {"Super": "W-", "Alt": "A-"}[mod]
+    wm.ctl("menukey", held + "m")
+    check("taken: Close" in dialog_rows(wm)[0][1], "taken: %s" % dialog_rows(wm))
+    wm.ctl("menukey", held + "m")
+    wait_for("the new one", lambda: "xmusic --big" in kept() and
+        '%s+m' % mod in kept())
+    wait_for("the dialog to go", lambda: not dialog_rows(wm))
+    wm.action("ShowMenu DropDowns")
+    check("xmusic" in [r[3] for r in menu_rows(wm)], "listed")
+    wm.ctl("menukey", "Escape")
+    # No key for it, then gone altogether.
+    wm.action("ShowDropDownDialog xmusic Key")
+    wm.ctl("menukey", "BackSpace")
+    wait_for("no key", lambda: '%s+m' % mod not in kept())
+    wm.action("SetDropDown xmusic Remove")
+    wait_for("it to go", lambda: "xmusic" not in kept())
+    check("Bottom" in kept(), "the terminal's choice stays")
+    # An unknown one, and one that runs nothing, do no harm.
+    wm.action("ToggleDropDown nothing")
+
+
 @test(outputs=2)
 def monitor_menu(wm):
     choices = wm.dir + "/config/visiwm/choices.conf"
@@ -1099,7 +1266,8 @@ def menu_settings(wm):
     wm.ctl("menukey", "Escape")
     wm.action("ShowMenu Settings")
     rows = menu_rows(wm)
-    check(rows[0][3] == "Focus" and len(rows) == 18 and rows[-2][3] == "Monitors" and
+    check(rows[0][3] == "Focus" and len(rows) == 19 and rows[-3][3] == "Monitors" and
+        rows[-2][3] == "Drop-down apps" and
         rows[-1][3] == "Systembar..." and not current(1),
         "every setting, none chosen: %s" % rows)
     # Click to focus, by keyboard: into Focus, past "From the settings".

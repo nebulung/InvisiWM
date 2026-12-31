@@ -623,7 +623,7 @@ static const char *const general_keys[] = {
 	"Placement", "PlaceOn", "RememberWindows", "EdgeAttract", "EdgeResist", "WindowAttract",
 	"WindowResist", "FocusNew", "FocusNewChild", "FocusDelay",
 	"RaiseAfterClose", "CyclePopup", "CycleWorkspaces",
-	"CycleOutline", "Blur", "LiveBlur", "GtkThemes",
+	"CycleOutline", "Blur", "LiveBlur", "DropDownSlide", "GtkThemes",
 	"Screenshots", "ScreenshotFolder",
 	"TerminalColours", "TerminalColors", "TerminalFont", "MonitorHook", "XWayland",
 };
@@ -760,6 +760,8 @@ static void load_entries(struct loader *l, const struct conf *conf) {
 			/* wallpaper_config_load reads these. */
 		} else if (section_is(c->section, "Monitors")) {
 			/* monitor_config_load reads these. */
+		} else if (section_is(c->section, "DropDowns")) {
+			/* dropdown_config_load reads these. */
 		} else {
 			/* Report each unknown section once, at its first setting. */
 			bool seen = false;
@@ -768,10 +770,47 @@ static void load_entries(struct loader *l, const struct conf *conf) {
 			}
 			if (!seen) {
 				warnf(l, c, "unknown section \"%s\"; use General, "
-					"Keyboard, Workspaces, Keys, Mouse, Rules, Wallpaper or "
-					"Monitors", c->section);
+					"Keyboard, Workspaces, Keys, Mouse, Rules, Wallpaper, "
+					"Monitors or DropDowns", c->section);
 			}
 		}
+	}
+}
+
+/* Bind each drop-down app's Key. One set in the settings wins over the same
+ * key in Keys; the terminal's own Mod+grave gives way to it. */
+static void load_dropdown_keys(struct loader *l) {
+	struct dropdown_config *dc = &l->s->dropdowns;
+	for (size_t i = 0; i < dc->len; i++) {
+		struct dropdown_spec *d = &dc->specs[i];
+		if (!d->key || !d->key[0]) {
+			continue;
+		}
+		struct conf_entry at = { .file = (char *)d->key_file,
+			.line = d->key_line };
+		uint32_t mods;
+		xkb_keysym_t sym;
+		if (!parse_key(l, d->key, d->key_file ? &at : NULL, &mods, &sym)) {
+			continue;
+		}
+		if (!d->key_file && find_child(l->s, -1, mods, sym) >= 0) {
+			continue;
+		}
+		char text[DROPDOWN_NAME_MAX + 20], err[200];
+		snprintf(text, sizeof(text), "ToggleDropDown %s", d->name);
+		struct action_list actions;
+		if (!action_list_parse(&actions, text, ACTION_IN_KEY, err,
+				sizeof(err))) {
+			continue;
+		}
+		at.file = NULL; /* a chain on the same key gives way too */
+		int k = put_key(l, -1, d->key, false, &at);
+		if (k < 0) {
+			action_list_finish(&actions);
+			continue;
+		}
+		l->s->keys[k].actions = actions;
+		d->key_file = NULL;
 	}
 }
 
@@ -804,6 +843,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		.cycle_outline = true,
 		.blur = true,
 		.live_blur = true,
+		.dropdown_slide = true,
 		.gtk_themes = true,
 		.shot_save = true,
 		.shot_copy = true,
@@ -813,6 +853,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 
 	wallpaper_config_load(&s->wallpaper, conf, warn, data);
 	monitor_config_load(&s->monitors, conf, warn, data);
+	dropdown_config_load(&s->dropdowns, conf, warn, data);
 	load_string(&l, conf, "Theme", &s->theme);
 	load_string(&l, conf, "Terminal", &s->terminal);
 	const struct conf_entry *hook = general(conf, "MonitorHook");
@@ -865,6 +906,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	load_bool(&l, conf, "CycleOutline", &s->cycle_outline);
 	load_bool(&l, conf, "Blur", &s->blur);
 	load_bool(&l, conf, "LiveBlur", &s->live_blur);
+	load_bool(&l, conf, "DropDownSlide", &s->dropdown_slide);
 	load_bool(&l, conf, "GtkThemes", &s->gtk_themes);
 	load_bool(&l, conf, "TerminalColours", &s->terminal_colours);
 	load_bool(&l, conf, "TerminalColors", &s->terminal_colours);
@@ -938,6 +980,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		s->keys[i].file = NULL;
 	}
 	load_entries(&l, conf);
+	load_dropdown_keys(&l);
 	for (size_t i = 0; i < s->nkeys; i++) {
 		s->keys[i].file = NULL;
 	}
@@ -994,5 +1037,6 @@ void settings_finish(struct settings *s) {
 	rules_finish(&s->rules);
 	wallpaper_config_finish(&s->wallpaper);
 	monitor_config_finish(&s->monitors);
+	dropdown_config_finish(&s->dropdowns);
 	*s = (struct settings){0};
 }

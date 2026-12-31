@@ -86,6 +86,13 @@ Milestone six:
   section of `visiwm.conf`: resolution, scale and arrangement. A new
   resolution or scale goes back by itself unless you keep it, and windows go
   along with a monitor that moves.
+- Drop-down apps: a key slides an app in from an edge of the screen and hides
+  it again. A terminal on Mod+` (the key above Tab) is ready-made, and any app
+  can be one, with its own key, size, edge, place along it, gap and monitor
+  (Settings > Drop-down apps, or the `DropDowns` section of `visiwm.conf`).
+  Nothing runs until its key is first pressed. It keeps clear of the systembar,
+  follows you to every workspace, and stays out of Alt-Tab and the window
+  buttons. The frame is the theme's own, turned to face its edge.
 - Themes can add a soft shadow around the frame, and under the title.
 
 Milestone S (running as your desktop):

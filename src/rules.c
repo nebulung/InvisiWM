@@ -282,6 +282,7 @@ static const struct word variant_words[] = {
 	{ "Maximized", 1 << RULE_VARIANT_MAXIMIZED },
 	{ "Borderless", 1 << RULE_VARIANT_BORDERLESS },
 	{ "Dialog", 1 << RULE_VARIANT_DIALOG },
+	{ "DropDown", 1 << RULE_VARIANT_DROPDOWN },
 };
 
 static const struct word deny_words[] = {

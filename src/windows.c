@@ -43,7 +43,7 @@
  * any its rules turn on. */
 _Static_assert((int)RULE_VARIANTS == (int)THEME_VARIANTS &&
 	(int)RULE_VARIANT_BORDERLESS == (int)THEME_VARIANT_BORDERLESS &&
-	(int)RULE_VARIANT_DIALOG == (int)THEME_VARIANT_DIALOG,
+	(int)RULE_VARIANT_DROPDOWN == (int)THEME_VARIANT_DROPDOWN,
 	"rule variants must follow enum theme_variant");
 void frame_set_dialog(struct view *view) {
 	struct frame *f = view->frame;
@@ -121,6 +121,9 @@ void focus_view(struct view *view) {
 		view->frame->iconified = false;
 		wlr_scene_node_set_enabled(&view->frame->tree->node, true);
 		raise_view(view);
+		if (view->dropdown) {
+			dropdown_coming(view);
+		}
 	}
 	if (!wl_list_empty(&server->views)) {
 		struct view *prev = wl_container_of(server->views.next, prev, link);
@@ -628,6 +631,9 @@ void view_iconify(struct view *view) {
 	if (was_focused) {
 		focus_fallback(server);
 	}
+	if (view->dropdown) {
+		dropdown_going(view);
+	}
 	cycle_resume(server);
 }
 
@@ -784,7 +790,8 @@ struct place_box *other_frames(struct view *view, size_t *count) {
 	struct view *v;
 	wl_list_for_each(v, &view->server->views, link) {
 		if (v->frame == view->frame || !v->mapped ||
-				v->frame->view != v || !frame_on_screen(v->server, v->frame)) {
+				v->frame->view != v || v->dropdown ||
+				!frame_on_screen(v->server, v->frame)) {
 			continue;
 		}
 		if (n == cap) {
@@ -847,7 +854,7 @@ const char *active_output_name(struct visiwm_server *server) {
 
 /* The output a rule's Monitor names: a number from 1, in the order the
  * outputs came, or an output's name such as HDMI-A-1. */
-static struct wlr_output *find_monitor(struct visiwm_server *server,
+struct wlr_output *find_monitor(struct visiwm_server *server,
 		const char *spec) {
 	char *end;
 	long n = strtol(spec, &end, 10);
@@ -867,7 +874,7 @@ static struct wlr_output *find_monitor(struct visiwm_server *server,
 /* The name RememberWindows keeps a window under, or NULL if it doesn't:
  * only an app's own windows, not its dialogs. */
 static const char *remember_name(struct view *view) {
-	return view->server->settings.remember_windows &&
+	return view->server->settings.remember_windows && !view->dropdown &&
 		!view->impl->is_dialog(view) &&
 		strcmp(view->impl->get_type(view), "normal") == 0 ?
 		view->impl->get_app_id(view) : NULL;
@@ -907,6 +914,7 @@ static bool same_app_at(struct view *view, struct place_box at) {
 	wl_list_for_each(v, &view->server->views, link) {
 		const char *other = v->impl->get_app_id(v);
 		if (v->frame == view->frame || !v->mapped || v->frame->view != v ||
+				v->dropdown ||
 				!frame_on_screen(v->server, v->frame) ||
 				!app || !other || strcmp(app, other) != 0) {
 			continue;
@@ -1207,7 +1215,7 @@ struct frame *frame_rel(struct visiwm_server *server,
 	struct view *v;
 	wl_list_for_each(v, &server->views, link) {
 		if (v == v->frame->view && frame_on_screen(server, v->frame) &&
-				n < 256) {
+				!v->dropdown && n < 256) {
 			if (v->frame == from) {
 				cur = n;
 			}
@@ -1232,6 +1240,9 @@ void drop_tab(struct visiwm_server *server) {
 	struct wlr_surface *surface;
 	struct view *under = view_at(server, x, y, NULL, &surface, &sx, &sy);
 	struct frame *from = view->frame;
+	if (under && under->dropdown) {
+		return;
+	}
 	if (under && under->frame != from) {
 		struct frame_hit hit = frame_hit_at(under->frame, x, y);
 		struct view *after = hit.part == FRAME_PART_TITLEBAR && hit.tab ?
@@ -1279,6 +1290,10 @@ static void map_view(struct view *view, bool want_fullscreen,
 	rules_match(&server->settings.rules, view->impl->get_app_id(view),
 		view->impl->get_title(view), view->impl->get_type(view), RULE_ON_NEW,
 		view->impl->is_dialog(view), &rp);
+	if (dropdown_claim(view)) {
+		dropdown_map(view, &rp);
+		return;
+	}
 	/* Never from Alt-Tab, whose list it joins. */
 	bool cycling = server->cycle.active;
 	bool take_focus = !cycling && new_takes_focus(view, &rp);
@@ -1389,6 +1404,7 @@ void view_unmap(struct view *view) {
 	remember_view(view);
 
 	view->mapped = false;
+	dropdown_gone(view);
 	forget_buttons(server, view->frame);
 	if (server->press.view == view) {
 		server->press.view = NULL;
@@ -1435,6 +1451,7 @@ void view_unmap(struct view *view) {
 /* A window is gone for good: out of every list, and out of its frame,
  * which goes too if it held nothing else. The caller frees the view. */
 void view_destroy(struct view *view) {
+	dropdown_gone(view);
 	foreign_view_gone(view);
 	menu_view_gone(view);
 	wl_list_remove(&view->link);

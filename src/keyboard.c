@@ -289,9 +289,21 @@ static bool handle_key_press(struct visiwm_keyboard *keyboard,
 		}
 		xkb_keysym_t sym = xkb_state_key_get_one_sym(
 			keyboard->wlr_keyboard->xkb_state, keycode);
+		bool combo = dialog_wants_combo(server);
+		if (combo) {
+			/* As Keys names it: Shift+1, not exclam. */
+			const xkb_keysym_t *syms;
+			if (xkb_keymap_key_get_syms_by_level(
+					keyboard->wlr_keyboard->keymap, keycode,
+					xkb_state_key_get_layout(
+						keyboard->wlr_keyboard->xkb_state, keycode), 0,
+					&syms) > 0) {
+				sym = syms[0];
+			}
+		}
 		dialog_key(server, sym,
 			wlr_keyboard_get_modifiers(keyboard->wlr_keyboard));
-		if (server->dialog && sym != XKB_KEY_Return &&
+		if (server->dialog && !combo && sym != XKB_KEY_Return &&
 				sym != XKB_KEY_KP_Enter && sym != XKB_KEY_Escape) {
 			start_repeat(keyboard, keycode); /* held, it types on */
 		}

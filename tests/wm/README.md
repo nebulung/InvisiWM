@@ -27,6 +27,8 @@ exit 1 if a check fails; they need a display, so `meson test` leaves them out to
   menus, with a made-up `pactl` (`fake-pactl`), NetworkManager (`fake-nm.py`)
   and battery. Three nested sessions at once, on N to N+2; or one PART.
 - `calendar.sh BUILD N`: the calendar, in the same way.
+- `dropdown.sh BUILD N`: the drop-down terminal, with real keys and a pointer; it needs foot.
+  Exits 1 if a check fails.
 - `screenshot.sh BUILD N`: screenshots of an area or a window, with the pointer
   and the Print keys, and pasting one; exits 1 if a check fails.
 - `shortcuts.sh BUILD N`: the apps pinned to the systembar, in the same way.

@@ -257,6 +257,9 @@ static int reconfigure(struct visiwm_server *server) {
 		}
 		update_shown_title(view);
 		frame_update(view->frame);
+		if (view->dropdown) {
+			continue; /* below */
+		}
 		struct rule_props rp;
 		rules_match(&server->settings.rules, view->impl->get_app_id(view),
 			view->impl->get_title(view), view->impl->get_type(view),
@@ -270,6 +273,7 @@ static int reconfigure(struct visiwm_server *server) {
 			focus_raise(view);
 		}
 	}
+	dropdowns_configure(server);
 	/* A rule may have sent the focused window to another workspace. */
 	struct view *focused = focused_view(server);
 	if (focused && !frame_on_screen(server, focused->frame)) {
@@ -286,6 +290,8 @@ void pending_choice_free(struct pending_choice *c) {
 		free(c->section);
 		free(c->key);
 		free(c->value);
+		free(c->also_key);
+		free(c->also_value);
 		free(c);
 	}
 }
@@ -322,8 +328,16 @@ void idle_reconfigure(void *data) {
 		!server->settings.theme ||
 		strcmp(c->value, server->settings.theme) != 0);
 	if (!choices_set(path, c->section, c->key, c->value,
-			new_theme ? "Wallpaper" : NULL, &old, err, sizeof(err))) {
+			new_theme ? "Wallpaper" : c->forget ? c->section : NULL, &old, err, sizeof(err))) {
 		wlr_log(WLR_ERROR, "%s %s: %s", c->section, c->key, err);
+	} else if (c->also_key) {
+		char *first = NULL;
+		if (!choices_set(path, c->section, c->also_key, c->also_value, NULL,
+				&first, err, sizeof(err))) {
+			wlr_log(WLR_ERROR, "%s %s: %s", c->section, c->also_key, err);
+		}
+		free(first);
+		reconfigure(server);
 	} else if (reconfigure(server) > 0 && c->checked) {
 		choices_restore(path, old);
 		wlr_log(WLR_ERROR, "Theme \"%s\" not applied; keeping the old one",
@@ -409,6 +423,7 @@ static void handle_ctl(void *data, const char *request,
 				frame_count_views(f) > 1 ? "tabbed" : NULL,
 				f->view != view ? "hiddentab" : NULL,
 				view->marked ? "marked" : NULL,
+				view->dropdown ? "dropdown" : NULL,
 				f->tagged ? "tagged" : NULL,
 				where[0] ? where : NULL,
 			};
@@ -481,11 +496,20 @@ static void handle_ctl(void *data, const char *request,
 		}
 	} else if (verb_len == 7 && strncmp(request, "menukey", 7) == 0) {
 		/* A key for the open menu or dialog, by its xkb name, such as
-		 * Down; C- before it holds Ctrl. */
-		bool ctrl = strncmp(arg, "C-", 2) == 0 && arg[2];
-		if (ctrl) {
-			arg += 2;
+		 * Down; C-, A-, S- and W- before it hold Ctrl, Alt, Shift and
+		 * Super. */
+		static const struct { char c; uint32_t mod; } held[] = {
+			{'C', WLR_MODIFIER_CTRL}, {'A', WLR_MODIFIER_ALT},
+			{'S', WLR_MODIFIER_SHIFT}, {'W', WLR_MODIFIER_LOGO}};
+		uint32_t mods = 0;
+		for (size_t i = 0; i < 4; i++) {
+			if (arg[0] == held[i].c && arg[1] == '-' && arg[2]) {
+				mods |= held[i].mod;
+				arg += 2;
+				i = (size_t)-1; /* from the first again */
+			}
 		}
+		bool ctrl = mods & WLR_MODIFIER_CTRL;
 		xkb_keysym_t sym = xkb_keysym_from_name(arg, XKB_KEYSYM_NO_FLAGS);
 		if (sym == XKB_KEY_NoSymbol) {
 			sym = xkb_keysym_from_name(arg, XKB_KEYSYM_CASE_INSENSITIVE);
@@ -498,7 +522,7 @@ static void handle_ctl(void *data, const char *request,
 			menu_key(server, sym, ctrl);
 			ctl_printf(reply, "ok\n");
 		} else {
-			dialog_key(server, sym, ctrl ? WLR_MODIFIER_CTRL : 0);
+			dialog_key(server, sym, mods);
 			ctl_printf(reply, "ok\n");
 		}
 	} else if (verb_len == 10 && strncmp(request, "wallpapers", 10) == 0) {
@@ -586,6 +610,7 @@ static void shut_down(struct visiwm_server *server) {
 	ctl_destroy(server->ctl);
 	menu_finish_all(server);
 	dialog_finish_all(server);
+	dropdowns_finish(server);
 	wl_list_remove(&server->new_inhibitor.link);
 	wl_list_remove(&server->pointer_grab_end.link);
 	if (server->pointer_idle) {
@@ -781,6 +806,7 @@ int main(int argc, char *argv[]) {
 	 */
 	wl_list_init(&server.views);
 	wl_list_init(&server.frames);
+	wl_list_init(&server.dropdowns);
 	/* So apps are sharp at a scale such as 1.5, not drawn at 2 and shrunk. */
 	wlr_viewporter_create(server.wl_display);
 	wlr_fractional_scale_manager_v1_create(server.wl_display, 1);

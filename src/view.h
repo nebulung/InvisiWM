@@ -8,6 +8,7 @@
 #define VISIWM_VIEW_H
 
 #include <stdbool.h>
+#include <sys/types.h>
 #include <wayland-server-core.h>
 #include <wlr/util/box.h>
 
@@ -16,6 +17,7 @@ struct frame;
 struct wlr_surface;
 struct wlr_scene_tree;
 struct foreign_toplevel;
+struct dropdown;
 
 struct view_impl {
 	/* The surface that gets keyboard focus. */
@@ -53,6 +55,11 @@ struct view_impl {
 	void (*update_decoration)(struct view *view);
 	/* Optional: the window moved on screen. X11 windows must be told. */
 	void (*moved)(struct view *view);
+	/* The app's process, or 0. */
+	pid_t (*get_pid)(struct view *view);
+	/* Optional: tell the app all its sides are held in place, so it fills
+	 * its size exactly. */
+	void (*set_tiled)(struct view *view, bool tiled);
 };
 
 struct view {
@@ -68,6 +75,7 @@ struct view {
 	bool marked;                       /* for AttachMarked */
 	int rule_decor;                    /* -1, or a rule's Decor: 0 or 1 */
 	char *group;                       /* a rule's Group, or NULL */
+	struct dropdown *dropdown;         /* the drop-down app it is, or NULL */
 	unsigned rule_variants;            /* theme variants its rules turn on,
 	                                    * as 1 << enum theme_variant */
 	unsigned rule_deny;                /* RULE_DENY_*: app requests refused */

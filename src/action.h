@@ -113,6 +113,15 @@ enum action_type {
 	                            * or Position (monitor_conf.h), then a tab
 	                            * and its value; no value: back to the
 	                            * settings */
+	ACTION_TOGGLEDROPDOWN,     /* arg: a drop-down app's name: start it,
+	                            * show it or hide it */
+	ACTION_SETDROPDOWN,        /* arg: its name, a tab, a key of its section
+	                            * (dropdown_conf.h) but not what it runs,
+	                            * then a tab and the value; no value: back
+	                            * to the settings. The key "Remove" takes
+	                            * out all that was picked in the menus */
+	ACTION_SHOWDROPDOWNDIALOG, /* arg: its name, a tab and Command or Key:
+	                            * type or press it; NULL: add a new one */
 };
 
 /* Workspaces named by where they are, rather than by number. */

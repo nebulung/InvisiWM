@@ -228,6 +228,11 @@ struct view *view_at(struct visiwm_server *server, double lx,
 		return NULL;
 	}
 	struct frame *frame = tree->node.data;
+	if (frame->iconified) {
+		/* A drop-down app sliding away: nothing to point at any more. */
+		*surface = NULL;
+		return NULL;
+	}
 	return frame->view;
 }
 

@@ -201,6 +201,24 @@ static void xdg_view_redecorate(struct view *view) {
 	xdg_view_update_decoration(xv);
 }
 
+static pid_t xdg_view_get_pid(struct view *view) {
+	struct xdg_view *xv = wl_container_of(view, xv, view);
+	pid_t pid = 0;
+	wl_client_get_credentials(
+		wl_resource_get_client(xv->xdg_toplevel->resource), &pid, NULL, NULL);
+	return pid;
+}
+
+static void xdg_view_set_tiled(struct view *view, bool tiled) {
+	struct xdg_view *xv = wl_container_of(view, xv, view);
+	if (can_configure(xv) &&
+			wl_resource_get_version(xv->xdg_toplevel->resource) >=
+			XDG_TOPLEVEL_STATE_TILED_LEFT_SINCE_VERSION) {
+		wlr_xdg_toplevel_set_tiled(xv->xdg_toplevel, tiled ? WLR_EDGE_TOP |
+			WLR_EDGE_BOTTOM | WLR_EDGE_LEFT | WLR_EDGE_RIGHT : 0);
+	}
+}
+
 static const struct view_impl xdg_view_impl = {
 	.surface = xdg_view_surface,
 	.get_geometry = xdg_view_get_geometry,
@@ -217,6 +235,8 @@ static const struct view_impl xdg_view_impl = {
 	.get_type = xdg_view_get_type,
 	.get_parent = xdg_view_get_parent,
 	.update_decoration = xdg_view_redecorate,
+	.get_pid = xdg_view_get_pid,
+	.set_tiled = xdg_view_set_tiled,
 };
 
 /*
@@ -412,8 +432,11 @@ static void xdg_toplevel_commit(struct wl_listener *listener, void *data) {
 		if (xv->decoration) {
 			xdg_view_update_decoration(xv);
 		}
+		/* A drop-down app is given its size before it first draws. */
+		dropdown_claim(&xv->view);
 	}
 	frame_update(xv->view.frame);
+	dropdown_committed(&xv->view);
 }
 
 static void xdg_toplevel_destroy(struct wl_listener *listener, void *data) {

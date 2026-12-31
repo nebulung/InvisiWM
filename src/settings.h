@@ -17,6 +17,7 @@
 #include "place.h"
 #include "snap.h"
 #include "rules.h"
+#include "dropdown_conf.h"
 #include "monitor_conf.h"
 #include "wallpaper.h"
 
@@ -96,6 +97,7 @@ struct settings {
 	struct rules rules;
 	struct wallpaper_config wallpaper;
 	struct monitor_config monitors;
+	struct dropdown_config dropdowns;
 	char *theme;
 	char *terminal;
 	char *terminal_font; /* foot's font line, or NULL for foot's own */
@@ -146,6 +148,7 @@ struct settings {
 	char *shot_folder;
 	bool gtk_themes;          /* GTK apps follow the theme */
 	bool terminal_colours;    /* and so do new terminals */
+	bool dropdown_slide;      /* drop-down apps slide in and out */
 	bool live_blur;           /* and blur windows behind it, not just the
 	                           * wallpaper */
 };

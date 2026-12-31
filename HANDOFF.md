@@ -262,6 +262,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/menu.c`, `src/menu_ui.c`, `src/dialog.c`, `src/popup.c` | Menus, dialogs, popups |
 | `src/choices.c` | Picks made from the menus, kept in `choices.conf` |
 | `src/monitor_conf.c` | The `Monitors` section, and where each monitor goes; applied, and tried for 15 s, in `src/output.c` |
+| `src/dropdown_conf.c`, `src/dropdown.c` | Drop-down apps: the `DropDowns` section and where the window goes; starting, finding, sliding and hiding it. The frame is turned to its edge in `src/frame.c` (`turn`) |
 | `src/remember.c` | Where each app's window was when it closed (`RememberWindows`) |
 | `src/gtk_theme.c`, `src/terminal.c` | The theme's GTK theme, and its colours and padding for foot |
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |

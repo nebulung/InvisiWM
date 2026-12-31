@@ -270,6 +270,10 @@ static void xwl_update_decoration(struct view *view) {
 	frame_update_decorated(view->frame);
 }
 
+static pid_t xwl_get_pid(struct view *view) {
+	return xwl(view)->xs->pid;
+}
+
 static const struct view_impl xwl_view_impl = {
 	.surface = xwl_surface,
 	.get_geometry = xwl_get_geometry,
@@ -288,6 +292,7 @@ static const struct view_impl xwl_view_impl = {
 	.get_parent = xwl_get_parent,
 	.update_decoration = xwl_update_decoration,
 	.moved = xwl_moved,
+	.get_pid = xwl_get_pid,
 };
 
 /* ---- Override-redirect windows -------------------------------------------- */

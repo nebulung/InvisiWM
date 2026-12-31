@@ -126,6 +126,7 @@ Textures below).
 | `Fill` | 1 or 4 words | `Stretch` | How each edge strip fills its length: `Stretch` or `Tile`. Four words set left, top, right and bottom; one word sets all four. |
 | `MinimumSize` | 2 numbers ≥1 | `100 40` | The smallest app area a window can be resized to, as width and height. |
 | `ClickThrough` | percent, 0–100 | `0` | Frame pixels fainter than this let clicks pass to whatever is below. See §5. |
+| `Opacity` | 1 or 2 percents, 10–100 | `100` | The whole window, the app too. Two set it with focus and without: `"95 85"`. A window rule's `Opacity` comes on top. |
 
 Use either pictures or blocks for the frame's states, not a mix. If the
 `Focused` block is there, the frame is drawn in code and the pictures are
@@ -511,6 +512,7 @@ Variant block changes:
 | `Maximized` | The window is maximised. |
 | `Borderless` | Only when a window rule sets `Variant = "Borderless"`. |
 | `Dialog` | The window is a dialog. |
+| `DropDown` | The window is a drop-down app. See below. |
 
 When a window is several of these kinds at once, the first kind in that list
 that the theme has a block for wins. A rule's `Variant` setting can also turn
@@ -526,6 +528,20 @@ Variant Maximized { Frame { Border = "0 26 0 0" } }      # no side edges
 Variant Urgent    { Frame { Focused = "frame-urgent.png" } }
 Variant Shaded    { Shadow { Radius = "4" } }
 ```
+
+**Drop-down apps** come in from an edge of the screen. They use `Borderless`
+as it is, so a theme with that block needs nothing more; a `DropDown` block is
+laid over `Borderless` (or over the main theme without one) to change more:
+
+```
+Variant DropDown { Frame { Opacity = "92" }  Shadow { Radius = "24" } }
+```
+
+Draw it hanging from the top of the screen: a top border of 0, and the art at
+the sides, bottom and bottom corners. VisiWM turns that picture round for the
+other edges, and for one with a gap from its edge mirrors the bottom half to
+close the top. It has no buttons, and only at the top edge a titlebar. A theme
+with neither block gives drop-down apps its usual frame.
 
 ### Bar
 

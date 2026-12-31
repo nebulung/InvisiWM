@@ -272,7 +272,7 @@ static void fill_windows(struct menu_ui *ui, struct level *l,
 		bool iconified_only) {
 	struct view *view;
 	wl_list_for_each(view, &ui->server->views, link) {
-		if (iconified_only && !view->frame->iconified) {
+		if (view->dropdown || (iconified_only && !view->frame->iconified)) {
 			continue;
 		}
 		char text[MENU_MAX_LABEL + 3];
@@ -429,6 +429,9 @@ static void fill_settings(struct menu_ui *ui, struct level *l,
 	if (strncmp(name, OPTION_MENU, strlen(OPTION_MENU)) != 0) {
 		l->title = strdup("Settings");
 		for (size_t i = 0; i < OPTIONS; i++) {
+			if (strcmp(options[i].name, "DropDownSlide") == 0) {
+				continue; /* with the drop-down apps */
+			}
 			char menu[100];
 			snprintf(menu, sizeof(menu), OPTION_MENU "%s", options[i].name);
 			add_own(l, MENU_SUBMENU, options[i].label, false, NULL, menu, 0);
@@ -438,6 +441,8 @@ static void fill_settings(struct menu_ui *ui, struct level *l,
 		}
 		add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
 		add_own(l, MENU_SUBMENU, "_Monitors", false, NULL, "Monitors", 0);
+		add_own(l, MENU_SUBMENU, "_Drop-down apps", false, NULL,
+			"DropDowns", 0);
 		add_own(l, MENU_ENTRY, "S_ystembar...", false, "ShowBarPanel", NULL,
 			0);
 		return;
@@ -614,6 +619,135 @@ static void fill_monitors(struct menu_ui *ui, struct level *l,
 		fill_places(ui, l, wo, choice);
 	}
 	free(choice);
+}
+
+/* "DropDowns": the drop-down apps. DROPDOWN_MENU and one's name is its
+ * menu; a tab and one of its keys after it, what there is to choose from. */
+#define DROPDOWN_MENU "@DropDown:"
+
+static void add_dropdown_pick(struct level *l, const char *app,
+		const char *key, const char *value, const char *label,
+		const char *choice) {
+	char actions[400];
+	snprintf(actions, sizeof(actions), value ? "SetDropDown %s %s \"%s\"" :
+		"SetDropDown %s %s", app, key, value);
+	add_own(l, MENU_ENTRY, label, value != NULL, actions, NULL, 0);
+	l->rows[l->nrows - 1].current = value ? choice &&
+		strcasecmp(choice, value) == 0 : !choice;
+}
+
+/* What Width, Height, Edge and the rest can be picked from. */
+static void fill_dropdown_values(struct menu_ui *ui, struct level *l,
+		const struct dropdown_spec *s, const char *key) {
+	static const char *const sizes[] = {"25%", "30%", "40%", "50%", "60%",
+		"70%", "80%", "90%", "100%"};
+	static const char *const edges[] = {"Top", "Bottom", "Left", "Right"};
+	static const char *const along[2][3] = {{"Left", "Centre", "Right"},
+		{"Top", "Centre", "Bottom"}};
+	static const char *const gaps[][2] = {{"0", "None"}, {"4", "4 pixels"},
+		{"8", "8 pixels"}, {"16", "16 pixels"}, {"32", "32 pixels"}};
+	bool side = s->edge == DROPDOWN_LEFT || s->edge == DROPDOWN_RIGHT;
+	char section[DROPDOWN_NAME_MAX + 20];
+	snprintf(section, sizeof(section), "DropDowns.%s", s->name);
+	char *choice = choice_get(section, key);
+	l->title = strdup(strcmp(key, "Edge") == 0 ? "Comes from the" :
+		strcmp(key, "Gap") == 0 ? "Gap from the edge" : key);
+	add_dropdown_pick(l, s->name, key, NULL, "From the _settings", choice);
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	if (strcmp(key, "Width") == 0 || strcmp(key, "Height") == 0) {
+		for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+			add_dropdown_pick(l, s->name, key, sizes[i], sizes[i], choice);
+		}
+	} else if (strcmp(key, "Edge") == 0) {
+		for (int i = 0; i < 4; i++) {
+			add_dropdown_pick(l, s->name, key, edges[i], edges[i], choice);
+		}
+	} else if (strcmp(key, "Align") == 0) {
+		for (int i = 0; i < 3; i++) {
+			add_dropdown_pick(l, s->name, key, along[side][i],
+				along[side][i], choice);
+		}
+	} else if (strcmp(key, "Gap") == 0) {
+		for (size_t i = 0; i < sizeof(gaps) / sizeof(gaps[0]); i++) {
+			add_dropdown_pick(l, s->name, key, gaps[i][0], gaps[i][1],
+				choice);
+		}
+	} else if (strcmp(key, "Monitor") == 0) {
+		add_dropdown_pick(l, s->name, key, "Mouse", "The mouse's", choice);
+		add_dropdown_pick(l, s->name, key, "Active",
+			"The focused window's", choice);
+		struct visiwm_output *o;
+		wl_list_for_each_reverse(o, &ui->server->outputs, link) {
+			add_dropdown_pick(l, s->name, key, o->wlr_output->name,
+				o->wlr_output->name, choice);
+		}
+	}
+	free(choice);
+}
+
+static void fill_dropdowns(struct menu_ui *ui, struct level *l,
+		const char *name) {
+	const struct dropdown_config *dc = &ui->server->settings.dropdowns;
+	char text[200], actions[200];
+	if (strncmp(name, DROPDOWN_MENU, strlen(DROPDOWN_MENU)) != 0) {
+		l->title = strdup("Drop-down apps");
+		for (size_t i = 0; i < dc->len; i++) {
+			snprintf(actions, sizeof(actions), DROPDOWN_MENU "%s",
+				dc->specs[i].name);
+			add_own(l, MENU_SUBMENU, dc->specs[i].name, true, NULL, actions,
+				0);
+		}
+		add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+		add_own(l, MENU_ENTRY, "_Add an app...", false, "ShowDropDownDialog",
+			NULL, 0);
+		add_own(l, MENU_SUBMENU, "_Slide in and out", false, NULL,
+			OPTION_MENU "DropDownSlide", 0);
+		return;
+	}
+	name += strlen(DROPDOWN_MENU);
+	const char *key = strchr(name, '\t');
+	snprintf(text, sizeof(text), "%.*s", key ? (int)(key - name) :
+		(int)strlen(name), name);
+	const struct dropdown_spec *s = dropdown_find(dc, text);
+	if (!s) {
+		add_own(l, MENU_SEPARATOR, "No such drop-down app", true, NULL, NULL,
+			0);
+		return;
+	}
+	if (key) {
+		fill_dropdown_values(ui, l, s, key + 1);
+		return;
+	}
+	snprintf(text, sizeof(text), "Drop-down app: %s", s->name);
+	l->title = strdup(text);
+	snprintf(actions, sizeof(actions), "ToggleDropDown %s", s->name);
+	add_own(l, MENU_ENTRY, "Sho_w or hide it", false, actions, NULL, 0);
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	const char *command = s->command ? s->command :
+		strcasecmp(s->name, DROPDOWN_TERMINAL) == 0 ?
+		ui->server->settings.terminal : "none";
+	snprintf(text, sizeof(text), "Runs: %.60s%s", command,
+		strlen(command) > 60 ? "..." : "");
+	snprintf(actions, sizeof(actions), "ShowDropDownDialog %s Command",
+		s->name);
+	add_own(l, MENU_ENTRY, text, true, actions, NULL, 0);
+	snprintf(text, sizeof(text), "Key: %.60s", s->key && s->key[0] ? s->key :
+		"none");
+	snprintf(actions, sizeof(actions), "ShowDropDownDialog %s Key", s->name);
+	add_own(l, MENU_ENTRY, text, true, actions, NULL, 0);
+	static const char *const keys[][2] = {{"Width", "_Width"},
+		{"Height", "_Height"}, {"Edge", "Screen _edge"},
+		{"Align", "A_long the edge"}, {"Gap", "_Gap from the edge"},
+		{"Monitor", "_Monitor"}};
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		snprintf(actions, sizeof(actions), DROPDOWN_MENU "%s\t%s", s->name,
+			keys[i][0]);
+		add_own(l, MENU_SUBMENU, keys[i][1], false, NULL, actions, 0);
+	}
+	add_own(l, MENU_SEPARATOR, "", true, NULL, NULL, 0);
+	snprintf(actions, sizeof(actions), "SetDropDown %s Remove", s->name);
+	add_own(l, MENU_ENTRY, s->settled ? "Back to the _settings" : "_Remove",
+		false, actions, NULL, 0);
 }
 
 /* A path an action can carry as it is, in quotes. */
@@ -908,6 +1042,9 @@ static bool fill_level(struct menu_ui *ui, struct level *l,
 	} else if (strcasecmp(name, "Settings") == 0 ||
 			strncmp(name, OPTION_MENU, strlen(OPTION_MENU)) == 0) {
 		fill_settings(ui, l, name);
+	} else if (strcasecmp(name, "DropDowns") == 0 ||
+			strncmp(name, DROPDOWN_MENU, strlen(DROPDOWN_MENU)) == 0) {
+		fill_dropdowns(ui, l, name);
 	} else if (strcasecmp(name, "Monitors") == 0 ||
 			strncmp(name, MONITOR_MENU, strlen(MONITOR_MENU)) == 0) {
 		fill_monitors(ui, l, name);
