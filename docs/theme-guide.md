@@ -289,7 +289,8 @@ Terminals aren't GTK apps, so a GTK theme doesn't reach them. VisiWM gives
 these colours and the padding to foot instead. A window that is already open
 keeps its look; one opened after the theme is chosen gets the new one (with
 `foot --server`, once the server is restarted). `TerminalColours = "no"` in
-visiwm.conf turns this off, padding included.
+visiwm.conf turns this off, padding included. The font isn't the theme's: it is
+`TerminalFont` in visiwm.conf.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|

@@ -226,7 +226,10 @@ and notifications' need `dbus-daemon` and `python3-gi` too. The volume icon need
 
 To run it you also want a Wayland terminal. `foot` is the default:
 
-    sudo apt install foot
+    sudo apt install foot fonts-jetbrains-mono
+
+JetBrains Mono is the terminal's font. Without it, or with another
+`TerminalFont` in `visiwm.conf`, foot uses the system's monospace font or yours.
 
 Redrawing the themes' pictures needs Pillow (`python3-pil`), and Nostromo's
 NumPy (`python3-numpy`) too.
@@ -331,7 +334,7 @@ Seven themes are included, each with a matching GTK theme:
 VisiWM switches GTK apps to a theme's own GTK theme along with it;
 `GtkThemes = "no"` in `visiwm.conf` turns that off. New foot terminals take
 the colours and padding of the themes that set them (`TerminalColours = "no"`
-turns that off).
+turns that off), and their font from `TerminalFont`.
 
 Their pictures are drawn by the `make-art.py` in each folder.
 

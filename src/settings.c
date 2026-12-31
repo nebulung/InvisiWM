@@ -625,7 +625,7 @@ static const char *const general_keys[] = {
 	"RaiseAfterClose", "CyclePopup", "CycleWorkspaces",
 	"CycleOutline", "Blur", "LiveBlur", "GtkThemes",
 	"Screenshots", "ScreenshotFolder",
-	"TerminalColours", "TerminalColors", "MonitorHook", "XWayland",
+	"TerminalColours", "TerminalColors", "TerminalFont", "MonitorHook", "XWayland",
 };
 
 static const char *const workspace_keys[] = {
@@ -777,6 +777,7 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	*s = (struct settings){
 		.theme = xstrdup("gunmetal"),
 		.terminal = xstrdup("foot"),
+		.terminal_font = xstrdup("JetBrains Mono:size=11"),
 		.chain_quit_mods = SETTINGS_MOD_CTRL,
 		.chain_quit_sym = XKB_KEY_g,
 		.chain_timeout = 3000,
@@ -813,6 +814,14 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	const struct conf_entry *hook = general(conf, "MonitorHook");
 	if (hook && hook->value[0]) {
 		s->monitor_hook = xstrdup(hook->value);
+	}
+	const struct conf_entry *font = general(conf, "TerminalFont");
+	if (font && strpbrk(font->value, "\r\n")) {
+		warnf(&l, font, "TerminalFont must be one line; keeping \"%s\"",
+			s->terminal_font);
+	} else if (font) {
+		free(s->terminal_font);
+		s->terminal_font = font->value[0] ? xstrdup(font->value) : NULL;
 	}
 	const struct conf_entry *folder = general(conf, "ScreenshotFolder");
 	if (folder && folder->value[0]) {
@@ -971,6 +980,7 @@ void settings_finish(struct settings *s) {
 	free(s->buttons);
 	free(s->theme);
 	free(s->terminal);
+	free(s->terminal_font);
 	free(s->monitor_hook);
 	free(s->shot_folder);
 	for (int i = 0; i < SETTINGS_MAX_WORKSPACES; i++) {

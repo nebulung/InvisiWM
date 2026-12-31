@@ -224,7 +224,8 @@ static int reconfigure(struct visiwm_server *server) {
 	server->theme = theme;
 	app_icons_clear(server);
 	gtk_theme_apply(settings.gtk_themes ? theme : NULL);
-	terminal_apply(settings.terminal_colours ? theme : NULL);
+	terminal_apply(settings.terminal_colours ? theme : NULL,
+		settings.terminal_font);
 	workspaces_configure(server);
 	wallpaper_reload(server);
 	struct visiwm_keyboard *keyboard;
@@ -876,7 +877,8 @@ int main(int argc, char *argv[]) {
 	}
 	gtk_theme_apply(server.settings.gtk_themes ? server.theme : NULL);
 	/* Before anything is started: it sets the environment. */
-	terminal_apply(server.settings.terminal_colours ? server.theme : NULL);
+	terminal_apply(server.settings.terminal_colours ? server.theme : NULL,
+		server.settings.terminal_font);
 	if (startup_cmd) {
 		spawn(startup_cmd);
 	}
@@ -931,7 +933,7 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	gtk_theme_restore();
-	terminal_apply(NULL);
+	terminal_apply(NULL, NULL);
 	shut_down(&server);
 	return 0;
 }

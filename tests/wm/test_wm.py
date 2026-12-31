@@ -3752,6 +3752,17 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
     with open(state) as f:
         text = f.read()
     check("background=010203\nalpha=0.502\n" in text, text)
+    check("font=JetBrains Mono:family=monospace:size=11\n" in text, text)
+    use("roomy", 'TerminalFont = "No Such, Font:size=20, serif"')
+    colours()
+    with open(state) as f:
+        text = f.read()
+    check("font=No Such:family=monospace, Font:size=20, serif\n" in text, text)
+    use("roomy", 'TerminalFont = ""')
+    colours()
+    with open(state) as f:
+        text = f.read()
+    check("font=" not in text, text)
     use("roomy")
     check(colours() == own, "only padding")
     check(padding() == "80 60", "the theme's padding: %s" % padding())
@@ -3780,7 +3791,9 @@ os.rename(sys.argv[1] + ".new", sys.argv[1])
     wm.action("Exit")
     wm.proc.wait(TIMEOUT)
     with open(state) as f:
-        check("[colors]" not in f.read(), "given back on exit")
+        text = f.read()
+    check("[colors]" not in text and "font=" not in text,
+        "given back on exit")
 
 
 BAR_GLASS_THEME = GLASS_THEME + """

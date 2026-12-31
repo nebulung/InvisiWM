@@ -96,6 +96,7 @@ struct settings {
 	struct wallpaper_config wallpaper;
 	char *theme;
 	char *terminal;
+	char *terminal_font; /* foot's font line, or NULL for foot's own */
 	char *monitor_hook; /* run when the monitors change, or NULL */
 	uint32_t mod; /* what "Mod" stood for */
 	struct key_binding *keys;

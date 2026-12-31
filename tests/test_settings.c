@@ -66,12 +66,27 @@ static int mouse(const struct settings *s, enum mouse_context ctx,
 #define SHIFT SETTINGS_MOD_SHIFT
 #define CA (SETTINGS_MOD_CTRL | SETTINGS_MOD_ALT)
 
+static void test_terminal_font(void) {
+	struct settings s;
+	load(&s, "General { TerminalFont = \"Hack:size=9, Noto\" }", false);
+	CHECK(nwarn == 0 && strcmp(s.terminal_font, "Hack:size=9, Noto") == 0);
+	settings_finish(&s);
+	load(&s, "General { TerminalFont = \"\" }", false);
+	CHECK(nwarn == 0 && !s.terminal_font);
+	settings_finish(&s);
+	/* It becomes a line of foot's file, so it can't be two. */
+	load(&s, "General { TerminalFont = \"a\nshell=b\" }", false);
+	CHECK(nwarn > 0 && s.terminal_font && !strchr(s.terminal_font, '\n'));
+	settings_finish(&s);
+}
+
 static void test_defaults(void) {
 	struct settings s;
 	load(&s, "", false);
 	CHECK(nwarn == 0);
 	CHECK(strcmp(s.theme, "gunmetal") == 0);
 	CHECK(strcmp(s.terminal, "foot") == 0);
+	CHECK(strcmp(s.terminal_font, "JetBrains Mono:size=11") == 0);
 	CHECK(s.mod == SUPER);
 	CHECK(key(&s, SUPER, XKB_KEY_Return) == ACTION_TERMINAL);
 	CHECK(key(&s, SUPER, XKB_KEY_q) == ACTION_CLOSE);
@@ -670,6 +685,7 @@ static void test_choices(void) {
 
 int main(int argc, char *argv[]) {
 	test_defaults();
+	test_terminal_font();
 	test_user();
 	test_mistakes();
 	test_key_forms();

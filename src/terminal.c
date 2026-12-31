@@ -15,7 +15,7 @@
 
 /* Two files, in $XDG_STATE_HOME/visiwm or ~/.local/state/visiwm:
  *
- *   foot-colours.ini     the colours and padding. It is there even when there
+ *   foot-colours.ini     the font, colours and padding. It is there even when there
  *                        are none: foot complains about a missing include.
  *   config/foot/foot.ini includes the system's foot.ini and the colours.
  *
@@ -154,7 +154,18 @@ static void write_colours(FILE *f, const struct theme *t) {
 	}
 }
 
-void terminal_apply(const struct theme *theme) {
+/* The font, with the system's monospace as the second choice of family for the
+ * first in the list. Without it a font that isn't installed becomes the
+ * default sans, whose letters differ in width. */
+static void write_font(FILE *f, const char *font) {
+	size_t name = 0;
+	while (font[name] && font[name] != ':' && font[name] != ',') {
+		name += font[name] == '\\' && font[name + 1] ? 2 : 1;
+	}
+	fprintf(f, "font=%.*s:family=monospace%s\n", (int)name, font, font + name);
+}
+
+void terminal_apply(const struct theme *theme, const char *font) {
 	static bool ready;
 	char state[4096], path[4200];
 	if (!state_folder(state, sizeof(state))) {
@@ -166,11 +177,14 @@ void terminal_apply(const struct theme *theme) {
 	if (!f) {
 		return;
 	}
-	fputs("# Written by VisiWM from the theme.\n", f);
+	fputs("# Written by VisiWM from the theme and visiwm.conf.\n[main]\n", f);
+	if (font) {
+		write_font(f, font);
+	}
 	if (theme && theme->terminal.pad_x >= 0) {
 		/* What is left over beside whole letters is shared out evenly in a
 		 * maximised or fullscreen window, as foot does on its own. */
-		fprintf(f, "[main]\npad=%dx%d center-when-maximized-and-fullscreen\n",
+		fprintf(f, "pad=%dx%d center-when-maximized-and-fullscreen\n",
 			theme->terminal.pad_x, theme->terminal.pad_y);
 	}
 	bool any = false;
