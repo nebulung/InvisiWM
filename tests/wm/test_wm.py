@@ -2057,6 +2057,25 @@ def ctl_too_many(wm):
     watcher.close()
 
 
+@test()
+def ctl_finds_socket(wm):
+    """With nothing to say which one, visiwm-ctl finds the only VisiWM."""
+    env = {k: v for k, v in wm.env.items()
+        if k not in ("WAYLAND_DISPLAY", "VISIWM_SOCK")}
+    env["XDG_RUNTIME_DIR"] = wm.dir
+
+    def ask():
+        return subprocess.run([wm.build + "/visiwm-ctl", "help"], env=env,
+            capture_output=True, text=True, timeout=TIMEOUT)
+    r = ask()
+    check(r.returncode == 0 and "reload" in r.stdout, "%r" % (r,))
+    other = os.path.join(wm.dir, "visiwm.other.sock")
+    open(other, "w").close()
+    r = ask()
+    os.unlink(other)
+    check(r.returncode == 2 and "several" in r.stderr, "%r" % (r,))
+
+
 @test('Workspaces { Count = "2" }')
 def watch(wm):
     sock = socket.socket(socket.AF_UNIX)

@@ -52,14 +52,17 @@ static bool find_socket(char *path, size_t size) {
 			return true;
 		}
 	}
+	const char *start = "visiwm.", *end = ".sock";
+	size_t start_len = strlen(start), end_len = strlen(end);
 	DIR *d = opendir(dir);
 	int found = 0;
 	if (d) {
 		struct dirent *e;
 		while ((e = readdir(d)) != NULL) {
 			size_t len = strlen(e->d_name);
-			if (strncmp(e->d_name, "visiwm.", 10) == 0 && len > 15 &&
-					strcmp(e->d_name + len - 5, ".sock") == 0) {
+			if (len > start_len + end_len &&
+					strncmp(e->d_name, start, start_len) == 0 &&
+					strcmp(e->d_name + len - end_len, end) == 0) {
 				if (found++ == 0) {
 					snprintf(path, size, "%s/%s", dir, e->d_name);
 				}
