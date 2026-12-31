@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* The tray's and the status icons' parts that need no bus: pixmaps, the
  * menu text an app's menu becomes, and the icon names. */
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include "../bar/status.h"
