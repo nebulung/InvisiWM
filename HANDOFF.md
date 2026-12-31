@@ -144,6 +144,14 @@ Done and green in CI on `46431b2`:
   double click can't choose a line. Tests: `wm menu_power`,
   `tests/wm/power.sh`, which uses a harmless `Power` of its own: never click
   through the real one in a nested run. Item 2 (volume pop-ups) moved to later.
+- **Screenshots, done Dec 31** (milestone E item 4). `src/screenshot.c` draws
+  the scene into a buffer of its own at once, without the pointer, and turns
+  and joins the monitors; the picker uses the theme's `Outline` and `Popup`.
+  `tools/visiwm-shot.c` writes the PNG, sends the notification, and serves each
+  paste, so the compositor never waits on a disk or an app. The clipboard's PNG
+  is VisiWM's own, and lasts until something else is copied. A window is taken
+  as seen, with whatever covers it. Tests: `wm screenshot_kinds` (against
+  `grim`), `wm screenshot_area`, `tests/wm/screenshot.sh`.
 - **Calendar and a prettier start menu, done Dec 30** (Stitch asked).
   `bar/calendar.c` is the calendar's model, layout and drawing, with no
   Wayland in it; it shares the start menu's window code (`app.start.popup`).
@@ -257,6 +265,7 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/wallpaper.c`, `src/wallpaper_conf.c`, `src/blur.c` | Wallpaper and blur |
 | `src/browser.c`, `src/listing.c` | The wallpaper browser, in a dialog of `src/dialog.c`; folders read in a thread |
 | `src/decode.c`, `tools/visiwm-decode.c`, `tools/visiwm-icon.c` | Pictures decoded, and apps' icons found, in helper programs |
+| `src/screenshot.c`, `tools/visiwm-shot.c` | Screenshots: taken and picked; written, copied and pasted |
 | `src/png.c`, `src/image.c` | Image loading, for the helper and the bar |
 | `src/cairo_buffer.c`, `src/shm_allocator.c` | Buffers: showing Cairo pictures, and shared memory for pixman |
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
@@ -295,4 +304,4 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 ## Message to start the next chat with
 
 > Run git pull and read HANDOFF.md. Milestone D is done. Next is
-> milestone E in docs/feature-plan.md, from item 4.
+> milestone E in docs/feature-plan.md, from item 5.

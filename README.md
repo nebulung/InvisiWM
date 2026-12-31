@@ -175,6 +175,11 @@ Milestone Y (the systembar):
 - The start menu's Power button (or `SessionLogout` on a key) opens a menu to
   lock, log out, suspend, restart or shut down. It is the `Power` menu of
   `menu.conf`. Locking needs `swaylock`.
+- Screenshots, with no other program: Print takes the monitor, Alt+Print the
+  window, and Shift+Print lets you drag over an area or click a window (Esc
+  cancels). They are in the root menu too. Each is saved in the Screenshots
+  folder of your Pictures and copied, ready to paste; the Settings menu can
+  make it only one of these, and `ScreenshotFolder` changes the folder.
 - Everything on the bar and in the start menu has a hover look: the theme's,
   or a light tint where it has none.
 - The start button, or the `ShowStartMenu` action on a key, opens the start
@@ -265,7 +270,8 @@ window it finds VisiWM by itself when only one is running.
 
 `ninja -C build install` installs VisiWM, the systembar, `visiwm-ctl`,
 `visiwm-decode` (which reads pictures for VisiWM, and must be there for it to
-show any), `visiwm-icon` (which finds the icons Alt-Tab shows), the system settings files, the themes and the session files below,
+show any), `visiwm-icon` (which finds the icons Alt-Tab shows), `visiwm-shot` (which
+writes screenshots), the system settings files, the themes and the session files below,
 under the Meson prefix (`/usr/local` by default).
 
 ## Run it as your desktop
@@ -289,7 +295,7 @@ it is executable (put your idle daemon and the like there), then the XDG
 autostart entries. It starts the systembar too; to use another panel, set
 `Enabled = "no"` in `bar.conf`.
 
-For screenshots and screen sharing install `xdg-desktop-portal-wlr`;
+For apps that take screenshots or share the screen install `xdg-desktop-portal-wlr`;
 `visiwm-portals.conf` routes them to it and everything else to the GTK
 portal. A typical `start`:
 

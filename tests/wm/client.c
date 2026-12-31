@@ -48,7 +48,10 @@ static void doff(void*d,struct wl_data_device*x,struct wl_data_offer*o){}
 static void dent(void*d,struct wl_data_device*x,uint32_t ser,struct wl_surface*f,wl_fixed_t a,wl_fixed_t b,struct wl_data_offer*o){LOG("dnd enter %.0f,%.0f\n",wl_fixed_to_double(a),wl_fixed_to_double(b));dnd=o;if(o){wl_data_offer_accept(o,ser,"text/plain");wl_data_offer_set_actions(o,1,1);}}
 static void dlea(void*d,struct wl_data_device*x){LOG("dnd leave\n");dnd=0;} static void dmot(void*d,struct wl_data_device*x,uint32_t t,wl_fixed_t a,wl_fixed_t b){LOG("dnd motion %.0f,%.0f\n",wl_fixed_to_double(a),wl_fixed_to_double(b));}
 static void ddro(void*d,struct wl_data_device*x){int p[2];LOG("dnd drop\n");if(!dnd||pipe(p))return;wl_data_offer_receive(dnd,"text/plain",p[1]);wl_display_flush(dpy);close(p[1]);readback("dnd",p[0]);wl_data_offer_finish(dnd);wl_data_offer_destroy(dnd);dnd=0;}
-static void dsel(void*d,struct wl_data_device*x,struct wl_data_offer*o){} static const struct wl_data_device_listener ddl={doff,dent,dlea,dmot,ddro,dsel};
+static struct wl_data_offer *clip; static void dsel(void*d,struct wl_data_device*x,struct wl_data_offer*o){LOG("clipboard %s\n",o?"offered":"empty");clip=o;}
+/* "pasteimage": how long the PNG on the clipboard is, and that it is one. */
+static void pasteimage(void){int p[2];if(!clip||pipe(p)){LOG("nothing to paste\n");return;}wl_data_offer_receive(clip,"image/png",p[1]);wl_display_flush(dpy);close(p[1]);fflush(stdout);if(fork()==0){char b[4096];size_t n=0;ssize_t k;bool png=false;while((k=read(p[0],b,sizeof(b)))>0){if(!n)png=k>4&&!memcmp(b,"\x89PNG",4);n+=k;}LOG("image %s %zu\n",png?"png":"other",n);_exit(0);}close(p[0]);}
+ static const struct wl_data_device_listener ddl={doff,dent,dlea,dmot,ddro,dsel};
 static void drag(uint32_t serial){struct wl_data_source*q=wl_data_device_manager_create_data_source(ddm);wl_data_source_add_listener(q,&dsl,0);wl_data_source_offer(q,"text/plain");wl_data_source_set_actions(q,1);
  struct wl_surface*i=wl_compositor_create_surface(comp);wl_data_device_start_drag(dd,q,top.s,i,serial);wl_surface_attach(i,buf(40,40,0xff33cc33),0,0);wl_surface_damage(i,0,0,99,99);wl_surface_commit(i);} 
 // Primary selection: "select" offers the title, a middle click pastes.
@@ -148,6 +151,8 @@ static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d"
  else if(!strcmp(c,"taskbar")){ftm=wl_registry_bind(reg,ftm_name,&zwlr_foreign_toplevel_manager_v1_interface,3);zwlr_foreign_toplevel_manager_v1_add_listener(ftm,&ftml,0);}
  else if(!strncmp(c,"tl",2)){struct zwlr_foreign_toplevel_handle_v1*h=tl_find(w);if(h){if(!strcmp(c,"tlact"))zwlr_foreign_toplevel_handle_v1_activate(h,seat);else if(!strcmp(c,"tlmin"))zwlr_foreign_toplevel_handle_v1_set_minimized(h);else if(!strcmp(c,"tlmax"))zwlr_foreign_toplevel_handle_v1_set_maximized(h);else if(!strcmp(c,"tlclose"))zwlr_foreign_toplevel_handle_v1_close(h);}}
  else if(!strcmp(c,"outputs")){om=wl_registry_bind(reg,om_name,&zwlr_output_manager_v1_interface,1);zwlr_output_manager_v1_add_listener(om,&oml,0);}
+ else if(!strcmp(c,"pasteimage"))pasteimage();
+ else if(!strcmp(c,"outturn")){struct zwlr_output_configuration_v1*q=zwlr_output_manager_v1_create_configuration(om,om_serial);zwlr_output_configuration_v1_add_listener(q,&ocl,0);struct zwlr_output_configuration_head_v1*h=zwlr_output_configuration_v1_enable_head(q,om_head);zwlr_output_configuration_head_v1_set_transform(h,a);zwlr_output_configuration_head_v1_set_scale(h,wl_fixed_from_int(b));zwlr_output_configuration_v1_apply(q);}
  else if(!strcmp(c,"outon"))outconf(1,a,b); else if(!strcmp(c,"outoff"))outconf(0,0,0);
  else if(!strcmp(c,"lock"))lock_on(); else if(!strcmp(c,"unlock")){ext_session_lock_surface_v1_destroy(lksf);wl_surface_destroy(lks);ext_session_lock_v1_unlock_and_destroy(lk);}
  else if(!strcmp(c,"idleinhibit"))inh=zwp_idle_inhibit_manager_v1_create_inhibitor(iim,top.s); else if(!strcmp(c,"idleuninhibit"))zwp_idle_inhibitor_v1_destroy(inh);

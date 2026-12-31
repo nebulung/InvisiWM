@@ -50,7 +50,7 @@ int64_t decode_now(void) {
 
 /* Where a program is: what the variable env says, for tests; or next to this
  * one, as in the build folder; or where it's installed. */
-static const char *program(const char *name, const char *var,
+const char *helper_program(const char *name, const char *var,
 		const char *installed, char *buf, size_t size) {
 	const char *env = getenv(var);
 	if (env && env[0]) {
@@ -70,6 +70,10 @@ static const char *program(const char *name, const char *var,
 		}
 	}
 	return installed;
+}
+
+int helper_memory(const char *name) {
+	return memfd_create(name, MFD_CLOEXEC);
 }
 
 static bool limit(pid_t pid, int what, rlim_t most) {
@@ -108,9 +112,9 @@ static int run(pid_t *pid, char *const argv[], int file, int answer,
 		int pixels) {
 	char buf[4200];
 	const char *path = strcmp(argv[0], "visiwm-icon") == 0 ?
-		program(argv[0], "VISIWM_ICON", VISIWM_INSTALLED_ICON, buf,
+		helper_program(argv[0], "VISIWM_ICON", VISIWM_INSTALLED_ICON, buf,
 			sizeof(buf)) :
-		program(argv[0], "VISIWM_DECODE", VISIWM_INSTALLED_DECODE, buf,
+		helper_program(argv[0], "VISIWM_DECODE", VISIWM_INSTALLED_DECODE, buf,
 			sizeof(buf));
 	posix_spawn_file_actions_t files;
 	posix_spawnattr_t attr;

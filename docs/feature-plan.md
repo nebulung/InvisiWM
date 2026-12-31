@@ -401,7 +401,10 @@ skinnable, hover included. Items 1 to 3 are the suggested start.
    action, opens the `Power` menu of `menu.conf`. It takes two clicks, so a
    stray one can't restart the computer. Themes draw it as any menu.
 4. A screenshot tool: an area, a window or the whole screen, saved or
-   copied. Today it takes an outside program (grim).
+   copied. Done Dec 31: the `Screenshot` action, on Print (the monitor),
+   Shift+Print (drag an area, or click a window) and Alt+Print (the window),
+   and in the root menu. Saved and copied both, unless the Settings menu says
+   otherwise. Themes: `Outline` and `Popup`. No outside program.
 5. An overview: one key shows every window as a live thumbnail, across
    workspaces, to click or drag. The same thumbnails when hovering over a
    systembar window button.

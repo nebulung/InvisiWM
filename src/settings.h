@@ -137,6 +137,10 @@ struct settings {
 	bool cycle_workspaces;    /* windows on every workspace, not just this */
 	bool cycle_outline;       /* round the window picked */
 	bool blur;                /* blur behind glass, where the theme asks */
+	/* Where a Screenshot goes that doesn't say, and the folder; NULL:
+	 * Screenshots in the user's Pictures. */
+	bool shot_save, shot_copy;
+	char *shot_folder;
 	bool gtk_themes;          /* GTK apps follow the theme */
 	bool terminal_colours;    /* and so do new terminals */
 	bool live_blur;           /* and blur windows behind it, not just the

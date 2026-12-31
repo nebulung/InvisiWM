@@ -95,6 +95,7 @@ enum action_type {
 	ACTION_SHOWNOTIFICATIONS,
 	ACTION_TOGGLEDONOTDISTURB, /* the systembar's notifications: pop up or not */
 	ACTION_CLEARNOTIFICATIONS,
+	ACTION_SCREENSHOT,         /* value: enum action_shot */
 	ACTION_SHOWPIPEMENU,       /* the menu a command prints, at the pointer */
 	ACTION_SHOWSEARCHDIALOG,   /* type to find a window, Enter goes there */
 	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */
@@ -119,6 +120,18 @@ enum action_workspace {
 	ACTION_WS_UP = -5,
 	ACTION_WS_DOWN = -6,
 	ACTION_WS_LAST = -7,       /* the one shown before */
+};
+
+/* What Screenshot takes, and where it goes: neither SAVE nor COPY leaves that
+ * to the settings. */
+enum action_shot {
+	ACTION_SHOT_AREA = 0,      /* picked with the pointer */
+	ACTION_SHOT_WINDOW = 1,
+	ACTION_SHOT_SCREEN = 2,    /* the active monitor */
+	ACTION_SHOT_ALL = 3,       /* every monitor */
+	ACTION_SHOT_TARGET = 3,    /* the bits of these four */
+	ACTION_SHOT_SAVE = 4,
+	ACTION_SHOT_COPY = 8,
 };
 
 /* The axes Maximize and its kin work on. */

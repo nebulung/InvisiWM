@@ -31,6 +31,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include "screenshot.h"
 #include "server.h"
 
 static void keyboard_handle_modifiers(
@@ -295,6 +296,11 @@ static bool handle_key_press(struct visiwm_keyboard *keyboard,
 			start_repeat(keyboard, keycode); /* held, it types on */
 		}
 		return true;
+	}
+	if (screenshot_picking(server)) {
+		return !is_modifier_key(keyboard, keycode) &&
+			screenshot_key(server, xkb_state_key_get_one_sym(
+				keyboard->wlr_keyboard->xkb_state, keycode));
 	}
 	if (server->cycle.active && cycle_key(server, xkb_state_key_get_one_sym(
 			keyboard->wlr_keyboard->xkb_state, keycode))) {

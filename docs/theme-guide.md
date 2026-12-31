@@ -360,6 +360,7 @@ One section styles every popup VisiWM draws today:
 
 - the keys typed so far in a key chain;
 - the workspace popup, which shows a name above a grid of workspaces;
+- what to do, then the size, while picking an area for a screenshot;
 - the window list that `NextWindow` (Alt-Tab) shows, each with its app's icon.
   If they don't all fit, lines such as "5 more", in the popup's `Text`, stand
   above and below.
@@ -384,7 +385,8 @@ all the texture keys.
 
 ### Outline — round the window Alt-Tab has picked
 
-Drawn over the window's edges, inside them, while Alt is held. It takes the
+Drawn over the window's edges, inside them, while Alt is held, and round the
+area or window a screenshot would take. It takes the
 same keys as the boxes above: `Picture Slice Fill Background BorderColour
 BorderWidth` and the texture keys, such as `Radius`. Only the edges are drawn:
 as far in as `Slice` for a picture, or else the border, the bevel and the
@@ -393,7 +395,7 @@ corners.
 Left out, it's a 3 px border in the colour of the chosen row
 (`Popup.Selected`'s `Background`), or in the popup's `Text` colour if that row
 is a picture or see-through. `BorderWidth = "0"` draws none, and so does
-`CycleOutline = "no"` in the settings.
+`CycleOutline = "no"` in the settings, but for screenshots.
 
 ### Menu — the root menu, the window menu and the rest
 

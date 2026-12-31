@@ -494,6 +494,9 @@ static const char defaults[] =
 	"  Mod+F       = \"ShowSearchDialog\"\n"
 	"  Mod+R       = \"ShowCmdDialog\"\n"
 	"  Mod+Shift+E = \"Exit\"\n"
+	"  Print       = \"Screenshot screen\"\n"
+	"  S-Print     = \"Screenshot area\"\n"
+	"  A-Print     = \"Screenshot window\"\n"
 	"  Mod+N       = \"NextWindow\"\n"
 	"  Mod+P       = \"PreviousWindow\"\n"
 	"  A-Tab       = \"NextWindow\"\n"
@@ -621,6 +624,7 @@ static const char *const general_keys[] = {
 	"WindowResist", "FocusNew", "FocusNewChild", "FocusDelay",
 	"RaiseAfterClose", "CyclePopup", "CycleWorkspaces",
 	"CycleOutline", "Blur", "LiveBlur", "GtkThemes",
+	"Screenshots", "ScreenshotFolder",
 	"TerminalColours", "TerminalColors", "MonitorHook", "XWayland",
 };
 
@@ -797,6 +801,8 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 		.blur = true,
 		.live_blur = true,
 		.gtk_themes = true,
+		.shot_save = true,
+		.shot_copy = true,
 		.terminal_colours = true,
 	};
 	struct loader l = { s, name, warn, data };
@@ -807,6 +813,22 @@ void settings_load(struct settings *s, const struct conf *conf, bool nested,
 	const struct conf_entry *hook = general(conf, "MonitorHook");
 	if (hook && hook->value[0]) {
 		s->monitor_hook = xstrdup(hook->value);
+	}
+	const struct conf_entry *folder = general(conf, "ScreenshotFolder");
+	if (folder && folder->value[0]) {
+		s->shot_folder = xstrdup(folder->value);
+	}
+	const struct conf_entry *shots = general(conf, "Screenshots");
+	if (shots) {
+		bool both = strcasecmp(shots->value, "SaveAndCopy") == 0;
+		bool save = strcasecmp(shots->value, "Save") == 0;
+		if (both || save || strcasecmp(shots->value, "Copy") == 0) {
+			s->shot_save = both || save;
+			s->shot_copy = !save;
+		} else {
+			warnf(&l, shots, "Screenshots is \"%s\"; use SaveAndCopy, Save "
+				"or Copy", shots->value);
+		}
 	}
 	load_number(&l, conf, "ChainTimeout", 60000, true, &s->chain_timeout);
 	if (s->chain_timeout < 0) {
@@ -950,6 +972,7 @@ void settings_finish(struct settings *s) {
 	free(s->theme);
 	free(s->terminal);
 	free(s->monitor_hook);
+	free(s->shot_folder);
 	for (int i = 0; i < SETTINGS_MAX_WORKSPACES; i++) {
 		free(s->workspace_names[i]);
 	}

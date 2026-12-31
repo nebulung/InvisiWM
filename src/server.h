@@ -233,6 +233,7 @@ struct visiwm_server {
 	struct wl_event_source *monitor_hook_timer;
 	struct popup *cycle_popup;
 	struct outline *cycle_outline;    /* round the one picked */
+	struct screenshot *screenshot;    /* screenshot.h */
 	struct app_icons *app_icons;      /* app_icons.h; NULL: none yet */
 	uint32_t used_keys[16];
 	size_t nused_keys;

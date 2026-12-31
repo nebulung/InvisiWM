@@ -71,6 +71,14 @@ bool decode_read(struct decode_job *job);
 cairo_surface_t *decode_finish(struct decode_job *job, char *err,
 	size_t err_len);
 
+/* Where a program of VisiWM's own is: what the variable env says, for tests;
+ * or next to this one, as in the build folder; or installed. May use buf. */
+const char *helper_program(const char *name, const char *env,
+	const char *installed, char *buf, size_t size);
+
+/* An empty file in memory, to share with one, or -1. */
+int helper_memory(const char *name);
+
 /* Milliseconds on the clock decode_wait's deadline goes by. */
 int64_t decode_now(void);
 

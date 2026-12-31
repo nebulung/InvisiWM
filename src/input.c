@@ -32,6 +32,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
+#include "screenshot.h"
 #include "server.h"
 
 static void process_cursor_motion(struct visiwm_server *server, uint32_t time);
@@ -941,6 +942,9 @@ static void process_cursor_motion(struct visiwm_server *server, uint32_t time) {
 		wlr_seat_pointer_clear_focus(server->seat);
 		return;
 	}
+	if (screenshot_motion(server)) {
+		return;
+	}
 	/* If the mode is non-passthrough, delegate to those functions. */
 	if (server->grab_keys) {
 		return;
@@ -1190,6 +1194,9 @@ void server_cursor_button(struct wl_listener *listener, void *data) {
 			return;
 		}
 	}
+	if (screenshot_button(server, event)) {
+		return;
+	}
 	/* During a grab a binding started, no button reaches the client;
 	 * releasing the grab's button ends it. */
 	if (server->grab_button) {
@@ -1237,7 +1244,7 @@ void server_cursor_axis(struct wl_listener *listener, void *data) {
 			event->source, event->relative_direction);
 		return;
 	}
-	if (dialog_scroll(server, event)) {
+	if (screenshot_picking(server) || dialog_scroll(server, event)) {
 		return;
 	}
 	if (menu_takes_scroll(server)) {
@@ -1317,6 +1324,7 @@ void input_cancel(struct visiwm_server *server) {
 	reset_chains(server, 0);
 	cycle_cancel(server);
 	popup_hide(server->workspace_popup);
+	screenshot_cancel(server);
 	menu_close(server);
 	dialog_close(server);
 }

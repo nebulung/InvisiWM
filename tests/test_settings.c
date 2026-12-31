@@ -384,6 +384,17 @@ static void test_workspaces(void) {
 	CHECK(!s.workspace_names[1]);
 	CHECK(s.workspace_names[2] && strcmp(s.workspace_names[2], "Mail") == 0);
 	settings_finish(&s);
+	load(&s, "", false);
+	CHECK(s.shot_save && s.shot_copy && !s.shot_folder);
+	settings_finish(&s);
+	load(&s, "General {\nScreenshots = \"copy\"\n"
+		"ScreenshotFolder = \"~/Shots\" }", false);
+	CHECK(nwarn == 0 && !s.shot_save && s.shot_copy && s.shot_folder &&
+		strcmp(s.shot_folder, "~/Shots") == 0);
+	settings_finish(&s);
+	load(&s, "General {\nScreenshots = \"Print\" }", false);
+	CHECK(nwarn == 1 && s.shot_save && s.shot_copy);
+	settings_finish(&s);
 	load(&s, "Workspaces {\nCount = \"0\"\nRows = \"9\"\nWrap = \"often\"\n"
 		"Colour = \"red\" }", false);
 	CHECK(nwarn == 4);

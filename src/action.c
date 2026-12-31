@@ -22,6 +22,7 @@ enum arg_kind {
 	ARG_NAME,    /* required: one word, or quoted */
 	ARG_WALLPAPER, /* a monitor, then optionally a picture, each quoted */
 	ARG_MONITOR,   /* optional: a monitor's name */
+	ARG_SHOT,      /* what to take, then save or copy; all optional */
 	ARG_OPTION,    /* an option's name, then optionally one of its values */
 };
 
@@ -37,6 +38,9 @@ static const struct {
 	{"north", ACTION_WS_UP}, {"down", ACTION_WS_DOWN},
 	{"south", ACTION_WS_DOWN}, {"last", ACTION_WS_LAST},
 };
+
+/* What Screenshot takes, by enum action_shot. */
+static const char *const shot_words[] = {"area", "window", "screen", "all"};
 
 #define IN_ALL (ACTION_IN_KEY | ACTION_IN_MOUSE | ACTION_IN_MENU | ACTION_IN_CTL)
 
@@ -115,6 +119,7 @@ static const struct {
 	{"ShowNotifications", ACTION_SHOWNOTIFICATIONS, ARG_NONE, IN_ALL},
 	{"ToggleDoNotDisturb", ACTION_TOGGLEDONOTDISTURB, ARG_NONE, IN_ALL},
 	{"ClearNotifications", ACTION_CLEARNOTIFICATIONS, ARG_NONE, IN_ALL},
+	{"Screenshot",  ACTION_SCREENSHOT,  ARG_SHOT,    IN_ALL},
 	{"ShowPipeMenu", ACTION_SHOWPIPEMENU, ARG_COMMAND, IN_ALL},
 	{"ShowSearchDialog", ACTION_SHOWSEARCHDIALOG, ARG_NONE, IN_ALL},
 	{"ShowCmdDialog", ACTION_SHOWCMDDIALOG, ARG_NONE, IN_ALL},
@@ -423,6 +428,8 @@ static char *wallpaper_arg(const char *s, const char *end) {
 
 /* SetOption's name, and its value after a tab if one was given: only
  * those options.h knows. */
+static int shot_arg(const char *s, const char *end);
+
 static char *option_arg(const char *s, const char *end) {
 	char *name = take_word(&s, end, 64);
 	const struct visi_option *o = name ? option_find(name) : NULL;
@@ -553,6 +560,17 @@ static bool parse_plain(struct parse *p, struct action_list *out,
 				strcasecmp(word, "current") == 0 ? 1 : -1;
 			if (value < 0 || end - arg >= (long)sizeof(word)) {
 				return fail(p, "%s takes last or current, not \"%.*s\"",
+					actions[i].name, (int)(end - arg), arg);
+			}
+			push(out, (struct action){ .type = actions[i].type,
+				.value = value });
+			return true;
+		}
+		if (actions[i].arg == ARG_SHOT) {
+			int value = shot_arg(arg, end);
+			if (value < 0) {
+				return fail(p, "%s takes area, window, screen or all, then "
+					"save or copy, not \"%.*s\"",
 					actions[i].name, (int)(end - arg), arg);
 			}
 			push(out, (struct action){ .type = actions[i].type,
@@ -946,6 +964,38 @@ bool action_test(const struct action *action, const struct action_window *w) {
 	return true;
 }
 
+/* What Screenshot is given, as enum action_shot, or -1. */
+static int shot_arg(const char *s, const char *end) {
+	int value = 0;
+	for (bool first = true; s < end; first = false) {
+		const char *word = s;
+		while (s < end && !isspace((unsigned char)*s)) {
+			s++;
+		}
+		size_t len = (size_t)(s - word);
+		int bit = -1;
+		for (int i = 0; i < 4 && first; i++) {
+			if (strlen(shot_words[i]) == len &&
+					strncasecmp(word, shot_words[i], len) == 0) {
+				bit = i;
+			}
+		}
+		if (len == 4 && strncasecmp(word, "save", 4) == 0) {
+			bit = ACTION_SHOT_SAVE;
+		} else if (len == 4 && strncasecmp(word, "copy", 4) == 0) {
+			bit = ACTION_SHOT_COPY;
+		}
+		if (bit < 0) {
+			return -1;
+		}
+		value |= bit;
+		while (s < end && isspace((unsigned char)*s)) {
+			s++;
+		}
+	}
+	return value;
+}
+
 /* ---- Writing back --------------------------------------------------- */
 
 struct out {
@@ -999,6 +1049,10 @@ static void put_list(struct out *o, const struct action_list *list) {
 			}
 		} else if (kind == ARG_WHERE && a->value) {
 			put(o, " current");
+		} else if (kind == ARG_SHOT) {
+			put(o, " %s%s%s", shot_words[a->value & ACTION_SHOT_TARGET],
+				a->value & ACTION_SHOT_SAVE ? " save" : "",
+				a->value & ACTION_SHOT_COPY ? " copy" : "");
 		} else if (kind == ARG_LAYER) {
 			put(o, " %s", a->value == 0 ? "bottom" :
 				a->value == 2 ? "top" : "normal");

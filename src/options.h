@@ -57,6 +57,9 @@ static const struct visi_option options[] = {
 	{"CycleWorkspaces", "Alt-_Tab goes through", "General",
 		"CycleWorkspaces", {
 		{"_This workspace", "no"}, {"_All workspaces", "yes"}}},
+	{"Screenshots", "Screens_hots are", "General", "Screenshots", {
+		{"_Saved and copied", "SaveAndCopy"}, {"Only sa_ved", "Save"},
+		{"Only _copied", "Copy"}}},
 	{"Blur", "_Blur behind glass", "General", "Blur", {
 		{"_On", "yes"}, {"O_ff", "no"}}},
 	{"LiveBlur", "_Live blur", "General", "LiveBlur", {

@@ -32,6 +32,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "options.h"
+#include "screenshot.h"
 #include "server.h"
 
 /* Run a shell command, detached: the child forks again and exits, so the
@@ -480,6 +481,9 @@ static bool run_list(struct visiwm_server *server,
 			}
 			break;
 		}
+		case ACTION_SCREENSHOT:
+			screenshot_take(server, a->value, view);
+			break;
 		case ACTION_SHOWPIPEMENU:
 			ctl_broadcast(server->ctl, "menu\n");
 			menu_show_pipe(server, a->arg);

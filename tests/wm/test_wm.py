@@ -15,11 +15,13 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.parse
+import zlib
 from collections import namedtuple
 
 SOURCE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -936,7 +938,7 @@ def menu_settings(wm):
     wm.ctl("menukey", "Escape")
     wm.action("ShowMenu Settings")
     rows = menu_rows(wm)
-    check(rows[0][3] == "Focus" and len(rows) == 16 and
+    check(rows[0][3] == "Focus" and len(rows) == 17 and
         rows[-1][3] == "Systembar..." and not current(1),
         "every setting, none chosen: %s" % rows)
     # Click to focus, by keyboard: into Focus, past "From the settings".
@@ -2977,6 +2979,123 @@ def remember_x11(wm):
         if x.poll() is None:
             x.kill()
             x.wait()
+
+
+def shots(wm):
+    """The screenshots saved, oldest first."""
+    folder = wm.dir + "/Pictures/Screenshots"
+    names = os.listdir(folder) if os.path.isdir(folder) else []
+    return sorted((folder + "/" + n for n in names),
+        key=lambda p: os.stat(p).st_mtime_ns)
+
+
+def read_png(path):
+    """Width, height and the rows of an 8-bit RGB PNG."""
+    with open(path, "rb") as f:
+        data = f.read()
+    check(data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG: " + path)
+    at, packed = 8, b""
+    while at < len(data):
+        size, kind = struct.unpack(">I4s", data[at:at + 8])
+        if kind == b"IHDR":
+            w, h, depth, colour = struct.unpack(">IIBB", data[at + 8:at + 18])
+            check((depth, colour) == (8, 2), "8-bit RGB")
+        elif kind == b"IDAT":
+            packed += data[at + 8:at + 8 + size]
+        at += size + 12
+    raw, rows, above = zlib.decompress(packed), [], bytearray(w * 3)
+    for y in range(h):
+        kind = raw[y * (w * 3 + 1)]
+        row = bytearray(raw[y * (w * 3 + 1) + 1:(y + 1) * (w * 3 + 1)])
+        for i in range(w * 3 if kind else 0):
+            a = row[i - 3] if i >= 3 else 0
+            b, c = above[i], above[i - 3] if i >= 3 else 0
+            p = a + b - c
+            row[i] = (row[i] + (a if kind == 1 else b if kind == 2 else
+                (a + b) // 2 if kind == 3 else min((a, b, c), key=lambda v:
+                    (abs(p - v), (a, b, c).index(v))))) & 255
+        rows.append(bytes(row))
+        above = row
+    return w, h, rows
+
+
+@test('General { Screenshots = "Save" }', outputs=2)
+def screenshot_kinds(wm):
+    """A window, a monitor and all of them, against what grim sees."""
+    c = wm.open("one")
+
+    def take(what, *grim, tries=5):
+        before = shots(wm)
+        wm.action("Screenshot " + what)
+        new = wait_for("a screenshot of " + what, lambda:
+            wm.log().count("Screenshot saved") > len(before) and
+            [s for s in shots(wm) if s not in before])
+        w, h, rows = read_png(new[0])
+        if grim and shutil.which("grim"):
+            r = subprocess.run(["grim", "-t", "ppm", *grim, "-"], env=wm.env,
+                capture_output=True, timeout=TIMEOUT)
+            check(r.returncode == 0, "grim failed: %s" % r.stderr)
+            head = b"P6\n%d %d\n255\n" % (w, h)
+            check(r.stdout.startswith(head), "%s: %dx%d, grim's is %r" %
+                (what, w, h, r.stdout[:16]))
+            if r.stdout[len(head):] != b"".join(rows):
+                # Something was still being drawn between the two?
+                check(tries > 1, "%s isn't what grim sees" % what)
+                return take(what, *grim, tries=tries - 1)
+        return w, h
+
+    win = wm.windows()["one"]
+    w, h = take("window")
+    check(w >= win.w and h > win.h, "the window with its frame: %dx%d" %
+        (w, h))
+    check(take("screen") == SCREEN, "one monitor")
+    check(take("all", "-s", "1") == (SCREEN[0] * 2, SCREEN[1]), "both")
+    # Turned, and flipped, and at twice the scale.
+    c.send("outputs")
+    for turn, scale in ((1, 1), (3, 1), (5, 1), (0, 2)):
+        done = c.lines().count("outputs applied")
+        c.send("outturn %d %d" % (turn, scale))
+        wait_for("the monitor to turn", lambda:
+            c.lines().count("outputs applied") > done)
+        take("all", "-s", str(scale))
+    # The clipboard alone; no window; and a folder that can't be made.
+    n = len(shots(wm))
+    wm.action("Screenshot screen copy")
+    wait_for("it to be copied", lambda: "Screenshot copied" in wm.log())
+    check(len(shots(wm)) == n, "and not saved")
+    c.quit()
+    wait_for("one to go", lambda: not wm.windows())
+    wm.action("Screenshot window")
+    check("no window to take" in wm.log(), "no window")
+    open(wm.dir + "/file", "w").close()
+    wm.write_config('General { ScreenshotFolder = "%s/file/in" }' % wm.dir)
+    wm.ctl("reload")
+    wm.action("Screenshot screen")
+    wait_for("it to say why", lambda: "can't make" in wm.log())
+    check(wm.log().count("Screenshot copied") == 2, "but still copied")
+
+
+@test()
+def screenshot_area(wm):
+    """The picker's popup, what ends it, and never while locked."""
+    c = wm.open("one")
+    said = lambda: "screenshot\ttitle\tDrag over" in wm.ctl("popups")
+    wm.action("Screenshot")
+    check(said(), "it says what to do")
+    wm.action("Screenshot area copy")
+    check(said(), "started again")
+    wm.ctl("reload")
+    check(not said(), "a reload ends it")
+    wm.action("Screenshot area")
+    c.send("lock")
+    wait_for("the lock", lambda: "lock locked" in c.lines())
+    check(not said(), "so does the lock")
+    wm.ctl("action", "Screenshot screen", fails=True)
+    check(not shots(wm), "nothing taken while locked")
+    c.send("unlock")
+    wm.action("Screenshot area")
+    check(said(), "and again, left open at the exit")
+
 
 
 def screenshot(wm):

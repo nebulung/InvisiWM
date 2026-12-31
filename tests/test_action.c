@@ -185,6 +185,10 @@ int main(void) {
 	RT("Kill", K, "ERR: Kill isn't built yet");
 	RT("ShowMenu Root", K, "ShowMenu Root");
 	RT("SessionLogout", M, "SessionLogout");
+	RT("Screenshot", K, "Screenshot area");
+	RT("screenshot WINDOW  copy", M, "Screenshot window copy");
+	RT("Screenshot all copy save", M, "Screenshot all save copy");
+	RT("Screenshot save", M, "Screenshot area save");
 	RT("SetWallpaper eDP-1", K, "SetWallpaper eDP-1");
 	RT("SetWallpaper eDP-1 \"\"", K, "SetWallpaper eDP-1 \"\"");
 	RT("SetWallpaper 'HDMI-A-1' '/a b/c.png'; Raise", K,

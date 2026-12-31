@@ -39,6 +39,7 @@
 #include "decode.h"
 #include "app_icons.h"
 #include "outline.h"
+#include "screenshot.h"
 #include "server.h"
 #include "shm_allocator.h"
 
@@ -209,6 +210,7 @@ static int reconfigure(struct visiwm_server *server) {
 		menu_set_finish(&menus);
 		return problems;
 	}
+	screenshot_cancel(server);
 	menu_close(server);
 	dialog_close(server);
 	menu_set_finish(&server->menus);
@@ -416,13 +418,14 @@ static void handle_ctl(void *data, const char *request,
 		layers_list(server, reply);
 	} else if (verb_len == 6 && strncmp(request, "popups", 6) == 0) {
 		ctl_printf(reply, "ok\n");
-		const struct { const char *name; struct popup *popup; } popups[] = {
-			{"chain", server->chain_popup},
-			{"workspace", server->workspace_popup},
-			{"cycle", server->cycle_popup},
+		const struct { const char *name, *text; } popups[] = {
+			{"chain", popup_text(server->chain_popup)},
+			{"workspace", popup_text(server->workspace_popup)},
+			{"cycle", popup_text(server->cycle_popup)},
+			{"screenshot", screenshot_text(server)},
 		};
 		for (size_t i = 0; i < sizeof(popups) / sizeof(popups[0]); i++) {
-			const char *text = popup_text(popups[i].popup);
+			const char *text = popups[i].text;
 			while (text && *text) {
 				const char *end = strchr(text, '\n');
 				size_t len = end ? (size_t)(end - text) : strlen(text);
@@ -564,6 +567,7 @@ static void shut_down(struct visiwm_server *server) {
 	popup_destroy(server->workspace_popup);
 	popup_destroy(server->cycle_popup);
 	outline_destroy(server->cycle_outline);
+	screenshot_finish(server);
 	app_icons_clear(server);
 	/* Before the scene takes its nodes. */
 	wallpaper_finish(server);
@@ -730,6 +734,7 @@ int main(int argc, char *argv[]) {
 	server.workspace_popup = popup_create(server.overlay_tree);
 	server.cycle_outline = outline_create(server.overlay_tree);
 	server.cycle_popup = popup_create(server.overlay_tree);
+	screenshot_init(&server);
 	server.drag_tree = wlr_scene_tree_create(&server.scene->tree);
 	lock_init(&server);   /* its tree goes over all the others */
 

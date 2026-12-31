@@ -168,6 +168,11 @@ installed_gtk_theme = get_option('prefix') / get_option('libexecdir') / 'visiwm-
 configure_file(input: 'tools/visiwm-gtk-theme', output: 'visiwm-gtk-theme',
   copy: true, install: true, install_dir: get_option('libexecdir'),
   install_mode: 'rwxr-xr-x')
+# Writes screenshots (src/screenshot.h).
+installed_shot = get_option('prefix') / get_option('libexecdir') / 'visiwm-shot'
+visiwm_shot = executable('visiwm-shot', 'tools/visiwm-shot.c',
+  dependencies: [cairo, gio], install: true,
+  install_dir: get_option('libexecdir'))
 parts_lib = static_library('parts', 'src/parts.c', dependencies: cairo)
 # The start menu's icons, a part of the bar.
 icons_lib = static_library('icons', 'bar/icons.c',
@@ -193,14 +198,15 @@ settings_lib = static_library('settings', ['src/settings.c', 'src/rules.c', 'src
   dependencies: [xkbcommon, cairo], link_with: [conf_lib, action_lib])
 
 visiwm = executable('visiwm',
-  ['src/visiwm.c', 'src/windows.c', 'src/cycle.c', 'src/outline.c', 'src/app_icons.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
+  ['src/visiwm.c', 'src/windows.c', 'src/cycle.c', 'src/outline.c', 'src/screenshot.c', 'src/app_icons.c', 'src/workspace.c', 'src/run.c', 'src/keyboard.c',
    'src/input.c', 'src/output.c', 'src/xdg.c', 'src/frame.c', 'src/shadow.c', 'src/ctl.c', 'src/cairo_buffer.c', 'src/shm_allocator.c',
    'src/popup.c', 'src/draw.c', 'src/menu_ui.c', 'src/dialog.c', 'src/browser.c', 'src/layer.c', 'src/foreign.c', 'src/lock.c', 'src/xwayland.c', 'src/pointer.c', 'src/wallpaper.c', 'src/blur.c', 'src/blur_math.c', 'src/gtk_theme.c', 'src/terminal.c', xdg_shell_header, layer_shell_header,
    output_power_header, pointer_constraints_header, glass_header, glass_code],
   dependencies: [wlroots, wayland_server, xkbcommon, cairo, pangocairo, libdrm, pixman, xcb,
     m],
   link_with: [conf_lib, action_lib, settings_lib, theme_lib, decode_lib, parts_lib, menu_lib, ctl_request_lib, listing_lib],
-  c_args: '-DVISIWM_INSTALLED_GTK_THEME="@0@"'.format(installed_gtk_theme),
+  c_args: ['-DVISIWM_INSTALLED_GTK_THEME="@0@"'.format(installed_gtk_theme),
+    '-DVISIWM_INSTALLED_SHOT="@0@"'.format(installed_shot)],
   install: true,
 )
 
@@ -386,7 +392,7 @@ foreach name : run_command(python3, test_wm, '--list',
     check: true).stdout().split()
   test('wm ' + name, python3,
     args: [test_wm, meson.current_build_dir(), name],
-    depends: [visiwm, visiwm_decode, visiwm_icon, visiwm_ctl, visiwm_bar, test_client, test_xclient],
+    depends: [visiwm, visiwm_decode, visiwm_icon, visiwm_shot, visiwm_ctl, visiwm_bar, test_client, test_xclient],
     suite: 'wm')
 endforeach
 

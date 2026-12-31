@@ -32,6 +32,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "blur.h"
+#include "screenshot.h"
 #include "server.h"
 
 static void update_frame_scales(struct visiwm_server *server);
@@ -173,6 +174,7 @@ void layout_change(struct wl_listener *listener, void *data) {
 	struct visiwm_server *server =
 		wl_container_of(listener, server, layout_change);
 	output_manager_update(server);
+	screenshot_cancel(server);
 	lock_arrange(server);
 	layers_arrange(server);
 	wallpaper_arrange(server);
