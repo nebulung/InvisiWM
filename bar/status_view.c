@@ -33,6 +33,7 @@ static const char *const names[STATUS_KINDS] = {
 	[STATUS_VOLUME] = "volume",
 	[STATUS_NETWORK] = "network",
 	[STATUS_BATTERY] = "battery",
+	[STATUS_NOTICES] = "notifications",
 };
 
 enum status_kind status_kind_of(const char *name) {
@@ -460,6 +461,13 @@ static void battery_menu(GString *s) {
 	menu_line(s, "_Battery...", "ShowBattery", false);
 }
 
+static void notices_menu(GString *s) {
+	menu_line(s, "_Notifications...", "ShowNotifications", false);
+	menu_line(s, "_Do not disturb", "ToggleDoNotDisturb",
+		status_bell_quiet());
+	menu_line(s, "C_lear all", "ClearNotifications", false);
+}
+
 int status_menu_main(enum status_kind kind, const char *settings) {
 	char self[PATH_MAX + 3];
 	if (kind >= STATUS_KINDS || !tray_self(self, sizeof(self))) {
@@ -475,11 +483,13 @@ int status_menu_main(enum status_kind kind, const char *settings) {
 		volume_menu(s);
 	} else if (kind == STATUS_NETWORK) {
 		network_menu(s, self);
+	} else if (kind == STATUS_NOTICES) {
+		notices_menu(s);
 	} else {
 		battery_menu(s);
 	}
 	g_string_append(s, "Separator = \"\"\n");
-	if (settings[0]) {
+	if (settings[0] && more[kind]) {
 		menu_line(s, more[kind], settings, false);
 	}
 	menu_line(s, "_Configure systembar...", "ShowBarPanel", false);

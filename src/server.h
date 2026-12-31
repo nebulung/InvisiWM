@@ -159,6 +159,7 @@ struct visiwm_server {
 	 * browser that is already running. */
 	struct wlr_xdg_activation_v1 *xdg_activation;
 	struct wl_listener request_activate;
+	struct wl_listener new_activation_token;
 
 	struct theme *theme;
 
@@ -561,6 +562,7 @@ double frame_scale(struct visiwm_server *server);
 
 /* xdg.c */
 void server_new_xdg_decoration(struct wl_listener *listener, void *data);
+void server_new_activation_token(struct wl_listener *listener, void *data);
 void server_request_activate(struct wl_listener *listener,
 		void *data);
 void server_new_kde_decoration(struct wl_listener *listener, void *data);

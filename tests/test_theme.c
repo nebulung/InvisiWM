@@ -1086,6 +1086,38 @@ static void test_start_menu(void) {
 		t->status_panel.separator_height == 7);
 	theme_destroy(t);
 
+	/* The notifications: blocks of their own, then the menus' look. */
+	write_conf("Notification { Width = \"300\"  Gap = \"3\"  Text = "
+		"\"#ff0000\"\n"
+		"  Critical { BorderColour = \"#00ff00\"  Text = \"#0000ff\" }\n"
+		"  Close { Label = \"x\"  Hover { Background = \"#00ff00\" } } }\n"
+		"NotificationPanel { Height = \"300\"  Background = \"#0000ff\"\n"
+		"  Item { Padding = \"1 2 3 4\" }\n"
+		"  Switch { On { Text = \"#00ff00\" } }\n"
+		"  Scrollbar { Width = \"9\" } }\n");
+	t = load(tmp);
+	CHECK(warnings == 1);
+	CHECK(t->notification.width == 300 && t->notification.gap == 3 &&
+		t->notification.app.text.r == 1 && t->notification.body.text.r == 1);
+	CHECK(t->notification.critical.look.border_colour.g == 1 &&
+		t->notification.critical_title.b == 1 &&
+		t->notification.critical_hover.tint);
+	CHECK(strcmp(t->notification.close_label, "x") == 0 &&
+		t->notification.close_hover.look.background.g == 1 &&
+		!t->notification.close_hover.tint);
+	CHECK(t->notice_panel.height == 300 &&
+		t->notice_panel.look.background.b == 1 &&
+		t->notice_panel.item.padding.bottom == 4 &&
+		t->notice_panel.quiet_on.text.g == 1 &&
+		t->notice_panel.scrollbar_width == 9);
+	theme_destroy(t);
+	write_conf("Menu { Background = \"#0000ff\" }\n");
+	t = load(tmp);
+	CHECK(t->notification.card.look.background.b == 1 &&
+		t->notification.critical.look.border_width == 2 &&
+		t->notice_panel.look.background.b == 1);
+	theme_destroy(t);
+
 	struct theme *b = theme_builtin();
 	CHECK(b->calendar.time_large && b->calendar.day_hover.tint &&
 		b->menu.heading_font && b->menu.note.text.a < b->menu.item.text.a);

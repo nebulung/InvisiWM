@@ -19,6 +19,14 @@ const char *const window_button_names[BUTTONS_KINDS] = {
 	"Text", "Icons", "Both",
 };
 
+const char *const notice_place_names[PLACE_KINDS] = {
+	"TopRight", "Top", "TopLeft", "BottomLeft", "Bottom", "BottomRight",
+};
+
+static const char *const place_labels[PLACE_KINDS] = {
+	"Top right", "Top", "Top left", "Bottom left", "Bottom", "Bottom right",
+};
+
 static const char *const button_labels[BUTTONS_KINDS] = {
 	"Text", "Icons", "Icons and text",
 };
@@ -124,8 +132,8 @@ static int lines(const struct bar_panel *p) {
 	return p->items.n + count_to_add(p);
 }
 
-/* The lines after those: the window buttons, the position, then back to
- * bar.conf. */
+/* The lines after those: the window buttons, the position, the notifications,
+ * then back to bar.conf. */
 static int buttons_line(const struct bar_panel *p) {
 	return lines(p);
 }
@@ -134,13 +142,18 @@ static int position_line(const struct bar_panel *p) {
 	return lines(p) + 1;
 }
 
-static int default_line(const struct bar_panel *p) {
+static int notices_line(const struct bar_panel *p) {
 	return lines(p) + 2;
 }
 
+static int default_line(const struct bar_panel *p) {
+	return lines(p) + 3;
+}
+
 void bar_panel_open(struct bar_panel *p, const struct bar_items *items,
-		enum window_buttons buttons, bool top) {
+		enum window_buttons buttons, bool top, enum notice_place place) {
 	*p = (struct bar_panel){.items = *items, .buttons = buttons, .top = top,
+		.place = place,
 		.dragged = -1};
 }
 
@@ -184,15 +197,15 @@ void bar_panel_layout(struct bar_panel *p, const struct theme *t) {
 	p->heading_h = h + hp->top + hp->bottom;
 	p->width = t->bar_panel.width;
 	/* The title, the items, a heading, those to add, the window buttons,
-	 * the position and Default. */
+	 * the position, the notifications and Default. */
 	p->height = t->bar_panel.padding.top + p->title_h +
 		p->items.n * p->line_h + p->heading_h +
-		count_to_add(p) * p->line_h + t->bar_panel.spacing + 3 * p->line_h +
+		count_to_add(p) * p->line_h + t->bar_panel.spacing + 4 * p->line_h +
 		t->bar_panel.padding.bottom;
 }
 
-/* Line i: items first, then those to add, the window buttons, the position
- * and Default. */
+/* Line i: items first, then those to add, the window buttons, the position,
+ * the notifications and Default. */
 static struct rect line_at(const struct bar_panel *p, int i) {
 	const struct theme *t = p->theme;
 	const struct theme_box *pad = &t->bar_panel.padding;
@@ -233,6 +246,9 @@ struct panel_hit bar_panel_hit(const struct bar_panel *p, double x,
 		}
 		if (i == position_line(p)) {
 			return (struct panel_hit){PANEL_POSITION, 0};
+		}
+		if (i == notices_line(p)) {
+			return (struct panel_hit){PANEL_NOTICES, 0};
 		}
 		if (i >= p->items.n) {
 			return (struct panel_hit){PANEL_ADD, to_add(p, i - p->items.n)};
@@ -301,6 +317,14 @@ static enum panel_result switch_buttons(struct bar_panel *p, int step) {
 	return PANEL_CHANGED;
 }
 
+/* The next of the places notifications can pop up at, or the one before. */
+static enum panel_result switch_place(struct bar_panel *p, int step) {
+	p->place = (enum notice_place)
+		(((int)p->place + step + PLACE_KINDS) % PLACE_KINDS);
+	p->selected = notices_line(p);
+	return PANEL_CHANGED;
+}
+
 enum panel_result bar_panel_press(struct bar_panel *p, double x, double y) {
 	struct panel_hit hit = bar_panel_hit(p, x, y);
 	enum panel_result result = PANEL_SAME;
@@ -327,6 +351,9 @@ enum panel_result bar_panel_press(struct bar_panel *p, double x, double y) {
 		break;
 	case PANEL_POSITION:
 		result = switch_ends(p);
+		break;
+	case PANEL_NOTICES:
+		result = switch_place(p, 1);
 		break;
 	case PANEL_DEFAULT:
 		return PANEL_RESET;
@@ -367,6 +394,7 @@ enum panel_result bar_panel_key(struct bar_panel *p, enum panel_key key) {
 	int n = default_line(p) + 1;
 	bool position = p->selected == position_line(p);
 	bool buttons = p->selected == buttons_line(p);
+	bool notices = p->selected == notices_line(p);
 	switch (key) {
 	case PANEL_KEY_UP:
 		p->selected = (p->selected + n - 1) % n;
@@ -376,12 +404,15 @@ enum panel_result bar_panel_key(struct bar_panel *p, enum panel_key key) {
 		return PANEL_DRAW;
 	case PANEL_KEY_EARLIER:
 		return position ? switch_ends(p) : buttons ? switch_buttons(p, -1) :
+			notices ? switch_place(p, -1) :
 			move(p, p->selected, p->selected - 1);
 	case PANEL_KEY_LATER:
 		return position ? switch_ends(p) : buttons ? switch_buttons(p, 1) :
+			notices ? switch_place(p, 1) :
 			move(p, p->selected, p->selected + 1);
 	case PANEL_KEY_ENTER:
 		return position ? switch_ends(p) : buttons ? switch_buttons(p, 1) :
+			notices ? switch_place(p, 1) :
 			p->selected == n - 1 ? PANEL_RESET :
 			p->selected >= p->items.n ?
 			put_on(p, to_add(p, p->selected - p->items.n)) : PANEL_SAME;
@@ -430,12 +461,13 @@ void bar_panel_paint(struct bar_panel *p, cairo_t *cr) {
 	r.h = p->heading_h;
 	draw_part(cr, t, font, "Add", &t->bar_panel.heading, r, false);
 	int buttons = buttons_line(p), position = position_line(p);
-	int last = default_line(p);
+	int notices = notices_line(p), last = default_line(p);
 	for (int i = 0; i <= last; i++) {
 		bool item = i < p->items.n;
 		int kind = item ? (int)p->items.kind[i] : to_add(p, i - p->items.n);
 		bool hover = i == last ? p->hover.kind == PANEL_DEFAULT :
 			i == position ? p->hover.kind == PANEL_POSITION :
+			i == notices ? p->hover.kind == PANEL_NOTICES :
 			i == buttons ? p->hover.kind == PANEL_BUTTONS : item ?
 			p->hover.kind >= PANEL_ITEM && p->hover.kind <= PANEL_REMOVE &&
 			p->hover.index == i :
@@ -451,14 +483,16 @@ void bar_panel_paint(struct bar_panel *p, cairo_t *cr) {
 		}
 		draw_text(cr, font, i == last ? "Reset" :
 			i == position ? "Position" : i == buttons ? "Window buttons" :
+			i == notices ? "Notifications" :
 			labels[kind],
 			&look->text, &look->padding, label, false);
 		if (i == last) {
 			break;
 		}
-		if (i == position || i == buttons) {
+		if (i == position || i == buttons || i == notices) {
 			/* What it is, and the way a press would send it. */
 			const char *now = i == buttons ? button_labels[p->buttons] :
+				i == notices ? place_labels[p->place] :
 				p->top ? "Top" : "Bottom";
 			int h, w = text_size(cr, font, now, &h) +
 				look->padding.left + look->padding.right;
@@ -468,7 +502,7 @@ void bar_panel_paint(struct bar_panel *p, cairo_t *cr) {
 					false);
 			}
 			struct rect mark = {r.x + r.w - p->button_w, r.y, p->button_w, r.h};
-			draw_text(cr, font, i == buttons || p->top ? t->bar_panel.later :
+			draw_text(cr, font, i != position || p->top ? t->bar_panel.later :
 				t->bar_panel.earlier, &look->text,
 				&t->bar_panel.button.padding, mark, true);
 			continue;

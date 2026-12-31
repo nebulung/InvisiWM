@@ -14,7 +14,7 @@ static struct bar_panel open_with(const char *text) {
 	struct bar_panel p;
 	char bad[80];
 	CHECK(bar_items_parse(&items, text, bad, sizeof(bad)));
-	bar_panel_open(&p, &items, BUTTONS_TEXT, false);
+	bar_panel_open(&p, &items, BUTTONS_TEXT, false, PLACE_TOP_RIGHT);
 	bar_panel_layout(&p, t);
 	return p;
 }
@@ -118,6 +118,11 @@ static void test_pointer(void) {
 		p.buttons == BUTTONS_BOTH);
 	CHECK(press(&p, PANEL_BUTTONS, 0) == PANEL_CHANGED &&
 		p.buttons == BUTTONS_TEXT);
+	/* And through where notifications pop up. */
+	for (int i = 1; i <= PLACE_KINDS; i++) {
+		CHECK(press(&p, PANEL_NOTICES, 0) == PANEL_CHANGED &&
+			p.place == (enum notice_place)(i % PLACE_KINDS));
+	}
 	/* Dragged past both ends. */
 	p = open_with("Start Workspaces Tasks Clock");
 	int x = 0, y = 0;
@@ -147,6 +152,11 @@ static void test_keys(void) {
 	p.selected = 0;
 	bar_panel_key(&p, PANEL_KEY_UP); /* round to the last line */
 	CHECK(bar_panel_key(&p, PANEL_KEY_ENTER) == PANEL_RESET);
+	bar_panel_key(&p, PANEL_KEY_UP); /* where notifications pop up */
+	CHECK(bar_panel_key(&p, PANEL_KEY_ENTER) == PANEL_CHANGED &&
+		p.place == PLACE_TOP);
+	CHECK(bar_panel_key(&p, PANEL_KEY_EARLIER) == PANEL_CHANGED &&
+		p.place == PLACE_TOP_RIGHT);
 	bar_panel_key(&p, PANEL_KEY_UP); /* the position */
 	CHECK(bar_panel_key(&p, PANEL_KEY_ENTER) == PANEL_CHANGED && p.top);
 	CHECK(bar_panel_key(&p, PANEL_KEY_LATER) == PANEL_CHANGED && !p.top);

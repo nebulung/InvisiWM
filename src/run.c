@@ -484,11 +484,13 @@ static bool run_list(struct visiwm_server *server,
 		case ACTION_SHOWVOLUME:
 		case ACTION_SHOWNETWORK:
 		case ACTION_SHOWBATTERY:
+		case ACTION_SHOWNOTIFICATIONS:
 		case ACTION_SHOWBARPANEL: {
 			const char *what = a->type == ACTION_SHOWBARPANEL ? "panel" :
 				a->type == ACTION_SHOWCALENDAR ? "calendar" :
 				a->type == ACTION_SHOWVOLUME ? "volume" :
-				a->type == ACTION_SHOWNETWORK ? "network" : "battery";
+				a->type == ACTION_SHOWNETWORK ? "network" :
+				a->type == ACTION_SHOWBATTERY ? "battery" : "notifications";
 			char line[256];
 			snprintf(line, sizeof(line), "%s %s\n", what,
 				active_output_name(server));
@@ -498,6 +500,14 @@ static bool run_list(struct visiwm_server *server,
 			}
 			break;
 		}
+		case ACTION_TOGGLEDONOTDISTURB:
+		case ACTION_CLEARNOTIFICATIONS:
+			if (!ctl_broadcast(server->ctl, a->type ==
+					ACTION_CLEARNOTIFICATIONS ? "clear\n" : "quiet\n")) {
+				wlr_log(WLR_ERROR, "No systembar is running, so there are no "
+					"notifications");
+			}
+			break;
 		case ACTION_SHOWSEARCHDIALOG:
 			ctl_broadcast(server->ctl, "menu\n");
 			dialog_show(server, DIALOG_SEARCH, NULL);

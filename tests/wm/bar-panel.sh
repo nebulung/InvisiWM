@@ -36,7 +36,7 @@ check "Reset goes back to bar.conf" "$(ls "$XDG_CONFIG_HOME/visiwm")" bar.conf
 ptr key Escape; check "Esc closes it" "$(panel)" 0; shot reset
 place() { ctl layers | awk -F'\t' -v n="$1" '$1 == n { print $3 }' | cut -d+ -f3; }
 position() { sed -n 's/^Bar { Position = "\(.*\)" }$/\1/p' "$XDG_CONFIG_HOME/visiwm/bar-choices.conf" 2>/dev/null; }
-ptr to 800,$((y+h/2)) click 3 key c key Up key Up key Return
+ptr to 800,$((y+h/2)) click 3 key c key Up key Up key Up key Return
 check "Position moves the bar to the top" "$(place visiwm-bar)" 0
 check "with the panel under it" "$(($(place visiwm-bar-panel) >= h && $(place visiwm-bar-panel) < 100))" 1
 check "and keeps only that" "$(position)/$(items)" "Top/"; shot top

@@ -71,7 +71,10 @@ void draw_item(cairo_t *cr, const struct theme *theme,
 	if (w <= 0 || h <= 0) {
 		return;
 	}
-	if (look_is_open(look)) {
+	/* A faint box would hardly take the tint, so it goes on top of that. */
+	bool faint = !look->picture && look->background.a < 0.25 &&
+		look->background_to.a < 0.25;
+	if (faint || look_is_open(look)) {
 		draw_look(cr, theme, look, x, y, w, h);
 		draw_tint(cr, item, x, y, w, h);
 		return;

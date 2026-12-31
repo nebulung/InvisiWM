@@ -1,6 +1,6 @@
 # VisiWM handoff
 
-Updated 2026-12-29. Read this first; it is for a fresh Claude chat, or anyone,
+Updated 2026-12-31. Read this first; it is for a fresh Claude chat, or anyone,
 with no memory of the earlier work. `VisiWM.md` is the original brief;
 `docs/feature-plan.md` and `docs/feature-plan-decisions.md` are the approved
 plan and the user's decisions. Where they disagree with this file, this file
@@ -126,6 +126,18 @@ Done and green in CI on `46431b2`:
   `wm status_panels`, `tests/wm/status.sh` (fakes for all three). Not tried on
   real Wi-Fi or a real battery: the VM has neither. Not done: per-app volume,
   the microphone, hidden networks.
+- **Notifications, done Dec 31** (milestone E item 1). `bar/notify.c` owns
+  `org.freedesktop.Notifications` (queued if another has it) and keeps up to
+  50, in memory only; `bar/notify_view.c` draws a card and the list, with no
+  Wayland in it. Each pop-up is a layer surface of its own
+  (`visiwm-notification`), under a focused fullscreen window unless critical.
+  An app is told a notification is closed only when it leaves the list, so its
+  buttons work from there. A click gives the app an activation token:
+  `server_new_activation_token` marks those made by a real click on a panel,
+  and `activation_allowed` takes them. Actions reach the bar as
+  `notifications MONITOR`, `quiet` and `clear` on its `watch` connection.
+  Tests: `notify`, `wm notifications`, `tests/wm/notify.sh`. Not done: sounds,
+  progress bars, keeping them across a restart of the bar.
 - **Calendar and a prettier start menu, done Dec 30** (Stitch asked).
   `bar/calendar.c` is the calendar's model, layout and drawing, with no
   Wayland in it; it shares the start menu's window code (`app.start.popup`).
@@ -186,7 +198,8 @@ Done and green in CI on `46431b2`:
   map a window whose picture came before it was paired; `handle_associate` in
   `src/xwayland.c` does. The `xwayland` test failed now and then for it.
 - **The Mint VM freezes** for 4 to 5 s now and then (seen Dec 29, VirtualBox).
-  A test there that counts wall time can fail for that alone; `ctl` does.
+  A test there that counts wall time can fail for that alone; `ctl` and
+  `decode` do (Dec 31: up to 19 s, seen by a second clock too).
 - **Bar problems seen on the laptop** (clipped Menu button, wide workspace
   buttons, task button showing "foot"): fixed, Stitch says (2026-12-29).
 
@@ -243,6 +256,8 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 | `src/lock.c` | Session lock, idle notify, idle inhibit |
 | `src/rules.c`, `src/place.c`, `src/snap.c` | Rules, placement, snapping |
 | `bar/visiwm-bar.c`, `bar/start_menu.c`, `bar/bar_panel.c`, `bar/app_ids.c`, `bar/icons.c`, `src/apps.c` | The systembar, its start menu and settings, icons, and the installed apps |
+| `bar/tray.c`, `bar/status.c`, `bar/status_panel.c`, `bar/status_view.c`, `bar/network.c`, `bar/calendar.c` | The tray, the status icons and their panels, the calendar |
+| `bar/notify.c`, `bar/notify_view.c` | Notifications: the service, and how they are drawn |
 | `session/` | Login entry, `start-visiwm`, portals config |
 | `fuzz/` | Fuzz targets, the plain driver, corpora |
 
@@ -273,5 +288,5 @@ SetTheme, SetWallpaper or SetOption there unless you mean to change it.
 
 ## Message to start the next chat with
 
-> Run git pull and read HANDOFF.md. Milestone H is done. Next is
-> milestone D in docs/feature-plan.md.
+> Run git pull and read HANDOFF.md. Milestone D is done. Next is
+> milestone E in docs/feature-plan.md, from item 2.

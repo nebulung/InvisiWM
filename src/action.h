@@ -91,6 +91,9 @@ enum action_type {
 	ACTION_SHOWVOLUME,         /* the systembar's too, over their icons */
 	ACTION_SHOWNETWORK,
 	ACTION_SHOWBATTERY,
+	ACTION_SHOWNOTIFICATIONS,
+	ACTION_TOGGLEDONOTDISTURB, /* the systembar's notifications: pop up or not */
+	ACTION_CLEARNOTIFICATIONS,
 	ACTION_SHOWPIPEMENU,       /* the menu a command prints, at the pointer */
 	ACTION_SHOWSEARCHDIALOG,   /* type to find a window, Enter goes there */
 	ACTION_SHOWCMDDIALOG,      /* type an action list or a command */

@@ -314,6 +314,19 @@ void server_new_xdg_decoration(struct wl_listener *listener, void *data) {
 	xdg_view_update_decoration(xv);
 }
 
+/* A token made for a click or a key on a panel, such as one of the
+ * systembar's notifications, may be handed to any app: that is what was
+ * clicked for. Noted now, as the panel may be gone when it is used. */
+void server_new_activation_token(struct wl_listener *listener, void *data) {
+	struct visiwm_server *server =
+		wl_container_of(listener, server, new_activation_token);
+	struct wlr_xdg_activation_token_v1 *token = data;
+	if (token->seat && token->surface &&
+			surface_is_layer(token->surface)) {
+		token->data = server;
+	}
+}
+
 /* Whether to grant an activation request. The token must come from a real
  * input event, from the app that has focus or one in the same family as the
  * window, so an app can't take focus on its own. Refused, the window asks
@@ -327,7 +340,7 @@ static bool activation_allowed(struct view *view,
 	if (token->seat == NULL) {
 		return false;
 	}
-	if (view_root(view) == view_root(focused)) {
+	if (view_root(view) == view_root(focused) || token->data) {
 		return true;
 	}
 	if (token->surface == NULL) {

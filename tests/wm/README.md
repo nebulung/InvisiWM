@@ -20,7 +20,7 @@ the scripts below for those.
 ## By eye: the nested scripts
 
 These print what happened, with the wanted result beside it in some places.
-**They don't pass or fail by themselves**, so `meson test` doesn't run them. The exceptions are `tabs-drag.sh`, `menu-pin.sh`, `calendar.sh`, `status.sh`, `shortcuts.sh` and `bar-panel.sh`, which
+**They don't pass or fail by themselves**, so `meson test` doesn't run them. The exceptions are `tabs-drag.sh`, `menu-pin.sh`, `calendar.sh`, `status.sh`, `shortcuts.sh`, `notify.sh` and `bar-panel.sh`, which
 exit 1 if a check fails; they need a display, so `meson test` leaves them out too.
 
 - `status.sh BUILD N [PART]`: the volume, network and battery panels and their
@@ -28,6 +28,9 @@ exit 1 if a check fails; they need a display, so `meson test` leaves them out to
   and battery. Three nested sessions at once, on N to N+2; or one PART.
 - `calendar.sh BUILD N`: the calendar, in the same way.
 - `shortcuts.sh BUILD N`: the apps pinned to the systembar, in the same way.
+- `notify.sh BUILD N`: notifications, in the same way. `THEME=NAME` picks the
+  theme and `SHOT=PREFIX` saves pictures. `notify.py` is the app that sends
+  them, also for `test_wm.py`.
 - `bar-panel.sh BUILD N`: the systembar's settings, in the same way.
 - `menu-pin.sh BUILD N`: pinned menus, with a real pointer. It checks itself
   and exits 1 if something fails. `xpointer.py` moves the pointer and clicks,
@@ -38,7 +41,7 @@ exit 1 if a check fails; they need a display, so `meson test` leaves them out to
   `menu X Y` (a popup that grabs input), `unmenu` (close it), `sub X Y`,
   `repos X Y`, `geo X Y`, `inhibit` (ask for every shortcut), `drag` (with the
   button held), `baddrag` (with a wrong serial), `select` (own the
-  primary selection), `badselect`, `sync` (wait until VisiWM has
+  primary selection), `badselect`, `activate TOKEN` (ask to be focused), `sync` (wait until VisiWM has
   handled everything so far), `quit`. A middle click pastes.
 - `nest.sh`: starts Xephyr with VisiWM inside. The other scripts source it.
 - `vt-shim.c`: preloaded by `vt.sh`. It gives VisiWM a stand-in session and
@@ -47,7 +50,7 @@ exit 1 if a check fails; they need a display, so `meson test` leaves them out to
   display number, such as 44. Give each a different N to run several at once.
   They send real keys and clicks, but only to their own Xephyr.
 
-`cycle.sh`, `browser.sh`, `shortcuts.sh` and `bar-panel.sh` exit with 1 if a check fails.
+`cycle.sh`, `browser.sh`, `shortcuts.sh`, `notify.sh` and `bar-panel.sh` exit with 1 if a check fails.
 
 They need Xephyr, xdotool (not `cycle.sh` or `browser.sh`) and python3-xlib; some also need ImageMagick, and
 `pointer-foot.sh` needs foot. Logs and screenshots go to a new directory in

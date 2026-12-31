@@ -409,6 +409,8 @@ static void handle_ctl(void *data, const char *request,
 		ctl_printf(reply, "ok\n");
 		lock_status(server, reply);
 		ctl_printf(reply, "pointer\t%s\n", pointer_state(server));
+		/* Where something new should show: the bar's notifications do. */
+		ctl_printf(reply, "monitor\t%s\n", active_output_name(server));
 	} else if (verb_len == 6 && strncmp(request, "layers", 6) == 0) {
 		ctl_printf(reply, "ok\n");
 		layers_list(server, reply);
@@ -482,9 +484,10 @@ static void handle_ctl(void *data, const char *request,
 		/* For the bar: the connection stays open and gets "changed" when
 		 * windows or workspaces change, "reload" after a reload, "start
 		 * MONITOR" for ShowStartMenu, "panel MONITOR" for ShowBarPanel,
-		 * "calendar MONITOR" for ShowCalendar, "volume", "network" and
-		 * "battery MONITOR" for ShowVolume and the like, and "menu" when a menu or
-		 * dialog opens, which closes any of those. */
+		 * "calendar MONITOR" for ShowCalendar, "volume", "network", "battery"
+		 * and "notifications MONITOR" for ShowVolume and the like, "quiet"
+		 * for ToggleDoNotDisturb, "clear" for ClearNotifications, and "menu"
+		 * when a menu or dialog opens, which closes any of those. */
 		ctl_printf(reply, "ok\n");
 		reply->watch = true;
 	} else if (verb_len == 5 && strncmp(request, "theme", 5) == 0) {
@@ -524,7 +527,8 @@ static void stop_listening(struct visiwm_server *server) {
 		&server->layout_change, &server->new_output, &server->new_input,
 		&server->new_layer_surface, &server->new_xdg_toplevel,
 		&server->new_xdg_popup, &server->new_xdg_decoration,
-		&server->request_activate, &server->new_kde_decoration,
+		&server->request_activate, &server->new_activation_token,
+		&server->new_kde_decoration,
 		&server->cursor_motion, &server->cursor_motion_absolute,
 		&server->cursor_button, &server->cursor_axis, &server->cursor_frame,
 		&server->request_cursor, &server->request_set_selection,
@@ -762,6 +766,9 @@ int main(int argc, char *argv[]) {
 	server.request_activate.notify = server_request_activate;
 	wl_signal_add(&server.xdg_activation->events.request_activate,
 		&server.request_activate);
+	server.new_activation_token.notify = server_new_activation_token;
+	wl_signal_add(&server.xdg_activation->events.new_token,
+		&server.new_activation_token);
 	server.kde_decoration_mgr =
 		wlr_server_decoration_manager_create(server.wl_display);
 	wlr_server_decoration_manager_set_default_mode(server.kde_decoration_mgr,

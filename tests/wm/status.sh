@@ -25,7 +25,7 @@ export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$T/bus; export DBUS_SESSION_BUS_ADDRESS
 for i in $(seq 50); do [ -S "$T/bus" ] && break; sleep .1; done
 python3 "$HERE/fake-nm.py" >"$T/nm" 2>&1 & NM=$!
 for i in $(seq 50); do grep -q ready "$T/nm" && break; sleep .1; done
-echo 'Bar { Items = "Spacer Tray" StatusText = "yes" NetworkSettings = "" }' >"$XDG_CONFIG_HOME/visiwm/bar.conf"
+echo 'Bar { Items = "Spacer Tray" StatusText = "yes" NetworkSettings = "" } Notifications { Enabled = "no" }' >"$XDG_CONFIG_HOME/visiwm/bar.conf"
 . "$HERE/nest.sh"
 bad=0
 ptr() { python3 "$HERE/xpointer.py" "$@"; sleep .4; }

@@ -273,6 +273,13 @@ test('status_panel', executable('test_status_panel',
     dependencies: [cairo, pangocairo, m],
     link_with: [theme_lib, parts_lib, conf_lib]))
 
+test('notify', executable('test_notify',
+    ['tests/test_notify.c', 'bar/notify.c', 'bar/notify_view.c',
+      'src/draw.c'],
+    include_directories: include_directories('src'),
+    dependencies: [cairo, pangocairo, gio, m],
+    link_with: [theme_lib, parts_lib, conf_lib]))
+
 test('network', executable('test_network',
     ['tests/test_network.c', 'bar/network.c'],
     dependencies: gio))
@@ -316,6 +323,7 @@ foreach name, xml : {
   'ext-session-lock': wl_protocol_dir / 'staging/ext-session-lock/ext-session-lock-v1.xml',
   'idle-inhibit': wl_protocol_dir / 'unstable/idle-inhibit/idle-inhibit-unstable-v1.xml',
   'pointer-constraints': wl_protocol_dir / 'unstable/pointer-constraints/pointer-constraints-unstable-v1.xml',
+  'xdg-activation': wl_protocol_dir / 'staging/xdg-activation/xdg-activation-v1.xml',
   'wlr-layer-shell': 'protocols/wlr-layer-shell-unstable-v1.xml',
   'wlr-foreign-toplevel': 'protocols/wlr-foreign-toplevel-management-unstable-v1.xml',
   'wlr-output-management': 'protocols/wlr-output-management-unstable-v1.xml',
@@ -336,10 +344,10 @@ endforeach
 bar_src = ['bar/visiwm-bar.c', 'bar/start_menu.c', 'bar/bar_panel.c',
   'bar/calendar.c', 'bar/app_ids.c',
   'bar/tray.c', 'bar/status.c', 'bar/status_panel.c', 'bar/status_view.c',
-  'bar/network.c', 'src/draw.c',
+  'bar/network.c', 'bar/notify.c', 'bar/notify_view.c', 'src/draw.c',
   'src/blur_math.c']
 foreach name : ['wlr-layer-shell', 'wlr-foreign-toplevel', 'xdg-shell',
-    'visiwm-glass']
+    'visiwm-glass', 'xdg-activation']
   bar_src += client_protocols[name]
 endforeach
 visiwm_bar = executable('visiwm-bar', bar_src,

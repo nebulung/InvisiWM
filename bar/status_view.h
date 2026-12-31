@@ -23,7 +23,7 @@ bool status_view_do(struct status_panel *p, struct status_event event);
 /* Made-up rows, for a theme maker's preview. */
 void status_view_sample(struct status_panel *p, enum status_kind kind);
 
-/* "volume", "network" or "battery"; STATUS_KINDS if it is none. */
+/* "volume", "network", "battery" or "notifications"; STATUS_KINDS if it is none. */
 enum status_kind status_kind_of(const char *name);
 const char *status_kind_name(enum status_kind kind);
 

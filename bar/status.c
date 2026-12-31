@@ -52,6 +52,9 @@ static struct {
 	char type[64];
 	unsigned state;
 	int strength;
+	/* The bell */
+	int unseen;
+	bool quiet;
 } st;
 
 static void set_names(struct state *s,
@@ -935,11 +938,40 @@ const char *const *status_icons(enum status_kind kind) {
 }
 
 int status_percent(enum status_kind kind) {
-	return kind == STATUS_NETWORK ? -1 : st.s[kind].percent;
+	return kind == STATUS_NETWORK || kind == STATUS_NOTICES ? -1 :
+		st.s[kind].percent;
 }
 
 const char *status_text(enum status_kind kind) {
 	return st.s[kind].text;
+}
+
+void status_bell_set(bool present, int unseen, bool quiet) {
+	struct state *s = &st.s[STATUS_NOTICES];
+	char names[STATUS_NAMES][STATUS_NAME_SIZE] = {{0}};
+	static const char *const on[] = {"notification-symbolic",
+		"notifications-symbolic", "xsi-notifications-symbolic",
+		"preferences-system-notifications-symbolic"};
+	static const char *const off[] = {"notification-disabled-symbolic",
+		"notifications-disabled-symbolic", "xsi-notifications-disabled-symbolic",
+		"preferences-system-notifications-symbolic"};
+	for (int i = 0; i < STATUS_NAMES; i++) {
+		snprintf(names[i], sizeof(names[i]), "%s", quiet ? off[i] : on[i]);
+	}
+	set_names(s, names);
+	s->present = present;
+	st.unseen = unseen;
+	st.quiet = quiet;
+	snprintf(s->text, sizeof(s->text), quiet ? "Do not disturb" :
+		"%d new notifications", unseen);
+}
+
+int status_bell_unseen(void) {
+	return st.unseen;
+}
+
+bool status_bell_quiet(void) {
+	return st.quiet;
 }
 
 int status_battery_minutes(void) {

@@ -385,11 +385,15 @@ the settings files, and everything drawn is skinnable, hover included.
 
 ### Milestone E: desktop essentials (Stitch, Dec 30)
 
-Asked for by Stitch; not started, and comes after D. Everything drawn is
+Asked for by Stitch; started Dec 31, after D. Everything drawn is
 skinnable, hover included. Items 1 to 3 are the suggested start.
 
 1. Notifications of our own, in the theme's style, with a history opened
-   from the tray and a do-not-disturb switch.
+   from the tray and a do-not-disturb switch. Done Dec 31: `visiwm-bar` is
+   the notification service (`bar/notify.c`). The bell in the tray opens the
+   list; Configure... picks the corner. Actions `ShowNotifications`,
+   `ToggleDoNotDisturb`, `ClearNotifications`; themes: `Notification` and
+   `NotificationPanel`.
 2. Volume and brightness pop-ups: a themed bar shown briefly when those keys
    are pressed.
 3. A power menu in the start menu: lock, log out, suspend, restart, shut

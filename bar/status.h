@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-/* The systembar's own status icons: the volume, the network and the
- * battery. No other program draws them, so they show without any tray app.
+/* The systembar's own status icons: the volume, the network, the battery and
+ * the bell of the notifications. No other program draws them, so they show without any tray app.
  *
  *   Volume   from pactl, which talks to PulseAudio or PipeWire; "pactl
  *            subscribe" says when it changes
  *   Network  from NetworkManager on the system bus, which says when it
  *            changes; without it, from /sys/class/net
  *   Battery  from /sys/class/power_supply, read every few seconds
+ *   Notices  the bell: the bar says itself (notify.h)
  *
  * Each runs in GLib's default main context, as the tray does, and is left
  * out of the bar while it can't be read (no battery, no pactl). */
@@ -16,7 +17,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-enum status_kind { STATUS_VOLUME, STATUS_NETWORK, STATUS_BATTERY, STATUS_KINDS };
+enum status_kind {
+	STATUS_VOLUME, STATUS_NETWORK, STATUS_BATTERY, STATUS_NOTICES,
+	STATUS_KINDS,
+};
 
 #define STATUS_NAMES 4
 
@@ -25,7 +29,7 @@ void status_start(void (*changed)(void));
 bool status_present(enum status_kind kind);
 /* Icon names to look for, best first, as the freedesktop icon names go. */
 const char *const *status_icons(enum status_kind kind);
-/* The volume or the battery's charge, in percent; -1 for the network or
+/* The volume or the battery's charge, in percent; -1 for the others or
  * when it isn't known. */
 int status_percent(enum status_kind kind);
 /* A few words saying what it is, such as "Volume 40%" or "Wired". */
@@ -49,6 +53,12 @@ struct status_sink {
 void status_sinks_watch(bool on);
 int status_sinks(const struct status_sink **sinks);
 void status_sink_use(const char *name);
+
+/* The bell: whether it is there, how many notifications are new, and whether
+ * they are kept from popping up. */
+void status_bell_set(bool present, int unseen, bool quiet);
+int status_bell_unseen(void);
+bool status_bell_quiet(void);
 
 /* Minutes until the battery is empty, or while it charges until it is full;
  * -1 if that isn't known. */

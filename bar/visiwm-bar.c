@@ -15,7 +15,11 @@
  * used, and starts apps itself. The calendar (calendar.c), from a click on the
  * clock, opens in the same way. So do the bar's settings (bar_panel.c), what is
  * on it and in what order, from "Configure..." in the Systembar menu that a
- * right click opens. */
+ * right click opens.
+ *
+ * It is also what apps send their notifications to (notify.c): each pops up
+ * on a small surface of its own (struct toast), and the bell in the tray opens
+ * the list of them (notify_view.c). */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -51,6 +55,8 @@
 #include "conf.h"
 #include "draw.h"
 #include "icons.h"
+#include "notify.h"
+#include "notify_view.h"
 #include "start_menu.h"
 #include "status.h"
 #include "status_view.h"
@@ -59,6 +65,7 @@
 #include "visiwm-glass-client-protocol.h"
 #include "wlr-foreign-toplevel-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
+#include "xdg-activation-client-protocol.h"
 
 #define MAX_WORKSPACES 64
 #define MAX_HITS 256
@@ -105,6 +112,8 @@ struct output {
 	uint32_t global;
 	char *name;
 	int scale;
+	int pixels_w, pixels_h;  /* its mode */
+	bool turned;             /* by a quarter */
 	bool done;
 	struct bar *bar;
 	struct shield *shield;
@@ -123,10 +132,24 @@ struct workspace {
 	bool shown;
 };
 
-/* The last three in status_kind's order, from POPUP_STATUS on. */
+/* The last four in status_kind's order, from POPUP_STATUS on; the list of
+ * notifications isn't a status panel like the other three. */
 enum popup {
 	POPUP_START, POPUP_PANEL, POPUP_CALENDAR,
 	POPUP_STATUS,
+	POPUP_NOTICES = POPUP_STATUS + STATUS_NOTICES,
+};
+
+/* A notification that has popped up. */
+#define MAX_TOASTS 8
+struct toast {
+	uint32_t id;             /* 0: free */
+	struct output *output;
+	struct wl_surface *surface;
+	struct zwlr_layer_surface_v1 *layer;
+	struct notice_card card;
+	int offset;              /* from the edge it is at, as last set */
+	bool configured;         /* at the card's size */
 };
 
 static struct {
@@ -170,6 +193,7 @@ static struct {
 	struct bar_panel panel;
 	struct calendar calendar;
 	struct status_panel status;
+	struct notice_list notices;
 	char clock_action[1024];
 	struct icons *icons;     /* read when the menu first opens */
 	char icon_theme[256];
@@ -200,6 +224,17 @@ static struct {
 		bool pointer, dragging;
 		double x, y;
 	} start;
+	/* The oldest first, nearest the edge. */
+	struct toast toasts[MAX_TOASTS];
+	struct toast *over;      /* the one with the pointer */
+	struct notice_hit toast_hover;
+	bool news;               /* the notifications are others than shown */
+	bool notify_on;          /* bar.conf's Notifications */
+	struct notify_settings notify;
+	enum notice_place place;
+	bool chose_place, chose_quiet;  /* set in bar-choices.conf */
+	struct xdg_activation_v1 *activation;  /* NULL: none to be had */
+	uint32_t serial;         /* the last click's or key's */
 	bool on_shield;          /* the pointer is on a shield */
 	/* Where the last right click on a bar was, so the settings that its
 	 * menu opens open there. */
@@ -475,6 +510,41 @@ static void load_calendar(const struct conf *conf) {
 	}
 }
 
+/* A whole number from least to most. */
+static int number(const struct conf *conf, const char *key, int least,
+		int most, int otherwise) {
+	const char *v = conf_get(conf, "Notifications", key);
+	char *end;
+	long n = v ? strtol(v, &end, 10) : otherwise;
+	if (v && (end == v || *end || n < least || n > most)) {
+		fprintf(stderr, "visiwm-bar: Notifications %s: a number from %d to "
+			"%d, not \"%s\"\n", key, least, most, v);
+		return otherwise;
+	}
+	return (int)n;
+}
+
+static void load_notify(const struct conf *conf) {
+	app.notify_on = yes(conf_get(conf, "Notifications", "Enabled"), true);
+	app.notify.seconds = number(conf, "Seconds", 0, 3600, 6);
+	app.notify.most = number(conf, "Most", 1, MAX_TOASTS, 4);
+	app.notify.quiet = yes(conf_get(conf, "Notifications", "DoNotDisturb"),
+		false);
+	const char *v = conf_get(conf, "Notifications", "Position");
+	app.place = PLACE_TOP_RIGHT;
+	int i = 0;
+	while (v && i < PLACE_KINDS &&
+			strcasecmp(v, notice_place_names[i]) != 0) {
+		i++;
+	}
+	if (i < PLACE_KINDS) {
+		app.place = (enum notice_place)i;
+	} else {
+		fprintf(stderr, "visiwm-bar: Notifications Position: TopRight, Top, "
+			"TopLeft, BottomLeft, Bottom or BottomRight, not \"%s\"\n", v);
+	}
+}
+
 static void forget_shortcuts(void) {
 	for (int i = 0; i < MAX_SHORTCUTS; i++) {
 		free(app.shortcut_apps[i].name);
@@ -522,12 +592,18 @@ static bool load_settings(void) {
 		conf_add_file(&conf, user, warn, NULL);
 	}
 	app.chose_items = app.chose_buttons = app.chose_position = false;
+	app.chose_place = app.chose_quiet = false;
 	for (size_t i = before; i < conf.len; i++) {
 		if (strcasecmp(conf.entries[i].section, "Bar") == 0) {
 			const char *key = conf.entries[i].key;
 			app.chose_items |= strcasecmp(key, "Items") == 0;
 			app.chose_buttons |= strcasecmp(key, "WindowButtons") == 0;
 			app.chose_position |= strcasecmp(key, "Position") == 0;
+		} else if (strcasecmp(conf.entries[i].section,
+				"Notifications") == 0) {
+			const char *key = conf.entries[i].key;
+			app.chose_place |= strcasecmp(key, "Position") == 0;
+			app.chose_quiet |= strcasecmp(key, "DoNotDisturb") == 0;
 		}
 	}
 	load_buttons(&conf, system_entries);
@@ -561,18 +637,21 @@ static bool load_settings(void) {
 	copy(app.clock_action, sizeof(app.clock_action),
 		conf_get(&conf, "Bar", "ClockAction"), "ShowCalendar");
 	load_calendar(&conf);
+	load_notify(&conf);
 	copy(app.icon_theme, sizeof(app.icon_theme),
 		conf_get(&conf, "StartMenu", "IconTheme"), "");
 	static const char *const status_keys[STATUS_KINDS][2] = {
 		[STATUS_VOLUME] = {"VolumeAction", "ShowVolume"},
 		[STATUS_NETWORK] = {"NetworkAction", "ShowNetwork"},
 		[STATUS_BATTERY] = {"BatteryAction", "ShowBattery"},
+		[STATUS_NOTICES] = {"NotificationsAction", "ShowNotifications"},
 	};
 	static const char *const settings_keys[STATUS_KINDS][2] = {
 		[STATUS_VOLUME] = {"VolumeSettings", "Execute pavucontrol"},
 		[STATUS_NETWORK] = {"NetworkSettings",
 			"Execute nm-connection-editor"},
 		[STATUS_BATTERY] = {"BatterySettings", ""},
+		[STATUS_NOTICES] = {"NotificationsSettings", ""},
 	};
 	for (int k = 0; k < STATUS_KINDS; k++) {
 		copy(app.status_action[k], sizeof(app.status_action[k]),
@@ -733,6 +812,7 @@ static const struct theme_bar_item *hit_look(const struct bar *bar, int i) {
 	case ITEM_NETWORK:
 	case ITEM_VOLUME:
 	case ITEM_BATTERY:
+	case ITEM_BELL:
 		return hover ? &t->bar.status_hover : &t->bar.status;
 	case ITEM_SPACER:
 	case ITEM_KINDS:
@@ -751,16 +831,16 @@ static void add_hit(struct bar *bar, int x0, int x1, enum item_kind kind,
 
 /* The status icons at the end of the tray, in order. */
 static const enum status_kind tray_status[STATUS_KINDS] = {
-	STATUS_NETWORK, STATUS_VOLUME, STATUS_BATTERY,
+	STATUS_NETWORK, STATUS_VOLUME, STATUS_BATTERY, STATUS_NOTICES,
 };
 static const enum item_kind tray_part[STATUS_KINDS] = {
-	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY,
+	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY, ITEM_BELL,
 };
 
 /* The status icon an item shows. */
 static enum status_kind status_of(enum item_kind kind) {
 	return kind == ITEM_VOLUME ? STATUS_VOLUME : kind == ITEM_NETWORK ?
-		STATUS_NETWORK : STATUS_BATTERY;
+		STATUS_NETWORK : kind == ITEM_BELL ? STATUS_NOTICES : STATUS_BATTERY;
 }
 
 /* The inner height of a bar's parts, in logical pixels. */
@@ -783,6 +863,20 @@ static void status_words(enum status_kind kind, char *out, size_t size) {
 	out[0] = '\0';
 	if (app.status_words[kind] && percent >= 0) {
 		snprintf(out, size, "%d%%", percent);
+	} else if (kind == STATUS_NOTICES && status_bell_unseen() > 0) {
+		snprintf(out, size, "%d", status_bell_unseen());
+	}
+}
+
+/* What it says if there is no icon to be had for it. */
+static void status_instead(enum status_kind kind, char *out, size_t size) {
+	if (kind == STATUS_NETWORK) {
+		snprintf(out, size, "%s", strcmp(status_text(kind), "Offline") == 0 ?
+			"Offline" : "Net");
+	} else if (kind == STATUS_NOTICES) {
+		snprintf(out, size, "%s", status_bell_quiet() ? "Quiet" : "0");
+	} else {
+		snprintf(out, size, "%d%%", status_percent(kind));
 	}
 }
 
@@ -980,13 +1074,7 @@ static void layout(struct bar *bar, cairo_t *cr) {
 			bar->output->scale : 1),
 			&tint) != NULL;
 		if (!picture && !words[0]) {
-			/* No icon to be had: its words instead. */
-			snprintf(words, sizeof(words), "%s", k == STATUS_NETWORK ?
-				(strcmp(status_text(k), "Offline") == 0 ? "Offline" : "Net") :
-				"");
-			if (!words[0]) {
-				snprintf(words, sizeof(words), "%d%%", status_percent(k));
-			}
+			status_instead(k, words, sizeof(words));
 		}
 		status_w[k] = (picture ? status_px : 0) +
 			(words[0] ? text_width(cr, t->bar.font, words) +
@@ -1046,6 +1134,7 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		case ITEM_NETWORK: /* parts of the tray, never items */
 		case ITEM_VOLUME:
 		case ITEM_BATTERY:
+		case ITEM_BELL:
 		case ITEM_KINDS:
 			break;
 		}
@@ -1125,6 +1214,7 @@ static void layout(struct bar *bar, cairo_t *cr) {
 		case ITEM_NETWORK: /* parts of the tray, never items */
 		case ITEM_VOLUME:
 		case ITEM_BATTERY:
+		case ITEM_BELL:
 		case ITEM_KINDS:
 			break;
 		}
@@ -1409,7 +1499,8 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 		}
 		case ITEM_NETWORK:
 		case ITEM_VOLUME:
-		case ITEM_BATTERY: {
+		case ITEM_BATTERY:
+		case ITEM_BELL: {
 			enum status_kind k = status_of(hit->kind);
 			int px = icon_size(bar, t->bar.status_icon_size, &look->padding);
 			draw_behind(cr, bar, hit, look, hit->x0 + look->padding.left,
@@ -1425,12 +1516,7 @@ static void paint(void *data, cairo_surface_t *s, int scale) {
 					tint ? &look->text : NULL);
 				x += px + t->bar.spacing;
 			} else if (!words[0]) {
-				snprintf(words, sizeof(words), "%s", k == STATUS_NETWORK ?
-					(strcmp(status_text(k), "Offline") == 0 ? "Offline" :
-					"Net") : "");
-				if (!words[0]) {
-					snprintf(words, sizeof(words), "%d%%", status_percent(k));
-				}
+				status_instead(k, words, sizeof(words));
 			}
 			if (words[0]) {
 				struct theme_bar_item plain = {{0}, look->padding, look->text,
@@ -1623,6 +1709,8 @@ static void paint_start(void *data, cairo_surface_t *s, int scale) {
 		bar_panel_paint(&app.panel, cr);
 	} else if (app.start.popup == POPUP_CALENDAR) {
 		calendar_paint(&app.calendar, cr);
+	} else if (app.start.popup == POPUP_NOTICES) {
+		notice_list_paint(&app.notices, cr, scale);
 	} else if (app.start.popup >= POPUP_STATUS) {
 		status_panel_paint(&app.status, cr, scale);
 	} else {
@@ -1646,6 +1734,10 @@ static void draw_start(void) {
 			bar_panel_layout(&app.panel, app.theme);
 			w = app.panel.width;
 			h = app.panel.height;
+		} else if (app.start.popup == POPUP_NOTICES) {
+			notice_list_layout(&app.notices, app.theme, app.start.most);
+			w = app.notices.width;
+			h = app.notices.height;
 		} else {
 			status_panel_layout(&app.status, app.theme);
 			w = app.status.width;
@@ -1684,7 +1776,6 @@ static void start_configure(void *data, struct zwlr_layer_surface_v1 *layer,
 
 static void start_closed(void *data, struct zwlr_layer_surface_v1 *layer) {
 	start_close();
-	tray_stop();
 }
 
 static const struct zwlr_layer_surface_v1_listener start_listener = {
@@ -1731,6 +1822,10 @@ static void start_create(int w, int h) {
 		calendar_layout(&app.calendar, t);
 		width = app.calendar.width;
 		height = app.calendar.height;
+	} else if (app.start.popup == POPUP_NOTICES) {
+		notice_list_layout(&app.notices, t, h - edge);
+		width = app.notices.width;
+		height = app.notices.height;
 	} else if (app.start.popup >= POPUP_STATUS) {
 		status_panel_layout(&app.status, t);
 		width = app.status.width;
@@ -1760,6 +1855,7 @@ static void start_create(int w, int h) {
 		app.start.surface, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY,
 		app.start.popup == POPUP_PANEL ? "visiwm-bar-panel" :
 		app.start.popup == POPUP_CALENDAR ? "visiwm-calendar" :
+		app.start.popup == POPUP_NOTICES ? "visiwm-notifications" :
 		app.start.popup >= POPUP_STATUS ? "visiwm-status" :
 		"visiwm-start-menu");
 	struct zwlr_layer_surface_v1 *layer = app.start.layer;
@@ -1792,7 +1888,8 @@ static const struct zwlr_layer_surface_v1_listener shield_listener = {
 };
 
 static bool is_status(enum item_kind kind) {
-	return kind == ITEM_VOLUME || kind == ITEM_NETWORK || kind == ITEM_BATTERY;
+	return kind == ITEM_VOLUME || kind == ITEM_NETWORK ||
+		kind == ITEM_BATTERY || kind == ITEM_BELL;
 }
 
 static cairo_surface_t *panel_icon(void *data, const char *const *names,
@@ -1803,7 +1900,8 @@ static cairo_surface_t *panel_icon(void *data, const char *const *names,
 
 /* Something in the open status panel is no longer as it shows. */
 static void status_news(void) {
-	if (app.start.open && app.start.popup >= POPUP_STATUS) {
+	if (app.start.open && app.start.popup >= POPUP_STATUS &&
+			app.start.popup != POPUP_NOTICES) {
 		status_view_fill(&app.status);
 		app.start.redraw = true;
 	}
@@ -1813,6 +1911,8 @@ static void time_now(struct tm *tm) {
 	time_t now = time(NULL);
 	localtime_r(&now, tm);
 }
+
+static void notices_open(void);
 
 /* Open it on o, its left edge at the start button's; or the calendar, over
  * the clock; or the bar's settings, at left (-1: in the middle). Or close it
@@ -1844,12 +1944,15 @@ static void start_toggle(struct output *o, enum popup popup, int left) {
 		}
 	}
 	if (popup == POPUP_PANEL) {
-		bar_panel_open(&app.panel, &app.items, app.buttons, app.top);
+		bar_panel_open(&app.panel, &app.items, app.buttons, app.top,
+			app.place);
 	} else if (popup == POPUP_CALENDAR) {
 		struct tm now;
 		time_now(&now);
 		calendar_open(&app.calendar, &now);
 		arm_clock();  /* it may show seconds where the bar doesn't */
+	} else if (popup == POPUP_NOTICES) {
+		notices_open();
 	} else if (popup >= POPUP_STATUS) {
 		enum status_kind kind = (enum status_kind)(popup - POPUP_STATUS);
 		app.status.named_icon = panel_icon;
@@ -1984,7 +2087,7 @@ static void toggle_pin(int shown) {
 /* Keep what was chosen in the bar itself; the rest still follows bar.conf. */
 static void save_choices(void) {
 	char items[256], text[600], chosen[300] = "", position[40] = "";
-	char buttons[48] = "";
+	char buttons[48] = "", place[60] = "";
 	bar_items_print(&app.items, items, sizeof(items));
 	if (app.chose_items) {
 		snprintf(chosen, sizeof(chosen), "Bar { Items = \"%s\" }\n", items);
@@ -1997,9 +2100,17 @@ static void save_choices(void) {
 		snprintf(position, sizeof(position), "Bar { Position = \"%s\" }\n",
 			app.top ? "Top" : "Bottom");
 	}
+	if (app.chose_place) {
+		snprintf(place, sizeof(place),
+			"Notifications { Position = \"%s\" }\n",
+			notice_place_names[app.place]);
+	}
 	snprintf(text, sizeof(text), "# Chosen in the systembar's own panel, "
 		"and read after bar.conf, so it wins.\n# Delete this file to go "
-		"back to bar.conf.\n%s%s%s", chosen, buttons, position);
+		"back to bar.conf.\n%s%s%s%s%s", chosen, buttons, position, place,
+		!app.chose_quiet ? "" : app.notify.quiet ?
+		"Notifications { DoNotDisturb = \"yes\" }\n" :
+		"Notifications { DoNotDisturb = \"no\" }\n");
 	config_write("bar-choices.conf", text);
 }
 
@@ -2023,6 +2134,8 @@ static void toggle_shortcut(int shown) {
 	app.redraw = true;
 }
 
+static void toasts_close(void);
+
 /* Something was done in the bar's settings: show it on the bar and keep
  * it. */
 static void panel_done(enum panel_result result) {
@@ -2040,6 +2153,11 @@ static void panel_done(enum panel_result result) {
 		} else if (app.panel.buttons != app.buttons) {
 			app.buttons = app.panel.buttons;
 			app.chose_buttons = true;
+		} else if (app.panel.place != app.place) {
+			app.place = app.panel.place;
+			app.chose_place = true;
+			toasts_close();
+			app.news = true;   /* there again, where they go now */
 		} else {
 			app.items = app.panel.items;
 			app.chose_items = true;
@@ -2050,8 +2168,18 @@ static void panel_done(enum panel_result result) {
 		if (config_path(path, sizeof(path), "bar-choices.conf", "")) {
 			unlink(path);
 		}
+		/* Not something that the panel shows. */
+		bool quiet = app.notify.quiet, chose_quiet = app.chose_quiet;
 		load_settings();
-		bar_panel_open(&app.panel, &app.items, app.buttons, app.top);
+		if (chose_quiet) {
+			app.notify.quiet = quiet;
+			app.chose_quiet = true;
+			save_choices();
+		}
+		toasts_close();
+		app.news = true;
+		bar_panel_open(&app.panel, &app.items, app.buttons, app.top,
+			app.place);
 	}
 	if (result != PANEL_DRAW) {
 		app.redraw = true;
@@ -2075,7 +2203,14 @@ static void status_done(struct status_event event) {
 	}
 }
 
+static void notices_button(uint32_t button, bool pressed);
+static void notices_sym(xkb_keysym_t sym);
+
 static void start_button(uint32_t button, bool pressed) {
+	if (app.start.popup == POPUP_NOTICES) {
+		notices_button(button, pressed);
+		return;
+	}
 	if (app.start.popup >= POPUP_STATUS) {
 		if (button == BTN_LEFT && pressed) {
 			status_done(status_panel_press(&app.status, app.start.x,
@@ -2151,6 +2286,9 @@ static void start_motion(double x, double y) {
 				calendar_hit(&app.calendar, x, y))) {
 			app.start.redraw = true;
 		}
+	} else if (app.start.popup == POPUP_NOTICES) {
+		app.start.redraw = notice_list_motion(&app.notices, x, y) ||
+			app.start.redraw;
 	} else if (app.start.popup >= POPUP_STATUS) {
 		status_done(status_panel_motion(&app.status, x, y));
 	} else if (app.start.dragging) {
@@ -2267,6 +2405,10 @@ static void status_sym(xkb_keysym_t sym, const char *text) {
 }
 
 static void start_sym(xkb_keysym_t sym, const char *text) {
+	if (app.start.popup == POPUP_NOTICES) {
+		notices_sym(sym);
+		return;
+	}
 	if (app.start.popup >= POPUP_STATUS) {
 		status_sym(sym, text);
 		return;
@@ -2431,6 +2573,7 @@ static void keyboard_leave(void *data, struct wl_keyboard *k, uint32_t serial,
 
 static void keyboard_key(void *data, struct wl_keyboard *k, uint32_t serial,
 		uint32_t time, uint32_t key, uint32_t state) {
+	app.serial = serial;
 	if (state == WL_KEYBOARD_KEY_STATE_PRESSED) {
 		set_repeat(app.keymap && xkb_keymap_key_repeats(app.keymap, key + 8) ?
 			key : 0);
@@ -2464,6 +2607,555 @@ static const struct wl_keyboard_listener keyboard_listener = {
 	.repeat_info = keyboard_repeat_info,
 };
 
+/* ---- Notifications ------------------------------------------------------- */
+
+static void set_cursor(uint32_t serial, int scale);
+
+/* A notification's picture: what came with it, the icon it names, or that of
+ * its app. */
+static cairo_surface_t *notice_picture(const struct notice *n, int px,
+		bool *tint) {
+	*tint = false;
+	if (n->image) {
+		return n->image;
+	}
+	if (!app.icons) {
+		app.icons = icons_create(app.icon_theme);
+	}
+	cairo_surface_t *s = n->icon ? icons_get(app.icons, n->icon, px) : NULL;
+	if (s) {
+		*tint = n->icon[0] != '/' && g_str_has_suffix(n->icon, "-symbolic");
+		return s;
+	}
+	if (n->app_id) {
+		if (!app.installed_at) {
+			read_installed(uptime());
+		}
+		const struct app *a = app_of_window(&app.installed, n->app_id);
+		s = a && a->icon ? icons_get(app.icons, a->icon, px) : NULL;
+	}
+	return s;
+}
+
+/* Something about them is different: seen to in the main loop. */
+static void notices_changed(void) {
+	app.news = true;
+}
+
+/* Start or stop being the service, and have it follow bar.conf. */
+static void notify_apply(void) {
+	if (app.notify_on) {
+		notify_start(&app.notify, notices_changed);
+		notify_set(&app.notify);
+	} else {
+		notify_stop();
+	}
+	app.news = true;
+}
+
+static void toast_close(struct toast *t) {
+	if (app.over == t) {
+		app.over = NULL;
+		notify_hold(false);
+	}
+	if (t->surface) {
+		zwlr_layer_surface_v1_destroy(t->layer);
+		wl_surface_destroy(t->surface);
+	}
+	*t = (struct toast){0};
+}
+
+/* All of them, to be put up afresh by the next notices_show. */
+static void toasts_close(void) {
+	for (int i = 0; i < MAX_TOASTS; i++) {
+		toast_close(&app.toasts[i]);
+	}
+}
+
+static void toast_paint(void *data, cairo_surface_t *s, int scale) {
+	const struct toast *t = data;
+	const struct notice *n = notify_find(t->id);
+	cairo_t *cr = cairo_create(s);
+	cairo_scale(cr, scale, scale);
+	if (n) {
+		notice_card_paint(&t->card, n, app.theme, true, app.over == t ?
+			app.toast_hover : (struct notice_hit){0}, cr, scale,
+			notice_picture);
+	}
+	cairo_destroy(cr);
+	cairo_surface_flush(s);
+}
+
+static void toast_draw(struct toast *t) {
+	if (t->configured) {
+		present(t->surface, t->card.box.w, t->card.box.h, t->output->scale,
+			toast_paint, t);
+	}
+}
+
+static void toast_configure(void *data, struct zwlr_layer_surface_v1 *layer,
+		uint32_t serial, uint32_t width, uint32_t height) {
+	struct toast *t = data;
+	zwlr_layer_surface_v1_ack_configure(layer, serial);
+	t->configured = (int)width == t->card.box.w &&
+		(int)height == t->card.box.h;
+	toast_draw(t);
+}
+
+static void toast_closed(void *data, struct zwlr_layer_surface_v1 *layer) {
+	toast_close(data);
+}
+
+static const struct zwlr_layer_surface_v1_listener toast_listener = {
+	.configure = toast_configure,
+	.closed = toast_closed,
+};
+
+static bool place_top(void) {
+	return app.place <= PLACE_TOP_LEFT;
+}
+
+/* Which edges of the monitor a toast keeps to. */
+static uint32_t place_anchor(void) {
+	uint32_t side = app.place == PLACE_TOP_RIGHT ||
+		app.place == PLACE_BOTTOM_RIGHT ? ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT :
+		app.place == PLACE_TOP_LEFT || app.place == PLACE_BOTTOM_LEFT ?
+		ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT : 0;
+	return side | (place_top() ? ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP :
+		ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM);
+}
+
+/* Where new ones go: with those there are, else on the monitor in use. */
+static struct output *toast_output(void) {
+	for (int i = 0; i < MAX_TOASTS; i++) {
+		if (app.toasts[i].id) {
+			return app.toasts[i].output;
+		}
+	}
+	char name[128] = "";
+	char *reply = ctl("session");
+	const char *line = reply ? strstr(reply, "\nmonitor\t") : NULL;
+	if (line) {
+		sscanf(line, "\nmonitor\t%127[^\n]", name);
+	}
+	free(reply);
+	struct output *o, *found = NULL;
+	wl_list_for_each(o, &app.outputs, link) {
+		if (o->done && (!found || (o->name && strcmp(o->name, name) == 0))) {
+			found = o;
+		}
+	}
+	return found;
+}
+
+/* Put toast t, whose card is laid out, offset from the edge. resize: the
+ * card has another size than before. */
+static void toast_put(struct toast *t, const struct notice *n, int offset,
+		bool resize) {
+	bool fresh = !t->surface;
+	if (fresh) {
+		t->surface = wl_compositor_create_surface(app.compositor);
+		/* A critical one is over a fullscreen window too. */
+		t->layer = zwlr_layer_shell_v1_get_layer_surface(app.layer_shell,
+			t->surface, t->output->wl, n->urgency == NOTIFY_CRITICAL ?
+			ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY :
+			ZWLR_LAYER_SHELL_V1_LAYER_TOP, "visiwm-notification");
+		zwlr_layer_surface_v1_add_listener(t->layer, &toast_listener, t);
+		zwlr_layer_surface_v1_set_anchor(t->layer, place_anchor());
+	}
+	bool moved = fresh || offset != t->offset;
+	if (moved) {
+		int side = app.theme->notification.margin;
+		t->offset = offset;
+		zwlr_layer_surface_v1_set_margin(t->layer, place_top() ? offset : 0,
+			side, place_top() ? 0 : offset, side);
+	}
+	if (fresh || resize) {
+		t->configured = false;   /* drawn once VisiWM has made room */
+		zwlr_layer_surface_v1_set_size(t->layer, t->card.box.w,
+			t->card.box.h);
+	}
+	if (moved || resize) {
+		wl_surface_commit(t->surface);
+	}
+	toast_draw(t);
+}
+
+/* Have the toasts be the notifications that are live. */
+static void toasts_update(void) {
+	struct toast *all = app.toasts;
+	int count = 0;
+	for (int i = 0; i < MAX_TOASTS; i++) {
+		const struct notice *n = all[i].id ? notify_find(all[i].id) : NULL;
+		if (!n || !n->live) {
+			toast_close(&all[i]);
+		}
+	}
+	/* Close up: those there are keep their order, and the listeners' data
+	 * its place, so they are sorted through an array of pointers. */
+	static uint32_t order[MAX_TOASTS];
+	uint32_t next[MAX_TOASTS];
+	for (int i = 0; i < MAX_TOASTS; i++) {
+		const struct notice *n = order[i] ? notify_find(order[i]) : NULL;
+		if (n && n->live) {
+			next[count++] = order[i];
+		}
+	}
+	for (int i = notify_count() - 1; i >= 0; i--) {
+		const struct notice *n = notify_at(i);
+		bool there = !n->live;
+		for (int k = 0; k < count; k++) {
+			there = there || next[k] == n->id;
+		}
+		if (!there && count < MAX_TOASTS) {
+			next[count++] = n->id;
+		}
+	}
+	memset(order, 0, sizeof(order));
+	memcpy(order, next, (size_t)count * sizeof(next[0]));
+	struct output *o = count ? toast_output() : NULL;
+	if (!o) {
+		return;   /* no monitor: once there is one */
+	}
+	int bar = o->bar && app.reserve ? o->bar->height : 0;
+	int room = (o->turned ? o->pixels_w : o->pixels_h) / o->scale - bar;
+	int wide = (o->turned ? o->pixels_h : o->pixels_w) / o->scale -
+		2 * app.theme->notification.margin;
+	int width = app.theme->notification.width;
+	width = wide > 0 && width > wide ? wide : width;
+	int offset = app.theme->notification.margin;
+	for (int i = 0; i < count; i++) {
+		struct toast *t = NULL, *spare = NULL;
+		for (int k = 0; k < MAX_TOASTS; k++) {
+			if (all[k].id == next[i]) {
+				t = &all[k];
+			} else if (!all[k].id && !spare) {
+				spare = &all[k];
+			}
+		}
+		const struct notice *n = notify_find(next[i]);
+		struct notice_card card;
+		notice_card_layout(&card, n, app.theme, true, 0, 0, width,
+			notice_picture);
+		/* No room for it: it waits in the list. */
+		if (i > 0 && room > 0 && offset + card.box.h > room) {
+			if (t) {
+				toast_close(t);
+			}
+			continue;
+		}
+		if (!t) {
+			t = spare;
+			t->id = next[i];
+			t->output = o;
+		}
+		bool resize = t->card.box.h != card.box.h ||
+			t->card.box.w != card.box.w;
+		t->card = card;
+		toast_put(t, n, offset, resize);
+		offset += card.box.h + app.theme->notification.gap;
+	}
+}
+
+/* The notifications changed: the bell, the list if it is open, and those
+ * that pop up. */
+static void notices_show(void) {
+	app.news = false;
+	bool open = app.start.open && app.start.popup == POPUP_NOTICES;
+	if (open) {
+		notify_all_seen();   /* they are in sight there */
+		app.news = false;
+		app.start.redraw = true;
+	}
+	status_bell_set(notify_present(), notify_unseen(), notify_quiet());
+	app.redraw = true;
+	toasts_update();
+}
+
+static void notices_open(void) {
+	app.notices.picture = notice_picture;
+	icons_retry(app.icons);
+	notice_list_open(&app.notices);
+	app.news = true;
+}
+
+/* Do not disturb on or off, and kept so. */
+static void quiet_toggle(void) {
+	app.notify.quiet = !app.notify.quiet;
+	app.chose_quiet = true;
+	save_choices();
+	notify_set(&app.notify);
+	app.news = true;
+}
+
+/* What was clicked, while the leave to come to the front that goes with the
+ * click is on its way. */
+struct use {
+	uint32_t id;
+	char *key;
+};
+
+static void token_done(void *data, struct xdg_activation_token_v1 *token,
+		const char *text) {
+	struct use *use = data;
+	notify_act(use->id, use->key, text);
+	xdg_activation_token_v1_destroy(token);
+	free(use->key);
+	free(use);
+}
+
+static const struct xdg_activation_token_v1_listener token_listener = {
+	.done = token_done,
+};
+
+/* Tell n's app that one of its actions was clicked on surface. */
+static void notice_use(const struct notice *n, const char *key,
+		struct wl_surface *surface) {
+	if (!app.activation) {
+		notify_act(n->id, key, NULL);
+		return;
+	}
+	struct use *use = calloc(1, sizeof(*use));
+	use->id = n->id;
+	use->key = strdup(key);
+	struct xdg_activation_token_v1 *token =
+		xdg_activation_v1_get_activation_token(app.activation);
+	xdg_activation_token_v1_add_listener(token, &token_listener, use);
+	xdg_activation_token_v1_set_serial(token, app.serial, app.seat);
+	xdg_activation_token_v1_set_surface(token, surface);
+	xdg_activation_token_v1_commit(token);
+}
+
+/* Bring a window of n's app to the front, if there is one. */
+static bool notice_raise(const struct notice *n) {
+	const char *names[] = {n->app_id, n->app};
+	for (int i = 0; i < 2; i++) {
+		struct task *task;
+		wl_list_for_each_reverse(task, &app.tasks, link) {
+			if (names[i] && names[i][0] && task->app_id &&
+					strcasecmp(task->app_id, names[i]) == 0) {
+				zwlr_foreign_toplevel_handle_v1_activate(task->handle,
+					app.seat);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/* A click, or Enter, on a part of a notification. Returns whether it leads
+ * away, to a window. */
+static bool notice_press(struct notice_hit hit, struct wl_surface *surface) {
+	const struct notice *n = notify_find(hit.id);
+	if (!n) {
+		return false;
+	}
+	if (hit.part == NOTICE_ACTION && hit.index < n->nactions) {
+		notice_use(n, n->actions[hit.index].key, surface);
+		return true;
+	}
+	if (hit.part == NOTICE_CARD && n->can_open && !n->sender_gone) {
+		notice_use(n, "default", surface);
+		return true;
+	}
+	bool away = hit.part == NOTICE_CARD && notice_raise(n);
+	notify_dismiss(hit.id);
+	return away;
+}
+
+static void toast_motion(double x, double y) {
+	struct notice_hit hit = notice_card_hit(&app.over->card, x, y);
+	if (hit.part != app.toast_hover.part ||
+			hit.index != app.toast_hover.index) {
+		app.toast_hover = hit;
+		toast_draw(app.over);
+	}
+}
+
+/* The pointer came to surface, if that is a toast. */
+static void toast_enter(struct wl_surface *surface, uint32_t serial, double x,
+		double y) {
+	for (int i = 0; surface && i < MAX_TOASTS; i++) {
+		if (app.toasts[i].surface == surface) {
+			app.over = &app.toasts[i];
+			app.toast_hover = (struct notice_hit){0};
+			notify_hold(true);   /* it is being read */
+			set_cursor(serial, app.over->output->scale);
+			toast_motion(x, y);
+		}
+	}
+}
+
+static void toast_leave(void) {
+	struct toast *t = app.over;
+	if (t) {
+		app.over = NULL;
+		notify_hold(false);
+		toast_draw(t);
+	}
+}
+
+static void toast_press(uint32_t button) {
+	if (button == BTN_LEFT) {
+		notice_press(app.toast_hover, app.over->surface);
+	} else if (button == BTN_RIGHT || button == BTN_MIDDLE) {
+		notify_dismiss(app.over->id);
+	}
+}
+
+/* ---- The list of them ----------------------------------------------------- */
+
+static void notices_choose(struct notice_hit hit) {
+	switch (hit.part) {
+	case NOTICE_QUIET:
+		quiet_toggle();
+		break;
+	case NOTICE_CLEAR:
+		notify_dismiss_all();
+		break;
+	case NOTICE_CARD:
+	case NOTICE_CLOSE:
+	case NOTICE_ACTION:
+		if (notice_press(hit, app.start.surface)) {
+			start_close();
+		}
+		break;
+	case NOTICE_NONE:
+	case NOTICE_SCROLLBAR:
+		break;
+	}
+}
+
+static void notices_button(uint32_t button, bool pressed) {
+	struct notice_list *l = &app.notices;
+	if (!pressed) {
+		if (l->dragging) {
+			l->dragging = false;
+			app.start.redraw = true;
+		}
+		return;
+	}
+	struct notice_hit hit = notice_list_hit(l, app.start.x, app.start.y);
+	if (button == BTN_LEFT && hit.part == NOTICE_SCROLLBAR) {
+		l->dragging = true;
+		notice_list_motion(l, app.start.x, app.start.y);
+		app.start.redraw = true;
+	} else if (button == BTN_LEFT) {
+		notices_choose(hit);
+	} else if ((button == BTN_RIGHT || button == BTN_MIDDLE) && hit.id) {
+		notify_dismiss(hit.id);
+	}
+}
+
+static void notices_sym(xkb_keysym_t sym) {
+	static const struct {
+		xkb_keysym_t sym;
+		enum notice_key key;
+	} keys[] = {
+		{XKB_KEY_Up, NOTICE_KEY_UP}, {XKB_KEY_KP_Up, NOTICE_KEY_UP},
+		{XKB_KEY_ISO_Left_Tab, NOTICE_KEY_UP},
+		{XKB_KEY_Down, NOTICE_KEY_DOWN}, {XKB_KEY_KP_Down, NOTICE_KEY_DOWN},
+		{XKB_KEY_Tab, NOTICE_KEY_DOWN},
+		{XKB_KEY_Left, NOTICE_KEY_LEFT}, {XKB_KEY_KP_Left, NOTICE_KEY_LEFT},
+		{XKB_KEY_Right, NOTICE_KEY_RIGHT},
+		{XKB_KEY_KP_Right, NOTICE_KEY_RIGHT},
+		{XKB_KEY_Page_Up, NOTICE_KEY_PAGE_UP},
+		{XKB_KEY_KP_Page_Up, NOTICE_KEY_PAGE_UP},
+		{XKB_KEY_Page_Down, NOTICE_KEY_PAGE_DOWN},
+		{XKB_KEY_KP_Page_Down, NOTICE_KEY_PAGE_DOWN},
+		{XKB_KEY_Home, NOTICE_KEY_HOME}, {XKB_KEY_KP_Home, NOTICE_KEY_HOME},
+		{XKB_KEY_End, NOTICE_KEY_END}, {XKB_KEY_KP_End, NOTICE_KEY_END},
+	};
+	struct notice_list *l = &app.notices;
+	app.start.redraw = true;
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		if (keys[i].sym == sym) {
+			notice_list_key(l, keys[i].key);
+			return;
+		}
+	}
+	if (sym == XKB_KEY_Escape) {
+		start_close();
+	} else if (sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter ||
+			sym == XKB_KEY_space) {
+		struct notice_hit hit = l->hover;
+		if (hit.part == NOTICE_CLOSE) {
+			notice_list_going(l, hit.id);
+		}
+		notices_choose(hit);
+	} else if ((sym == XKB_KEY_Delete || sym == XKB_KEY_KP_Delete ||
+			sym == XKB_KEY_BackSpace) && l->hover.id) {
+		uint32_t id = l->hover.id;
+		notice_list_going(l, id);
+		notify_dismiss(id);
+	} else if (sym == XKB_KEY_d) {
+		quiet_toggle();
+	}
+}
+
+/* Made-up ones, for a theme maker: one popped up, or the list. */
+static cairo_surface_t *notices_preview(bool toast) {
+	static const struct {
+		const char *app, *icon, *title, *body;
+		enum notify_urgency urgency;
+		const char *buttons[2];
+	} made[] = {
+		{"Battery", "battery-caution-symbolic", "Battery low",
+			"10 minutes left", NOTIFY_CRITICAL, {0}},
+		{"Files", "folder", "Copied 24 files",
+			"To <b>Pictures</b>, on the backup disk", NOTIFY_LOW, {0}},
+		{"Mail", "mail-unread-symbolic", "Lunch on Friday?",
+			"Hi! Some of us are going to the new place by the river. It "
+			"opens at noon, and there should be room for all.",
+			NOTIFY_NORMAL, {"Reply", "Mark as read"}},
+	};
+	for (size_t i = 0; i < sizeof(made) / sizeof(made[0]); i++) {
+		GVariantBuilder actions, hints;
+		g_variant_builder_init(&actions, G_VARIANT_TYPE("as"));
+		for (int b = 0; b < 2 && made[i].buttons[b]; b++) {
+			g_variant_builder_add(&actions, "s", made[i].buttons[b]);
+			g_variant_builder_add(&actions, "s", made[i].buttons[b]);
+		}
+		g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
+		g_variant_builder_add(&hints, "{sv}", "urgency",
+			g_variant_new_byte(made[i].urgency));
+		GVariant *all = g_variant_ref_sink(g_variant_new("(susssasa{sv}i)",
+			made[i].app, 0, made[i].icon, made[i].title, made[i].body,
+			&actions, &hints, -1));
+		notify_add(NULL, all);
+		g_variant_unref(all);
+	}
+	const struct notice *n = notify_at(0);
+	struct notice_list *l = &app.notices;
+	struct notice_card card;
+	int w, h;
+	if (toast) {
+		notice_card_layout(&card, n, app.theme, true, 0, 0,
+			app.theme->notification.width, notice_picture);
+		w = card.box.w;
+		h = card.box.h;
+	} else {
+		l->picture = notice_picture;
+		notice_list_open(l);
+		notice_list_layout(l, app.theme, 0);
+		l->hover = (struct notice_hit){NOTICE_CARD, notify_at(1)->id, 0};
+		w = l->width;
+		h = l->height;
+	}
+	cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w,
+		h);
+	cairo_t *cr = cairo_create(s);
+	if (toast) {
+		notice_card_paint(&card, n, app.theme, true, (struct notice_hit){
+			NOTICE_ACTION, n->id, 0}, cr, 1, notice_picture);
+	} else {
+		notice_list_paint(l, cr, 1);
+	}
+	cairo_destroy(cr);
+	return s;
+}
+
+
 static void bar_destroy(struct bar *bar) {
 	if (app.pointer_bar == bar) {
 		app.pointer_bar = NULL;
@@ -2476,6 +3168,8 @@ static void bar_destroy(struct bar *bar) {
 /* Settings or theme changed: start every bar again. */
 static void rebuild(void) {
 	start_close();
+	toasts_close();
+	app.news = true;
 	struct output *o;
 	wl_list_for_each(o, &app.outputs, link) {
 		if (o->bar) {
@@ -2493,10 +3187,16 @@ static void rebuild(void) {
 static void output_geometry(void *data, struct wl_output *wl, int32_t x,
 		int32_t y, int32_t pw, int32_t ph, int32_t subpixel, const char *make,
 		const char *model, int32_t transform) {
+	((struct output *)data)->turned = transform & 1;
 }
 
 static void output_mode(void *data, struct wl_output *wl, uint32_t flags,
 		int32_t w, int32_t h, int32_t refresh) {
+	struct output *o = data;
+	if (flags & WL_OUTPUT_MODE_CURRENT) {
+		o->pixels_w = w;
+		o->pixels_h = h;
+	}
 }
 
 static void output_done(void *data, struct wl_output *wl) {
@@ -2505,6 +3205,8 @@ static void output_done(void *data, struct wl_output *wl) {
 	if (app.start.open) {
 		start_close();  /* its size or scale may have changed */
 	}
+	toasts_close();
+	app.news = true;
 	if (o->bar) {
 		draw_bar(o->bar);  /* the scale may have changed */
 	} else {
@@ -2537,6 +3239,8 @@ static const struct wl_output_listener output_listener = {
 };
 
 static void output_destroy(struct output *o) {
+	toasts_close();
+	app.news = true;   /* on another monitor */
 	if (app.start.open) {
 		start_close();
 	}
@@ -2726,6 +3430,8 @@ static void pointer_enter(void *data, struct wl_pointer *p, uint32_t serial,
 		set_cursor(serial, app.start.output->scale);
 		start_motion(wl_fixed_to_double(x), wl_fixed_to_double(y));
 	}
+	toast_enter(surface, serial, wl_fixed_to_double(x),
+		wl_fixed_to_double(y));
 	struct output *o;
 	wl_list_for_each(o, &app.outputs, link) {
 		if (surface && o->shield && o->shield->surface == surface) {
@@ -2744,6 +3450,7 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 	set_hover(app.pointer_bar, -1);
 	app.pointer_bar = NULL;
 	app.on_shield = false;
+	toast_leave();
 	if (app.start.pointer) {
 		app.start.pointer = app.start.dragging = false;
 		if (app.start.popup == POPUP_PANEL) {
@@ -2751,6 +3458,9 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 		} else if (app.start.popup == POPUP_CALENDAR) {
 			app.start.redraw = calendar_set_hover(&app.calendar,
 				(struct calendar_hit){0}) || app.start.redraw;
+		} else if (app.start.popup == POPUP_NOTICES) {
+			app.start.redraw = notice_list_leave(&app.notices) ||
+				app.start.redraw;
 		} else if (app.start.popup >= POPUP_STATUS) {
 			status_done(status_panel_leave(&app.status));
 		} else if (start_menu_set_hover(&app.menu, (struct start_hit){0})) {
@@ -2762,6 +3472,9 @@ static void pointer_leave(void *data, struct wl_pointer *p, uint32_t serial,
 static void pointer_motion(void *data, struct wl_pointer *p, uint32_t time,
 		wl_fixed_t x, wl_fixed_t y) {
 	app.pointer_x = wl_fixed_to_double(x);
+	if (app.over) {
+		toast_motion(wl_fixed_to_double(x), wl_fixed_to_double(y));
+	}
 	if (app.start.pointer) {
 		start_motion(wl_fixed_to_double(x), wl_fixed_to_double(y));
 	}
@@ -2776,10 +3489,18 @@ static const char *const status_show[STATUS_KINDS] = {
 	[STATUS_VOLUME] = "ShowVolume",
 	[STATUS_NETWORK] = "ShowNetwork",
 	[STATUS_BATTERY] = "ShowBattery",
+	[STATUS_NOTICES] = "ShowNotifications",
 };
 
 static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		uint32_t time, uint32_t button, uint32_t state) {
+	app.serial = serial;
+	if (app.over) {
+		if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
+			toast_press(button);
+		}
+		return;
+	}
 	if (app.start.pointer) {
 		start_button(button, state == WL_POINTER_BUTTON_STATE_PRESSED);
 		return;
@@ -2877,7 +3598,8 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial,
 		break;
 	case ITEM_NETWORK:
 	case ITEM_VOLUME:
-	case ITEM_BATTERY: {
+	case ITEM_BATTERY:
+	case ITEM_BELL: {
 		enum status_kind k = status_of(h->kind);
 		if (button == BTN_MIDDLE && k == STATUS_VOLUME) {
 			status_volume_mute();
@@ -2911,6 +3633,12 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time,
 				&app.calendar, wl_fixed_to_double(value))) {
 			calendar_set_hover(&app.calendar, calendar_hit(&app.calendar,
 				app.start.x, app.start.y));
+			app.start.redraw = true;
+		}
+	} else if (app.start.pointer && app.start.popup == POPUP_NOTICES) {
+		if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL && notice_list_wheel(
+				&app.notices, (int)(wl_fixed_to_double(value) * 3))) {
+			notice_list_motion(&app.notices, app.start.x, app.start.y);
 			app.start.redraw = true;
 		}
 	} else if (app.start.pointer && app.start.popup >= POPUP_STATUS &&
@@ -2988,6 +3716,7 @@ static void seat_capabilities(void *data, struct wl_seat *seat,
 		app.pointer = NULL;
 		app.pointer_bar = NULL;
 		app.start.pointer = app.on_shield = false;
+		toast_leave();
 	}
 	has = caps & WL_SEAT_CAPABILITY_KEYBOARD;
 	if (has && !app.keyboard) {
@@ -3038,6 +3767,9 @@ static void registry_global(void *data, struct wl_registry *r, uint32_t name,
 			visiwm_glass_manager_v1_interface.name) == 0) {
 		app.glass = wl_registry_bind(r, name,
 			&visiwm_glass_manager_v1_interface, 1);
+	} else if (strcmp(interface, xdg_activation_v1_interface.name) == 0) {
+		app.activation = wl_registry_bind(r, name,
+			&xdg_activation_v1_interface, 1);
 	} else if (strcmp(interface, wl_output_interface.name) == 0) {
 		struct output *o = calloc(1, sizeof(*o));
 		o->global = name;
@@ -3112,6 +3844,7 @@ static void reload(void) {
 	read_workspaces();
 	arm_clock();
 	rebuild();
+	notify_apply();
 }
 
 /* Open what a line asks for; after a reload that came just before it, which
@@ -3152,6 +3885,12 @@ static bool read_watch(void) {
 			open_asked(line + 8, POPUP_STATUS + STATUS_NETWORK);
 		} else if (strncmp(line, "battery ", 8) == 0) {
 			open_asked(line + 8, POPUP_STATUS + STATUS_BATTERY);
+		} else if (strncmp(line, "notifications ", 14) == 0) {
+			open_asked(line + 14, POPUP_NOTICES);
+		} else if (strcmp(line, "quiet") == 0) {
+			quiet_toggle();
+		} else if (strcmp(line, "clear") == 0) {
+			notify_dismiss_all();
 		} else if (strcmp(line, "menu") == 0) {
 			start_close();
 		}
@@ -3170,6 +3909,7 @@ static void handle_signal(int sig) {
 }
 
 static int write_preview(cairo_surface_t *s, const char *file) {
+	notify_forget();
 	cairo_status_t status = cairo_surface_write_to_png(s, file);
 	cairo_surface_destroy(s);
 	theme_destroy(app.theme);
@@ -3187,7 +3927,7 @@ static int write_preview(cairo_surface_t *s, const char *file) {
 /* --preview: the bar with made-up windows, or with --preview-calendar the
  * calendar, or with --preview-start the start menu with the apps there are, as a PNG, for theme makers. */
 static int preview(const char *file, const char *theme_name, bool start,
-		bool panel, bool calendar, enum status_kind status) {
+		bool panel, bool calendar, bool toast, enum status_kind status) {
 	char user[4096];
 	const char *xdg = getenv("XDG_CONFIG_HOME");
 	const char *home = getenv("HOME");
@@ -3213,6 +3953,9 @@ static int preview(const char *file, const char *theme_name, bool start,
 		cairo_destroy(cr);
 		return write_preview(s, file);
 	}
+	if (toast || status == STATUS_NOTICES) {
+		return write_preview(notices_preview(toast), file);
+	}
 	if (status < STATUS_KINDS) {
 		app.icons = icons_create(app.icon_theme);
 		app.status.named_icon = panel_icon;
@@ -3226,7 +3969,8 @@ static int preview(const char *file, const char *theme_name, bool start,
 		return write_preview(s, file);
 	}
 	if (panel) {
-		bar_panel_open(&app.panel, &app.items, app.buttons, app.top);
+		bar_panel_open(&app.panel, &app.items, app.buttons, app.top,
+			app.place);
 		app.panel.hover = (struct panel_hit){PANEL_LATER, 1};
 		bar_panel_layout(&app.panel, app.theme);
 		cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
@@ -3444,6 +4188,7 @@ int main(int argc, char *argv[]) {
 	if (argc == 3 && strcmp(argv[1], "--status-menu") == 0) {
 		enum status_kind kind = status_kind_of(argv[2]);
 		load_settings();
+		status_bell_set(true, 0, app.notify.quiet);
 		return status_menu_main(kind, kind < STATUS_KINDS ?
 			app.status_settings[kind] : "");
 	}
@@ -3456,27 +4201,31 @@ int main(int argc, char *argv[]) {
 	if (argc == 4 && strcmp(argv[1], "--status-do") == 0) {
 		return status_do_main(argv[2], argv[3]);
 	}
-	/* --preview-volume, --preview-network and --preview-battery */
+	/* --preview-volume, -network, -battery and -notifications */
 	enum status_kind status = argc > 1 && strncmp(argv[1], "--preview-",
 		10) == 0 ? status_kind_of(argv[1] + 10) : STATUS_KINDS;
+	bool toast = argc > 1 && strcmp(argv[1], "--preview-notification") == 0;
 	bool start = argc > 1 && strcmp(argv[1], "--preview-start") == 0;
 	bool panel = argc > 1 && strcmp(argv[1], "--preview-panel") == 0;
 	if (argc >= 3 && argc <= 4 &&
-			(start || panel || calendar || status < STATUS_KINDS || strcmp(argv[1], "--preview") == 0)) {
+			(start || panel || calendar || toast || status < STATUS_KINDS ||
+			 strcmp(argv[1], "--preview") == 0)) {
 		load_settings();  /* the Items and Clock; Enabled doesn't matter */
 		return preview(argv[2], argc == 4 ? argv[3] : NULL, start, panel,
-			calendar, status);
+			calendar, toast, status);
 	}
 	if (argc > 1) {
 		fprintf(stderr, "Usage: %s [--preview|--preview-start|--preview-panel|"
 			"--preview-calendar|\n"
-			"           --preview-volume|--preview-network|--preview-battery "
+			"           --preview-volume|--preview-network|--preview-battery|\n"
+			"           --preview-notification|--preview-notifications "
 			"FILE.png [THEME]]\n"
 			"       %s --tray-menu BUS PATH [ID] | --tray-event BUS PATH ID |\n"
 			"           --status-menu KIND | --status-do WHAT ARG |\n"
 			"           --shortcut-menu ID | --shortcut-do WHAT ID\n"
 			"Settings: ~/.config/visiwm/bar.conf; the look: the theme's "
-			"Bar, StartMenu, Calendar, StatusPanel and BarPanel blocks.\n", argv[0], argv[0]);
+			"Bar, StartMenu, Calendar, StatusPanel, Notification,\n"
+			"NotificationPanel and BarPanel blocks.\n", argv[0], argv[0]);
 		return argc == 2 && (strcmp(argv[1], "-h") == 0 ||
 			strcmp(argv[1], "--help") == 0) ? 0 : 2;
 	}
@@ -3516,6 +4265,7 @@ int main(int argc, char *argv[]) {
 	g_main_context_acquire(g_main_context_default());
 	tray_start(&(struct tray_callbacks){tray_changed, tray_menu});
 	status_start(status_changed);
+	notify_apply();
 
 	app.running = true;
 	while (app.running) {
@@ -3525,6 +4275,10 @@ int main(int argc, char *argv[]) {
 		}
 		if (app.redraw) {
 			redraw_all();
+		}
+		if (app.news) {
+			notices_show();
+			continue;
 		}
 		if (app.start.redraw) {
 			draw_start();
@@ -3612,6 +4366,8 @@ int main(int argc, char *argv[]) {
 		}
 	}
 	start_close();
+	notify_stop();
+	tray_stop();
 
 	struct output *o, *otmp;
 	wl_list_for_each_safe(o, otmp, &app.outputs, link) {

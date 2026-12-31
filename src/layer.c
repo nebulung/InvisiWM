@@ -33,12 +33,15 @@ static bool has_namespace(const struct layer_surface *ls, const char *name) {
 	return ls->wlr->namespace && strcmp(ls->wlr->namespace, name) == 0;
 }
 
-/* What the systembar opens over windows, one at a time. */
+/* What the systembar opens over windows: one at a time, but for the
+ * notifications that pop up. */
 static bool is_bar_popup(const struct layer_surface *ls) {
 	return has_namespace(ls, "visiwm-start-menu") ||
 		has_namespace(ls, "visiwm-bar-panel") ||
 		has_namespace(ls, "visiwm-calendar") ||
-		has_namespace(ls, "visiwm-status");
+		has_namespace(ls, "visiwm-status") ||
+		has_namespace(ls, "visiwm-notifications") ||
+		has_namespace(ls, "visiwm-notification");
 }
 
 static struct visiwm_output *find_output(struct visiwm_server *server,

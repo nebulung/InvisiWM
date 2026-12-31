@@ -2198,11 +2198,15 @@ def watch(wm):
 
 class Program:
     """Something run alongside VisiWM that must exit with it."""
-    def __init__(self, wm, name, args):
+    def __init__(self, wm, name, args, stdin=subprocess.DEVNULL):
         self.name = name
         self.log = open(os.path.join(wm.dir, name + ".log"), "wb")
         self.proc = subprocess.Popen(args, env=wm.env,
-            stdin=subprocess.DEVNULL, stdout=self.log, stderr=self.log)
+            stdin=stdin, stdout=self.log, stderr=self.log)
+
+    def lines(self):
+        with open(self.log.name, errors="replace") as f:
+            return f.read().splitlines()
 
 
 def start_bar(wm):
@@ -2511,6 +2515,84 @@ def status_panels(wm):
     text = menu("network")
     check("ShowNetwork" in text and "Wi-Fi" not in text,
         "the network's, with no NetworkManager: " + text)
+
+
+@test()
+def notifications(wm):
+    """The bar is the notification service: they pop up in their corner, clear
+    of the bar, are kept across a reload, and are left to another program that
+    has the name. notify.sh does the rest, with a pointer."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        import gi  # noqa: F401
+    except ImportError:
+        gi = None
+    if not wm.bus or not gi:
+        print("      notifications skipped: needs dbus-daemon and python3-gi")
+        return
+    app = Program(wm, "app", [sys.executable, "-u", here + "/notify.py"],
+        subprocess.PIPE)
+    wm.clients.append(app)
+
+    def tell(text):
+        app.proc.stdin.write((text + "\n").encode())
+        app.proc.stdin.flush()
+
+    def shown(name="visiwm-notification"):
+        return [(l[1], list(map(int, re.fullmatch(
+            r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", l[2]).groups())))
+            for l in layers(wm) if l[0] == name and l[3] == "mapped"]
+    settings = 'Notifications { Seconds = "0"  Position = "BottomLeft" %s }\n'
+    write_bar_conf(wm, settings % "")
+    start_bar(wm)
+    w, h, x, y = wait_for("the bar to map", lambda: bar_layer(wm))
+    wait_for("the bar to be the service", lambda: "VisiWM" in (session_call(wm,
+        "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications.GetServerInformation") or ""))
+    tell("send One 'body=<b>bold' actions=a:Do")
+    layer, (nw, nh, nx, ny) = wait_for("it to pop up", shown)[0]
+    check(layer == "top" and 0 < nx < 100 and y - 100 < ny + nh < y,
+        "at the bottom left, clear of the bar: %dx%d+%d+%d" % (nw, nh, nx, ny))
+    tell("send Two urgency=2")
+    both = wait_for("two of them", lambda: len(shown()) == 2 and shown())
+    top = [s for l, s in both if l == "overlay"]
+    check(len(top) == 1 and top[0][3] + top[0][1] < ny,
+        "the critical one over all, above the first: %s" % both)
+    wm.ctl("reload")
+    wait_for("both after a reload", lambda: len(shown()) == 2)
+    tell("send Uno replaces=1 body=Longer")
+    wait_for("the same number", lambda: app.lines().count("id 1") == 2)
+    wait_for("it to take the first one's place", lambda: len(shown()) == 2)
+    tell("close 2")
+    wait_for("the app to be told", lambda: "closed 2 3" in app.lines())
+    wait_for("one to be left", lambda: len(shown()) == 1)
+    wm.action("ShowNotifications")
+    wait_for("the list, and none popped up", lambda:
+        shown("visiwm-notifications") and not shown())
+    wm.action("ShowCalendar")
+    wait_for("the calendar in its place", lambda: shown("visiwm-calendar")
+        and not shown("visiwm-notifications"))
+    wm.action("ShowCalendar")
+    wm.action("ClearNotifications")
+    wait_for("it to be dismissed", lambda: "closed 1 2" in app.lines())
+    wm.action("ToggleDoNotDisturb")
+    choices = wm.dir + "/config/visiwm/bar-choices.conf"
+    wait_for("do not disturb to be kept", lambda: os.path.exists(choices) and
+        'DoNotDisturb = "yes"' in open(choices).read())
+    tell("send Quiet")
+    wait_for("it to be taken", lambda: "id 3" in app.lines())
+    check(not shown(), "and not popped up")
+    wm.action("ToggleDoNotDisturb")
+    write_bar_conf(wm, settings % 'Enabled = "no"')
+    wm.ctl("reload")
+    wait_for("it to stop", lambda: "closed 3 1" in app.lines())
+    check(session_call(wm, "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications.GetServerInformation") is None,
+        "the name is free for another")
+    tell("quit")
+    app.proc.wait(timeout=TIMEOUT)
+    wm.clients.remove(app)
 
 
 @test('Workspaces { Count = "2" }')

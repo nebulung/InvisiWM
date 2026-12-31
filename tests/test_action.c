@@ -38,6 +38,13 @@ static const char *round_trip(const char *text, enum action_where where) {
 	} \
 } while (0)
 
+static void test_notifications(void) {
+	RT("shownotifications; ToggleDoNotDisturb; ClearNotifications",
+		ACTION_IN_KEY,
+		"ShowNotifications; ToggleDoNotDisturb; ClearNotifications");
+	RT("ShowNotifications", ACTION_IN_MENU, "ShowNotifications");
+}
+
 static void test_if(void) {
 	enum action_where K = ACTION_IN_KEY;
 	RT("ForEach { If app_id=firefox { Focus; Raise; Stop } }; Execute firefox",
@@ -257,6 +264,7 @@ int main(void) {
 	CHECK(b.len == 2 && strcmp(b.v[0].arg, "x") == 0 && b.v[1].arg == NULL);
 	action_list_finish(&b);
 
+	test_notifications();
 	test_if();
 	if (failures == 0) {
 		printf("action tests passed\n");

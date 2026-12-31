@@ -21,8 +21,9 @@
 #include "ext-session-lock-client-protocol.h"
 #include "idle-inhibit-client-protocol.h"
 #include "pointer-constraints-client-protocol.h"
+#include "xdg-activation-client-protocol.h"
 static struct wl_display *dpy; static struct wl_compositor *comp; static struct wl_shm *shm;
-static struct xdg_wm_base *wm; static struct wl_seat *seat; static struct zxdg_decoration_manager_v1 *deco; static struct zwp_primary_selection_device_manager_v1 *psm; static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *inhib; static struct zwlr_layer_shell_v1 *lsh; static struct wl_registry *reg; static uint32_t ftm_name, om_name; static struct wl_output *out; static struct ext_session_lock_manager_v1 *slm; static struct zwp_idle_inhibit_manager_v1 *iim; static struct zwp_pointer_constraints_v1 *pcm;
+static struct xdg_wm_base *wm; static struct wl_seat *seat; static struct zxdg_decoration_manager_v1 *deco; static struct zwp_primary_selection_device_manager_v1 *psm; static struct zwp_keyboard_shortcuts_inhibit_manager_v1 *inhib; static struct zwlr_layer_shell_v1 *lsh; static struct wl_registry *reg; static uint32_t ftm_name, om_name; static struct wl_output *out; static struct ext_session_lock_manager_v1 *slm; static struct zwp_idle_inhibit_manager_v1 *iim; static struct zwp_pointer_constraints_v1 *pcm; static struct xdg_activation_v1 *xact;
 struct win { struct wl_surface *s; struct xdg_surface *x; struct xdg_toplevel *t; struct xdg_popup *p; int w,h; bool want; const char *name; };
 static struct win top={.w=300,.h=200,.name="top"}, pop={.w=200,.h=150,.name="popup"};
 #define LOG(...) (printf(__VA_ARGS__), fflush(stdout))
@@ -73,7 +74,7 @@ static void caps(void*d,struct wl_seat*s,uint32_t c){static bool K; if((c&1)&&!p
 static void sn(void*d,struct wl_seat*s,const char*n){} static const struct wl_seat_listener sl={caps,sn};
 static void glob(void*d,struct wl_registry*r,uint32_t n,const char*i,uint32_t v){
 #define B(I,ptr,ver) if(!strcmp(i,I.name)) ptr=wl_registry_bind(r,n,&I,v<ver?v:ver)
- B(wl_compositor_interface,comp,4); B(wl_shm_interface,shm,1); B(wl_seat_interface,seat,5); B(xdg_wm_base_interface,wm,3); B(zwp_primary_selection_device_manager_v1_interface,psm,1); B(wl_data_device_manager_interface,ddm,3); B(zxdg_decoration_manager_v1_interface,deco,1); B(zwp_keyboard_shortcuts_inhibit_manager_v1_interface,inhib,1); B(zwlr_layer_shell_v1_interface,lsh,4); if(!strcmp(i,zwlr_foreign_toplevel_manager_v1_interface.name))ftm_name=n; if(!strcmp(i,zwlr_output_manager_v1_interface.name))om_name=n; B(ext_session_lock_manager_v1_interface,slm,1); B(zwp_idle_inhibit_manager_v1_interface,iim,1); B(zwp_pointer_constraints_v1_interface,pcm,1); if(!out){B(wl_output_interface,out,1);} LOG("global %s\n",i);} 
+ B(wl_compositor_interface,comp,4); B(wl_shm_interface,shm,1); B(wl_seat_interface,seat,5); B(xdg_wm_base_interface,wm,3); B(zwp_primary_selection_device_manager_v1_interface,psm,1); B(wl_data_device_manager_interface,ddm,3); B(zxdg_decoration_manager_v1_interface,deco,1); B(zwp_keyboard_shortcuts_inhibit_manager_v1_interface,inhib,1); B(zwlr_layer_shell_v1_interface,lsh,4); if(!strcmp(i,zwlr_foreign_toplevel_manager_v1_interface.name))ftm_name=n; if(!strcmp(i,zwlr_output_manager_v1_interface.name))om_name=n; B(ext_session_lock_manager_v1_interface,slm,1); B(zwp_idle_inhibit_manager_v1_interface,iim,1); B(zwp_pointer_constraints_v1_interface,pcm,1); B(xdg_activation_v1_interface,xact,1); if(!out){B(wl_output_interface,out,1);} LOG("global %s\n",i);} 
 /* A panel: layer-shell, along the top. */
 static struct wl_surface *ps; static struct zwlr_layer_surface_v1 *pl_;
 static void lconf(void*d,struct zwlr_layer_surface_v1*l,uint32_t ser,uint32_t w,uint32_t h){zwlr_layer_surface_v1_ack_configure(l,ser);LOG("panel configure %ux%u\n",w,h);wl_surface_attach(ps,buf(w?w:100,h?h:30,0xff222222),0,0);wl_surface_damage(ps,0,0,9999,9999);wl_surface_commit(ps);}
@@ -151,6 +152,7 @@ static void cmd(char*l){int a=0,b=0;char c[32]="",w[64]="";sscanf(l,"%31s %d %d"
  else if(!strcmp(c,"lock"))lock_on(); else if(!strcmp(c,"unlock")){ext_session_lock_surface_v1_destroy(lksf);wl_surface_destroy(lks);ext_session_lock_v1_unlock_and_destroy(lk);}
  else if(!strcmp(c,"idleinhibit"))inh=zwp_idle_inhibit_manager_v1_create_inhibitor(iim,top.s); else if(!strcmp(c,"idleuninhibit"))zwp_idle_inhibitor_v1_destroy(inh);
  else if((!strcmp(c,"plock")||!strcmp(c,"pconfine"))&&!ptr)LOG("no pointer\n");
+ else if(!strcmp(c,"activate"))xdg_activation_v1_activate(xact,w,top.s);
  else if(!strcmp(c,"plock")){plk=zwp_pointer_constraints_v1_lock_pointer(pcm,top.s,ptr,NULL,ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);zwp_locked_pointer_v1_add_listener(plk,&plkl,0);}
  else if(!strcmp(c,"pconfine")){pcf=zwp_pointer_constraints_v1_confine_pointer(pcm,top.s,ptr,NULL,ZWP_POINTER_CONSTRAINTS_V1_LIFETIME_PERSISTENT);zwp_confined_pointer_v1_add_listener(pcf,&pcfl,0);}
  else if(!strcmp(c,"punlock")){if(plk)zwp_locked_pointer_v1_destroy(plk);if(pcf)zwp_confined_pointer_v1_destroy(pcf);plk=0;pcf=0;}

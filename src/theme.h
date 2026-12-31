@@ -481,6 +481,40 @@ struct theme {
 		int track_height, knob_width, knob_height;
 	} status_panel;
 
+	/* A notification that pops up (Notification): a card with a picture, the
+	 * app's name, a title, a text, buttons, and one to dismiss it. The cards
+	 * in the list have the same parts. Left out, it is drawn as the menus
+	 * are, and Critical with a border in the chosen row's colour. */
+	struct {
+		struct theme_bar_item card, card_hover, critical, critical_hover;
+		char *font, *app_font, *title_font;
+		int width, spacing;
+		int gap, margin;          /* between them; and to the edge */
+		int icon_size;            /* 0: none */
+		struct theme_bar_item app, title, body;
+		struct theme_colour critical_title;
+		struct theme_bar_item button, button_hover, close, close_hover;
+		char *close_label;
+	} notification;
+
+	/* The list that the bell opens (NotificationPanel): a title and Clear
+	 * all, the Do not disturb switch, and a card (Item) for each, or a note
+	 * that there are none. A part left out is drawn as StatusPanel's,
+	 * Scrollbar as StartMenu's. */
+	struct {
+		struct theme_look look;
+		struct theme_box padding;
+		char *font, *title_font;
+		int width, spacing;
+		int height;               /* at most */
+		struct theme_bar_item title, note, item, item_hover;
+		struct theme_bar_item button, button_hover;
+		struct theme_bar_item quiet, quiet_hover, quiet_on, quiet_on_hover;
+		struct theme_look scrollbar;
+		struct theme_bar_item thumb, thumb_hover;
+		int scrollbar_width;      /* 0: none */
+	} notice_panel;
+
 	/* The systembar's settings (BarPanel): a title, a line for each thing on
 	 * the bar with buttons to move it or take it off, a heading, and those
 	 * that can be put on. A part left out is drawn as its Menu counterpart:

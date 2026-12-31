@@ -340,6 +340,7 @@ static void load_start_menu(struct loader *ld, struct theme *t);
 static void load_calendar(struct loader *ld, struct theme *t);
 static void load_browser(struct loader *ld, struct theme *t);
 static void load_status_panel(struct loader *ld, struct theme *t);
+static void load_notifications(struct loader *ld, struct theme *t);
 
 struct theme *theme_builtin(void) {
 	struct theme *t = calloc(1, sizeof(*t));
@@ -362,6 +363,7 @@ struct theme *theme_builtin(void) {
 	load_calendar(NULL, t);
 	load_browser(NULL, t);
 	load_status_panel(NULL, t);
+	load_notifications(NULL, t);
 	return t;
 }
 
@@ -397,6 +399,30 @@ void theme_destroy(struct theme *t) {
 		&t->start_menu.category_selected_hover.look,
 		&t->start_menu.app_selected_hover.look,
 		&t->start_menu.thumb_hover.look,
+		&t->notification.card.look,
+		&t->notification.card_hover.look,
+		&t->notification.critical.look,
+		&t->notification.critical_hover.look,
+		&t->notification.app.look,
+		&t->notification.title.look,
+		&t->notification.body.look,
+		&t->notification.button.look,
+		&t->notification.button_hover.look,
+		&t->notification.close.look,
+		&t->notification.close_hover.look,
+		&t->notice_panel.look, &t->notice_panel.scrollbar,
+		&t->notice_panel.title.look,
+		&t->notice_panel.note.look,
+		&t->notice_panel.item.look,
+		&t->notice_panel.item_hover.look,
+		&t->notice_panel.button.look,
+		&t->notice_panel.button_hover.look,
+		&t->notice_panel.quiet.look,
+		&t->notice_panel.quiet_hover.look,
+		&t->notice_panel.quiet_on.look,
+		&t->notice_panel.quiet_on_hover.look,
+		&t->notice_panel.thumb.look,
+		&t->notice_panel.thumb_hover.look,
 		&t->status_panel.look,
 		&t->status_panel.separator,
 		&t->status_panel.title.look,
@@ -467,6 +493,12 @@ void theme_destroy(struct theme *t) {
 	free(t->status_panel.font);
 	free(t->status_panel.title_font);
 	free(t->status_panel.icons);
+	free(t->notification.font);
+	free(t->notification.app_font);
+	free(t->notification.title_font);
+	free(t->notification.close_label);
+	free(t->notice_panel.font);
+	free(t->notice_panel.title_font);
 	free(t->bar_panel.earlier);
 	free(t->bar_panel.later);
 	free(t->bar_panel.remove);
@@ -1141,6 +1173,81 @@ static const char *const known_keys[][KNOWN_KEYS] = {
 	{"StatusPanel.Knob", "Picture", "Slice", "Fill",
 		"Width", "Height", "Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"StatusPanel.Knob.Hover", "Picture", "Slice", "Fill",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification", "Picture", "Slice", "Fill",
+		"Padding", "Spacing", "Width", "Gap", "Margin", "Font", "IconSize", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Critical", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Critical.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.App", "Picture", "Slice", "Fill",
+		"Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Title", "Picture", "Slice", "Fill",
+		"Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Body", "Picture", "Slice", "Fill",
+		"Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Button", "Picture", "Slice", "Fill",
+		"Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Button.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Close", "Picture", "Slice", "Fill",
+		"Padding", "Text", "Label",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"Notification.Close.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel", "Picture", "Slice", "Fill",
+		"Padding", "Spacing", "Width", "Height", "Font",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Title", "Picture", "Slice", "Fill",
+		"Padding", "Font", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Note", "Picture", "Slice", "Fill",
+		"Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Item", "Picture", "Slice", "Fill",
+		"Padding",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Item.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Button", "Picture", "Slice", "Fill",
+		"Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Button.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Switch", "Picture", "Slice", "Fill",
+		"Padding", "Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Switch.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Switch.On", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Switch.On.Hover", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Scrollbar", "Picture", "Slice", "Fill",
+		"Width",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Scrollbar.Thumb", "Picture", "Slice", "Fill",
+		"Text",
+		"Background", "BorderColour", "BorderColor", "BorderWidth"},
+	{"NotificationPanel.Scrollbar.Thumb.Hover", "Picture", "Slice", "Fill",
+		"Text",
 		"Background", "BorderColour", "BorderColor", "BorderWidth"},
 	{"BarPanel", "Picture", "Slice", "Fill", "Padding", "Spacing",
 		"Width", "Font",
@@ -1883,6 +1990,7 @@ static struct theme *load_theme(struct loader *ld_) {
 	load_calendar(&ld, t);
 	load_browser(&ld, t);
 	load_status_panel(&ld, t);
+	load_notifications(&ld, t);
 	widen_resize_zones(t);
 	set_builtin_wallpaper(t);
 	load_wallpaper(&ld);
@@ -2089,6 +2197,10 @@ static void load_bar(struct loader *ld, struct theme *t) {
 		t->bar.separator = menu->picture ?
 			(struct theme_look){0} : *menu;
 	}
+}
+
+static int max_int(int a, int b) {
+	return a > b ? a : b;
 }
 
 /* At least this much room on each side. */
@@ -2971,4 +3083,158 @@ static void load_status_panel(struct loader *ld, struct theme *t) {
 	base.text.a = 1;
 	get_with_hover(ld, "StatusPanel.Knob", true, &base,
 		&t->status_panel.knob, &t->status_panel.knob_hover);
+}
+
+/* A part of the notifications and its Hover: with a Background or Picture of
+ * its own, or base's box with what else it sets on top. */
+static void get_card(struct loader *ld, const char *section, bool state,
+		const struct theme_bar_item *base, struct theme_bar_item *item,
+		struct theme_bar_item *hover) {
+	*item = *base;
+	item->look = panel_look(ld, section, &base->look, 0);
+	if (ld) {
+		if (!state) {
+			get_box(ld, section, "Padding", &item->padding, THEME_MAX_THICK);
+		}
+		get_colour(ld, section, "Text", &item->text);
+	}
+	char name[64];
+	snprintf(name, sizeof(name), "%s.Hover", section);
+	get_hover(ld, name, item, hover);
+}
+
+/* After load_start_menu and load_status_panel. ld is NULL for the built-in
+ * theme. */
+static void load_notifications(struct loader *ld, struct theme *t) {
+	const struct theme_colour text = t->menu.item.text;
+	t->notification.font = ld ? get_font(ld, "Notification", t->menu.font) :
+		strdup(t->menu.font);
+	t->notification.app_font = ld ? get_font(ld, "Notification.App",
+		t->notification.font) : strdup(t->notification.font);
+	t->notification.title_font = ld ? get_font(ld, "Notification.Title",
+		t->menu.title_font) : strdup(t->menu.title_font);
+	t->notification.close_label = get_label(ld, "Notification.Close", "Label",
+		"\u00d7");
+	t->notification.width = 360;
+	t->notification.spacing = 10;
+	t->notification.gap = 10;
+	t->notification.margin = 12;
+	t->notification.icon_size = 40;
+	if (ld) {
+		get_ints(ld, "Notification", "Width", &t->notification.width, 1, 160,
+			THEME_MAX_LENGTH);
+		get_ints(ld, "Notification", "Spacing", &t->notification.spacing, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "Notification", "Gap", &t->notification.gap, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "Notification", "Margin", &t->notification.margin, 1, 0,
+			THEME_MAX_THICK);
+		get_ints(ld, "Notification", "IconSize", &t->notification.icon_size, 1,
+			0, 256);
+	}
+	/* The menus' lines have a padding of their own past their frame. */
+	struct theme_box pad = t->menu.padding;
+	pad.left += 6;
+	pad.right += 6;
+	pad.top += 4;
+	pad.bottom += 4;
+	widen_box(&pad, 12, 10);
+	struct theme_bar_item base = {rounded(t->menu.look, 10), pad, text, false};
+	get_card(ld, "Notification", false, &base, &t->notification.card,
+		&t->notification.card_hover);
+	base = t->notification.card;
+	if (!base.look.picture) {
+		/* The colour that stands out, as the outline of Alt-Tab has it. */
+		base.look.border_width = max_int(base.look.border_width, 2);
+		base.look.border_colour = t->outline.border_colour;
+	}
+	get_card(ld, "Notification.Critical", true, &base,
+		&t->notification.critical, &t->notification.critical_hover);
+	base = (struct theme_bar_item){.text = t->notification.card.text};
+	base.text.a *= 0.6;
+	get_bar_item(ld, "Notification.App", false, &base, &t->notification.app);
+	base.text = t->notification.card.text;
+	base.padding.top = 2;
+	get_bar_item(ld, "Notification.Title", false, &base,
+		&t->notification.title);
+	base.text.a *= 0.85;
+	get_bar_item(ld, "Notification.Body", false, &base, &t->notification.body);
+	/* A critical one's title, as a Picture can't be given a border: that
+	 * colour, half way to the text's so it can be read on what is behind. */
+	struct theme_colour *title = &t->notification.critical_title;
+	const struct theme_colour *plain = &t->notification.title.text;
+	const struct theme_colour *strong = &t->outline.border_colour;
+	*title = (struct theme_colour){(plain->r + strong->r) / 2,
+		(plain->g + strong->g) / 2, (plain->b + strong->b) / 2, 1};
+	if (ld) {
+		get_colour(ld, "Notification.Critical", "Text", title);
+	}
+	/* A button has a faint box, as it is not one line of many. */
+	base = (struct theme_bar_item){{0}, {8, 5, 8, 5},
+		t->notification.card.text, false};
+	base.look.background = base.text;
+	base.look.background.a *= 0.1;
+	base.look.radius = 6;
+	get_with_hover(ld, "Notification.Button", false, &base,
+		&t->notification.button, &t->notification.button_hover);
+	base.look.background.a = 0;
+	base.padding = (struct theme_box){4, 1, 4, 1};
+	get_with_hover(ld, "Notification.Close", false, &base,
+		&t->notification.close, &t->notification.close_hover);
+
+	t->notice_panel.font = ld ? get_font(ld, "NotificationPanel",
+		t->status_panel.font) : strdup(t->status_panel.font);
+	t->notice_panel.title_font = ld ? get_font(ld, "NotificationPanel.Title",
+		t->status_panel.title_font) : strdup(t->status_panel.title_font);
+	t->notice_panel.look = panel_look(ld, "NotificationPanel",
+		&t->status_panel.look, 0);
+	t->notice_panel.padding = t->status_panel.padding;
+	t->notice_panel.width = 380;
+	t->notice_panel.height = 560;
+	t->notice_panel.spacing = 6;
+	t->notice_panel.scrollbar_width = t->start_menu.scrollbar_width;
+	if (ld) {
+		get_box(ld, "NotificationPanel", "Padding", &t->notice_panel.padding,
+			THEME_MAX_THICK);
+		get_ints(ld, "NotificationPanel", "Width", &t->notice_panel.width, 1,
+			160, THEME_MAX_LENGTH);
+		get_ints(ld, "NotificationPanel", "Height", &t->notice_panel.height, 1,
+			120, 4000);
+		get_ints(ld, "NotificationPanel", "Spacing", &t->notice_panel.spacing,
+			1, 0, THEME_MAX_THICK);
+		get_ints(ld, "NotificationPanel.Scrollbar", "Width",
+			&t->notice_panel.scrollbar_width, 1, 0, 64);
+	}
+	get_bar_item(ld, "NotificationPanel.Title", false, &t->status_panel.title,
+		&t->notice_panel.title);
+	get_bar_item(ld, "NotificationPanel.Note", false, &t->status_panel.note,
+		&t->notice_panel.note);
+	/* The cards: a faint box each, so that one ends where it does. */
+	base = (struct theme_bar_item){{0}, {10, 8, 10, 8}, text, false};
+	base.look.background = text;
+	base.look.background.a *= 0.06;
+	base.look.radius = 8;
+	get_with_hover(ld, "NotificationPanel.Item", false, &base,
+		&t->notice_panel.item, &t->notice_panel.item_hover);
+	base = t->status_panel.item;
+	get_with_hover(ld, "NotificationPanel.Button", false, &base,
+		&t->notice_panel.button, &t->notice_panel.button_hover);
+	get_with_hover(ld, "NotificationPanel.Switch", false, &base,
+		&t->notice_panel.quiet, &t->notice_panel.quiet_hover);
+	base = t->status_panel.current;
+	base.padding = t->notice_panel.quiet.padding;
+	get_with_hover(ld, "NotificationPanel.Switch.On", true, &base,
+		&t->notice_panel.quiet_on, &t->notice_panel.quiet_on_hover);
+	if (ld && conf_has_section(ld->conf, "NotificationPanel.Scrollbar")) {
+		get_look(ld, "NotificationPanel.Scrollbar",
+			&t->notice_panel.scrollbar);
+	} else {
+		t->notice_panel.scrollbar = share_look(&t->start_menu.scrollbar);
+	}
+	base = t->start_menu.thumb;
+	if (t->start_menu.thumb_round) {
+		base.look.radius = t->notice_panel.scrollbar_width / 2;
+	}
+	get_with_hover(ld, "NotificationPanel.Scrollbar.Thumb", true, &base,
+		&t->notice_panel.thumb, &t->notice_panel.thumb_hover);
 }

@@ -141,7 +141,7 @@ Milestone seven:
 Milestone Y (the systembar):
 - `visiwm-bar`, a separate program, runs along each monitor with a start
   button, the workspaces, a button for each window, the tray, the network,
-  volume and battery icons and a clock. The login session starts it. Click a window's button to focus it,
+  volume and battery icons, the notifications' bell and a clock. The login session starts it. Click a window's button to focus it,
   again to iconify it; middle-click closes it. Scroll over the workspaces to
   switch.
 - Its settings are `config/bar.conf` (copy the lines you change to
@@ -161,9 +161,16 @@ Milestone Y (the systembar):
   password asked for where one is needed; the charge and the time left. A right
   click opens a menu with the same at hand. The look is the theme's
   `StatusPanel` and `Menu` blocks.
+- Apps' notifications pop up in a corner, in the theme's look (its
+  `Notification` blocks), with no other program such as mako. Click one to open
+  it, right-click to dismiss it; they wait while the pointer is on them. Those
+  that go by themselves are kept in the bell's list (a click on the bell, or
+  `ShowNotifications`) until cleared or you log out. The Do not disturb switch
+  there lets only critical ones pop up. `Notifications` in `bar.conf` sets the
+  corner, how long and how many.
 - Right-click the bar and pick Configure..., or pick Systembar... in the
   Settings menu, to add, remove and arrange what is on it, and to show the
-  windows' buttons as text, icons or both. That is kept in
+  windows' buttons as text, icons or both, and pick where notifications pop up. That is kept in
   `~/.config/visiwm/bar-choices.conf`; Reset goes back to `bar.conf`.
 - Everything on the bar and in the start menu has a hover look: the theme's,
   or a light tint where it has none.
@@ -206,7 +213,7 @@ commit that builds with it is `1aa0c74`.
 Two more are optional: `librsvg2-dev` for SVG icons in the start menu, and
 `libjpeg-dev` for JPEG wallpapers. X11 apps need `xwayland`. The tests that
 look at the screen need `grim`, and are skipped without it; the tray's
-need `dbus-daemon` and `python3-gi` too. The volume icon needs `pactl`
+and notifications' need `dbus-daemon` and `python3-gi` too. The volume icon needs `pactl`
 (`pulseaudio-utils`, which PipeWire's `pipewire-pulse` works with).
 
 To run it you also want a Wayland terminal. `foot` is the default:

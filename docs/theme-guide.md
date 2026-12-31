@@ -567,6 +567,7 @@ out still come from the icon theme. The names it looks for, best first:
 | Volume | `audio-volume-muted-symbolic`, `-low-`, `-medium-`, `-high-` (up to a third, two thirds, more) |
 | Network | `network-wired-symbolic`, `network-wireless-signal-none-symbolic`, `-weak-`, `-ok-`, `-good-`, `-excellent-`, `network-wireless-acquiring-symbolic`, `network-vpn-symbolic`, `network-offline-symbolic` |
 | Battery | `battery-level-0-symbolic` to `battery-level-100-symbolic` in tens, each also `-charging-symbolic`, and `battery-level-100-charged-symbolic` when plugged in and full |
+| Notifications | `notification-symbolic`, `notifications-symbolic`, `xsi-notifications-symbolic`, `preferences-system-notifications-symbolic`; with Do not disturb `notification-disabled-symbolic`, `notifications-disabled-symbolic`, `xsi-notifications-disabled-symbolic` |
 
 A pinned app's icon is the app's own picture, or its first letter in `Text`
 if there is none.
@@ -604,7 +605,7 @@ The systembar's start menu: a header line, a line to search in, the
 categories beside the apps, and a row of buttons. Every block takes the usual
 look keys. A block the theme leaves out is drawn as shown in the last
 column, so a theme with no `StartMenu` block still gets one that matches its
-menus. A `StartMenu`, `Calendar` or `StatusPanel` block that names no
+menus. A `StartMenu`, `Calendar`, `StatusPanel` or `Notification` block that names no
 `Picture` or `Background` keeps the menus', so you can change only its `Width`
 or `Padding`. For no background at all, set `Background = "#00000000"`.
 
@@ -720,17 +721,57 @@ those names the panels look for `audio-speakers-symbolic`,
 do `--preview-network` and `--preview-battery`. The menus that a right click on
 the icons opens are drawn from the `Menu` blocks.
 
+### Notification
+
+A notification that has popped up: a card with the app's picture or icon, its
+name, a title, a few lines of text, up to four buttons and a mark that closes
+it. Every block takes the usual look keys.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `Notification` | `Width` (360), `Padding`, `Spacing` (10, between the icon and the text), `Gap` (10, between two of them), `Margin` (12, from the screen's edges), `IconSize` (40; 0: none), `Font`, `Text` | `Menu`, with a padding of at least 12 and round corners |
+| `Notification.Critical`, one that can't wait | `Text`, its title's colour | `Notification` with a border in `Outline`'s colour, unless it is a `Picture`; the title is half way to that colour |
+| `Notification.App`, the app's name | `Padding`, `Font`, `Text` | no box, fainter text |
+| `Notification.Title` | `Padding`, `Font`, `Text` | no box, `Menu.Title`'s font |
+| `Notification.Body` | `Padding`, `Text` | no box, a little fainter |
+| `Notification.Button` | `Padding`, `Text` | a faint box in the text's colour |
+| `Notification.Close` | `Padding`, `Text`, and the mark `Label` (`×`) | no box |
+| `Hover` in `Notification`, `Critical`, `Button` and `Close`: under the pointer | `Text` (in `Button` and `Close`) | the block it is in, tinted |
+
+`visiwm-bar --preview-notification card.png THEME` draws one into a PNG.
+
+### NotificationPanel
+
+The list that a click on the bell opens: a title and a button that clears them
+all, the Do not disturb switch, and a card for each notification. Its cards
+take their texts, buttons and mark from `Notification`'s blocks.
+
+| Block | Keys besides the look | Left out: drawn as |
+|---|---|---|
+| `NotificationPanel` | `Width` (380), `Height` (560, at most), `Padding`, `Spacing` (6, between cards), `Font` | `StatusPanel` |
+| `NotificationPanel.Title` | `Padding`, `Font`, `Text` | `StatusPanel.Title` |
+| `NotificationPanel.Note`, "No notifications" | `Padding`, `Text` | `StatusPanel.Note` |
+| `NotificationPanel.Item`, a card | `Padding`, `Text` | a faint box in the text's colour |
+| `NotificationPanel.Button`, Clear all | `Padding`, `Text` | `StatusPanel.Item` |
+| `NotificationPanel.Switch`, Do not disturb | `Padding`, `Text` | `StatusPanel.Item` |
+| `NotificationPanel.Switch.On` | `Text` | `StatusPanel.Item.Current` |
+| `NotificationPanel.Scrollbar` | `Width` | `StartMenu.Scrollbar` |
+| `NotificationPanel.Scrollbar.Thumb` | | `StartMenu.Scrollbar.Thumb` |
+| `Hover` in `Item`, `Button`, `Switch`, `Switch.On` and `Scrollbar.Thumb`: under the pointer, or chosen with the keys | `Text` | the block it is in, tinted |
+
+`visiwm-bar --preview-notifications list.png THEME` draws it into a PNG.
+
 ### BarPanel
 
 The systembar's settings, opened from Configure... in the bar's right-click menu: a title, a line
 for each thing on the bar with three buttons on it, a heading, and a line for
-each that can be added. Below those, three more lines like them: what the
-window buttons show, with `Later` as its mark; the bar's position, with `Earlier` or `Later` as the mark for the way it would go, and
+each that can be added. Below those, four more lines like them: what the
+window buttons show and where notifications pop up, with `Later` as their mark; the bar's position, with `Earlier` or `Later` as the mark for the way it would go, and
 Reset.
 
 | Block | Keys besides the look | Left out: drawn as |
 |---|---|---|
-| `BarPanel` | `Width` (300), `Padding`, `Spacing` (before the last three lines), `Font` | `Menu` |
+| `BarPanel` | `Width` (300), `Padding`, `Spacing` (before the last four lines), `Font` | `Menu` |
 | `BarPanel.Title` | `Padding`, `Font`, `Text` | `Menu.Title` |
 | `BarPanel.Heading` | `Padding`, `Text` | no box, `Menu.Separator`'s text |
 | `BarPanel.Item` | `Padding`, `Text` | `Menu.Item` |

@@ -12,13 +12,13 @@
 
 /* What the bar can hold. A spacer takes the room the others leave, so there
  * can be several; of the others one is enough. The tray holds the apps'
- * icons and the network, volume and battery icons; those three come after
+ * icons and the network, volume, battery and bell icons; those four come after
  * ITEM_KINDS as they are parts of it, not items of their own. */
 enum item_kind {
 	ITEM_START, ITEM_WORKSPACES, ITEM_TASKS, ITEM_CLOCK, ITEM_TRAY,
 	ITEM_SHORTCUTS, ITEM_SPACER,
 	ITEM_KINDS,
-	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY,
+	ITEM_NETWORK, ITEM_VOLUME, ITEM_BATTERY, ITEM_BELL,
 };
 #define BAR_MAX_ITEMS 16
 
@@ -47,6 +47,15 @@ enum window_buttons {
 /* The names used in bar.conf. */
 extern const char *const window_button_names[BUTTONS_KINDS];
 
+/* Where notifications pop up. */
+enum notice_place {
+	PLACE_TOP_RIGHT, PLACE_TOP, PLACE_TOP_LEFT,
+	PLACE_BOTTOM_LEFT, PLACE_BOTTOM, PLACE_BOTTOM_RIGHT,
+	PLACE_KINDS,
+};
+/* The names used in bar.conf. */
+extern const char *const notice_place_names[PLACE_KINDS];
+
 enum panel_kind {
 	PANEL_NONE,
 	PANEL_ITEM,     /* a line of something on the bar; index: into items */
@@ -54,6 +63,7 @@ enum panel_kind {
 	PANEL_ADD,      /* a line of something that can be put on; index: a kind */
 	PANEL_BUTTONS,  /* what the window buttons show */
 	PANEL_POSITION, /* the bar at the top or the bottom */
+	PANEL_NOTICES,  /* where notifications pop up */
 	PANEL_DEFAULT,  /* back to bar.conf */
 };
 
@@ -66,16 +76,18 @@ struct bar_panel {
 	struct bar_items items;
 	bool top;        /* the bar is at the top of the monitor */
 	enum window_buttons buttons;
+	enum notice_place place;
 	struct panel_hit hover;
 	int selected;    /* the line the keys act on: items, those to add,
-	                  * the window buttons, the position, then back to bar.conf */
+	                  * the window buttons, the position, the notifications,
+	                  * then back to bar.conf */
 	int dragged;     /* the item being dragged, or -1 */
 	const struct theme *theme;
 	int width, height, line_h, button_w, title_h, heading_h;
 };
 
 void bar_panel_open(struct bar_panel *p, const struct bar_items *items,
-	enum window_buttons buttons, bool top);
+	enum window_buttons buttons, bool top, enum notice_place place);
 /* Measure it. Its height follows from what it holds. */
 void bar_panel_layout(struct bar_panel *p, const struct theme *theme);
 /* After bar_panel_layout. */
@@ -84,7 +96,7 @@ void bar_panel_paint(struct bar_panel *p, cairo_t *cr);
 struct panel_hit bar_panel_hit(const struct bar_panel *p, double x, double y);
 
 /* What came of a press, a move or a key: nothing, something to draw, a
- * change in items, buttons or top, or back to what bar.conf says. */
+ * change in items, buttons, top or place, or back to what bar.conf says. */
 enum panel_result { PANEL_SAME, PANEL_DRAW, PANEL_CHANGED, PANEL_RESET };
 
 enum panel_result bar_panel_press(struct bar_panel *p, double x, double y);
