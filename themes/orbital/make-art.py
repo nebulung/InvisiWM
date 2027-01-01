@@ -12,9 +12,9 @@ are logical pixels and must match theme.conf.
   dialog-*.png    The same without lettering, so a dialog can be small.
   max-*.png       Square: the titlebar and the strip.
   drop-*.png      Sides and foot only, for drop-down apps.
-  title-*.png     The notch, on clear. Fill "Center" keeps its size, in the
-                  middle. Tabs behind are darker.
-  menu.png        A sunk panel in slate, with the notch, centered too.
+  title-*.png     The notch, on clear. Fill "Grow" makes it longer in a wide
+                  window; its ends keep their shape. Tabs behind are darker.
+  menu.png        A sunk panel in slate, with a notch that grows too.
   popup.png       The same without the notch.
   menu-title.png  The emblem and a lettered strip, over the panel's top.
   start-title.png The emblem on a plate, inside the start menu's panel.
@@ -37,7 +37,7 @@ LEFT, RIGHT, MID = 200, 64, 64         # frame slices, and what tiles between
 ROUND, LOWROUND = 10, 7
 LOW = 16                               # the frame's bottom slice
 BAR = 36
-NOTCH = 184
+NOTCH, SMALL = 100, 56                 # at their shortest: windows, panels
 
 LIGHT = (214, 224, 234)
 STRIP = (35, 42, 50)
@@ -109,7 +109,8 @@ def sunken(im, x0, y0, x1, y1, r, color):
 
 
 def notch(im, x0, x1, tint=LIGHT, bright=1.0, high=5.5, lean=6):
-    """The beveled bar in the top edge, brightest in its middle."""
+    """The bevelled bar in the top edge. It is even in the middle, where Fill
+    "Grow" makes it longer, and dims towards its ends."""
     def shape(grow):
         return mask(im, lambda d, k: d.polygon(
             [(x * k, y * k) for x, y in (
@@ -118,8 +119,9 @@ def notch(im, x0, x1, tint=LIGHT, bright=1.0, high=5.5, lean=6):
                 (x0 - grow * 1.4, 0))], fill=255))
     paint(im, shift(shape(1), 0, 1), LIGHT, .16)
     paint(im, shape(1), DARK, .9)
-    x = (np.arange(im.width) / S - x0) / (x1 - x0)
-    glow = .52 + .26 * np.clip(np.sin(np.clip(x, 0, 1) * math.pi), 0, 1)
+    x = np.arange(im.width) / S
+    end = np.clip(np.minimum(x - x0, x1 - x) / ((x1 - x0) / 2 - 2), 0, 1)
+    glow = .52 + .24 * np.sin(end * math.pi / 2)
     y = np.clip(np.arange(im.height) / S / high, 0, 1)
     a = np.full((im.height, im.width, 4), 255.0)
     a[..., :3] = (np.array(tint, float) * bright
@@ -228,7 +230,7 @@ def panel(w, h, notched):
     sunken(im, 7, 8, w - 7, h - 7, 5, PANEL)
     rim(im, box(im, 0, 0, w, h, ROUND))
     if notched:
-        notch(im, 16 + (w - 32) * .22, 16 + (w - 32) * .78, high=5)
+        notch(im, (w - SMALL) / 2, (w + SMALL) / 2, high=5)
     return im
 
 
@@ -314,7 +316,7 @@ def main():
                 continue              # the format has no key for it
             save(key(kind, state),
                  f"{kind if kind != 'max' else 'maximize'}-{state}")
-    save(panel(182, 80, True), "menu")
+    save(panel(32 + SMALL + 16, 80, True), "menu")
     save(panel(64, 64, False), "popup")
     save(heading(), "menu-title")
     save(nameplate(), "start-title")
