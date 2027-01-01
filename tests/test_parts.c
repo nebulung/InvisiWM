@@ -173,6 +173,66 @@ static void test_nine_slice_fill(void) {
 	cairo_surface_destroy(img);
 }
 
+/* A 4x1 picture, red green green blue, centered in 9 pixels: its ends fill
+ * the room around it. In 4 or fewer it is stretched to fit. */
+static void test_center(void) {
+	cairo_surface_t *img = blank(4, 1), *tall = blank(1, 4);
+	const unsigned int from[4] = {0xffff0000, 0xff00ff00, 0xff00ff00,
+		0xff0000ff};
+	cairo_surface_flush(img);
+	cairo_surface_flush(tall);
+	int down = cairo_image_surface_get_stride(tall) / 4;
+	for (int i = 0; i < 4; i++) {
+		((unsigned int *)cairo_image_surface_get_data(img))[i] = from[i];
+		((unsigned int *)cairo_image_surface_get_data(tall))[i * down] =
+			from[i];
+	}
+	cairo_surface_mark_dirty(img);
+	cairo_surface_mark_dirty(tall);
+	for (int room = 4; room <= 9; room += 5) {
+		cairo_surface_t *out = blank(room, 1), *out2 = blank(1, room);
+		cairo_t *cr = cairo_create(out);
+		struct part p = {img, 0, 0, 4, 1, 0, 0, room, 1,
+			PART_CENTER_ACROSS, NULL};
+		parts_draw(cr, &p, 1, 1);
+		cairo_destroy(cr);
+		cr = cairo_create(out2);
+		struct part q = {tall, 0, 0, 1, 4, 0, 0, 1, room,
+			PART_CENTER_DOWN, NULL};
+		parts_draw(cr, &q, 1, 1);
+		CHECK(cairo_status(cr) == CAIRO_STATUS_SUCCESS);
+		cairo_destroy(cr);
+		cairo_surface_flush(out);
+		cairo_surface_flush(out2);
+		down = cairo_image_surface_get_stride(out2) / 4;
+		int before = (room - 4) / 2;
+		for (int i = 0; i < room; i++) {
+			int at = i < before ? 0 : i > before + 3 ? 3 : i - before;
+			CHECK(((unsigned int *)cairo_image_surface_get_data(out))[i]
+				== from[at]);
+			CHECK(((unsigned int *)cairo_image_surface_get_data(out2))
+				[i * down] == from[at]);
+		}
+		cairo_surface_destroy(out);
+		cairo_surface_destroy(out2);
+	}
+	cairo_surface_destroy(img);
+	cairo_surface_destroy(tall);
+
+	/* A nine-slice's top strip runs across, its left one down. */
+	img = blank(30, 30);
+	struct theme_box slice = {10, 10, 10, 10};
+	const enum theme_fill fill[4] = {THEME_FILL_CENTER, THEME_FILL_CENTER,
+		THEME_FILL_STRETCH, THEME_FILL_TILE};
+	struct part parts[9];
+	parts_nine_slice(parts, img, 1, slice, fill, 0, 0, 100, 100);
+	CHECK(parts[3].fill == PART_CENTER_DOWN);
+	CHECK(parts[1].fill == PART_CENTER_ACROSS);
+	CHECK(parts[4].fill == PART_STRETCH && parts[5].fill == PART_STRETCH);
+	CHECK(parts[7].fill == PART_TILE);
+	cairo_surface_destroy(img);
+}
+
 /* A texture drawn into a fresh w x h surface, read back as pixels. */
 static cairo_surface_t *texture(const struct theme_look *look, int w, int h) {
 	cairo_surface_t *out = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
@@ -287,6 +347,7 @@ int main(int argc, char **argv) {
 	test_smoke(argv[1]);
 	test_tile();
 	test_nine_slice_fill();
+	test_center();
 	test_texture();
 	if (failures) {
 		fprintf(stderr, "%d failure(s)\n", failures);

@@ -40,6 +40,41 @@ static void draw_tiled(cairo_t *cr, const struct part *p, double scale) {
 	cairo_surface_destroy(piece);
 }
 
+static void draw_centered(cairo_t *cr, const struct part *p, double scale) {
+	bool across = p->fill == PART_CENTER_ACROSS;
+	double room = across ? p->dw : p->dh;
+	double size = (across ? p->sw : p->sh) / scale;
+	if (size >= room) {
+		draw_stretched(cr, p);   /* no room around it: squeeze it */
+		return;
+	}
+	/* Whole pixels, so the piece stays sharp. */
+	double before = (int)((room - size) / 2);
+	struct part first = *p, middle = *p, last = *p;
+	if (across) {
+		first.sw = last.sw = 1;
+		last.sx = p->sx + p->sw - 1;
+		first.dw = before;
+		middle.dx = p->dx + before;
+		middle.dw = size;
+		last.dx = middle.dx + size;
+		last.dw = room - before - size;
+	} else {
+		first.sh = last.sh = 1;
+		last.sy = p->sy + p->sh - 1;
+		first.dh = before;
+		middle.dy = p->dy + before;
+		middle.dh = size;
+		last.dy = middle.dy + size;
+		last.dh = room - before - size;
+	}
+	if (before > 0) {
+		draw_stretched(cr, &first);
+	}
+	draw_stretched(cr, &middle);
+	draw_stretched(cr, &last);
+}
+
 static void set_color(cairo_t *cr, const struct theme_color *c) {
 	cairo_set_source_rgba(cr, c->r, c->g, c->b, c->a);
 }
@@ -269,6 +304,9 @@ void parts_draw(cairo_t *cr, const struct part *parts, size_t count,
 		}
 		if (p->fill == PART_TILE && scale > 0) {
 			draw_tiled(cr, p, scale);
+		} else if ((p->fill == PART_CENTER_ACROSS ||
+				p->fill == PART_CENTER_DOWN) && scale > 0) {
+			draw_centered(cr, p, scale);
 		} else {
 			draw_stretched(cr, p);
 		}
@@ -309,12 +347,15 @@ size_t parts_nine_slice(struct part out[9], cairo_surface_t *image,
 	for (int row = 0; row < 3; row++) {
 		for (int col = 0; col < 3; col++) {
 			int k = strip[row][col];
-			bool tile = fill && k >= 0 && fill[k] == THEME_FILL_TILE;
+			enum theme_fill how = fill && k >= 0 ? fill[k] :
+				THEME_FILL_STRETCH;
 			out[n++] = (struct part){
 				.image = image,
 				.sx = sxs[col], .sy = sys[row], .sw = sws[col], .sh = shs[row],
 				.dx = dxs[col], .dy = dys[row], .dw = dws[col], .dh = dhs[row],
-				.fill = tile ? PART_TILE : PART_STRETCH,
+				.fill = how == THEME_FILL_TILE ? PART_TILE :
+					how != THEME_FILL_CENTER ? PART_STRETCH :
+					k % 2 ? PART_CENTER_ACROSS : PART_CENTER_DOWN,
 			};
 		}
 	}

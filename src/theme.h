@@ -97,6 +97,7 @@ enum theme_wallpaper_mode {
 enum theme_fill {
 	THEME_FILL_STRETCH,
 	THEME_FILL_TILE,
+	THEME_FILL_CENTER,   /* at its own size in the middle */
 };
 
 /* How a code-drawn box blends Background into BackgroundTo. The first
@@ -140,8 +141,8 @@ struct theme_look {
 	bool radius_set;
 };
 
-/* A nine-slice picture: corners keep their shape, the strips stretch or
- * tile. Or, if textured, a code-drawn look for each state instead, which
+/* A nine-slice picture: corners keep their shape, the strips stretch,
+ * tile or center. Or, if textured, a code-drawn look for each state instead, which
  * fills the whole area. */
 struct theme_picture {
 	/* unfocused and attention may equal focused */

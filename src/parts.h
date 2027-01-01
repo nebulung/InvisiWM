@@ -2,7 +2,7 @@
 /* Parts: the pieces a frame is drawn from.
  *
  * A part is a rectangle cut from a picture, drawn into a rectangle of the
- * frame, either stretched or tiled to fill it. A frame's look is a list of
+ * frame, stretched, tiled or centered to fill it. A frame's look is a list of
  * parts drawn in order. Nine-slice is one way of making that list; theme
  * format 2 and Emerald themes make it in other ways. */
 #ifndef VISIWM_PARTS_H
@@ -15,6 +15,10 @@
 enum part_fill {
 	PART_STRETCH,   /* scale the source to the destination */
 	PART_TILE,      /* repeat the source at its own size */
+	/* The source at its own size in the middle, its first and last line of
+	 * pixels stretched over the rest; for strips that run across or down. */
+	PART_CENTER_ACROSS,
+	PART_CENTER_DOWN,
 };
 
 struct part {
@@ -28,7 +32,7 @@ struct part {
 };
 
 /* Draw the parts in order. scale is the pictures' pixels per logical pixel,
- * which sets a tile's logical size. Parts with no area are skipped. */
+ * which sets a tile's or a centered piece's logical size. Parts with no area are skipped. */
 void parts_draw(cairo_t *cr, const struct part *parts, size_t count,
 	double scale);
 

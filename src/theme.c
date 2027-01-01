@@ -1472,14 +1472,17 @@ static void get_fill(struct loader *ld, const char *section,
 			fill[n++] = THEME_FILL_STRETCH;
 		} else if (len == 4 && strncasecmp(w, "Tile", 4) == 0) {
 			fill[n++] = THEME_FILL_TILE;
+		} else if (len == 6 && (strncasecmp(w, "Center", 6) == 0 ||
+				strncasecmp(w, "Centre", 6) == 0)) {
+			fill[n++] = THEME_FILL_CENTER;
 		} else {
 			n = -1;
 			break;
 		}
 	}
 	if (n != 1 && n != 4) {
-		warnf(ld, e, "%s Fill: expected Stretch or Tile, once or four times "
-			"(left top right bottom), got \"%s\"; skipped", section,
+		warnf(ld, e, "%s Fill: expected Stretch, Tile or Center, once or "
+			"four times (left top right bottom), got \"%s\"; skipped", section,
 			e->value);
 		return;
 	}

@@ -123,7 +123,7 @@ Textures below).
 | `ImageScale` | number, 0.25–8 | `1` | How much bigger than their drawn size the pictures are. Use `2` to make double-size art that stays sharp on high-density screens. It applies to every picture in the theme. |
 | `Border` | 4 numbers | `4 26 4 4` (built-in) | How thick the frame is on each side. The app's window sits inside this. |
 | `Slice` | 4 numbers | the same as `Border` | Where the picture is cut into nine pieces (§4). Not used by a texture. |
-| `Fill` | 1 or 4 words | `Stretch` | How each edge strip fills its length: `Stretch` or `Tile`. Four words set left, top, right and bottom; one word sets all four. |
+| `Fill` | 1 or 4 words | `Stretch` | How each edge strip fills its length: `Stretch`, `Tile` or `Center` (at its own size in the middle). Four words set left, top, right and bottom; one word sets all four. |
 | `MinimumSize` | 2 numbers ≥1 | `100 40` | The smallest app area a window can be resized to, as width and height. |
 | `ClickThrough` | percent, 0–100 | `0` | Frame pixels fainter than this let clicks pass to whatever is below. See §5. |
 | `Opacity` | 1 or 2 percents, 10–100 | `100` | The whole window, the app too. Two set it with focus and without: `"95 85"`. A window rule's `Opacity` comes on top. |
@@ -885,7 +885,7 @@ bottom, measured from the picture's edges in drawn (not raw) pixels.
  ┌────┬──────────────┬────┐
  │ TL │  top strip   │ TR │   corners: drawn as they are
  ├────┼──────────────┼────┤
- │ L  │   (middle,   │ R  │   strips: stretched or tiled along their length
+ │ L  │   (middle,   │ R  │   strips: stretched, tiled or centered
  │    │  not drawn)  │    │
  ├────┼──────────────┼────┤
  │ BL │ bottom strip │ BR │
@@ -895,7 +895,11 @@ bottom, measured from the picture's edges in drawn (not raw) pixels.
 - The corners never change size or shape.
 - Each strip fills its length, stretched or tiled according to `Fill`. Use
   `Tile` for anything with a repeating pattern, such as rivets, pinstripes or
-  hull panel seams, so it repeats instead of smearing.
+  hull panel seams, so it repeats instead of smearing. Use `Center` for an
+  ornament that belongs in the middle of an edge, such as a notch or a badge:
+  it keeps its size, and the strip's first and last line of pixels stretch over
+  the rest. Keep the left and right (or top and bottom) slices equal, since
+  the middle is the strip's own.
 - The middle piece stretches to fill what's left. In a frame, the app's window
   covers most of it. In a popup, it's the popup's background.
 - If the box is smaller than its corners, the corners shrink to fit.
