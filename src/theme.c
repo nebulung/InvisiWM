@@ -1475,13 +1475,15 @@ static void get_fill(struct loader *ld, const char *section,
 		} else if (len == 6 && (strncasecmp(w, "Center", 6) == 0 ||
 				strncasecmp(w, "Centre", 6) == 0)) {
 			fill[n++] = THEME_FILL_CENTER;
+		} else if (len == 4 && strncasecmp(w, "Grow", 4) == 0) {
+			fill[n++] = THEME_FILL_GROW;
 		} else {
 			n = -1;
 			break;
 		}
 	}
 	if (n != 1 && n != 4) {
-		warnf(ld, e, "%s Fill: expected Stretch, Tile or Center, once or "
+		warnf(ld, e, "%s Fill: expected Stretch, Tile, Center or Grow, once or "
 			"four times (left top right bottom), got \"%s\"; skipped", section,
 			e->value);
 		return;

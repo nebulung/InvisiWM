@@ -19,6 +19,10 @@ enum part_fill {
 	 * pixels stretched over the rest; for strips that run across or down. */
 	PART_CENTER_ACROSS,
 	PART_CENTER_DOWN,
+	/* The same, but its two halves move apart as the room grows, and its
+	 * middle line of pixels stretches between them. */
+	PART_GROW_ACROSS,
+	PART_GROW_DOWN,
 };
 
 struct part {

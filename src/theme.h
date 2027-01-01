@@ -98,6 +98,7 @@ enum theme_fill {
 	THEME_FILL_STRETCH,
 	THEME_FILL_TILE,
 	THEME_FILL_CENTER,   /* at its own size in the middle */
+	THEME_FILL_GROW,     /* in the middle, longer in a longer strip */
 };
 
 /* How a code-drawn box blends Background into BackgroundTo. The first
@@ -142,7 +143,7 @@ struct theme_look {
 };
 
 /* A nine-slice picture: corners keep their shape, the strips stretch,
- * tile or center. Or, if textured, a code-drawn look for each state instead, which
+ * tile, center or grow. Or, if textured, a code-drawn look for each state instead, which
  * fills the whole area. */
 struct theme_picture {
 	/* unfocused and attention may equal focused */

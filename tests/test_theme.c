@@ -209,7 +209,7 @@ static void test_fill_attention(void) {
 		"Frame {\n"
 		"    Focused = \"frame-focused.png\"\n"
 		"    Attention = \"frame-unfocused.png\"\n"
-		"    Fill = \"Center Tile stretch TILE\"\n"
+		"    Fill = \"Center Tile grow TILE\"\n"
 		"}\n"
 		"Title { Focused = \"#ffffff\" Attention = \"#ff0000\" }\n");
 	struct theme *t = load(tmp);
@@ -217,7 +217,7 @@ static void test_fill_attention(void) {
 	CHECK(t->frame.attention && t->frame.attention != t->frame.focused);
 	CHECK(t->frame.fill[0] == THEME_FILL_CENTER);
 	CHECK(t->frame.fill[1] == THEME_FILL_TILE);
-	CHECK(t->frame.fill[2] == THEME_FILL_STRETCH);
+	CHECK(t->frame.fill[2] == THEME_FILL_GROW);
 	CHECK(t->frame.fill[3] == THEME_FILL_TILE);
 	CHECK(t->title.attention.r == 1 && t->title.attention.g == 0);
 	theme_destroy(t);

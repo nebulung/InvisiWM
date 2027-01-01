@@ -41,38 +41,47 @@ static void draw_tiled(cairo_t *cr, const struct part *p, double scale) {
 }
 
 static void draw_centered(cairo_t *cr, const struct part *p, double scale) {
-	bool across = p->fill == PART_CENTER_ACROSS;
+	bool across = p->fill == PART_CENTER_ACROSS || p->fill == PART_GROW_ACROSS;
+	bool grow = p->fill == PART_GROW_ACROSS || p->fill == PART_GROW_DOWN;
+	double len = across ? p->sw : p->sh;
 	double room = across ? p->dw : p->dh;
-	double size = (across ? p->sw : p->sh) / scale;
-	if (size >= room) {
+	double spare = room - len / scale;
+	if (spare <= 0) {
 		draw_stretched(cr, p);   /* no room around it: squeeze it */
 		return;
 	}
-	/* Whole pixels, so the piece stays sharp. */
-	double before = (int)((room - size) / 2);
-	struct part first = *p, middle = *p, last = *p;
-	if (across) {
-		first.sw = last.sw = 1;
-		last.sx = p->sx + p->sw - 1;
-		first.dw = before;
-		middle.dx = p->dx + before;
-		middle.dw = size;
-		last.dx = middle.dx + size;
-		last.dw = room - before - size;
-	} else {
-		first.sh = last.sh = 1;
-		last.sy = p->sy + p->sh - 1;
-		first.dh = before;
-		middle.dy = p->dy + before;
-		middle.dh = size;
-		last.dy = middle.dy + size;
-		last.dh = room - before - size;
+	/* Whole pixels, so the piece stays sharp. Growing shares the spare room
+	 * between the two sides and the middle. */
+	double before = (int)(spare / (grow ? 3 : 2));
+	double between = grow ? spare - 2 * before : 0;
+	double half = grow ? (int)(len / 2) : len;
+	const struct { double from, len, room; } runs[] = {
+		{0, 1, before},
+		{0, half, half / scale},
+		{half, 1, between},
+		{half, len - half, (len - half) / scale},
+		{len - 1, 1, spare - before - between},
+	};
+	double at = 0;
+	for (size_t i = 0; i < sizeof(runs) / sizeof(runs[0]); i++) {
+		if (runs[i].room <= 0) {
+			continue;
+		}
+		struct part q = *p;
+		if (across) {
+			q.sx += runs[i].from;
+			q.sw = runs[i].len;
+			q.dx += at;
+			q.dw = runs[i].room;
+		} else {
+			q.sy += runs[i].from;
+			q.sh = runs[i].len;
+			q.dy += at;
+			q.dh = runs[i].room;
+		}
+		draw_stretched(cr, &q);
+		at += runs[i].room;
 	}
-	if (before > 0) {
-		draw_stretched(cr, &first);
-	}
-	draw_stretched(cr, &middle);
-	draw_stretched(cr, &last);
 }
 
 static void set_color(cairo_t *cr, const struct theme_color *c) {
@@ -304,8 +313,7 @@ void parts_draw(cairo_t *cr, const struct part *parts, size_t count,
 		}
 		if (p->fill == PART_TILE && scale > 0) {
 			draw_tiled(cr, p, scale);
-		} else if ((p->fill == PART_CENTER_ACROSS ||
-				p->fill == PART_CENTER_DOWN) && scale > 0) {
+		} else if (p->fill != PART_STRETCH && scale > 0) {
 			draw_centered(cr, p, scale);
 		} else {
 			draw_stretched(cr, p);
@@ -354,8 +362,11 @@ size_t parts_nine_slice(struct part out[9], cairo_surface_t *image,
 				.sx = sxs[col], .sy = sys[row], .sw = sws[col], .sh = shs[row],
 				.dx = dxs[col], .dy = dys[row], .dw = dws[col], .dh = dhs[row],
 				.fill = how == THEME_FILL_TILE ? PART_TILE :
-					how != THEME_FILL_CENTER ? PART_STRETCH :
-					k % 2 ? PART_CENTER_ACROSS : PART_CENTER_DOWN,
+					how == THEME_FILL_CENTER ?
+					(k % 2 ? PART_CENTER_ACROSS : PART_CENTER_DOWN) :
+					how == THEME_FILL_GROW ?
+					(k % 2 ? PART_GROW_ACROSS : PART_GROW_DOWN) :
+					PART_STRETCH,
 			};
 		}
 	}
