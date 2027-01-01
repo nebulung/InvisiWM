@@ -12,9 +12,9 @@ are logical pixels and must match theme.conf.
   dialog-*.png    The same without lettering, so a dialog can be small.
   max-*.png       Square: the titlebar and the strip.
   drop-*.png      Sides and foot only, for drop-down apps.
-  title-*.png     The notch, on clear. It stretches with the window, so it is
-                  always in the middle. Tabs behind are darker.
-  menu.png        A sunk panel in slate, with the notch.
+  title-*.png     The notch, on clear. Fill "Center" keeps its size, in the
+                  middle. Tabs behind are darker.
+  menu.png        A sunk panel in slate, with the notch, centered too.
   popup.png       The same without the notch.
   menu-title.png  The emblem and a lettered strip, over the panel's top.
   start-title.png The emblem on a plate, inside the start menu's panel.
@@ -35,6 +35,7 @@ SIDE, FOOT = 6, 7                      # the other borders
 LEFT, RIGHT, MID = 200, 64, 64         # frame slices, and what tiles between
 ROUND, LOWROUND = 10, 7
 BAR = 36
+NOTCH = 184
 
 LIGHT = (214, 224, 234)
 STRIP = (35, 42, 50)
@@ -187,9 +188,9 @@ def maximized(state):
 
 
 def title(state):
-    """The notch, two fifths of the width, for a window 470 wide."""
-    im = Image.new("RGBA", (470 * S, FACE * S))
-    notch(im, 143, 327, AMBER if state == "attention" else LIGHT,
+    """The notch, with clear ends to stretch."""
+    im = Image.new("RGBA", ((NOTCH + 16) * S, FACE * S))
+    notch(im, 8, 8 + NOTCH, AMBER if state == "attention" else LIGHT,
           {"focused": 1, "unfocused": .55, "attention": 1.25}[state])
     return im
 
