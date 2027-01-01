@@ -31,9 +31,11 @@ from steelparts import *  # noqa: E402,F403
 from steelparts import _glyph  # noqa: E402
 
 FACE, TOP = 29, 50                     # the titlebar; with the strip under it
-SIDE, FOOT = 6, 7                      # the other borders
+SIDE, FOOT = 6, 13                     # the other borders
+RIM = 7                                # the foot's slate; the panel ends above it
 LEFT, RIGHT, MID = 200, 64, 64         # frame slices, and what tiles between
 ROUND, LOWROUND = 10, 7
+LOW = 16                               # the frame's bottom slice
 BAR = 36
 NOTCH = 184
 
@@ -141,8 +143,8 @@ def body(w, h):
     return im
 
 
-def strip(im, x0, x1, r, words):
-    sunken(im, x0, FACE + 1, x1, TOP + 12, r, STRIP)
+def strip(im, x0, x1, y1, r, words):
+    sunken(im, x0, FACE + 1, x1, y1, r, STRIP)
     paint(im, box(im, x0, TOP - 1.5, x1, TOP - 1), LIGHT, .1)
     paint(im, box(im, x0, TOP - 1, x1, TOP), DARK, .8)
     if words:
@@ -152,12 +154,13 @@ def strip(im, x0, x1, r, words):
 
 def frame(state, words=True):
     w = LEFT + MID + RIGHT if words else 16 + MID + 16
-    h = TOP + 40 + 10
+    h = TOP + 40 + LOW
     im = body(w, h)
-    strip(im, SIDE, w - SIDE, 5, words)
-    app = box(im, SIDE, TOP, w - SIDE, h - FOOT)
-    wide = box(im, SIDE - 1, TOP, w - SIDE + 1, h - FOOT + 1)
-    paint(im, ImageChops.subtract(wide, app), DARK, .85)
+    # The panel goes on under the app and shows below it, so that its lower
+    # corners are as round as its upper ones.
+    strip(im, SIDE, w - SIDE, h - RIM, 5, words)
+    paint(im, box(im, SIDE, h - FOOT, w - SIDE, h - FOOT + .5), DARK, .8)
+    paint(im, box(im, SIDE, h - FOOT + .5, w - SIDE, h - FOOT + 1), LIGHT, .1)
     m = outline(im, w, h)
     rim(im, m, AMBER if state == "attention" else LIGHT)
     if state == "attention":
@@ -177,7 +180,7 @@ def drop(state):
 def maximized(state):
     w = LEFT + MID + RIGHT
     im = body(w, TOP + 4)
-    strip(im, -4, w + 4, 0, True)
+    strip(im, -4, w + 4, TOP + 12, 0, True)
     paint(im, box(im, 0, 0, w, .5 if state != "attention" else 1),
           AMBER if state == "attention" else LIGHT, .4 if state != "attention" else 1)
     if DIM[state] != 1:
