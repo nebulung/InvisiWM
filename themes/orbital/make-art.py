@@ -244,26 +244,39 @@ def etch(im, x, y, size, color=(176, 185, 194)):
     paint(im, m, color)
 
 
+def brand(im, y):
+    """The emblem and the name, side by side in the middle."""
+    f = ImageFont.truetype("bahnschrift.ttf", 12 * S)
+    f.set_variation_by_name("SemiBold")
+    wide = f.getlength("VisiWM") / S
+    x = (im.width / S - 13 - 5 - wide) / 2
+    etch(im, x + 6.5, y, 13)
+    layer = Image.new("RGBA", im.size, (236, 238, 240, 0))
+    ImageDraw.Draw(layer).text(((x + 18) * S, y * S), "VisiWM", font=f,
+                               fill=(236, 238, 240, 255), anchor="lm")
+    im.alpha_composite(layer)
+
+
 def heading():
-    """The slate over the top of a menu's panel, then its lettered strip."""
-    w, h = 130 + 40 + 10, 78
+    """The slate over the top of a menu's panel, then its lettered strip. All
+    in the middle: Fill "Center" draws it once, and its ends fill the rest."""
+    w, h = 10 + 96 + 10, 42
     im = slate(w, h, ((0, (56, 64, 72)), (h, (54, 62, 70))))
-    sunken(im, 1, 52, w - 1, h + 20, 5, PANEL)
-    m = ImageChops.multiply(box(im, 1, 52, w - 1, h + 20, 5), box(im, 0, 0, w, 71))
+    sunken(im, 1, 22, w - 1, h + 20, 5, PANEL)
+    m = ImageChops.multiply(box(im, 1, 22, w - 1, h + 20, 5), box(im, 0, 0, w, 38))
     paint(im, m, STRIP)
-    paint(im, box(im, 1, 71, w - 1, 72), DARK, .8)
-    paint(im, box(im, 1, 72, w - 1, 72.5), LIGHT, .1)
-    letters(im, 11, 62, "ORBITAL CORPORATE")
-    etch(im, 29, 26, 36)
+    paint(im, box(im, 1, 38, w - 1, 39), DARK, .8)
+    paint(im, box(im, 1, 39, w - 1, 39.5), LIGHT, .1)
+    letters(im, w / 2, 30.5, "ORBITAL CORPORATE", anchor="mm", size=9)
+    brand(im, 10.5)
     return im
 
 
 def nameplate():
-    w, h = 54 + 40 + 16, 46
+    w, h = 10 + 76 + 10, 24
     im = slate(w, h, ((0, (66, 73, 82)), (h, (52, 59, 67))))
-    etch(im, 28, 23.5, 32)
-    m = box(im, 0, 0, w, h, 5)
-    rim(im, m)
+    brand(im, 12)
+    rim(im, box(im, 0, 0, w, h, 5))
     return im
 
 
