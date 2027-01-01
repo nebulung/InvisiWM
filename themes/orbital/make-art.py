@@ -42,6 +42,8 @@ NOTCH, SMALL = 100, 56                 # at their shortest: windows, panels
 LIGHT = (214, 224, 234)
 STRIP = (35, 42, 50)
 PANEL = (35, 40, 47)
+VIEW = (16, 19, 26)                    # the terminal's Background
+WINDOW = (34, 40, 47)                  # the GTK theme's or_window
 LETTER = (142, 151, 160)
 LINE = (70, 78, 87)
 TILE = (45, 52, 60)
@@ -109,7 +111,7 @@ def sunken(im, x0, y0, x1, y1, r, color):
 
 
 def notch(im, x0, x1, tint=LIGHT, bright=1.0, high=5.5, lean=6):
-    """The bevelled bar in the top edge. It is even in the middle, where Fill
+    """The beveled bar in the top edge. It is even in the middle, where Fill
     "Grow" makes it longer, and dims towards its ends."""
     def shape(grow):
         return mask(im, lambda d, k: d.polygon(
@@ -154,21 +156,23 @@ def strip(im, x0, x1, y1, r, words):
         letters(im, im.width / S - 17, 40, "SYS-ORB", anchor="rm")
 
 
-def frame(state, words=True):
+def frame(state, words=True, foot=VIEW):
     w = LEFT + MID + RIGHT if words else 16 + MID + 16
     h = TOP + 40 + LOW
     im = body(w, h)
     # The panel goes on under the app and shows below it, so that its lower
-    # corners are as round as its upper ones.
+    # corners are as round as its upper ones. Down there it has the app's own
+    # color, so that the two look like one: no line, no lighter stripe.
     strip(im, SIDE, w - SIDE, h - RIM, 5, words)
-    paint(im, box(im, SIDE, h - FOOT, w - SIDE, h - FOOT + .5), DARK, .8)
-    paint(im, box(im, SIDE, h - FOOT + .5, w - SIDE, h - FOOT + 1), LIGHT, .1)
     m = outline(im, w, h)
     rim(im, m, AMBER if state == "attention" else LIGHT)
     if state == "attention":
         paint(im, ring(m, 2), AMBER, .8)
     if DIM[state] != 1:
         shade(im, DIM[state])
+    # After the shading: the app stays the same when its window is behind.
+    paint(im, ImageChops.multiply(box(im, SIDE, FACE + 1, w - SIDE, h - RIM, 5),
+                                  box(im, 0, h - FOOT, w, h)), foot)
     a = np.asarray(im).copy()
     a[TOP * S:(h - FOOT) * S, SIDE * S:(w - SIDE) * S] = 0
     return Image.fromarray(a, "RGBA")
@@ -306,7 +310,7 @@ def wallpaper():
 def main():
     for state in DIM:
         save(frame(state), "frame-" + state)
-        save(frame(state, False), "dialog-" + state)
+        save(frame(state, False, WINDOW), "dialog-" + state)
         save(drop(state), "drop-" + state)
         save(maximized(state), "max-" + state)
         save(title(state), "title-" + state)
