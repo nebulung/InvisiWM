@@ -244,17 +244,33 @@ def etch(im, x, y, size, color=(176, 185, 194)):
     paint(im, m, color)
 
 
+def logo(im, x, y, wide):
+    """The VisiWM logo, worn lettering and all, in the cool gray of the slate."""
+    a = Image.open(os.path.join(HERE, "source", "visiwm-logo.png")).convert("RGBA")
+    a = a.crop(a.getchannel("A").getbbox()).convert("RGBa")
+    a = a.resize((wide * S, round(wide * S * a.height / a.width)), Image.LANCZOS)
+    a = a.convert("RGBA")
+    gray = a.convert("L")
+    a = Image.merge("RGBA", [gray.point(lambda v, k=k: min(255, round(v * k)))
+                             for k in (.95, .98, 1.01)] + [a.getchannel("A")])
+    top = Image.new("RGBA", im.size)
+    top.paste(a, (round(x * S), round(y * S - a.height / 2)))
+    im.alpha_composite(top)
+
+
 def heading():
-    """The slate over the top of a menu's panel, then its lettered strip."""
-    w, h = 130 + 40 + 10, 78
+    """The slate over the top of a menu's panel, with the logo on it, then its
+    lettered strip. All in the middle: Fill "Center" draws it once, and its
+    ends fill the rest."""
+    w, h = 10 + 100 + 10, 58
     im = slate(w, h, ((0, (56, 64, 72)), (h, (54, 62, 70))))
-    sunken(im, 1, 52, w - 1, h + 20, 5, PANEL)
-    m = ImageChops.multiply(box(im, 1, 52, w - 1, h + 20, 5), box(im, 0, 0, w, 71))
+    sunken(im, 1, 32, w - 1, h + 20, 5, PANEL)
+    m = ImageChops.multiply(box(im, 1, 32, w - 1, h + 20, 5), box(im, 0, 0, w, 51))
     paint(im, m, STRIP)
-    paint(im, box(im, 1, 71, w - 1, 72), DARK, .8)
-    paint(im, box(im, 1, 72, w - 1, 72.5), LIGHT, .1)
-    letters(im, 11, 62, "ORBITAL CORPORATE")
-    etch(im, 29, 26, 36)
+    paint(im, box(im, 1, 51, w - 1, 52), DARK, .8)
+    paint(im, box(im, 1, 52, w - 1, 52.5), LIGHT, .1)
+    letters(im, w / 2, 42, "ORBITAL CORPORATE", anchor="mm")
+    logo(im, (w - 88) / 2, 15, 88)
     return im
 
 

@@ -56,7 +56,7 @@ install_subdir('themes/hi-fi', install_dir: theme_dir,
 install_subdir('themes/hi-fi/gtk/Hi-Fi',
   install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/orbital', install_dir: theme_dir,
-  exclude_directories: ['gtk'], exclude_files: ['make-art.py', 'preview.png'])
+  exclude_directories: ['source', 'gtk'], exclude_files: ['make-art.py', 'preview.png'])
 install_subdir('themes/orbital/gtk/Orbital',
   install_dir: get_option('prefix') / get_option('datadir') / 'themes')
 install_subdir('themes/bulkhead', install_dir: theme_dir,
