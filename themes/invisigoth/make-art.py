@@ -254,16 +254,16 @@ def panel(corner, foot, marks):
 
 
 def heading():
-    """A silver plate, like a titlebar, with the mark on it."""
-    w, h = 40 + 128 + 40, 34
+    """A silver plate, like a titlebar, with the logo in the middle of its top
+    edge: Fill "Center" draws it once, and its ends fill the rest."""
+    w, h = 10 + 100 + 10, 34
     im = Image.new("RGBA", (w * S, h * S))
-    plate = Brushed(128, 64, SILVER, .019).plate(w, h, x0=-40, slope=.2)
+    plate = even(Brushed(128, 64, SILVER, .019).plate(w, h, slope=.2))
     m = box(im, 0, 0, w, h, 5)
     cover(im, m, plate)
     paint(im, ring(m), (250, 246, 238), .3)
-    crest(im, 20, h / 2, 27, INK, SILVER)
-    light(im, w - 15, h / 2, BLUE, 2.2, 5, seat=True)
     cut(im, m)
+    logo(im, 16.5, ink=INK)
     return im
 
 

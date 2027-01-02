@@ -14,7 +14,7 @@ logical pixels and must match theme.conf.
   drop-*.png      Sides and bottom only, for drop-down apps.
   title-*.png     Laid over the titlebar for each tab: tabs behind are darker.
   menu.png        A smaller rim round a flat panel; popup.png is smaller yet.
-  menu-title.png  The knot on a woven plate; also the start menu's.
+  menu-title.png  The logo on a plate; also the start menu's.
   bar*.png        The systembar. Its rim stands 4 px higher at both ends.
 """
 import os
@@ -267,11 +267,13 @@ def popup():
 
 
 def heading():
-    w, h = 52 + 120 + 20, 46
-    im = CLOTH.plate(w, h, x0=-52, slope=.2, light=1.12)
-    knot(im, 27, 18, 29, KNOT)
-    scale(im, 0, w, 38, 44, 52)
+    """The logo on a plate, in the middle of the top edge: Fill "Center" draws
+    it once, and its ends fill the rest."""
+    w, h = 10 + 100 + 10, 38
+    im = even(CLOTH.plate(w, h, slope=.2, light=1.12))
+    scale(im, 0, w, 30, 36, 10)
     cut(im, box(im, 0, 0, w, h - 2, 3))
+    logo(im, 15, color=(206, 216, 224))
     return im
 
 

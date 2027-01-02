@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """Hi-Fi theme art for VisiWM. Needs Pillow and numpy.
 
-The front of a 1970s amplifier: brushed gunmetal, strips of brushed aluminum
+The front of a 1970s amplifier: brushed gunmetal, strips of brushed aluminium
 held by slotted screws, a dial scale and a pilot lamp. Nothing is
 photographed. The emblem and the paint come from ../steelparts.py. All art is
 2x (ImageScale = "2"). Sizes here are logical pixels and must match
 theme.conf.
 
-  frame-*.png     A dark titlebar, an aluminum strip with a screw at each
-                  end, a dial scale, and an aluminum foot. The lamp at the
+  frame-*.png     A dark titlebar, an aluminium strip with a screw at each
+                  end, a dial scale, and an aluminium foot. The lamp at the
                   scale's left is lit in the focused window; attention makes
                   it amber.
   max-*.png       Square: the titlebar and the strip, without the scale.
   drop-*.png      Sides and foot only, for drop-down apps.
   title-*.png     Laid over the titlebar for each tab: tabs behind are darker.
-  menu.png        A sunk panel in gunmetal, with an aluminum foot.
+  menu.png        A sunk panel in gunmetal, with an aluminium foot.
   popup.png       The same without the foot.
-  menu-title.png  The emblem, engraved in a plate. It covers the top of the
+  menu-title.png  The logo on a plate. It covers the top of the
                   menu's panel.
   start-title.png The same as a plate inside the start menu's panel.
   bar*.png        The systembar, with the strip along its top.
@@ -41,7 +41,7 @@ BARLEFT, BARRIGHT = 40, 250
 
 ALU = (182, 183, 182)
 GUN = (53, 54, 56)
-FACEGRAY = (38, 39, 41)
+FACEGREY = (38, 39, 41)
 PANEL = (27, 30, 32)
 DARK = (17, 19, 21)
 LINE = (78, 80, 83)
@@ -93,7 +93,7 @@ def ring(m, n=1):
 
 
 def screw(im, x, y, turn, r=4):
-    """A slotted screw in the aluminum."""
+    """A slotted screw in the aluminium."""
     paint(im, dot(im, x, y + .3, r + .7), (0, 0, 0), .5)
     paint(im, dot(im, x, y, r), (112, 113, 113))
     paint(im, dot(im, x - .3, y - .4, r - .8), (168, 169, 168))
@@ -119,7 +119,7 @@ def lamp(im, x, y, lit):
 
 
 def strip(im, y0, y1, x_at):
-    """Aluminum from side to side, lit from above."""
+    """Aluminium from side to side, lit from above."""
     h = y1 - y0
     p = METAL.plate(im.width / S, h, x0=-x_at, y0=7, slope=.3)
     im.paste(p, (0, round(y0 * S)))
@@ -171,7 +171,7 @@ STATES = {"focused": CYAN, "unfocused": None, "attention": AMBER}
 def face(im, w, h):
     """The titlebar's dark face."""
     a = np.full((h * S, w * S, 4), 255.0)
-    a[..., :3] = np.array(FACEGRAY, float) * (
+    a[..., :3] = np.array(FACEGREY, float) * (
         1.14 - .28 * np.linspace(0, 1, h * S))[:, None, None]
     im.paste(to_image(a), (0, 0))
 
@@ -283,32 +283,27 @@ def popup():
     return im
 
 
-def engrave(im, x, y, size):
-    m = emblem(im, x, y, size)
-    paint(im, shift(m, 0, 2), LIGHT, .3)
-    paint(im, m, (17, 18, 20))
-    paint(im, ImageChops.subtract(m, shift(m, 0, 2)), (0, 0, 0), .8)
-
-
 def heading():
-    """The plate over the top of a menu's panel, and the panel's new top."""
-    w, h = 58 + TW + 16, 58
-    im = GUNMETAL.plate(w, h + 20, x0=-42, y0=48, slope=0)
-    sunken(im, 0, 53, w, h + 20, 6, PANEL)
+    """The plate over the top of a menu's panel, and the panel's new top. The
+    logo is in the middle of the top edge: Fill "Center" draws it once, and its
+    ends fill the rest."""
+    w, h = 10 + 100 + 10, 44
+    im = even(GUNMETAL.plate(w, h + 20, y0=48, slope=0))
+    sunken(im, 0, 39, w, h + 20, 6, PANEL)
     im = im.crop((0, 0, w * S, h * S))
-    paint(im, box(im, 0, 0, w, 46, 4), (0, 0, 0), .16)
-    engrave(im, 30, 23, 38)
+    paint(im, box(im, 0, 0, w, 33, 4), (0, 0, 0), .16)
+    logo(im, 16.5, color=BONE)
     return im
 
 
 def nameplate():
     """The start menu's header: a raised plate inside the panel."""
-    w, h = 54 + TW + 16, 46
-    im = GUNMETAL.plate(w, h, x0=-54, slope=.2, light=1.1)
-    engrave(im, 28, 23.5, 34)
+    w, h = 10 + 100 + 10, 34
+    im = even(GUNMETAL.plate(w, h, slope=.2, light=1.1))
     m = box(im, 0, 0, w, h, 5)
     edge(im, m)
     cut(im, m)
+    logo(im, 16.5, color=BONE)
     return im
 
 

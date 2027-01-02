@@ -8,6 +8,7 @@ is an RGBA Image; every function here draws onto it in place, except the ones
 that return a mask or a new picture.
 """
 import math
+import os
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -311,3 +312,46 @@ def emblem(im, cx, cy, size):
             d.polygon([((cx + (x - 511.5) * u) * k, (cy + (y - 512) * u) * k)
                        for x, y in strand], fill=255)
     return mask(im, draw)
+
+
+# ---- The logo --------------------------------------------------------------
+
+def logo(im, y, wide=88, color=(232, 226, 208), strands=None, ink=None):
+    """The VisiWM logo from visiwm-logo.png, its worn face in color: wide
+    across, in the middle of im, centered on y. strands: three colors for the
+    emblem's strands. ink: one flat color instead, for a light plate."""
+    a = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "visiwm-logo.png")).convert("RGBA")
+    a = a.crop(a.getchannel("A").getbbox())
+    face = np.asarray(a.convert("L"), float)[..., None] / 225
+    tone = np.ones(face.shape[:2] + (3,)) * color
+    if strands:
+        mark = a.width * .283
+        for strand, c in zip(EMBLEM, strands):
+            m = Image.new("L", a.size)
+            ImageDraw.Draw(m).polygon([((x - 25) / 973 * mark, (y1 - 177) / 791 * a.height)
+                                       for x, y1 in strand], fill=255)
+            tone[np.asarray(m.filter(ImageFilter.MaxFilter(9))) > 127] = c
+    rgb = np.ones_like(tone) * ink if ink else np.clip(tone * face, 0, 255)
+    b = Image.fromarray(rgb.round().astype(np.uint8), "RGB").convert("RGBA")
+    b.putalpha(a.getchannel("A"))
+    b = b.convert("RGBa").resize((wide * S, round(wide * S * a.height / a.width)),
+                                 Image.LANCZOS).convert("RGBA")
+    top = Image.new("RGBA", im.size)
+    top.paste(b, ((im.width - b.width) // 2, round(y * S - b.height / 2)))
+    im.alpha_composite(top)
+
+
+def even(im):
+    """im with each row in its own average color, so a strip cut from it can
+    be drawn out sideways (Fill "Center") without its texture smearing."""
+    a = np.asarray(im.convert("RGB"), float).mean(1, keepdims=True)
+    a = np.broadcast_to(a, (im.height, im.width, 3))
+    return Image.fromarray(a.round().astype(np.uint8), "RGB").convert("RGBA")
+
+
+def ends(im, worn, n):
+    """Copy the n at each end from worn, im with marks that mustn't stretch."""
+    for x in (0, im.width - n * S):
+        part = worn.crop((x, 0, x + n * S, im.height))
+        im.paste(part, (x, 0))

@@ -15,7 +15,7 @@ here are logical pixels and must match theme.conf.
   title*.png      Laid over the titlebar for each tab: a line at its end.
                   Tabs behind are darker.
   menu.png        The same rim round a flat panel; popup.png is a thinner one.
-  menu-title.png  A plate with the knot; also the start menu's.
+  menu-title.png  A plate with the logo; also the start menu's.
   bar*.png        The systembar: the start button and the clock are plates
                   with a slanted end.
 """
@@ -236,25 +236,14 @@ def panel(w, h, wide, corner, foot):
 
 
 def heading():
-    w, h = 46 + 128 + 46, TOP
-    im = SMALLFACE.plate(w, h, x0=-46, slope=0.3, light=1.12)
-    knot(im, 24, 19.5, 28, KNOT)
-    # A small ring with a diamond in it.
-    x, y = w - 23, 19.5
-
-    def ring(r):
-        return mask(im, lambda d, k: d.ellipse(
-            [(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=255))
-    paint(im, ring(11), LINE)
-    paint(im, ring(10), (27, 32, 36))
-
-    def diamond(r):
-        return poly(im, (x, y - r), (x + r, y), (x, y + r), (x - r, y))
-    paint(im, ImageChops.subtract(diamond(6), diamond(4.4)), KNOT, 0.85)
-    paint(im, diamond(2), KNOT, 0.85)
+    """The logo on a plate, in the middle of the top edge: Fill "Center" draws
+    it once, and its ends fill the rest."""
+    w, h = 10 + 100 + 10, 36
+    im = even(SMALLFACE.plate(w, h, slope=0.3, light=1.12))
     paint(im, box(im, 0, h - 1.5, w, h - .5), (8, 10, 11), 0.8)
     paint(im, box(im, 0, h - .5, w, h), EDGE, 0.2)
     cut(im, box(im, 0, 0, w, h + 4, 2))
+    logo(im, 17, color=(212, 219, 223))
     return im
 
 

@@ -2,8 +2,9 @@
 """Hull Plating theme art for VisiWM. Needs Pillow and numpy.
 
 Worn gray steel, riveted together, with dark panels let into it. The steel is
-source/steel.png; the parts come from ../steelparts.py. All art is 2x
-(ImageScale = "2"). Sizes here are logical pixels and must match theme.conf.
+source/steel.png, the same plate as Nostromo's; the parts come from
+../steelparts.py. All art is 2x (ImageScale = "2"). Sizes here are logical
+pixels and must match theme.conf.
 
   frame-*.png     The knot on the left, then steel that tiles, then two plates
                   at the right that never stretch: slanted slots, and the
@@ -14,7 +15,7 @@ source/steel.png; the parts come from ../steelparts.py. All art is 2x
   title*.png      Laid over the titlebar for each tab: a seam and rivets at
                   its end. Tabs behind are darker.
   menu.png        A steel rim round a dark panel, vents low in its sides.
-  menu-title.png  A plate with the knot and a grille; also the start menu's.
+  menu-title.png  A plate with the logo; also the start menu's.
   bar*.png        The systembar: steel, with slots and plates in it.
 """
 import os
@@ -38,7 +39,7 @@ TEAL = (58, 142, 160)
 GREEN = (34, 74, 47)
 RED = (152, 46, 40)
 BLUE = (38, 108, 128)
-GRAY = (92, 93, 89)
+GREY = (92, 93, 89)
 
 STEEL = Steel(os.path.join(HERE, "source", "steel.png"), TW, TH, (73, 74, 71),
               color=0.36, contrast=0.55)
@@ -168,15 +169,16 @@ def panel(w, h, rim, vents=False):
 
 
 def heading():
-    w, h = 46 + 128 + 56, TOP
-    im = SMALL.plate(w, h, x0=70, y0=20, light=1.12)
+    """The logo on a plate, in the middle of the top edge: Fill "Center" draws
+    it once, and its ends fill the rest."""
+    w, h = 12 + 100 + 12, 36
+    im = even(SMALL.plate(w, h, x0=70, y0=20, light=1.12))
     m = box(im, 0, 0, w, h, 2)
     raised(im, m, light=0.22)
-    knot(im, 25, 19.5, 27)
-    grille(im, w - 46, 9, w - 12, 31)
     for x, y in ((5, 5), (5, h - 5.5), (w - 5, 5), (w - 5, h - 5.5)):
         rivet(im, x, y, 1.7)
     cut(im, m)
+    logo(im, 17.5, color=(222, 223, 214))
     return im
 
 
@@ -283,7 +285,7 @@ def main():
             save(frame(state, kind), f"{kind}-{state}")
     for state in ("focused", "unfocused"):
         save(title(state), f"title-{state}")
-    for kind, color in (("min", RED), ("max", GRAY), ("restore", GRAY),
+    for kind, color in (("min", RED), ("max", GREY), ("restore", GREY),
                          ("close", BLUE)):
         for state in ("normal", "hover", "pressed", "unfocused"):
             if (kind, state) == ("restore", "unfocused"):

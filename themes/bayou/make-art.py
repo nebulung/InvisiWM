@@ -313,18 +313,18 @@ def panel(w, h, braced):
 
 def heading():
     """The plate at the top of a menu, under the panel's own top edge, and 6
-    clear, above the first line."""
-    w, h, up = 56 + 80 + 44, 41, 7         # up: the panel's edge
-    im = plate(w, h + 6, ((0, HIGH), (h, (58, 64, 49))), w, h, 31)
+    clear, above the first line. The logo is in the middle of the top edge:
+    Fill "Center" draws it once, and its ends fill the rest."""
+    w, h = 14 + 100 + 14, 34
+    im = even(plate(w, h, ((0, HIGH), (h, (58, 64, 49))), w, h, 31))
+    im = im.crop((0, 0, im.width, (h + 6) * S))
     paint(im, box(im, 0, h - 1, w, h), DARK, .9)
     side = ImageChops.lighter(box(im, 0, 0, 1, h), box(im, w - 1, 0, w, h))
     paint(im, side, LIGHT, .36)
     for x in (8, w - 8):
-        bolt(im, x, 7.5 - up + 2)
-    letters(im, w - 6, h - 5.5, "TAC-SPEC-03", anchor="rm", size=5.5)
-    dial(im, w - 23, 21 - up, 8.5)
+        bolt(im, x, 2.5)
     cut(im, box(im, 0, 0, w, h))
-    sign(im, 29, 24.5 - up, 29)
+    logo(im, 15, color=CREAM, strands=(BLUE, CREAM, BLUE))
     return im
 
 
@@ -339,15 +339,18 @@ def dial(im, x, y, r):
 
 
 def nameplate():
-    w, h = 56 + 80 + 16, 46
-    im = plate(w, h, ((0, HIGH), (h, LOW)), w, h, 31)
+    w, h = 14 + 100 + 14, 34
+    im = even(plate(w, h, ((0, HIGH), (h, LOW)), w, h, 31))
     m = shape(im, w, h, 4, 4)
     rim(im, m)
-    wear(im, m, w, h, 23, .8, 3)
-    for y in (7.5, h - 7.5):
-        bolt(im, w - 7.5, y)
+    worn = im.copy()
+    wear(worn, m, w, h, 23, .8, 3)
+    ends(im, worn, 14)
+    for x in (7.5, w - 7.5):
+        for y in (7.5, h - 7.5):
+            bolt(im, x, y)
     cut(im, m)
-    sign(im, 28, h / 2 + .5, 28)
+    logo(im, h / 2, color=CREAM, strands=(BLUE, CREAM, BLUE))
     return im
 
 

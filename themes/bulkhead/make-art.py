@@ -14,7 +14,7 @@ theme.conf.
   drop-*.png      Sides and foot only, for drop-down apps.
   title-*.png     The tab behind the title: red, clear or amber.
   menu.png        A panel with a lighter top. popup.png: without it.
-  menu-title.png  The emblem on a lighter plate. start-title.png: the same,
+  menu-title.png  The logo on a lighter plate. start-title.png: the same,
                   with its own edge.
   bar*.png        The systembar. The start button and the clock are plates.
 """
@@ -272,27 +272,31 @@ def panel(w, h, head):
 
 
 def heading():
-    """The lighter plate at the top of a menu, down to its dark line."""
-    w, h = 54 + 80 + 50, 52                # and 4 clear, above the first line
-    im = plate(w, h, ((0, HIGH), (h, (54, 59, 66))), w, h, 31)
-    scratch(im, w - 24, 20, 9, 9)
+    """The lighter plate at the top of a menu, down to its dark line, with the
+    logo in the middle of the top edge: Fill "Center" draws it once, and its
+    ends fill the rest."""
+    w, h = 10 + 100 + 10, 38                # and 4 clear, above the first line
+    im = even(plate(w, h, ((0, HIGH), (h, (54, 59, 66))), w, h, 31))
     paint(im, box(im, 0, h - 1, w, h), DARK, .9)
     paint(im, box(im, 0, 0, .5, h), LIGHT, .14)
     paint(im, box(im, w - .5, 0, w, h), LIGHT, .14)
-    sign(im, 27, 26, 31)
+    logo(im, 18.5, color=BONE)
     return im.crop((0, 0, im.width, (h + 4) * S))
 
 
 def nameplate():
-    w, h = 54 + 80 + 16, 46
-    im = plate(w, h, ((0, HIGH), (h, LOW)), w, h, 31)
+    w, h = 14 + 100 + 14, 34
+    im = even(plate(w, h, ((0, HIGH), (h, LOW)), w, h, 31))
     m = shape(im, w, h, 5, 5)
     rim(im, m)
-    wear(im, m, w, h, 23)
-    for y in (7.5, h - 7.5):
-        bolt(im, w - 7.5, y)
+    worn = im.copy()
+    wear(worn, m, w, h, 23)
+    ends(im, worn, 14)
+    for x in (7.5, w - 7.5):
+        for y in (7.5, h - 7.5):
+            bolt(im, x, y)
     cut(im, m)
-    sign(im, 28, h / 2, 28)
+    logo(im, h / 2, color=BONE)
     return im
 
 

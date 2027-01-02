@@ -13,7 +13,7 @@ accent. The emblem and the masks come from ../steelparts.py. All art is 2x
   title-*.png     Hugs the title: a violet line under the focused one, amber
                   for attention.
   menu.png        A panel with the strip. popup.png is one without.
-  menu-title.png  The emblem and a hairline, for menus and the start menu.
+  menu-title.png  The logo and a hairline, for menus and the start menu.
   bar*.png        The systembar. Its buttons are as high as the bar, and their
                   pictures have clear space round the part that shows.
   wallpaper.jpg   A wet street between dark blocks, hung with cables.
@@ -194,10 +194,12 @@ def menu():
 
 
 def heading():
-    w, h = 72, 46
+    """The logo in the middle of the top edge, which Fill "Center" draws once,
+    and a hairline."""
+    w, h = 10 + 100 + 10, 38
     im = new(w, h)
-    paint(im, emblem(im, 23, 21, 25), PALE)
-    hline(im, h - 3, 8, w - 8, 46)
+    logo(im, 15, color=(208, 220, 234), strands=(PALE, PALE, PALE))
+    hline(im, h - 3, 4, w - 4, 46)
     return im
 
 
