@@ -16,8 +16,8 @@ are logical pixels and must match theme.conf.
                   window; its ends keep their shape. Tabs behind are darker.
   menu.png        A sunk panel in slate, with a notch that grows too.
   popup.png       The same without the notch.
-  menu-title.png  The emblem and a lettered strip, over the panel's top.
-  start-title.png The emblem on a plate, inside the start menu's panel.
+  menu-title.png  The logo and a lettered strip, over the panel's top.
+  start-title.png The logo on a plate, inside the start menu's panel.
   bar*.png        The systembar.
 """
 import os
@@ -238,12 +238,6 @@ def panel(w, h, notched):
     return im
 
 
-def etch(im, x, y, size, color=(176, 185, 194)):
-    m = emblem(im, x, y, size)
-    paint(im, shift(m, 0, 2), (0, 0, 0), .5)
-    paint(im, m, color)
-
-
 def logo(im, x, y, wide):
     """The VisiWM logo, worn lettering and all, in the cool gray of the slate."""
     a = Image.open(os.path.join(HERE, "source", "visiwm-logo.png")).convert("RGBA")
@@ -275,11 +269,10 @@ def heading():
 
 
 def nameplate():
-    w, h = 54 + 40 + 16, 46
+    w, h = 10 + 100 + 10, 34
     im = slate(w, h, ((0, (66, 73, 82)), (h, (52, 59, 67))))
-    etch(im, 28, 23.5, 32)
-    m = box(im, 0, 0, w, h, 5)
-    rim(im, m)
+    rim(im, box(im, 0, 0, w, h, 5))
+    logo(im, (w - 88) / 2, 16.5, 88)
     return im
 
 
